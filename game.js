@@ -13,15 +13,107 @@ const enemyTypes = [
   { name: "冬をエンジョイする吉永", sprite: "winter", hp: 365, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
   { name: "超陰湿悪魔龍 フセゴン", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true }
 ];
-const upgrades = [
-  { name: "結晶弾", desc: "自動攻撃の威力 ＋7", apply: p => { p.power += 7; } },
-  { name: "速射回路", desc: "自動攻撃の間隔 −15%", apply: p => { p.rate *= .85; }, available: p => p.rate > .23 },
-  { name: "追撃回路", desc: "一度に撃つ弾 ＋1", apply: p => { p.shots++; }, available: p => p.shots < 5 },
-  { name: "光の輪", desc: "自分の周囲を攻撃する光輪を強化", apply: p => { p.aura++; } },
-  { name: "推進靴", desc: "移動速度 ＋15%", apply: p => { p.speed *= 1.15; }, available: p => p.speed < 330 },
-  { name: "結晶磁石", desc: "経験値を引き寄せる範囲 ＋45", apply: p => { p.magnet += 45; } },
-  { name: "再生装甲", desc: "最大HP ＋20、HPを40回復", apply: p => { p.maxHp += 20; p.hp = Math.min(p.maxHp, p.hp + 40); } }
+const skillPairs = [
+  { attack: "結晶弾", support: "速射回路", evolution: "流星連弾",
+    attackEffect: "弾の威力が7上がる", supportEffect: "攻撃の間隔が15%短くなる",
+    effect: "貫通弾で最大3体を同時に狙う" },
+  { attack: "光の輪", support: "結晶磁石", evolution: "星の結界",
+    attackEffect: "周囲に繰り返しダメージ", supportEffect: "結晶の回収範囲が45広がる",
+    effect: "光輪が広がり、範囲内の敵弾を消す" },
+  { attack: "落雷", support: "推進靴", evolution: "連鎖雷",
+    attackEffect: "近くの敵に雷を落とす", supportEffect: "移動速度が15%上がる",
+    effect: "雷が周囲の敵へ最大5回連鎖する" },
+  { attack: "火球", support: "再生装甲", evolution: "不死鳥の炎",
+    attackEffect: "敵の位置で火球が爆発する", supportEffect: "最大HP＋20、HPを40回復",
+    effect: "爆発範囲が広がり、命中時にHPを3回復" }
 ];
+
+function skillOptions(p) {
+  const choices = [];
+  p.skills.forEach((skill, index) => {
+    const pair = skillPairs[index];
+    for (const kind of ["attack", "support"]) {
+      const maximum = kind === "attack" ? 3 : 2;
+      if (skill[kind] >= maximum) continue;
+      const next = skill[kind] + 1;
+      const other = kind === "attack" ? "support" : "attack";
+      const otherMax = other === "attack" ? 3 : 2;
+      const evolves = next === maximum && skill[other] === otherMax;
+      const label = kind === "attack" ? "攻撃" : "サポート";
+      choices.push({
+        index, kind, evolves,
+        name: label + "　" + pair[kind] + " Lv." + next + "/" + maximum,
+        desc: pair[kind + "Effect"],
+        link: evolves ? "進化！ " + pair.evolution + "　" + pair.effect :
+          pair[other] + " " + skill[other] + "/" + otherMax + " と組み合わせて " + pair.evolution
+      });
+    }
+  });
+  return choices;
+}
+
+function applySkill(p, choice) {
+  if (choice.recovery) {
+    p.hp = Math.min(p.maxHp, p.hp + 35);
+    return;
+  }
+  const skill = p.skills[choice.index];
+  skill[choice.kind]++;
+  p.lastPair = choice.index;
+  if (choice.kind === "support") {
+    if (choice.index === 0) p.rate *= .85;
+    if (choice.index === 1) p.magnet += 45;
+    if (choice.index === 2) p.speed *= 1.15;
+    if (choice.index === 3) {
+      p.maxHp += 20;
+      p.hp = Math.min(p.maxHp, p.hp + 40);
+    }
+  }
+  p.power = 20 + (p.skills[0].attack - 1) * 7;
+  p.aura = p.skills[1].attack;
+  if (skill.attack === 3 && skill.support === 2) {
+    skill.evolved = true;
+    const pair = skillPairs[choice.index];
+    announce(pair.evolution + " に進化！　" + pair.effect, 3);
+    playTone(990, .4);
+  }
+}
+
+function castSpells(p, dt) {
+  run.spells = run.spells.filter(spell => (spell.life -= dt) > 0);
+  const boost = p.buff > 0 ? 1.5 : 1;
+  const lightning = p.skills[2];
+  const fire = p.skills[3];
+  p.lightning -= dt;
+  p.fire -= dt;
+  if (lightning.attack && p.lightning <= 0 && run.enemies.length) {
+    p.lightning = 1.5 - .2 * lightning.attack;
+    let origin = p;
+    const struck = new Set();
+    const count = lightning.evolved ? 6 : lightning.attack;
+    for (let i = 0; i < count; i++) {
+      const target = run.enemies.filter(e => e.hp > 0 && !struck.has(e))
+        .sort((a, b) => distance(a, origin) - distance(b, origin))[0];
+      if (!target) break;
+      struck.add(target);
+      run.spells.push({ x: target.x, y: target.y, startX: origin.x, startY: origin.y, life: .2 });
+      hitEnemy(target, (17 + lightning.attack * 8) * boost);
+      origin = target;
+    }
+  }
+  if (fire.attack && p.fire <= 0) {
+    const target = run.enemies.filter(e => e.hp > 0).sort(byDistance)[0];
+    if (!target) return;
+    p.fire = 2.2 - .25 * fire.attack;
+    const radius = fire.evolved ? 130 : 48 + fire.attack * 12;
+    run.spells.push({ x: target.x, y: target.y, radius, life: .32 });
+    for (const enemy of run.enemies) {
+      if (distance(target, enemy) <= radius + enemy.type.size) hitEnemy(enemy, (18 + 12 * fire.attack) * boost);
+    }
+    if (fire.evolved) p.hp = Math.min(p.maxHp, p.hp + 3);
+  }
+}
+
 const keys = new Set();
 const vectors = { KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1], KeyA: [-1,0], ArrowLeft: [-1,0], KeyD: [1,0], ArrowRight: [1,0] };
 const dots = Array.from({ length: 260 }, (_, i) => ({
@@ -92,9 +184,11 @@ function record() {
 
 function startGame() {
   run = {
-    t: 0, kills: 0, enemies: [], bullets: [], threats: [], gems: [], particles: [],
+    t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], gems: [], particles: [],
     player: { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
-      speed: 182, power: 20, rate: .71, shots: 1, aura: 0, magnet: 79,
+      speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
+      skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
+      lastPair: 0, lightning: 0, fire: 0,
       shot: 0, pulse: 0, poison: 0, poisonTick: 0, frost: 0, buff: 0,
       hurt: 0, knock: {x: 0, y: 0}, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
@@ -241,21 +335,23 @@ function update(dt) {
     spawnEnemy(medium ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3));
   }
 
+  castSpells(p, dt);
   p.shot -= dt;
   p.pulse -= dt;
   if (p.shot <= 0 && run.enemies.length) {
-    const targets = run.enemies.slice().sort(byDistance).slice(0, p.shots);
+    const targets = run.enemies.slice().sort(byDistance).slice(0, p.skills[0].evolved ? 3 : 1);
     for (const target of targets) {
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
       run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle) * 515, vy: Math.sin(angle) * 515,
-        damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
+        struck: p.skills[0].evolved ? new Set() : null, damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
     }
     p.shot = p.rate;
   }
   if (p.aura && p.pulse <= 0) {
     p.pulse = .62;
+    if (p.skills[1].evolved) run.threats = run.threats.filter(shot => distance(p, shot) > 122);
     for (const enemy of run.enemies) {
-      if (distance(p, enemy) < 53 + 9 * p.aura + enemy.type.size) {
+      if (distance(p, enemy) < (p.skills[1].evolved ? 122 : 53 + 9 * p.aura) + enemy.type.size) {
         hitEnemy(enemy, (8 + 6 * p.aura) * (p.buff > 0 ? 1.5 : 1));
       }
     }
@@ -309,9 +405,10 @@ function update(dt) {
     bullet.x += bullet.vx * dt;
     bullet.y += bullet.vy * dt;
     bullet.life -= dt;
-    const enemy = run.enemies.find(e => e.hp > 0 && distance(e, bullet) < e.type.size + 5);
+    const enemy = run.enemies.find(e => e.hp > 0 && !bullet.struck?.has(e) && distance(e, bullet) < e.type.size + 5);
     if (enemy) hitEnemy(enemy, bullet.damage);
-    return bullet.life > 0 && !enemy;
+    if (enemy && bullet.struck) bullet.struck.add(enemy);
+    return bullet.life > 0 && (!enemy || bullet.struck);
   });
 
   run.threats = run.threats.filter(shot => {
@@ -419,11 +516,18 @@ function offerUpgrade() {
   const p = run.player;
   p.xp -= p.goal;
   p.level++;
-  p.goal = Math.floor(p.goal * 1.18) + 3;
+  p.goal = Math.min(32, p.goal + 2);
   playTone(790, .23);
-  modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "好きな強化を1つ選択");
-  const pool = upgrades.filter(upgrade => !upgrade.available || upgrade.available(p));
-  run.offer = Array.from({ length: 3 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "攻撃 Lv.3 ＋ 対応サポート Lv.2 で自動進化");
+  const pool = skillOptions(p);
+  run.offer = [];
+  const priority = pool.find(option => option.evolves) || pool.find(option => option.index === p.lastPair &&
+    option.kind === (p.skills[p.lastPair].attack > p.skills[p.lastPair].support ? "support" : "attack"));
+  if (priority) run.offer.push(...pool.splice(pool.indexOf(priority), 1));
+  while (pool.length && run.offer.length < 3) {
+    run.offer.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
+  }
+  if (!run.offer.length) run.offer.push({ recovery: true, name: "応急手当", desc: "HPを35回復", link: "全スキル進化済み" });
   run.offer.forEach((upgrade, i) => {
     const control = button("", "choice", () => chooseUpgrade(i));
     const number = document.createElement("span");
@@ -434,7 +538,10 @@ function offerUpgrade() {
     const desc = document.createElement("small");
     name.textContent = upgrade.name;
     desc.textContent = upgrade.desc;
-    text.append(name, desc);
+    const link = document.createElement("small");
+    link.className = "skill-link";
+    link.textContent = upgrade.link;
+    text.append(name, desc, link);
     control.append(number, text);
     ui.choices.append(control);
   });
@@ -443,7 +550,7 @@ function offerUpgrade() {
 
 function chooseUpgrade(index) {
   if (mode !== "upgrade" || !run.offer[index]) return;
-  run.offer[index].apply(run.player);
+  applySkill(run.player, run.offer[index]);
   if (run.player.xp >= run.player.goal) offerUpgrade();
   else setMode("playing");
   updateHud();
@@ -456,6 +563,11 @@ function pauseGame() {
   }
   if (mode !== "playing") return;
   modal("pause", "PAUSED", "一時停止", "残り " + clock(duration - run.t));
+  ui["modal-copy"].textContent += "\n" + skillPairs.map((pair, i) => {
+    const skill = run.player.skills[i];
+    return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
+      pair.attack + " " + skill.attack + "/3 ＋ " + pair.support + " " + skill.support + "/2 → " + pair.evolution;
+  }).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
   ui.actions.firstElementChild.focus();
 }
@@ -622,7 +734,7 @@ const playerFrames = {
 
 function drawPlayer(p) {
   if (p.aura) {
-    const radius = 53 + 9 * p.aura;
+    const radius = (p.skills[1].evolved ? 122 : 53 + 9 * p.aura);
     ring(p.x, p.y, radius, "#86b6a360");
     if (p.pulse > .56) ring(p.x, p.y, radius * (1.0 + .28 * (.56 - p.pulse)), "#b6ead9", 3);
   }
@@ -677,6 +789,14 @@ function draw(time) {
       } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
     }
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
+    for (const spell of run.spells) {
+      if (spell.radius) {
+        ring(spell.x, spell.y, spell.radius * (1 - spell.life / .36), "#ffa365", 4);
+      } else {
+        line(spell.startX, spell.startY, spell.x, spell.y, "#9beaff", 3);
+        diamond(spell.x, spell.y, 12, "#efffff");
+      }
+    }
     for (const bullet of run.bullets) {
       line(bullet.x, bullet.y, bullet.x - bullet.vx * .035, bullet.y - bullet.vy * .035, "#c5e98682", 2);
       diamond(bullet.x, bullet.y, 5, "#f4ffca");
