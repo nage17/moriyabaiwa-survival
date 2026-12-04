@@ -96,7 +96,7 @@ function startGame() {
     player: { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
       speed: 182, power: 20, rate: .71, shots: 1, aura: 0, magnet: 79,
       shot: 0, pulse: 0, poison: 0, poisonTick: 0, frost: 0, buff: 0,
-      hurt: 0, knock: {x: 0, y: 0}, face: 1 },
+      hurt: 0, knock: {x: 0, y: 0}, face: "front" },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
@@ -218,7 +218,11 @@ function update(dt) {
   p.y = clamp(p.y + (move.y * speed + p.knock.y) * dt, -arena.y, arena.y);
   p.knock.x *= Math.pow(.014, dt);
   p.knock.y *= Math.pow(.014, dt);
-  if (move.x !== 0) p.face = Math.sign(move.x);
+  if (Math.abs(move.x) > Math.abs(move.y)) {
+    p.face = move.x < 0 ? "left" : "right";
+  } else if (move.y !== 0) {
+    p.face = move.y < 0 ? "back" : "front";
+  }
   if (run.bossIndex < 2 && run.t >= [58, 121][run.bossIndex]) {
     const index = 5 + run.bossIndex++;
     spawnEnemy(index, 270);
@@ -603,6 +607,14 @@ function drawEnemy(enemy, time, useSprite = true) {
   ctx.restore();
 }
 
+// Horizontal bounds of the four poses in the original transparent sheet.
+const playerFrames = {
+  front: [0, 129],
+  back: [218, 125],
+  left: [458, 111],
+  right: [617, 111]
+};
+
 function drawPlayer(p) {
   if (p.aura) {
     const radius = 53 + 9 * p.aura;
@@ -610,17 +622,17 @@ function drawPlayer(p) {
     if (p.pulse > .56) ring(p.x, p.y, radius * (1.0 + .28 * (.56 - p.pulse)), "#b6ead9", 3);
   }
   if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
-  ring(p.x, p.y, 17, "#e4f19a82");
-  ctx.fillStyle = "#10191b";
-  ctx.fillRect(p.x - 8, p.y - 10, 16, 23);
-  ctx.fillStyle = p.hurt > 0 ? "#ff8d9e" : "#a0be73";
-  ctx.fillRect(p.x - 8, p.y - 3, 16, 13);
-  ctx.fillStyle = "#e8f4c6";
-  ctx.fillRect(p.x - 5, p.y - 11, 10, 10);
-  ctx.fillStyle = "#1b2730";
-  ctx.fillRect(p.x + p.face * 2 - 2, p.y - 9, 4, 4);
-  ctx.fillStyle = "#e3f398";
-  ctx.fillRect(p.x + p.face * 8 - 2, p.y, 5, 4);
+  ring(p.x, p.y, 17, p.hurt > 0 ? "#ff8d9e" : "#e4f19a82");
+  const [left, frameWidth] = playerFrames[p.face];
+  const image = enemyArt.player.image;
+  const height = 40;
+  const width = Math.round(height * frameWidth / image.height);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (p.hurt > 0) ctx.globalAlpha = .7;
+  ctx.drawImage(image, left, 0, frameWidth, image.height,
+    p.x - width / 2, p.y - 23, width, height);
+  ctx.restore();
 }
 
 function draw(time) {
