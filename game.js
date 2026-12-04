@@ -10,9 +10,9 @@ const enemyTypes = [
   { name: "ふせ", sprite: "fuse", hp: 16, speed: 64, size: 9, ink: "#df9b83" },
   { name: "毒素を含んだヨピナガ", sprite: "poison", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
   { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
-  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 730, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
-  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1180, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true },
-  { name: "三面の巨像", sprite: "trinity", hp: 2400, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
+  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 1095, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
+  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1770, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true },
+  { name: "三面の巨像", sprite: "trinity", hp: 3600, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
