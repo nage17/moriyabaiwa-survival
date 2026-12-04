@@ -681,8 +681,10 @@ function startGame(endless = false) {
 
 // Quick reaches peak density in three minutes, Endless in sixteen.
 function crowdProgress(seconds, endless) {
-  const fraction = Math.min(1, seconds / (endless ? 960 : duration));
-  return endless ? fraction : fraction ** 1.35;
+  if (!endless) return Math.min(1, seconds / duration) ** 1.35;
+  // Reach a 100-enemy cap at five minutes, then grow more gradually.
+  if (seconds <= 300) return .55 * (seconds / 300);
+  return Math.min(1, .55 + .45 * ((seconds - 300) / 660));
 }
 
 function crowdLimit(progress) {
@@ -1442,46 +1444,148 @@ function pixelScene(w, h, title) {
     for (let x = 0; x < w; x += 8) box(x, h - 14, 2, 6, "#141a27");
     box(0, h - 13, w, 1, "#141a27");
   } else {
-    box(0, 0, w, h, "#455563");
-    for (let i = 0; i < 5100; i++) {
-      const x = random(w), y = random(h);
-      box(x, y, random(5) + 1, 1, i % 2 ? "#526572" : "#394955");
-      if (i % 11 === 0) box(x + 1, y - 1, 2, 1, "#718592");
+    const cx = Math.floor(w/2), cy = Math.floor(h/2);
+    function halo(x,y,r,color) {
+      const light = brush.createRadialGradient(x,y,0,x,y,r);
+      light.addColorStop(0,color);
+      light.addColorStop(1,"#ff9e4200");
+      box(x-r,y-r,2*r,2*r,light);
     }
-    for (const track of [-430, 225, 825]) {
-      const x = Math.round((track + arena.x) / 3);
-      box(x - 10, 0, 21, h, "#374450");
-      for (let y = 0; y < h; y += 6) {
-        box(x - 9, y, 19, 3, "#29343d");
-        box(x - 9, y, 19, 1, "#63595a");
-      }
-      for (const rail of [x - 6, x + 5]) {
-        box(rail, 0, 2, h, "#222c36");
-        box(rail, 0, 1, h, "#8a99a0");
+    function disk(x,y,r,color) {
+      for(let j=-r;j<=r;j++) {
+        const half=Math.floor(Math.sqrt(r*r-j*j));
+        box(x-half,y+j,half*2+1,1,color);
       }
     }
-    for (const [px, py] of pillars) {
-      const x = Math.round((px + arena.x) / 3), y = Math.round((py + arena.y) / 3);
-      box(x - 16, y - 7, 34, 19, "#2b3846");
-      box(x - 16, y - 9, 32, 18, "#653e3c");
-      for (let row = 0; row < 4; row++) {
-        box(x - 16, y - 7 + row * 4, 32, 1, "#4c3337");
+    function star(x,y,r,color) {
+      const points=[];
+      for(let i=0;i<10;i++) {
+        const a=i*Math.PI/5-Math.PI/2, d=i%2?r*.44:r;
+        points.push([Math.cos(a)*d,Math.sin(a)*d]);
       }
-      box(x - 12, y - 24, 5, 15, "#49343b");
-      box(x - 13, y - 25, 7, 2, "#abbec7");
-      box(x - 17, y - 11, 34, 3, "#a7bcc5");
-      for (let j = 0; j < 4; j++) {
-        box(x - 13 + j * 7, y - 5, 5, 8, "#302e36");
-        box(x - 12 + j * 7, y - 4, 3, 5, "#e4a95e");
-        box(x - 12 + j * 7, y - 2, 3, 1, "#71493b");
+      for(let row=-r;row<=r;row++) {
+        const cuts=[];
+        points.forEach(([ax,ay],i)=>{
+          const [bx,by]=points[(i+1)%10];
+          if ((ay>row)!==(by>row)) cuts.push(Math.round(ax+(row-ay)*(bx-ax)/(by-ay)));
+        });
+        cuts.sort((a,b)=>a-b);
+        for(let i=0;i<cuts.length;i+=2) box(x+cuts[i],y+row,cuts[i+1]-cuts[i]+1,1,color);
       }
-      box(x + 10, y - 25, 1, 14, "#222736");
-      box(x + 11, y - 25, 10, 6, "#c23d37");
-      box(x + 14, y - 24, 2, 2, "#ffce74");
     }
-    for (let i = 0; i < 4; i++) {
-      brush.strokeStyle = i % 2 ? "#8698a2" : "#273443";
-      brush.strokeRect(i + .5, i + .5, w - 2 * i - 1, h - 2 * i - 1);
+    // Frosted paving, with irregular patches of windblown snow.
+    box(0,0,w,h,"#263850");
+    const stones=["#324960","#334b64","#354e66","#30465e"];
+    for(let y=0;y<h;y+=13) for(let x=-(y%2)*12;x<w;x+=25) {
+      box(x,y,24,12,stones[random(4)]);
+      box(x+1,y,22,1,"#415a70");
+      box(x,y+1,1,10,"#394f68");
+      box(x+random(17),y+random(9)+2,3+random(5),1,"#2b41563d");
+    }
+    for(let i=0;i<240;i++) {
+      let x=random(w),y=random(h);
+      for(let j=0;j<18;j++) {
+        box(x,y,random(18)+3,random(4)+1,"#86b2c921");
+        x+=random(9)-3; y+=random(5)-2;
+      }
+    }
+    for(let i=0;i<6500;i++) box(random(w),random(h),1+random(4),1,i%4?"#20314742":"#a8cde155");
+    // Central cast-iron roundel.
+    for(const [r,c] of [[49,"#1d3046"],[47,"#75818a"],[46,"#354456"],[42,"#8e7763"],[41,"#24384c"],[38,"#34495b"]]) disk(cx,cy,r,c);
+    for(let i=0;i<32;i++) {
+      const a=i*Math.PI/16;
+      box(cx+Math.cos(a)*44-1,cy+Math.sin(a)*44-1,2,2,"#a5987d");
+    }
+    star(cx,cy,36,"#212f44");
+    star(cx,cy,33,"#ad835f");
+    star(cx,cy,30,"#873f47");
+    star(cx,cy,23,"#773845");
+    for(let i=0;i<180;i++) box(cx+random(96)-48,cy+random(96)-48,random(4)+1,1,"#7797aa35");
+    for(const track of [-430,225,825]) {
+      const x=Math.round((track+arena.x)/3);
+      box(x-13,0,27,h,"#243449");
+      for(let y=0;y<h;y+=7) {
+        box(x-10,y,21,5,"#172337");
+        box(x-10,y,21,3,"#564955");
+        box(x-10,y,21,1,"#76676a");
+        for(const side of [-1,1]) {
+          box(x+side*8,y,1,2,"#1d2838");
+          box(x+side*11,y+random(4),3,random(5)+1,"#5b7892");
+        }
+      }
+      for(const rail of [x-6,x+5]) {
+        box(rail-1,0,4,h,"#162435");
+        box(rail,0,2,h,"#627486");
+        box(rail,0,1,h,"#aec0cb");
+        for(let y=5;y<h;y+=32) box(rail-1,y,4,2,"#354459");
+      }
+      for(const y of [cy-20,cy+147,cy-174]) {
+        for(let i=0;i<7;i++) {
+          box(x-12,y+i*5,25,4,"#645459");
+          box(x-12,y+i*5,25,1,"#927869");
+        }
+        for(const side of [-1,1]) for(let i=0;i<6;i++) box(x+side*15,y+6*i,2,3,"#bc965c");
+      }
+    }
+    // Snow-capped brick workshops, furnaces and banners.
+    for(const [px,py] of [...pillars,[-865,-40],[902,10],[-40,720],[-20,-685]]) {
+      const x=Math.round((px+arena.x)/3), y=Math.round((py+arena.y)/3);
+      box(x-23,y-11,56,30,"#19293c88");
+      for(const off of [-19,-9]) {
+        box(x+off-1,y-45,8,32,"#212337");
+        box(x+off,y-44,5,30,"#753b43");
+        box(x+off,y-44,1,29,"#b05d48");
+        for(let k=0;k<3;k++) box(x+off,y-40+k*8,5,3,"#b3988b");
+        box(x+off-2,y-46,9,3,"#292537");
+        box(x+off-2,y-47,9,1,"#9cb6cf");
+        for(let k=0;k<7;k++) box(x+off+k*3,y-51-k*2,5+k*2,3+k,"#8796ab23");
+      }
+      box(x-26,y-16,53,30,"#192335");
+      box(x-24,y-14,49,26,"#603741");
+      for(let i=0;i<7;i++) {
+        box(x-24,y-14+i*4,49,1,"#412e3c");
+        for(let k=0;k<5;k++) box(x-23+k*10+(i%2)*4,y-13+4*i,1,3,"#462d39");
+      }
+      for(let i=0;i<3;i++) for(let j=0;j<17;j++) {
+        const top=y-17-Math.floor(j*.53);
+        box(x-25+i*17+j,top,1,y-14-top,"#233146");
+        box(x-25+i*17+j,top,1,2,"#a2bed0");
+      }
+      box(x-27,y-15,55,3,"#879eb6");
+      box(x-27,y-16,55,1,"#d6e2e5");
+      for(let k=-2;k<=2;k++) {
+        const wx=x+k*10;
+        box(wx-4,y-9,9,17,"#222437");
+        box(wx-3,y-8,7,14,"#ba5932");
+        for(let j=0;j<3;j++) for(const u of [-3,1])
+          box(wx+u,y-8+j*5,3,4,random(5)?"#ffc270":"#844337");
+        box(wx-4,y+7,9,1,"#93a7b5");
+        halo(wx,y+4,16,"#ff862b49");
+      }
+      box(x-26,y+11,53,2,"#7897ae");
+      box(x+14,y-44,2,26,"#192636");
+      for(let k=0;k<21;k++) {
+        const dy=Math.round(1.5*Math.sin(k*.3));
+        box(x+16+k,y-44+dy,1,13,k>12?"#9a2436":"#be2f39");
+        box(x+16+k,y-44+dy,1,1,"#ed5945");
+      }
+      star(x+24,y-37,4,"#ffcb66");
+    }
+    for(const [dx,dy] of [[-54,-49],[54,60],[-169,78],[144,-62],[-245,-95],[247,118],[53,-158],[-65,180],[-311,123],[308,-162]]) {
+      const x=cx+dx,y=cy+dy;
+      halo(x,y,42,"#ffa14a45");
+      box(x-4,y-1,10,4,"#162439");
+      box(x-2,y-30,4,30,"#1d2334");
+      box(x-1,y-27,1,24,"#93684c");
+      box(x-5,y-35,11,11,"#172638");
+      box(x-3,y-34,7,8,"#ff9537");
+      box(x-2,y-33,5,6,"#ffedab");
+      box(x-6,y-36,13,2,"#abc3d2");
+      halo(x,y-30,24,"#ff972f87");
+    }
+    for(let i=0;i<7;i++) {
+      brush.strokeStyle=["#15202e","#617589","#243244","#243244","#243244","#98acbd","#485b73"][i];
+      brush.strokeRect(i+.5,i+.5,w-2*i-1,h-2*i-1);
     }
   }
   return layer;
