@@ -122,7 +122,19 @@ function skillIcon(index, kind) {
   return canvas;
 }
 
+let inspectedSkill = null;
+function hideSkillTip() {
+  ui["skill-tip"].hidden = true;
+  inspectedSkill = null;
+}
+document.addEventListener("pointerdown", event => {
+  if (!inspectedSkill?.contains(event.target)) hideSkillTip();
+});
+ui["skill-bar"].addEventListener("scroll", hideSkillTip);
+window.addEventListener("resize", hideSkillTip);
+
 function updateSkillBar() {
+  hideSkillTip();
   const bar = ui["skill-bar"];
   bar.replaceChildren();
   for (const kind of ["attack", "support"]) {
@@ -131,8 +143,30 @@ function updateSkillBar() {
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
-      slot.title = skillPair(index)[iconKind] + " " + level;
-      slot.setAttribute("aria-label", slot.title);
+      const pair = skillPair(index);
+      const maximum = pair.id ? 5 : kind === "attack" ? 3 : 2;
+      const title = pair[iconKind] + "  " + level + "/" + maximum;
+      const effect = iconKind === "evolution" ? pair.effect : pair[kind + "Effect"];
+      slot.tabIndex = 0;
+      slot.setAttribute("aria-label", title + "　" + effect);
+      function showTip() {
+        inspectedSkill = slot;
+        const tip = ui["skill-tip"];
+        ui["tip-name"].textContent = title;
+        ui["tip-effect"].textContent = effect;
+        tip.hidden = false;
+        const box = slot.getBoundingClientRect();
+        const panel = bar.parentElement.getBoundingClientRect();
+        const left = panel.right + 10;
+        const beside = left + tip.offsetWidth <= innerWidth - 8;
+        tip.style.left = (beside ? left : 8) + "px";
+        tip.style.top = clamp(beside ? box.top : panel.bottom + 8, 6, innerHeight - tip.offsetHeight - 6) + "px";
+      }
+      slot.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") showTip(); });
+      slot.addEventListener("pointerleave", e => { if (e.pointerType !== "touch" && inspectedSkill === slot) hideSkillTip(); });
+      slot.addEventListener("focus", showTip);
+      slot.addEventListener("blur", () => { if (inspectedSkill === slot) hideSkillTip(); });
+      slot.addEventListener("click", showTip);
       slot.append(skillIcon(index, iconKind), level);
       bar.append(slot);
     });
@@ -598,6 +632,8 @@ ui.bgm.addEventListener("click", () => {
 
 function setMode(next) {
   mode = next;
+  hideSkillTip();
+  if (mode !== "playing") ui["boss-hud"].hidden = true;
   syncMusic();
   if (mode !== "playing") {
     keys.clear();
@@ -978,7 +1014,7 @@ function updateHud() {
   ui.effects.hidden = effects.length === 0;
   ui.effects.textContent = effects.join(" ／ ");
   const boss = run.enemies.find(e => e.type.boss);
-  ui["boss-hud"].hidden = !boss;
+  ui["boss-hud"].hidden = !boss || mode !== "playing";
   if (boss) {
     ui["boss-name"].textContent = boss.type.name;
     ui["boss-hp"].max = boss.maxHp;

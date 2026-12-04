@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <script src="enemy-art.js?v=2" defer></script>
 <script src="workshop.js?v=4" defer></script>
-<script src="game.js?v=20" defer></script>
+<script src="game.js?v=21" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -16,6 +16,9 @@
   <canvas id="field" aria-label="戦闘フィールド"></canvas>
   <header class="topline">
     <div class="brand"><span class="mark" aria-hidden="true">★</span><span>ソヴィエトサバイバー</span></div>
+    <div class="boss-hud" id="boss-hud" hidden>
+      <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
+    </div>
     <div class="tools">
       <button id="bgm" class="tool" type="button" aria-pressed="true" title="Soviet March" hidden>BGM ON</button>
       <button id="sound" class="tool" type="button" aria-pressed="false" aria-label="効果音をオンにする">音 OFF</button>
@@ -33,9 +36,7 @@
     </div>
     <div class="hud-clock"><time id="clock">03:00</time><span>残り時間</span></div>
     <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>
-    <div class="boss-hud" id="boss-hud" hidden>
-      <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
-    </div>
+    <aside id="skill-tip" hidden><strong id="tip-name"></strong><span id="tip-effect"></span></aside>
   </section>
   <p id="notice" hidden role="status"></p>
   <section id="overlay">

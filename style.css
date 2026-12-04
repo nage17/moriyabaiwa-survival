@@ -263,3 +263,30 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
   .choice.has-icon { display: flex; flex-direction: column; align-items: start; }
   .boss-hud { position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%); }
 }
+
+#skill-bar li { cursor: help; }
+#skill-bar li:is(:hover,:focus-visible) { background: #64412b; outline: 1px solid #ffce73; outline-offset: -1px; }
+#skill-tip {
+  position: fixed; z-index: 5; pointer-events: none; width: min(246px, 100vw - 16px);
+  padding: 9px 12px; color: #ffefdc; background: #191924f7; border: 2px solid #c89554;
+  box-shadow: 3px 3px #100f18a8; font-size: 14px; line-height: 1.45;
+}
+#tip-name { display: block; color: #ffd67d; margin-bottom: 3px; }
+.topline .boss-hud {
+  position: static; transform: none; min-width: 0; flex: 0 1 340px;
+  padding: 3px 8px; margin-right: 8px; line-height: 1.2; font-size: 13px;
+}
+#boss-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#boss-hp { height: 6px; margin: 3px 0 0; }
+@media (max-width: 999px), (max-height: 539px) {
+  .topline:has(#boss-hud:not([hidden])) .brand { display: none; }
+  .topline .boss-hud { flex-basis: 260px; font-size: 11px; padding-inline: 4px; }
+  .topline .tools { flex-shrink: 0; }
+}
+@media (max-height: 539px) {
+  .topline .boss-hud { flex-basis: max(80px, 50vw - 85px); }
+  #game:has(#boss-hud:not([hidden])) .hud-player { margin-top: 45px; }
+}
+@media (max-width: 440px) {
+  .topline:has(#boss-hud:not([hidden])) .tool { padding-inline: 4px; font-size: 11px; }
+}
