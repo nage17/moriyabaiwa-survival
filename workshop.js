@@ -25,6 +25,7 @@ function initWorkshop(p) {
   p.pet = { x: p.x, y: p.y, hp: 100, revive: 0 };
   p.travel = 0;
   run.effects = [];
+  run.embers = [];
   run.tools = [];
   run.decals = [];
 }
@@ -66,6 +67,7 @@ function tickWorkshop(p, dt, moved) {
   const enemies = run.enemies.filter(e => e.hp > 0);
   const nearest = enemies.slice().sort(byDistance)[0];
   run.decals = [];
+  run.embers = run.embers.filter(patch => run.t - patch.start < 1.6);
   run.effects = run.effects.filter(effect => (effect.life -= dt) > 0);
   for (const id in p.timers) p.timers[id] -= dt;
   function ready(id, seconds) {
@@ -195,7 +197,10 @@ function tickWorkshop(p, dt, moved) {
       if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > 9 + e.type.size) continue;
       item.hits.add(e);
       hitEnemy(e, bouncing ? p.level * g.ball.attack : item.damage);
-      if (item.id === "steel") blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack, 4);
+      if (item.id === "steel") {
+        blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack, 4);
+        if (g.steel.evolved) run.embers.push({x:item.x, y:item.y, start:run.t});
+      }
       if (item.id === "pen" && g.pen.evolved) blast(item, 65, item.damage);
       if (!bouncing && item.id !== "rail") return false;
     }
@@ -374,6 +379,34 @@ function drawMachine(item) {
       else if(gold) plot(12,0,3,3,"#7fffff");
     }
     plot(0,0,9,9,dark); plot(0,0,5,5,gold?white:"#ff5835");
+  }
+  ctx.restore();
+}
+
+// Keep residual flames behind enemies and projectiles.
+function drawSteelEmbers() {
+  if (!run.embers.length) return;
+  ctx.save();
+  for (const patch of run.embers) {
+    const age = run.t - patch.start;
+    const fade = Math.min(1, age * 7, (1.6 - age) * 1.7);
+    ctx.globalAlpha = fade * .8;
+    const frame = Math.floor(age * 12);
+    for (let i=0; i<19; i++) {
+      const a = i * 2.4, r = 16 * Math.sqrt(i);
+      const x = Math.round(patch.x + Math.cos(a)*r);
+      const y = Math.round(patch.y + Math.sin(a)*r*.72);
+      const phase = frame*.78 + i*3.7;
+      const h = 2*Math.round((8 + 4*Math.sin(phase) + (i%3)*2)*fade);
+      const lean = Math.round(Math.sin(phase*.65)*3);
+      plot(x,y,16,5,"#8e291e");
+      plot(x,y-2,12,4,"#f44a1c");
+      plot(x+lean,y-h*.5,7,h,"#ff641b");
+      plot(x+lean*2,y-h,3,5,"#ff922d");
+      plot(x,y-h*.25,4,h*.5+2,"#ffdb66");
+      const rise = (age*32 + i*11) % 28;
+      if (i%3 === 0) plot(x+lean+rise*.24,y-h-rise,2,3,"#ffc454");
+    }
   }
   ctx.restore();
 }

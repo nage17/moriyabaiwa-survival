@@ -1889,6 +1889,7 @@ function draw(time) {
         diamond(gem.x, gem.y, 11, "#ffe69d");
       } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
     }
+    drawSteelEmbers();
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
     if (run.player.aura) drawAura(run.player);
     drawWorkshop();
