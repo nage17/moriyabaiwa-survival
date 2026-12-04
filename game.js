@@ -10,8 +10,8 @@ const enemyTypes = [
   { name: "ふせ", sprite: "fuse", hp: 16, speed: 64, size: 9, ink: "#df9b83" },
   { name: "毒素を含んだヨピナガ", sprite: "poison", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
   { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
-  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 1095, speed: 38, size: 35, ink: "#92d7f4", skill: "winter", boss: true },
-  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1770, speed: 52, size: 43, ink: "#ff8b9f", skill: "dragon", boss: true },
+  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 1095, quickHealth: .8, speed: 38, size: 35, ink: "#92d7f4", skill: "winter", boss: true },
+  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1770, quickHealth: .75, speed: 52, size: 43, ink: "#ff8b9f", skill: "dragon", boss: true },
   { name: "三面の巨像", sprite: "trinity", hp: 3600, speed: 48, size: 52, ink: "#ffd36b", skill: "trinity", boss: true }
 ];
 const skillPairs = [
@@ -742,7 +742,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const age = type.boss ? run.wave : run.endless ? run.t / 60 : 0;
   const growth = type.boss ? 1 + .45*age + .035*age**2
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
-  const hp = Math.round(baseHp * tuning.health * growth);
+  const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
 }
 
