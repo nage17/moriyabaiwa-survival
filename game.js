@@ -1356,29 +1356,59 @@ function auraRadius(p) {
   return p.skills[1].evolved ? 122 : 53 + 9 * p.aura;
 }
 
+const auraTiles = new Map();
+function auraTile(radius, evolved) {
+  if (auraTiles.has(radius)) return auraTiles.get(radius);
+  const tile = document.createElement("canvas");
+  const mid = Math.ceil(radius / 3) + 2;
+  tile.width = tile.height = mid * 2 + 1;
+  const ink = tile.getContext("2d");
+  const edge = evolved ? "#ffac39" : "#36cdbd";
+  const light = evolved ? "#ffe7a0" : "#a2f5e4";
+  for (let y = -mid; y <= mid; y++) {
+    for (let x = -mid; x <= mid; x++) {
+      const d = radius - Math.hypot(x, y) * 3;
+      if (d < -4.5 || d > 10.5) continue;
+      const spoke = Math.min(Math.abs(x), Math.abs(y), Math.abs(Math.abs(x)-Math.abs(y)));
+      if (Math.abs(d) <= 1.5) ink.fillStyle = light;
+      else if (d > 4.5 && d <= 7.5) ink.fillStyle = edge + "90";
+      else if (d > 0 && spoke === 0) ink.fillStyle = light;
+      else ink.fillStyle = edge + (d > 7.5 ? "18" : "42");
+      ink.fillRect(mid + x, mid + y, 1, 1);
+    }
+  }
+  auraTiles.set(radius, tile);
+  return tile;
+}
+
 function drawAura(p) {
   const radius = auraRadius(p);
   const evolved = p.skills[1].evolved;
-  const light = evolved ? "#ffe7a0" : "#a2f5e4";
-  const edge = evolved ? "#ffac39" : "#36cdbd";
+  const tile = auraTile(radius, evolved);
+  const size = tile.width * 3;
+  const edge = evolved ? "#ffab37" : "#37d5c4";
+  const shadow = evolved ? "#953e20" : "#14546a";
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.lineWidth = 1;
-  ring(0, 0, radius, edge + "32", 7);
-  ring(0, 0, radius, light, 1.5);
-  ring(0, 0, radius - 6, edge + "b0", 1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tile, -Math.floor(size/2), -Math.floor(size/2), size, size);
   const count = evolved ? 8 : 4;
   for (let i = 0; i < count; i++) {
-    const angle = run.t * .48 + i * 2 * Math.PI / count;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius - 3, angle - .32, angle);
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    const x = Math.cos(angle) * (radius - 3);
-    const y = Math.sin(angle) * (radius - 3);
-    diamond(x, y, 6, edge);
-    diamond(x, y, 3, "#fff8d6");
+    const angle = run.t * .32 + i * 2 * Math.PI / count;
+    const orbit = radius - 3;
+    for (let j = 1; j <= 4; j++) {
+      const a = angle - (7 + 5*j) / orbit;
+      plot(Math.cos(a)*orbit, Math.sin(a)*orbit, 4, 4, edge + ["", "ff", "bf", "88", "55"][j]);
+    }
+    const x = Math.round(Math.cos(angle)*orbit);
+    const y = Math.round(Math.sin(angle)*orbit);
+    plot(x,y,10,10,shadow);
+    plot(x,y,6,14,edge);
+    plot(x,y,evolved ? 18 : 10,4,edge);
+    plot(x,y,2,evolved ? 20 : 10,"#fffbe0");
+    plot(x,y,evolved ? 12 : 6,2,"#fffbe0");
+    plot(x,y,6,6,"#fffbe0");
+    if (evolved) plot(x,y,2,2,"#ff6342");
   }
   ctx.restore();
 }
