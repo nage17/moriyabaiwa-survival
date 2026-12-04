@@ -679,6 +679,11 @@ async function unlockEnemyArt(password) {
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: pack.subarray(0, 16), iterations: 310000 },
     material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  await readEnemyArt(key, pack);
+  return key;
+}
+
+async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
   const entries = await Promise.all(Object.entries(artwork).map(async ([id, { crop, png }]) => {
@@ -695,36 +700,111 @@ async function unlockEnemyArt(password) {
   enemyArt = Object.fromEntries(entries);
 }
 
+async function entryStorage(mode, operation) {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open("moriyabaiwa-admission", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("entry");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction("entry", mode);
+      const request = operation(transaction.objectStore("entry"));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function entryStatus(message) {
+  ui["entry-status"].textContent = message;
+  ui["entry-status"].hidden = !message;
+}
+
+async function restoreEntry() {
+  try {
+    const key = await entryStorage("readonly", store => store.get("key"));
+    if (!key) return;
+    try {
+      await readEnemyArt(key, fromBase64(encryptedEnemyArt));
+    } catch {
+      await entryStorage("readwrite", store => store.delete("key"));
+      return;
+    }
+    ui["forget-entry"].hidden = false;
+    intro();
+  } catch {
+    // If local storage is unavailable, manual entry still works.
+  } finally {
+    ui.enter.disabled = false;
+  }
+}
+
 ui["gate-form"].addEventListener("submit", async event => {
   event.preventDefault();
+  if (ui.enter.disabled) return;
   const input = ui.password;
   const password = input.value;
-  const formButton = ui["gate-form"].querySelector("button");
-  formButton.disabled = true;
+  const remember = ui["remember-entry"].checked;
+  ui.enter.disabled = true;
+  ui["gate-error"].hidden = true;
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password));
     const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-    if (hash === gateHash) {
-      try {
-        await unlockEnemyArt(password);
-      } catch {
-        ui["gate-error"].textContent = "敵画像を読み込めませんでした。ページを再読み込みしてお試しください。";
-        ui["gate-error"].hidden = false;
-        return;
-      }
-      input.value = "";
-      ui.gate.hidden = true;
-      intro();
+    if (hash !== gateHash) {
+      ui["gate-error"].textContent = "パスワードが違います。";
+      ui["gate-error"].hidden = false;
+      input.select();
       return;
     }
-    ui["gate-error"].textContent = "パスワードが違います。";
-    input.select();
+    let key;
+    try {
+      key = await unlockEnemyArt(password);
+    } catch {
+      ui["gate-error"].textContent = "敵画像を読み込めませんでした。ページを再読み込みしてお試しください。";
+      ui["gate-error"].hidden = false;
+      return;
+    }
+    input.value = "";
+    entryStatus("");
+    if (remember) {
+      try {
+        await entryStorage("readwrite", store => store.put(key, "key"));
+        ui["forget-entry"].hidden = false;
+      } catch {
+        entryStatus("このブラウザでは入場を記憶できませんでした。");
+      }
+    }
+    intro();
   } catch {
     ui["gate-error"].textContent = "パスワードを確認できませんでした。HTTPS またはローカルで開いてください。";
+    ui["gate-error"].hidden = false;
   } finally {
-    formButton.disabled = false;
+    ui.enter.disabled = false;
   }
-  ui["gate-error"].hidden = false;
+});
+
+ui["forget-entry"].addEventListener("click", async () => {
+  const forget = ui["forget-entry"];
+  forget.disabled = true;
+  ui.start.disabled = true;
+  try {
+    await entryStorage("readwrite", store => store.delete("key"));
+    enemyArt = {};
+    forget.hidden = true;
+    ui["remember-entry"].checked = false;
+    ui["gate-error"].hidden = true;
+    setMode("gate");
+    ui.password.focus();
+  } catch {
+    entryStatus("入場の記憶を解除できませんでした。もう一度お試しください。");
+  } finally {
+    forget.disabled = false;
+    ui.start.disabled = false;
+  }
 });
 
 ui.start.addEventListener("click", startGame);
@@ -780,3 +860,4 @@ for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
 window.addEventListener("resize", resize);
 resize();
 requestAnimationFrame(frame);
+restoreEntry();

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>モリヤバイワー｜生存試験</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script src="enemy-art.js?v=1" defer></script>
-<script src="game.js?v=3" defer></script>
+<script src="game.js?v=4" defer></script>
 </head>
 <body>
 <main id="game">
@@ -42,7 +42,11 @@
       <p class="intro-copy">入場パスワードを入力してください。</p>
       <form id="gate-form">
         <input id="password" type="password" aria-label="入場パスワード" required autocomplete="off" autocapitalize="none" spellcheck="false">
-        <button class="primary" type="submit">入場する</button>
+        <label class="remember-option">
+          <input id="remember-entry" type="checkbox">
+          パスワードを記憶する
+        </label>
+        <button id="enter" class="primary" type="submit" disabled>入場する</button>
         <p id="gate-error" role="alert" hidden></p>
       </form>
     </div>
@@ -54,6 +58,8 @@
       <button class="primary" id="start" type="button">試験を始める</button>
       <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
       <p class="record" id="record" hidden></p>
+      <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>
+      <p id="entry-status" role="status" hidden></p>
     </div>
     <div class="panel secondary" id="modal" hidden aria-labelledby="modal-title">
       <p class="eyebrow" id="modal-tag"></p>

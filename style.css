@@ -65,8 +65,11 @@ kbd { color: #edf4db; font-size: 1em; }
 .choice-number { font: bold .9rem var(--mono); color: var(--lime); }
 .choice small { display: block; margin-top: 3px; color: var(--muted); font-size: .84rem; }
 #actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-#gate-form input { min-width: 0; padding: 10px; border: 1px solid var(--line); background: #0d1719; color: #fff; }
-#gate-error { margin: 5px 0 0; color: var(--pink); }
+#gate-form input[type="password"] { min-width: 0; padding: 10px; border: 1px solid var(--line); background: #0d1719; color: #fff; }
+#gate-error, #entry-status { margin: 5px 0 0; color: var(--pink); }
+.remember-option { display: flex; gap: 8px; align-items: center; text-align: left; color: var(--muted); font-size: .875rem; }
+.remember-option input { width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--lime); }
+#forget-entry { margin-top: 15px; }
 @media (max-height: 570px) {
   #overlay { padding-top: 53px; padding-bottom: 32px; }
   .panel { padding: 18px 20px; }
