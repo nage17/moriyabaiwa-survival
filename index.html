@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script src="enemy-art.js?v=4" defer></script>
 <script src="workshop.js?v=7" defer></script>
-<script src="game.js?v=29" defer></script>
+<script src="game.js?v=30" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -35,8 +35,12 @@
         <div><span id="pet-name">巡回犬</span><strong id="pet-life"></strong></div>
         <progress id="pet-hp" max="100" value="100" aria-label="ペットの体力"></progress>
       </section>
+      <p id="effects" hidden>
+        <span id="status-poison" title="継続ダメージ"><i></i>毒 <b id="poison-time"></b></span>
+        <span id="status-frost" title="移動速度低下"><i></i>凍傷 <b id="frost-time"></b></span>
+        <span id="status-buff" title="与ダメージ1.5倍"><i></i>強化 <b id="buff-time"></b></span>
+      </p>
       <ul id="skill-bar" aria-label="取得スキル"></ul>
-      <p id="effects" hidden></p>
     </div>
     <div class="hud-clock"><time id="clock">03:00</time><span id="clock-label">残り時間</span></div>
     <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>

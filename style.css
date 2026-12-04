@@ -304,3 +304,19 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
   #pet-status div { font-size: 10px; gap: 1px; }
   #pet-status { margin-top: 2px; }
 }
+
+#effects { display:flex; flex-wrap:wrap; gap:4px; }
+#effects span { display:inline-flex; align-items:center; gap:4px; padding:3px 5px; font:bold 13px/1.2 var(--mono); border:1px solid currentColor; }
+#effects b { font-size:11px; color:#fff; }
+#status-poison { color:#c0ff58; background:#304319; }
+#status-frost { color:#9ceaff; background:#163956; }
+#status-buff { color:#ffda78; background:#56331b; }
+#effects i { display:inline-block; width:14px; height:14px; background:currentColor; }
+#status-poison i { clip-path:polygon(14% 0,86% 0,86% 14%,100% 14%,100% 65%,75% 65%,75% 100%,60% 100%,60% 81%,42% 81%,42% 100%,25% 100%,25% 65%,0 65%,0 14%,14% 14%); position:relative; }
+#status-poison i::before { content:""; position:absolute; left:2px; top:4px; width:4px; height:4px; background:#24351b; box-shadow:6px 0 #24351b; }
+#status-frost i { clip-path:polygon(43% 0,57% 0,57% 34%,88% 12%,98% 25%,66% 50%,98% 75%,88% 88%,57% 66%,57% 100%,43% 100%,43% 66%,12% 88%,2% 75%,34% 50%,2% 25%,12% 12%,43% 34%); }
+#status-buff i { clip-path:polygon(50% 0,100% 55%,68% 55%,68% 100%,32% 100%,32% 55%,0 55%); }
+@media (max-width:849px), (max-height:539px) {
+  #effects { gap:2px; margin-top:3px; }
+  #effects span { font-size:11px; padding:2px 3px; }
+}

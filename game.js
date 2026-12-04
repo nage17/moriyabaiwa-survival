@@ -12,7 +12,7 @@ const enemyTypes = [
   { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
   { name: "冬をエンジョイする吉永", sprite: "winter", hp: 730, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
   { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1180, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true },
-  { name: "三面の巨像", sprite: "trinity", hp: 2900, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
+  { name: "三面の巨像", sprite: "trinity", hp: 2400, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -672,7 +672,7 @@ function startGame(endless = false) {
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
       lastPair: 0, lightning: 0, fire: 0,
       shot: 0, pulse: 0, poison: 0, poisonTick: 0, frost: 0, buff: 0,
-      hurt: 0, knock: {x: 0, y: 0}, face: "front", walkPhase: 0 },
+      hurt: 0, flash: 0, toxicHit: false, knock: {x: 0, y: 0}, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   initWorkshop(run.player);
@@ -853,6 +853,8 @@ function hurt(damage) {
   }
   p.hp = Math.max(0, p.hp - damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support));
   p.hurt = .58;
+  p.flash = .19;
+  p.toxicHit = false;
   playTone(126, .14, "sawtooth");
   return true;
 }
@@ -919,12 +921,21 @@ function drawDamage() {
   ctx.restore();
 }
 
+// Keep percentage damage useful without letting rapid hits erase the giant.
+function percentBase(enemy) {
+  return enemy.type.skill === "trinity" ? enemy.maxHp * .35 : enemy.maxHp;
+}
+
+function giantFury(enemy) {
+  return enemy.type.skill === "trinity" && enemy.hp <= enemy.maxHp / 2;
+}
+
 function hitEnemy(enemy, amount) {
   if (enemy.hp <= 0) return;
   const p = run.player;
   const g = p.gear;
   if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
-  if (enemy.type.boss && g.gear.support) amount += enemy.maxHp * (.02 * g.gear.support - .01);
+  if (enemy.type.boss && g.gear.support) amount += percentBase(enemy) * (.02 * g.gear.support - .01);
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   if (Math.random() < .05 + .04 * g.dice.support) {
@@ -977,6 +988,7 @@ function update(dt) {
   run.noticeTime -= dt;
   ui.notice.hidden = run.noticeTime <= 0;
   p.hurt -= dt;
+  p.flash = Math.max(0, p.flash - dt);
   p.buff -= dt;
   p.frost -= dt;
   p.poison -= dt;
@@ -984,6 +996,8 @@ function update(dt) {
     p.poisonTick -= dt;
     if (p.poisonTick <= 0) {
       p.hp = Math.max(0, p.hp - 3);
+      p.flash = .15;
+      p.toxicHit = true;
       p.poisonTick = .85;
     }
   }
@@ -1056,9 +1070,9 @@ function update(dt) {
     const beforeStatus = enemy.hp;
     if (enemy.burn > 0) {
       enemy.burn -= dt;
-      enemy.hp -= enemy.maxHp * .03 * dt;
+      enemy.hp -= percentBase(enemy) * .03 * dt;
     }
-    if (enemy.poisonUntil > run.t) enemy.hp -= enemy.maxHp * .1 * dt;
+    if (enemy.poisonUntil > run.t) enemy.hp -= percentBase(enemy) * .1 * dt;
     if (beforeStatus > enemy.hp) {
       enemy.pendingDamage = (enemy.pendingDamage || 0) + beforeStatus - enemy.hp;
       enemy.damageTime = (enemy.damageTime || 0) + dt;
@@ -1104,7 +1118,7 @@ function update(dt) {
       enemy.y = clamp(enemy.y + dy * speed * dt, -arena.y, arena.y);
     }
     enemy.hit -= dt;
-    enemy.fire -= dt * (1 + Math.min(.75, run.wave * .045));
+    enemy.fire -= dt * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
     if (enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
     if (distance(p, enemy) < enemy.type.size + 12) hurt(enemy.type.boss ? 18 : 10);
   }
@@ -1232,16 +1246,19 @@ function updateHud() {
     ui["pet-life"].textContent = p.pet.hp > 0 ? Math.ceil(p.pet.hp) + "/100" : "復活 " + Math.ceil(p.pet.revive) + "秒";
   }
   ui.kills.textContent = run.kills;
-  const effects = [];
-  if (p.poison > 0) effects.push("毒");
-  if (p.frost > 0) effects.push("凍傷");
-  if (p.buff > 0) effects.push("強化 " + Math.ceil(p.buff) + "秒");
-  ui.effects.hidden = effects.length === 0;
-  ui.effects.textContent = effects.join(" ／ ");
+  ui.effects.hidden = !(p.poison > 0 || p.frost > 0 || p.buff > 0);
+  for (const key of ["poison","frost","buff"]) {
+    const badge = ui["status-" + key];
+    badge.hidden = p[key] <= 0;
+    if (!badge.hidden) {
+      const seconds = Math.ceil(p[key]) + "秒";
+      if (ui[key+"-time"].textContent !== seconds) ui[key+"-time"].textContent = seconds;
+    }
+  }
   const boss = run.enemies.findLast(e => e.type.boss);
   ui["boss-hud"].hidden = !boss || mode !== "playing";
   if (boss) {
-    ui["boss-name"].textContent = boss.type.name;
+    ui["boss-name"].textContent = boss.type.name + (giantFury(boss) ? "【激昂】" : "");
     ui["boss-hp"].max = boss.maxHp;
     ui["boss-hp"].value = boss.hp;
   }
@@ -1631,7 +1648,15 @@ function drawEnemy(enemy, time, useSprite = true) {
     plot(j.tx,j.ty,16,3,"#ffebbc");
     plot(j.tx,j.ty,3,16,"#ffebbc");
   }
-  if (enemy.charge > .42) line(x, y, x + enemy.dx * 155, y + enemy.dy * 155, "#ffad9e", 3);
+  if (enemy.charge > .42) {
+    line(x,y,x+enemy.dx*155,y+enemy.dy*155,"#ffad9e",3);
+    if (type.skill === "trinity") {
+      for (const side of [-1,1]) {
+        const ax = x-side*enemy.dy*r, ay = y+side*enemy.dx*r;
+        pixelLine(ax,ay,ax+enemy.dx*155,ay+enemy.dy*155,"#ff794a",2);
+      }
+    }
+  }
   ctx.fillStyle = "#10181ac9";
   ctx.beginPath();
   ctx.ellipse(x, y + r * .75, r * 1.18, r * .45, 0, 0, 2 * Math.PI);
@@ -1673,7 +1698,7 @@ function drawEnemy(enemy, time, useSprite = true) {
     if (!sprite) diamond(0, r * .38, r * .27, "#1b2226");
     line(-r - 12, -r * .5, -r, 0, type.ink, 4);
     line(r + 12, -r * .5, r, 0, type.ink, 4);
-    ring(0, 0, r + 9, type.ink);
+    ring(0, 0, r + 9, giantFury(enemy) ? "#ff5f42" : type.ink);
   }
   if (type.skill && !type.boss && enemy.hp < enemy.maxHp) {
     ctx.fillStyle = "#142022";
@@ -1753,7 +1778,30 @@ function drawAura(p) {
   ctx.restore();
 }
 
+function drawAfflictions(p) {
+  if (p.poison > 0) {
+    for (let i=0; i<5; i++) {
+      const t = (run.t*1.22+i*.2)%1;
+      const x = p.x + (i%2 ? -1 : 1)*(13+3*Math.sin(t*5+i));
+      const y = p.y+15-39*t;
+      const size = t<.68 ? 6 : 4;
+      plot(x,y,size+2,size+2,"#332044");
+      plot(x,y,size,size,"#aeed4e");
+      plot(x-1,y-1,2,2,"#efffc9");
+    }
+  }
+  if (p.frost > 0) {
+    for (const dx of [-12,0,12]) {
+      const x = p.x+dx, y=p.y+17;
+      diamond(x,y,4,"#45abeb");
+      plot(x,y-3,3,8,"#b7f6ff");
+      plot(x,y-7,2,3,"#ffffff");
+    }
+  }
+}
+
 function drawPlayer(p) {
+  drawAfflictions(p);
   if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
   ring(p.x, p.y, 17, p.hurt > 0 ? "#ff8d9e" : "#e4f19a82");
   const [left, frameWidth] = playerFrames[p.face];
@@ -1762,7 +1810,13 @@ function drawPlayer(p) {
   const width = Math.round(height * frameWidth / image.height);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  if (p.hurt > 0) ctx.globalAlpha = .7;
+  if (p.flash > 0) {
+    const strength = p.flash / (p.toxicHit ? .15 : .19);
+    const glow = p.toxicHit ? "#b4ff48" : "#ff503d";
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 14 * strength;
+    ctx.filter = "brightness(" + (1+strength*.62) + ")";
+  }
   ctx.translate(p.x - width / 2, p.y - 23);
   if (p.walkPhase === 0) {
     ctx.drawImage(image, left, 0, frameWidth, image.height, 0, 0, width, height);
@@ -1790,6 +1844,17 @@ function drawPlayer(p) {
     ctx.drawImage(image, left, 0, frameWidth, legTop, 0, -bob, width, hip);
   }
   ctx.restore();
+  if (p.flash > 0) {
+    const t = 1 - p.flash / (p.toxicHit ? .15 : .19);
+    ctx.save();
+    ctx.globalAlpha = 1-t;
+    for (let i=0; i<6; i++) {
+      const a = (i+.5)*Math.PI/3, x = Math.cos(a), y = Math.sin(a);
+      const r = 17+t*10;
+      pixelLine(p.x+x*r,p.y+y*r,p.x+x*(r+6),p.y+y*(r+6),p.toxicHit?"#c4ff65":"#ff795d",3);
+    }
+    ctx.restore();
+  }
 }
 
 function draw(time) {
