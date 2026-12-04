@@ -10,9 +10,9 @@ const enemyTypes = [
   { name: "ふせ", sprite: "fuse", hp: 16, speed: 64, size: 9, ink: "#df9b83" },
   { name: "毒素を含んだヨピナガ", sprite: "poison", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
   { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
-  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 365, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
-  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true },
-  { name: "三面の巨像", sprite: "trinity", hp: 1450, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
+  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 730, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
+  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1180, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true },
+  { name: "三面の巨像", sprite: "trinity", hp: 2900, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -687,7 +687,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const y = clamp(p.y + Math.sin(angle) * edge, -arena.y + 24, arena.y - 24);
   const baseHp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
   const hp = Math.round(baseHp * (1 + run.wave * (type.boss ? .45 : .25) + .035 * run.wave ** 2));
-  run.enemies.push({ x, y, type, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+  run.enemies.push({ x, y, type, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
 }
 
 function announce(message, time = 2.25) {
@@ -1025,6 +1025,9 @@ function update(dt) {
   }
 
   for (const enemy of run.enemies) {
+    if (enemy.type.skill === "dragon" && Math.abs(p.x - enemy.x) > 8) {
+      enemy.facingRight = p.x > enemy.x;
+    }
     const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
     if (enemy.hp <= 0) continue;
     const beforeStatus = enemy.hp;
@@ -1516,7 +1519,10 @@ function drawEnemy(enemy, time, useSprite = true) {
     const height = r * (type.boss ? 3.3 : 3.05);
     const width = height * cropWidth / cropHeight;
     if (enemy.hit > 0) ctx.filter = "brightness(1.8)";
+    ctx.save();
+    if (type.sprite === "dragon" && enemy.facingRight) ctx.scale(-1, 1);
     ctx.drawImage(sprite.image, ...sprite.crop, -width / 2, r * .94 - height, width, height);
+    ctx.restore();
     ctx.filter = "none";
   } else {
     ctx.fillStyle = enemy.hit > 0 ? "#fffef1" : type.ink;
