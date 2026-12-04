@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css?v=13">
 <script src="enemy-art.js?v=4" defer></script>
 <script src="workshop.js?v=8" defer></script>
-<script src="game.js?v=36" defer></script>
+<script src="game.js?v=37" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -36,6 +36,7 @@
         <progress id="pet-hp" max="100" value="100" aria-label="ペットの体力"></progress>
       </section>
       <p id="effects" hidden>
+        <span id="status-magnet" hidden></span>
         <span id="status-poison" title="継続ダメージ"><i></i>毒 <b id="poison-time"></b></span>
         <span id="status-frost" title="移動速度低下"><i></i>凍傷 <b id="frost-time"></b></span>
         <span id="status-buff" title="与ダメージ1.5倍"><i></i>強化 <b id="buff-time"></b></span>
@@ -70,7 +71,7 @@
       <p class="intro-copy">建国の冬。雪の工業地区で生き延びろ。</p>
       <div class="game-modes">
         <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
-        <button class="primary" id="endless" type="button">エンドレス<small>時間無制限</small></button>
+        <button class="primary" id="endless" type="button">エンドレス<small>時間・移動無制限</small></button>
       </div>
       <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
       <p class="record" id="record" hidden></p>

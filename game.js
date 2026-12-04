@@ -670,6 +670,7 @@ function xpGoal(level) {
 function startGame(endless = false) {
   if (musicUrl) music.currentTime = 0;
   run = {
+    mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
     player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
@@ -680,6 +681,7 @@ function startGame(endless = false) {
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   initWorkshop(run.player);
+  refreshChests();
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
   updateSkillBar();
   announce("初期装備　" + skillPair(0).attack, 2);
@@ -723,8 +725,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const type = enemyTypes[index];
   const p = run.player;
   const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
-  const x = clamp(p.x + Math.cos(angle) * edge, -arena.x + 24, arena.x - 24);
-  const y = clamp(p.y + Math.sin(angle) * edge, -arena.y + 24, arena.y - 24);
+  const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
+  const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
   const baseHp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
   const tuning = enemyDifficulty(p, run.t, run.endless, type.boss);
   const hp = Math.round(baseHp * tuning.health * (1 + run.wave * (type.boss ? .45 : .25) + .035 * run.wave ** 2));
@@ -1002,6 +1004,102 @@ function releaseGems() {
   });
 }
 
+function fieldBound(value, limit) {
+  return run.endless ? value : clamp(value, -limit, limit);
+}
+
+// Each district has its own repeatable roll within this run.
+function chestDistrict(col, row) {
+  const key = col + "," + row;
+  let seed = run.mapSeed + Math.imul(col, 73856093) + Math.imul(row, 19349663);
+  function roll() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const boxes = [];
+  const count = 4 + Math.floor(roll()*3);
+  for (let i=0; i<count; i++) {
+    let pos;
+    do {
+      pos = {x:col*arena.x*2+(roll()*2-1)*(arena.x-45),
+             y:row*arena.y*2+(roll()*2-1)*(arena.y-45)};
+    } while (Math.hypot(pos.x,pos.y)<110 || boxes.some(b=>distance(b,pos)<125));
+    boxes.push({...pos,id:key+":"+i,loot:["book","heal","magnet"][Math.floor(roll()*3)]});
+  }
+  return boxes.filter(b=>!run.opened.has(b.id));
+}
+
+function refreshChests() {
+  const p = run.player;
+  const col = Math.floor((p.x+arena.x)/(2*arena.x));
+  const row = Math.floor((p.y+arena.y)/(2*arena.y));
+  const rx = run.endless ? Math.ceil(width/(4*arena.x)) || 1 : 0;
+  const ry = run.endless ? Math.ceil(height/(4*arena.y)) || 1 : 0;
+  const key = [col,row,rx,ry].join(",");
+  if (run.district === key) return;
+  run.district = key;
+  run.chests = [];
+  for(let i=col-rx;i<=col+rx;i++) for(let j=row-ry;j<=row+ry;j++)
+    run.chests.push(...chestDistrict(i,j));
+}
+
+function openChest(box) {
+  const p = run.player;
+  run.opened.add(box.id);
+  playTone(880,.22);
+  if (box.loot === "book") {
+    const pool = skillOptions(p);
+    if (pool.length) {
+      const prize = pool[Math.floor(Math.random()*pool.length)];
+      applySkill(p,prize);
+      updateSkillBar();
+      announce("秘伝書　" + (prize.evolves ? skillPair(prize.index).evolution + " に進化！" : prize.name),3);
+      return;
+    }
+  }
+  if (box.loot === "magnet") {
+    run.magnetUntil = run.t + 8;
+    announce("磁石　8秒間、経験値を吸収",2);
+  } else {
+    restoreHp(p,p.maxHp*.4);
+    announce("救急箱　HPを40％回復",2);
+  }
+}
+
+function drawChest(box) {
+  const {x,y}=box;
+  if(Math.abs(x-run.player.x)>width/2+30 || Math.abs(y-run.player.y)>height/2+40) return;
+  plot(x,y+10,38,8,"#141627aa");
+  plot(x,y,34,24,"#211727");
+  plot(x,y-12,28,4,"#211727");
+  plot(x,y,30,20,"#9a3722");
+  plot(x,y-9,26,5,"#e97632");
+  plot(x,y-10,26,2,"#ffe490");
+  plot(x,y+6,28,4,"#6d2631");
+  for(const dx of [-11,11]) plot(x+dx,y,4,20,"#ffbb44");
+  plot(x,y-1,30,5,"#402035");
+  plot(x,y-2,30,2,"#ffcc58");
+  plot(x,y+1,10,10,"#452035");
+  plot(x,y+1,8,8,"#ffe07b");
+  plot(x,y+2,3,5,"#5c3527");
+  const sy=y-23+Math.round(2*Math.sin(run.t*3+x));
+  plot(x,sy,3,13,"#ffc34e");
+  plot(x,sy,11,3,"#fff2aa");
+  plot(x,sy,5,5,"#fffadc");
+}
+
+function recycleDistantEnemies(p) {
+  const edge = Math.hypot(width,height)/2 + 120;
+  for(const e of run.enemies) {
+    if(e.hp<=0 || e.jump || e.charge>0 || distance(e,p)<edge+550) continue;
+    const angle = Math.random()*Math.PI*2;
+    e.x=p.x+Math.cos(angle)*edge;
+    e.y=p.y+Math.sin(angle)*edge;
+    e.fire=Math.max(1,e.fire);
+  }
+  if(distance(p.pet,p)>edge+400) { p.pet.x=p.x; p.pet.y=p.y; }
+}
+
 function update(dt) {
   const p = run.player;
   run.t += dt;
@@ -1026,8 +1124,8 @@ function update(dt) {
   const oldX = p.x;
   const oldY = p.y;
   const speed = p.speed * (p.frost > 0 ? .61 : 1);
-  p.x = clamp(p.x + (move.x * speed + p.knock.x) * dt, -arena.x, arena.x);
-  p.y = clamp(p.y + (move.y * speed + p.knock.y) * dt, -arena.y, arena.y);
+  p.x = fieldBound(p.x + (move.x * speed + p.knock.x) * dt, arena.x);
+  p.y = fieldBound(p.y + (move.y * speed + p.knock.y) * dt, arena.y);
   const distanceMoved = Math.hypot(p.x - oldX, p.y - oldY);
   const walking = (move.x !== 0 || move.y !== 0) && distanceMoved > 0;
   p.walkPhase = walking ? (p.walkPhase + distanceMoved * Math.PI / 42) % (2 * Math.PI) : 0;
@@ -1038,7 +1136,14 @@ function update(dt) {
   } else if (move.y !== 0) {
     p.face = move.y < 0 ? "back" : "front";
   }
-  if (run.endless) run.wave = Math.floor(run.t / 60);
+  if (run.endless) {
+    run.wave = Math.floor(run.t / 60);
+    recycleDistantEnemies(p);
+    refreshChests();
+  }
+  for (let i=run.chests.length-1;i>=0;i--) {
+    if (distance(p,run.chests[i]) < 33) openChest(run.chests.splice(i,1)[0]);
+  }
   const minute = run.bossIndex + 1;
   const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime) {
@@ -1135,8 +1240,8 @@ function update(dt) {
       speed *= .5;
     }
     if (range > enemy.type.size + 9 || enemy.charge > 0) {
-      enemy.x = clamp(enemy.x + dx * speed * dt, -arena.x, arena.x);
-      enemy.y = clamp(enemy.y + dy * speed * dt, -arena.y, arena.y);
+      enemy.x = fieldBound(enemy.x + dx * speed * dt, arena.x);
+      enemy.y = fieldBound(enemy.y + dy * speed * dt, arena.y);
     }
     enemy.hit -= dt;
     enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
@@ -1158,10 +1263,10 @@ function update(dt) {
       const shift = Math.min(65 * dt, (spacing - gap) * .5);
       const x = gap ? dx / gap * shift : shift;
       const y = gap ? dy / gap * shift : 0;
-      a.x = clamp(a.x - x, -arena.x, arena.x);
-      a.y = clamp(a.y - y, -arena.y, arena.y);
-      b.x = clamp(b.x + x, -arena.x, arena.x);
-      b.y = clamp(b.y + y, -arena.y, arena.y);
+      a.x = fieldBound(a.x - x, arena.x);
+      a.y = fieldBound(a.y - y, arena.y);
+      b.x = fieldBound(b.x + x, arena.x);
+      b.y = fieldBound(b.y + y, arena.y);
     }
   }
 
@@ -1230,9 +1335,10 @@ function update(dt) {
       }
       return false;
     }
-    if (gap < p.magnet || gem.pulling) {
+    if (!gem.gift && run.t < run.magnetUntil) gem.magnetized = true;
+    if (gap < p.magnet || gem.pulling || gem.magnetized) {
       gem.pulling = true;
-      const step = Math.min(gap, dt * 345);
+      const step = Math.min(gap, dt * (gem.magnetized ? Math.max(650,gap*3) : 345));
       gem.x += (p.x - gem.x) / gap * step;
       gem.y += (p.y - gem.y) / gap * step;
     }
@@ -1267,7 +1373,10 @@ function updateHud() {
     ui["pet-life"].textContent = p.pet.hp > 0 ? Math.ceil(p.pet.hp) + "/100" : "復活 " + Math.ceil(p.pet.revive) + "秒";
   }
   ui.kills.textContent = run.kills;
-  ui.effects.hidden = !(p.poison > 0 || p.frost > 0 || p.buff > 0);
+  const magnet = Math.max(0,Math.ceil(run.magnetUntil-run.t));
+  ui["status-magnet"].hidden = !magnet;
+  if (magnet) ui["status-magnet"].textContent = "磁石 " + magnet + "秒";
+  ui.effects.hidden = !(magnet || p.poison > 0 || p.frost > 0 || p.buff > 0);
   for (const key of ["poison","frost","buff"]) {
     const badge = ui["status-" + key];
     badge.hidden = p[key] <= 0;
@@ -1429,7 +1538,7 @@ function ring(x, y, radius, color, lineWidth = 1) {
   ctx.stroke();
 }
 
-function pixelScene(w, h, title) {
+function pixelScene(w, h, title, seamless = false) {
   const layer = document.createElement("canvas");
   layer.width = w;
   layer.height = h;
@@ -1625,7 +1734,7 @@ function pixelScene(w, h, title) {
       box(x-6,y-36,13,2,"#abc3d2");
       halo(x,y-30,24,"#ff972f87");
     }
-    for(let i=0;i<7;i++) {
+    if (!seamless) for(let i=0;i<7;i++) {
       brush.strokeStyle=["#15202e","#617589","#243244","#243244","#243244","#98acbd","#485b73"][i];
       brush.strokeRect(i+.5,i+.5,w-2*i-1,h-2*i-1);
     }
@@ -1634,7 +1743,7 @@ function pixelScene(w, h, title) {
 }
 
 let skyline;
-let yard;
+let yard, endlessYard;
 function drawGround(x, y, art, time) {
   const left = x - width / 2;
   const top = y - height / 2;
@@ -1643,6 +1752,13 @@ function drawGround(x, y, art, time) {
   if (art) {
     skyline ??= pixelScene(Math.ceil(width / 4), Math.ceil(height / 4), true);
     ctx.drawImage(skyline, left, top, width, height);
+  } else if (run.endless) {
+    const tw=arena.x*2, th=arena.y*2;
+    endlessYard ??= pixelScene(Math.ceil(tw/3),Math.ceil(th/3),false,true);
+    const startX=Math.floor((left+arena.x)/tw)*tw-arena.x;
+    const startY=Math.floor((top+arena.y)/th)*th-arena.y;
+    for(let tx=startX;tx<left+width;tx+=tw)
+      for(let ty=startY;ty<top+height;ty+=th) ctx.drawImage(endlessYard,tx,ty,tw,th);
   } else {
     yard ??= pixelScene(Math.ceil(arena.x * 2 / 3), Math.ceil(arena.y * 2 / 3), false);
     ctx.fillStyle = "#19232e";
@@ -1883,7 +1999,9 @@ function draw(time) {
   ctx.translate(width / 2 - camera.x, height / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time);
   if (run) {
+    for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
+      if (Math.abs(gem.x-camera.x)>width/2+24 || Math.abs(gem.y-camera.y)>height/2+24) continue;
       if (gem.gift) {
         ring(gem.x, gem.y, 17 + Math.sin(time * 5) * 3, "#ffe69d");
         diamond(gem.x, gem.y, 11, "#ffe69d");
