@@ -28,6 +28,68 @@ const skillPairs = [
     effect: "爆発範囲が広がり、命中時にHPを3回復" }
 ];
 
+// Each row of the pixel art uses a highlight, a main color and a shadow.
+const skillArt = [
+  {
+    attack: "....a..../...aba.../..abbba../.abbbbba./.abbccca./..abcca../...aca.../....a..../.........",
+    support: "........./.aa..aa../..ab..ab./...ab..ab/....ab..b/...ab..ab/..ab..ab./.aa..aa../.........",
+    evolution: "......aaa/...a.abba/..ab.aca../.aba..a../.ca..abb./....abca./..a.aca../.a..a..../........."
+  },
+  {
+    attack: "...aaa.../.aabbbaa./.ab...ba./ab.....ba/ab..a..ba/ab.....ba/.ab...ba./.aabbbaa./...aaa...",
+    support: "........./aa.....aa/aa.....aa/bb.....bb/bb.....bb/bb.....bb/.bb...bb./..bbbbb../...ccc...",
+    evolution: "....a..../...aba.../aaabbbaaa/.bbbbbbb./..ababa../..bbbbb../.bb...bb./.a.....a./........."
+  },
+  {
+    attack: "....aaaa./...abba../..abba.../.abaaaa../.bbbbba../....ba.../...ba..../..ba...../.a.......",
+    support: "..aaaa.../..abba.../..abba.../..abbb.../..abbba../..abbbba./.abbbbbba/.aaaaaaa./.........",
+    evolution: "..aa...aa/.ab...ab./ab...ab../abbb.abbb/..b...b../.b...b.../b...b..../...b...../..a......"
+  },
+  {
+    attack: "....a..../...ab..../...abb.a./.a.abbbb./.bbbbbbb./.bbbabbb./.bbaaabb./..baaab../...bbb...",
+    support: ".aaaaaaa./.abbbbba./.abbabba./.abaaaba./.abbabba./.abbbbba./..abbba../...aba.../....a....",
+    evolution: "a...a...a/ba.aba.ab/bba.a.abb/.bbbabbb./..bbabb../...bab.../..ababa../.ab.a.ba./....a...."
+  }
+];
+
+function skillIcon(index, kind) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 9;
+  canvas.className = "skill-icon " + kind;
+  canvas.setAttribute("aria-hidden", "true");
+  const brush = canvas.getContext("2d");
+  const colors = {
+    a: "#fff2c4",
+    b: kind === "support" ? "#75d9cd" : kind === "evolution" ? "#ffc044" : "#ff7455",
+    c: "#a34732"
+  };
+  skillArt[index][kind].split("/").forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === ".") continue;
+      brush.fillStyle = colors[row[x]];
+      brush.fillRect(x, y, 1, 1);
+    }
+  });
+  return canvas;
+}
+
+function updateSkillBar() {
+  const bar = ui["skill-bar"];
+  bar.replaceChildren();
+  for (const kind of ["attack", "support"]) {
+    run.player.skills.forEach((skill, index) => {
+      if (!skill[kind]) return;
+      const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
+      const slot = document.createElement("li");
+      const level = "Lv." + skill[kind];
+      slot.title = skillPairs[index][iconKind] + " " + level;
+      slot.setAttribute("aria-label", slot.title);
+      slot.append(skillIcon(index, iconKind), level);
+      bar.append(slot);
+    });
+  }
+}
+
 function skillOptions(p) {
   const choices = [];
   p.skills.forEach((skill, index) => {
@@ -194,6 +256,7 @@ function startGame() {
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
+  updateSkillBar();
   announce("1922年12月 · 雪の工業地区", 3);
   setMode("playing");
   updateHud();
@@ -542,7 +605,12 @@ function offerUpgrade() {
     link.className = "skill-link";
     link.textContent = upgrade.link;
     text.append(name, desc, link);
-    control.append(number, text);
+    control.append(number);
+    if (!upgrade.recovery) {
+      control.classList.add("has-icon");
+      control.append(skillIcon(upgrade.index, upgrade.evolves ? "evolution" : upgrade.kind));
+    }
+    control.append(text);
     ui.choices.append(control);
   });
   ui.choices.firstElementChild.focus();
@@ -551,6 +619,7 @@ function offerUpgrade() {
 function chooseUpgrade(index) {
   if (mode !== "upgrade" || !run.offer[index]) return;
   applySkill(run.player, run.offer[index]);
+  updateSkillBar();
   if (run.player.xp >= run.player.goal) offerUpgrade();
   else setMode("playing");
   updateHud();

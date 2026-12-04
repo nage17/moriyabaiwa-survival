@@ -107,3 +107,27 @@ kbd { color: #edf4db; font-size: 1em; }
   .tools { gap: 4px; }
   .tool { padding: 6px; }
 }
+#skill-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px 2px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#skill-bar li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font: bold 12px/1 var(--mono);
+  color: #fff2d6;
+  pointer-events: auto;
+}
+.skill-icon { display: block; width: 18px; height: 18px; image-rendering: pixelated; }
+.skill-icon.evolution { filter: drop-shadow(0 0 3px #ffac3099); }
+.choice.has-icon { grid-template-columns: 16px 27px 1fr; gap: 8px; }
+.choice .skill-icon { width: 27px; height: 27px; }
+@media (max-width: 410px) {
+  #skill-bar { grid-template-columns: repeat(3, 1fr); }
+  .hud-player { padding-inline: 4px; }
+}

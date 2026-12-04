@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script src="enemy-art.js?v=2" defer></script>
-<script src="game.js?v=9" defer></script>
+<script src="game.js?v=10" defer></script>
 </head>
 <body>
 <main id="game">
@@ -25,6 +25,7 @@
       <progress id="hp" value="100" max="100" aria-label="体力"></progress>
       <div><span id="level">Lv. 1</span><strong id="xp-label">0 / 5</strong></div>
       <progress id="xp" value="0" max="5" aria-label="経験値"></progress>
+      <ul id="skill-bar" aria-label="取得スキル"></ul>
       <p id="effects" hidden></p>
     </div>
     <div class="hud-clock"><time id="clock">03:00</time><span>残り時間</span></div>
