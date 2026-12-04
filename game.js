@@ -12,7 +12,8 @@ const enemyTypes = [
   { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
   { name: "冬をエンジョイする吉永", sprite: "winter", hp: 1095, quickHealth: .8, speed: 38, size: 35, ink: "#92d7f4", skill: "winter", boss: true },
   { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1770, quickHealth: .75, speed: 52, size: 43, ink: "#ff8b9f", skill: "dragon", boss: true },
-  { name: "三面の巨像", sprite: "trinity", hp: 3600, speed: 48, size: 52, ink: "#ffd36b", skill: "trinity", boss: true }
+  { name: "三面の巨像", sprite: "trinity", hp: 3600, speed: 48, size: 52, ink: "#ffd36b", skill: "trinity", boss: true },
+  { name: "左手で描いた布施", sprite: "leftFuse", hp: 60, speed: 92, size: 17, ink: "#99dce9", skill: "claw" }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -806,6 +807,72 @@ function drawAntler(shot) {
   ctx.restore();
 }
 
+const clawReach = 78;
+function tickClaw(e, p, angle, dt) {
+  e.hit -= dt;
+  const slow = e.slow > 0;
+  if (slow) e.slow -= dt;
+  e.fire -= dt * e.tuning.tempo * (1 + Math.min(.45, run.wave * .03));
+  const gap = distance(e,p);
+  if (e.claw) {
+    const strike = e.claw;
+    strike.age += dt;
+    if (!strike.fired && strike.age >= .36) {
+      strike.fired = true;
+      if (gap <= clawReach && Math.cos(angle-strike.aim) >= .5) hurt(13 * e.tuning.damage);
+    }
+    if (strike.age >= .6) e.claw = null;
+    return;
+  }
+  if (gap <= 60 && e.fire <= 0) {
+    e.claw = {aim:angle, age:0, fired:false};
+    e.fire = 1.95;
+    return;
+  }
+  e.turn = (e.turn ?? Math.random()*.55) - dt;
+  if (e.turn <= 0) {
+    e.turn += .55;
+    e.zig = -(e.zig || 1);
+  }
+  const direction = angle + (e.zig || 1) * (gap > 75 ? .68 : 1.32);
+  const speed = e.type.speed * e.tuning.speed * (1+Math.min(.65,run.wave*.055));
+  const step = speed * dt * (slow ? .5 : 1);
+  const heading = gap < 34 ? angle + Math.PI : direction;
+  e.x = fieldBound(e.x + Math.cos(heading)*step, arena.x);
+  e.y = fieldBound(e.y + Math.sin(heading)*step, arena.y);
+}
+
+function drawClaw(e) {
+  const {aim,age,fired} = e.claw;
+  ctx.save();
+  ctx.translate(Math.round(e.x),Math.round(e.y));
+  ctx.rotate(aim);
+  if (!fired) {
+    ctx.globalAlpha = .72 + age*.6;
+    for (const side of [-1,1]) pixelLine(12,side*20,clawReach*.5,side*clawReach*.866,"#ff9d64",2);
+    for(let i=-8;i<=8;i++) {
+      const a=i*Math.PI/24;
+      plot(Math.cos(a)*clawReach,Math.sin(a)*clawReach,6,6,"#602038");
+      plot(Math.cos(a)*clawReach,Math.sin(a)*clawReach,4,4,"#ffcb78");
+    }
+  } else {
+    const t = (age-.36)/.24;
+    ctx.globalAlpha = Math.min(1, (1-t)*3.5);
+    for (let n=0;n<3;n++) {
+      const radius = clawReach - n*14;
+      const end = Math.min(16,Math.floor(t*52)-n);
+      for (let i=Math.max(0,end-12);i<=end;i++) {
+        const a=(i-8)*Math.PI/24;
+        const x=Math.cos(a)*radius,y=Math.sin(a)*radius;
+        const prev = a-Math.PI/24;
+        pixelLine(Math.cos(prev)*radius,Math.sin(prev)*radius,x,y,"#d93442",8);
+        pixelLine(Math.cos(prev)*radius+2,Math.sin(prev)*radius,x+2,y,"#fff0af",4);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 function fireEnemy(e, angle) {
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
@@ -1197,7 +1264,7 @@ function update(dt) {
   if (run.spawn <= 0 && run.enemies.length < limit) {
     run.spawn += spawnInterval(density);
     const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
-    spawnEnemy(medium ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3));
+    spawnEnemy(medium ? [3,4,8][Math.floor(Math.random() * 3)] : Math.floor(Math.random() * 3));
   }
 
   tickWorkshop(p, dt, distanceMoved);
@@ -1245,6 +1312,10 @@ function update(dt) {
       enemy.pendingDamage = enemy.damageTime = 0;
     }
     if (enemy.hp <= 0) continue;
+    if (enemy.type.skill === "claw") {
+      tickClaw(enemy,p,angle,dt);
+      continue;
+    }
     if (enemy.jump) {
       const j = enemy.jump;
       j.age += dt;
@@ -1293,7 +1364,7 @@ function update(dt) {
     const a = run.enemies[i];
     for (let j = i + 1; j < run.enemies.length; j++) {
       const b = run.enemies[j];
-      if (a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
+      if (a.claw || b.claw || a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const spacing = (a.type.size + b.type.size) * .8;
@@ -2169,6 +2240,7 @@ function draw(time) {
       pixelRing(wave.x,wave.y,wave.r,"#ffda74",4);
       if (wave.r>12) pixelRing(wave.x,wave.y,wave.r-12,"#ff9262",3);
     }
+    for (const enemy of run.enemies) if (enemy.claw) drawClaw(enemy);
     drawDamage();
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>width/2+60 || Math.abs(shot.y-camera.y)>height/2+60) continue;
