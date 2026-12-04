@@ -56,7 +56,7 @@ const skillArt = [
 const swordPair = {
   attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
   attackEffect: "斬撃の範囲と威力が上がる", supportEffect: "斬撃の間隔が15%短くなる",
-  effect: "周囲を一度に薙ぎ払う"
+  effect: "周囲を赤と金の連続斬撃で薙ぎ払う"
 };
 
 const swordArt = {
@@ -694,10 +694,40 @@ function addShot(x, y, angle, speed, damage, kind, radius = 5) {
   run.threats.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, damage, kind, radius, life: 4 });
 }
 
+function bounceAntler(shot, p, dt) {
+  shot.spin += dt * 7 * shot.side;
+  const limitX = Math.max(1, width / 2 - 17);
+  const limitY = Math.max(1, height / 2 - 17);
+  const dx = shot.x - p.x, dy = shot.y - p.y;
+  if (Math.abs(dx) >= limitX) {
+    shot.x = p.x + Math.sign(dx) * limitX;
+    shot.vx = -Math.sign(dx) * Math.abs(shot.vx);
+  }
+  if (Math.abs(dy) >= limitY) {
+    shot.y = p.y + Math.sign(dy) * limitY;
+    shot.vy = -Math.sign(dy) * Math.abs(shot.vy);
+  }
+}
+
+function drawAntler(shot) {
+  const image = enemyArt[shot.side < 0 ? "antlerL" : "antlerR"]?.image;
+  if (!image) return pixelShot(shot, "frost", 4);
+  ctx.save();
+  ctx.translate(Math.round(shot.x), Math.round(shot.y));
+  for (let i = 1; i <= 3; i++) {
+    plot(-shot.vx * .035 * i, -shot.vy * .035 * i, 7-i, 7-i, i === 1 ? "#ff544d" : "#ffe6ae");
+  }
+  ctx.rotate(shot.spin);
+  ctx.shadowColor = "#ff4932";
+  ctx.shadowBlur = 5;
+  ctx.drawImage(image, -8, -15, 16, 30);
+  ctx.restore();
+}
+
 function fireEnemy(e, angle) {
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
-  addShot(e.x, e.y, angle, 205, 9, "orb");
+  if (e.type.skill !== "winter") addShot(e.x, e.y, angle, 205, 9, "orb");
   switch (e.type.skill) {
     case "poison":
       for (const offset of [-.24, 0, .24]) addShot(e.x, e.y, angle + offset, 175, 7, "poison");
@@ -706,6 +736,13 @@ function fireEnemy(e, angle) {
       for (const offset of [-.15, .15]) addShot(e.x, e.y, angle + offset, 255, 10, "water", 9);
       break;
     case "winter":
+      for (const side of [-1, 1]) {
+        const aim = angle + side * .22;
+        run.threats.push({
+          x: e.x + side * 14, y: e.y - 12, vx: Math.cos(aim) * 245, vy: Math.sin(aim) * 245,
+          kind: "antler", side, spin: 0, radius: 10, life: 5, damage: 9
+        });
+      }
       if (e.phase % 2 === 0) {
         for (let i = 0; i < 9; i++) addShot(e.x, e.y, angle + i * Math.PI * 2 / 9, 174, 11, "frost");
       } else {
@@ -938,6 +975,7 @@ function update(dt) {
   run.threats = run.threats.filter(shot => {
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
+    if (shot.kind === "antler") bounceAntler(shot, p, dt);
     shot.life -= dt;
     if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
     if (hurt(shot.damage)) {
@@ -1479,6 +1517,10 @@ function draw(time) {
       drawStarterShot(bullet);
     }
     for (const shot of run.threats) {
+      if (shot.kind === "antler") {
+        drawAntler(shot);
+        continue;
+      }
       pixelShot(shot, shot.kind, Math.round(shot.radius / 2.5));
     }
     for (const spark of run.particles) {

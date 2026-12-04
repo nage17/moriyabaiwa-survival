@@ -81,11 +81,13 @@ function tickWorkshop(p, dt, moved) {
   if (p.sword && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
     const extra = g.ration.support === 5 ? 7 : g.ration.support;
     const count = (p.skills[0].evolved ? 5 : 1) + extra;
+    const dance = p.skills[0].evolved;
     const struck = new Set();
     const aim = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    if (dance) run.effects.push({x:p.x, y:p.y, dance:true, aim, reach, life:.38});
     for (let i = 0; i < count; i++) {
       const angle = aim + i * 2 * Math.PI / count;
-      run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
+      if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
       for (const enemy of enemies) {
         const dx = enemy.x - p.x, dy = enemy.y - p.y;
         const along = dx * Math.cos(angle) + dy * Math.sin(angle);
@@ -194,6 +196,37 @@ function tickWorkshop(p, dt, moved) {
   });
 }
 
+function drawStarDance(e) {
+  const elapsed = .38 - e.life;
+  ctx.save();
+  ctx.translate(Math.round(e.x), Math.round(e.y));
+  // Five chords trace a star, with a second crossing cut at each point.
+  for (let i = 0; i < 10; i++) {
+    const t = (elapsed - i * .023) / .17;
+    if (t < 0 || t >= 1) continue;
+    const a = e.aim + Math.floor(i / 2) * Math.PI * .8 + (i % 2) * .53;
+    const b = a + (i % 2 ? -1 : 1) * Math.PI * .8;
+    const r = e.reach * (i % 2 ? .86 : 1);
+    const x = r * Math.cos(a), y = r * Math.sin(a);
+    const dx = r * Math.cos(b) - x, dy = r * Math.sin(b) - y;
+    const head = Math.min(1, t * 3.2), tail = Math.max(0, (t - .32) * 1.47);
+    const hx = x + dx * head, hy = y + dy * head;
+    ctx.globalAlpha = Math.min(1, (1-t)*1.6);
+    for (const [size, color, trim] of [[9,"#ce233bcc",0],[5,"#ff9c37",.08],[3,"#fff9d4",.18]]) {
+      const start = tail + (head-tail) * trim;
+      pixelLine(x+dx*start, y+dy*start, hx, hy, color, size);
+    }
+    plot(hx,hy,5,19,"#ffbc39");
+    plot(hx,hy,17,5,"#ffbc39");
+    plot(hx,hy,7,7,"#fffbd6");
+    for (let j = -1; j <= 1; j++) {
+      const ray = b + j * .73;
+      plot(hx + Math.cos(ray)*t*27, hy + Math.sin(ray)*t*27, 4, 4, "#ffda62");
+    }
+  }
+  ctx.restore();
+}
+
 function drawSteelArc(effect) {
   const progress = 1 - effect.life / .24;
   const sweep = effect.angle + (progress - .5) * .85;
@@ -298,6 +331,7 @@ function drawWorkshop() {
   const g=run.player.gear;
   for(const e of run.effects){
     const {x,y,life,color,mark}=e;
+    if(e.dance){ drawStarDance(e); continue; }
     if(e.angle!==undefined){drawSteelArc(e);continue;}
     ctx.save();
     ctx.globalAlpha=Math.min(1,life*6);
