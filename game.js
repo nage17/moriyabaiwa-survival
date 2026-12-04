@@ -659,11 +659,15 @@ function record(endless = false) {
   catch { return null; }
 }
 
+function xpGoal(level) {
+  return level + 4;
+}
+
 function startGame(endless = false) {
   if (musicUrl) music.currentTime = 0;
   run = {
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
-    player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
+    player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
       lastPair: 0, lightning: 0, fire: 0,
@@ -1266,7 +1270,7 @@ function offerUpgrade() {
   const p = run.player;
   p.xp -= p.goal;
   p.level++;
-  p.goal = Math.min(15, p.goal + 1);
+  p.goal = xpGoal(p.level);
   playTone(790, .23);
   modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "組み合わせた2つの技を上限まで育てると進化");
   const pool = skillOptions(p);
