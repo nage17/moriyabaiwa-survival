@@ -84,7 +84,7 @@ function tickWorkshop(p, dt, moved) {
     const dance = p.skills[0].evolved;
     const struck = new Set();
     const aim = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-    if (dance) run.effects.push({x:p.x, y:p.y, dance:true, aim, reach, life:.38});
+    if (dance) run.effects.push({x:p.x, y:p.y, dance:true, aim, reach, life:danceDuration});
     for (let i = 0; i < count; i++) {
       const angle = aim + i * 2 * Math.PI / count;
       if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
@@ -196,32 +196,76 @@ function tickWorkshop(p, dt, moved) {
   });
 }
 
+const danceDuration = .46;
 function drawStarDance(e) {
-  const elapsed = .38 - e.life;
+  const elapsed = danceDuration - e.life;
+  const r = e.reach;
   ctx.save();
   ctx.translate(Math.round(e.x), Math.round(e.y));
-  // Five chords trace a star, with a second crossing cut at each point.
-  for (let i = 0; i < 10; i++) {
-    const t = (elapsed - i * .023) / .17;
-    if (t < 0 || t >= 1) continue;
-    const a = e.aim + Math.floor(i / 2) * Math.PI * .8 + (i % 2) * .53;
-    const b = a + (i % 2 ? -1 : 1) * Math.PI * .8;
-    const r = e.reach * (i % 2 ? .86 : 1);
-    const x = r * Math.cos(a), y = r * Math.sin(a);
-    const dx = r * Math.cos(b) - x, dy = r * Math.sin(b) - y;
-    const head = Math.min(1, t * 3.2), tail = Math.max(0, (t - .32) * 1.47);
-    const hx = x + dx * head, hy = y + dy * head;
-    ctx.globalAlpha = Math.min(1, (1-t)*1.6);
-    for (const [size, color, trim] of [[9,"#ce233bcc",0],[5,"#ff9c37",.08],[3,"#fff9d4",.18]]) {
-      const start = tail + (head-tail) * trim;
-      pixelLine(x+dx*start, y+dy*start, hx, hy, color, size);
+  function flare(x, y, s) {
+    plot(x,y,3*s,15*s,"#ff5425");
+    plot(x,y,15*s,3*s,"#ffac33");
+    plot(x,y,2*s,10*s,"#ffffcf");
+    plot(x,y,10*s,2*s,"#ffffcf");
+    plot(x,y,5*s,5*s,"#fffde8");
+  }
+
+  // Sample a tapered arc on a pixel grid. The leading edge races ahead of the tail.
+  function cut(angle, bend, t, finish) {
+    if (t < 0 || t >= 1) return;
+    const head = 1 - Math.pow(1 - Math.min(1,t / .48), 3);
+    const tail = Math.pow(Math.max(0,(t-.22)/.78), 1.6);
+    const length = r * (finish ? 1.13 : .94);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const alpha = Math.min(1,(1-t)*1.85);
+    const sign = Math.sign(bend);
+    const steps = Math.max(1, Math.ceil(length * (head-tail)));
+    for (let j=0; j<=steps; j++) {
+      const f = j / steps, u = tail + (head-tail)*f;
+      const along = (2*u-1)*length;
+      const across = bend * r * (4*u*(1-u) - .36);
+      const x = along*c - across*s, y = along*s + across*c;
+      const taper = Math.pow(Math.sin(Math.PI*f),.68);
+      const w = (finish ? 14 : 7) * taper;
+      ctx.globalAlpha = alpha;
+      const stripe = (offset,size,color) => {
+        const px = Math.round((x-s*offset*sign)/2)*2;
+        const py = Math.round((y+c*offset*sign)/2)*2;
+        plot(px,py,size,size,color);
+      };
+      if (w > 3) stripe(-w*1.45, 3, "#f1313a");
+      stripe(-w*.48, 4+2*Math.round(w*.66), "#bf1637");
+      stripe(0, 4+2*Math.round(w*.46), "#ff5424");
+      stripe(w*.31, 4+2*Math.round(w*.28), "#ffb329");
+      stripe(w*.55, 2+2*Math.round(w*.15), "#fffce0");
     }
-    plot(hx,hy,5,19,"#ffbc39");
-    plot(hx,hy,17,5,"#ffbc39");
-    plot(hx,hy,7,7,"#fffbd6");
-    for (let j = -1; j <= 1; j++) {
-      const ray = b + j * .73;
-      plot(hx + Math.cos(ray)*t*27, hy + Math.sin(ray)*t*27, 4, 4, "#ffda62");
+    const x = (2*head-1)*length, y = bend*r*(4*head*(1-head)-.36);
+    const hx = x*c-y*s, hy = x*s+y*c;
+    ctx.globalAlpha = alpha;
+    flare(hx,hy,finish ? 2 : 1);
+    for (let j=-2; j<=2; j++) {
+      const ray = angle + j*.54, dist = t*(finish ? 49 : 28)*(1-.16*(j&1));
+      const dx = Math.cos(ray), dy = Math.sin(ray);
+      pixelLine(hx+dx*dist,hy+dy*dist,hx+dx*(dist+7),hy+dy*(dist+7),j%2 ? "#ff643b" : "#ffe177",3);
+    }
+  }
+
+  // Two quick five-point passes, a short hold, then a crossing finisher.
+  for (let i=0; i<10; i++) {
+    const angle = e.aim + i*Math.PI*.8 + (i>=5 ? .39 : 0);
+    cut(angle, (i%2 ? -1 : 1)*(.28+.08*(i%3)), (elapsed-i*.018)/.119, false);
+  }
+  const t = (elapsed-.286)/.174;
+  cut(e.aim-.66,.16,t,true);
+  cut(e.aim+.66,-.16,(t-.1)/.9,true);
+  if (t>0 && t<1) {
+    ctx.globalAlpha = Math.min(.94, (1-t)*1.45);
+    for (let i=0;i<5;i++) {
+      const a = i*Math.PI*.4-Math.PI/2, b = a+Math.PI*.8;
+      const radius = r*(.68+.32*(1-(1-t)**3));
+      const x = radius*Math.cos(a), y = radius*Math.sin(a);
+      pixelLine(x,y,radius*Math.cos(b),radius*Math.sin(b),"#ff5834",3);
+      flare(x,y,1);
     }
   }
   ctx.restore();
