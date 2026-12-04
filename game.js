@@ -194,7 +194,7 @@ function startGame() {
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
-  announce("観測区に侵入 · 3分間生き延びろ", 3);
+  announce("1922年12月 · 雪の工業地区", 3);
   setMode("playing");
   updateHud();
 }
@@ -580,7 +580,7 @@ function finish(cleared) {
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
   playTone(cleared ? 910 : 145, .4);
-  modal("result", cleared ? "COMPLETE" : "FAILED", cleared ? "生存成功" : "試験終了",
+  modal("result", cleared ? "COMPLETE" : "FAILED", cleared ? "生存成功" : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", startGame), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
@@ -624,50 +624,84 @@ function ring(x, y, radius, color, lineWidth = 1) {
 }
 
 function drawGround(x, y, art, time) {
-  ctx.fillStyle = "#101a1e";
-  ctx.fillRect(-width / 2 + x, -height / 2 + y, width, height);
-  ctx.fillStyle = "#172527";
-  ctx.fillRect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
-  const left = Math.max(-arena.x, x - width / 2);
-  const right = Math.min(arena.x, x + width / 2);
-  const top = Math.max(-arena.y, y - height / 2);
-  const bottom = Math.min(arena.y, y + height / 2);
-  for (let col = Math.ceil(left / 48) * 48; col < right; col += 48) {
-    line(col, top, col, bottom, col % 192 ? "#203032" : "#273739");
-  }
-  for (let row = Math.ceil(top / 48) * 48; row < bottom; row += 48) {
-    line(left, row, right, row, row % 192 ? "#203032" : "#273739");
-  }
-  for (const dot of dots) {
-    ctx.fillStyle = dot.size === 3 ? "#42574d" : "#314643";
-    ctx.fillRect(dot.x, dot.y, dot.size * 1.8, dot.size);
-  }
-  ctx.strokeStyle = "#697b57";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
-  for (const [px, py] of pillars) {
-    ctx.fillStyle = "#111c20";
-    ctx.fillRect(px - 21, py - 28, 42, 52);
-    ctx.strokeStyle = "#475850";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px - 15, py - 21, 30, 38);
-    diamond(px, py - 5, 8, "#879b63");
-    line(px - 28, py + 28, px + 28, py + 28, "#43584d", 2);
-  }
-  if (!art) return;
+  const left = x - width / 2;
+  const top = y - height / 2;
+  ctx.fillStyle = "#192229";
+  ctx.fillRect(left, top, width, height);
   ctx.save();
-  ctx.globalAlpha = .72;
-  for (const radius of [130, 197, 260, 329, 400]) ring(0, 0, radius, "#54675a");
-  line(left, 0, right, 0, "#5e705e");
-  line(0, top, 0, bottom, "#5e705e");
-  for (let i = 0; i < 11; i++) {
-    const angle = i * 2.399 + time * .020;
-    const radius = 277 + (i * 73) % 250;
-    const sx = Math.cos(angle) * radius;
-    const sy = Math.sin(angle) * radius;
-    drawEnemy({ x: sx, y: sy, type: enemyTypes[i % 5], hp: 1, maxHp: 1 }, time + i, false);
+  ctx.beginPath();
+  ctx.rect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
+  ctx.clip();
+  ctx.fillStyle = "#45535b";
+  ctx.fillRect(left, top, width, height);
+  for (const dot of dots) {
+    ctx.fillStyle = "#72818a";
+    ctx.fillRect(dot.x, dot.y, dot.size * 4, dot.size);
+  }
+  for (const track of [-430, 225, 825]) {
+    ctx.fillStyle = "#323b40";
+    for (let row = Math.floor(top / 18) * 18; row < top + height; row += 18) {
+      ctx.fillRect(track - 26, row, 52, 5);
+    }
+    for (const offset of [-16, 16]) {
+      line(track + offset, top, track + offset, top + height, "#899397", 3);
+    }
+  }
+  for (const [px, py] of pillars) {
+    ctx.fillStyle = "#253039";
+    ctx.fillRect(px - 40, py - 21, 80, 45);
+    ctx.fillStyle = "#89979b";
+    ctx.fillRect(px - 42, py - 24, 84, 5);
+    ctx.fillStyle = "#b68d56";
+    for (let i = -30; i <= 30; i += 17) ctx.fillRect(px + i, py - 9, 9, 12);
+    line(px + 24, py - 20, px + 24, py - 61, "#1e272e", 3);
+    ctx.fillStyle = "#aa3832";
+    ctx.fillRect(px + 25, py - 60, 32, 18);
+    ctx.fillStyle = "#ffdb91";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("★", px + 27, py - 46);
   }
   ctx.restore();
+  ctx.strokeStyle = "#c2b19b";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
+  if (art) {
+    ctx.save();
+    ctx.fillStyle = "#ad392e";
+    ctx.fillRect(left, top, width, height);
+    ctx.fillStyle = "#d9b981";
+    for (let i = 0; i < 18; i++) {
+      ctx.rotate(Math.PI / 9);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(width + height, 0);
+      ctx.lineTo(width + height, (width + height) * .13);
+      ctx.fill();
+    }
+    ctx.restore();
+    const base = top + height * .78;
+    for (let i = 0; i < width / 145 + 1; i++) {
+      const px = left + i * 145;
+      const chimney = height * (.18 + (i % 3) * .065);
+      ctx.fillStyle = "#27292a";
+      ctx.fillRect(px + 27, base - chimney, 17, chimney);
+      ctx.fillRect(px + 23, base - chimney, 25, 7);
+      ctx.beginPath();
+      ctx.moveTo(px, base);
+      ctx.lineTo(px + 145, base - 52);
+      ctx.lineTo(px + 145, base);
+      ctx.fill();
+      ctx.fillRect(px, base - 1, 146, height);
+      ctx.fillStyle = "#d59954";
+      for (let j = 0; j < 6; j++) ctx.fillRect(px + j * 23, base + 12, 12, 20);
+    }
+  }
+  ctx.fillStyle = "#f2f5eb80";
+  for (let i = 0; i < 150; i++) {
+    const sx = (i * 139.7 + time * 9) % width;
+    const sy = (i * 73.1 + time * (18 + i % 24)) % height;
+    ctx.fillRect(left + sx, top + sy, 2, 2);
+  }
 }
 
 function drawEnemy(enemy, time, useSprite = true) {

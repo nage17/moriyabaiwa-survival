@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
-<title>モリヤバイワー｜生存試験</title>
-<link rel="stylesheet" href="style.css?v=4">
+<title>ソヴィエトサバイバー</title>
+<link rel="stylesheet" href="style.css?v=5">
 <script src="enemy-art.js?v=2" defer></script>
-<script src="game.js?v=8" defer></script>
+<script src="game.js?v=9" defer></script>
 </head>
 <body>
 <main id="game">
   <canvas id="field" aria-label="戦闘フィールド"></canvas>
   <header class="topline">
-    <div class="brand"><span class="mark" aria-hidden="true">✦</span><span>モリヤバイワー</span></div>
+    <div class="brand"><span class="mark" aria-hidden="true">★</span><span>ソヴィエトサバイバー</span></div>
     <div class="tools">
       <button id="sound" class="tool" type="button" aria-pressed="false" aria-label="効果音をオンにする">音 OFF</button>
       <button id="pause" class="tool" type="button" hidden>一時停止</button>
@@ -36,9 +36,9 @@
   <p id="notice" hidden role="status"></p>
   <section id="overlay">
     <div class="panel" id="gate">
-      <div class="sigil" aria-hidden="true"><span>✦</span></div>
-      <p class="eyebrow">モリヤバイワー</p>
-      <h2>観測区入口</h2>
+      <div class="sigil" aria-hidden="true"><span>★</span></div>
+      <p class="eyebrow">ソヴィエトサバイバー</p>
+      <h2>工業地区 検問所</h2>
       <p class="intro-copy">入場パスワードを入力してください。</p>
       <form id="gate-form">
         <input id="password" type="password" aria-label="入場パスワード" required autocomplete="off" autocapitalize="none" spellcheck="false">
@@ -51,11 +51,11 @@
       </form>
     </div>
     <div class="panel" id="intro" hidden>
-      <div class="sigil" aria-hidden="true"><span>✦</span></div>
-      <p class="eyebrow">モリヤバイワー</p>
-      <h1>生存試験</h1>
-      <p class="intro-copy">夜の観測区を、3分間生き延びろ。</p>
-      <button class="primary" id="start" type="button">試験を始める</button>
+      <div class="sigil" aria-hidden="true"><span>★</span></div>
+      <p class="eyebrow">1922年12月　モスクワ</p>
+      <h1><span>ソヴィエト</span><span>サバイバー</span></h1>
+      <p class="intro-copy">建国の冬。雪の工業地区で3分間生き延びろ。</p>
+      <button class="primary" id="start" type="button">ゲーム開始</button>
       <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
       <p class="record" id="record" hidden></p>
       <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>
