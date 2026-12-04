@@ -704,6 +704,7 @@ function hurt(damage) {
   if (p.hurt > 0 || p.hp <= 0) return false;
   if (Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
+    workshopMark("cloak",p.x+22,p.y);
     if (p.gear.cloak.evolved) blast(p, 90, 30);
     return false;
   }
@@ -721,7 +722,10 @@ function hitEnemy(enemy, amount) {
   if (enemy.type.boss && g.gear.support) amount += enemy.maxHp * (.02 * g.gear.support - .01);
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
-  if (Math.random() < .05 + .04 * g.dice.support) amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
+  if (Math.random() < .05 + .04 * g.dice.support) {
+    if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
+    amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
+  }
   amount *= 1 + .02 * g.steel.support;
   if (g.drain.support) restoreHp(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   enemy.hp -= amount;
@@ -732,6 +736,7 @@ function hitEnemy(enemy, amount) {
       if (other === enemy || other.hp <= 0 || distance(enemy, other) > reach) continue;
       other.hp -= 5 * p.level;
       other.hit = .11;
+      workshopMark("union",enemy.x,enemy.y,other);
       if (!g.union.evolved) break;
     }
     if (g.union.evolved) run.effects.push({ x: enemy.x, y: enemy.y, radius: reach, color: "#ffbb88", life: .3 });
@@ -743,6 +748,7 @@ function releaseGems() {
     if (enemy.hp > 0) return true;
     run.kills++;
     const p = run.player;
+    if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) restoreHp(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
     run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });

@@ -35,9 +35,14 @@ function restoreHp(p, amount) {
   p.hp = Math.min(p.maxHp, p.hp + amount * multiplier);
 }
 
+function rationHeal(p, amount) {
+  workshopMark("ration", p.x - 25, p.y);
+  restoreHp(p, amount);
+}
+
 function upgradeWorkshop(p, pair, kind) {
   const gear = p.gear[pair.id];
-  if (kind === "attack" && pair.id === "ration") restoreHp(p, p.maxHp * gear.attack / 10);
+  if (kind === "attack" && pair.id === "ration") rationHeal(p, p.maxHp * gear.attack / 10);
   if (kind !== "support") return;
   if (pair.id === "dog") p.pet.hp = 100;
   if (pair.id === "coal") p.speed += 12;
@@ -48,7 +53,7 @@ function upgradeWorkshop(p, pair, kind) {
 }
 
 function blast(center, radius, damage, burn = 0, color = "#ff9b50") {
-  run.effects.push({ x: center.x, y: center.y, radius, color, life: .3 });
+  run.effects.push({ x: center.x, y: center.y, radius, color, burn, life: .3 });
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(center, enemy) > radius + enemy.type.size) continue;
     hitEnemy(enemy, damage);
@@ -93,7 +98,7 @@ function tickWorkshop(p, dt, moved) {
       }
     }
   }
-  if (g.ration.attack === 5 && ready("ration", 5)) restoreHp(p, p.maxHp * (g.ration.evolved ? .1 : .05));
+  if (g.ration.attack === 5 && ready("ration", 5)) rationHeal(p, p.maxHp * (g.ration.evolved ? .1 : .05));
   if (g.bell.attack && ready("bell", 1)) {
     const factor = g.bell.attack * (g.bell.evolved ? 2 : 1);
     restoreHp(p, (p.maxHp - p.hp) * .05 * factor);
@@ -149,7 +154,7 @@ function tickWorkshop(p, dt, moved) {
       const step = Math.min(1, dt * 250 / Math.max(1, distance(dog, target)));
       dog.x += (target.x - dog.x) * step;
       dog.y += (target.y - dog.y) * step;
-      run.decals.push({ x: dog.x, y: dog.y, id: "dog" });
+      run.decals.push({ x: dog.x, y: dog.y, id: "dog", face: target.x < dog.x ? -1 : 1 });
       if (nearest && distance(dog, nearest) < 20 && ready("dog", .55)) {
         dog.hp -= 2;
         hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1));
@@ -210,28 +215,130 @@ function drawSteelArc(effect) {
   ctx.restore();
 }
 
-function drawWorkshop() {
-  for (const effect of run.effects) {
-    if (effect.angle !== undefined) drawSteelArc(effect);
-    else if (effect.end) pixelLine(effect.x, effect.y, effect.end.x, effect.end.y, effect.color, 4);
-    else pixelRing(effect.x, effect.y, effect.radius * (1 - effect.life / .32), effect.color, 3);
-  }
-  for (const item of [...run.tools, ...run.decals]) {
-    const { x, y, id } = item;
-    if (id === "dog") {
-      ctx.fillStyle = "#d99b58";
-      ctx.fillRect(x - 10, y - 5, 16, 10);
-      ctx.fillRect(x + 3, y - 10, 9, 10);
-      ctx.fillRect(x - 13, y - 9, 4, 7);
-      ctx.fillStyle = "#241d27";
-      ctx.fillRect(x + 8, y - 7, 2, 2);
-      ctx.fillRect(x - 8, y + 4, 4, 4);
-      ctx.fillRect(x + 3, y + 4, 4, 4);
-    } else if (id === "pen") {
-      pixelLine(x, y, x - Math.cos(item.angle) * 18, y - Math.sin(item.angle) * 18, "#ffc064", 4);
-    } else {
-      pixelRing(x, y, 7, id === "steel" ? "#ff7246" : "#cadade", 3);
-      diamond(x, y, 5, id === "gear" ? "#ffa452" : "#fff2be");
+const workshopMarks = {};
+function workshopMark(id, x, y, target) {
+  if (run.effects.length >= 60 || 0 < (run.player.timers["mark"+id] || 0)) return;
+  run.player.timers["mark"+id] = .14;
+  run.effects.push({mark:id, x, y, target, life:.42});
+}
+
+function plot(x,y,w,h,color) {
+  ctx.fillStyle=color;
+  ctx.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h);
+}
+
+function stamp(id,x,y,colors) {
+  const rows = workshopMarks[id] ||= workshopArt[id][0].split("/");
+  rows.forEach((row,j)=>{
+    for(let i=0;i<row.length;i++) if(row[i]!==".")
+      plot(x+2*(i-4),y+2*(j-4),2,2,colors[row[i]]);
+  });
+}
+
+function drawMachine(item) {
+  const {x,y,id,angle}=item;
+  const gold=run.player.gear[id].evolved;
+  const light=gold?"#ffdb68":"#b9eeff", dark="#23223a", white="#fff8dc";
+  const spin=run.t*7;
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  if(id==="dog"){
+    ctx.scale(item.face,1);
+    const stride=Math.sin(run.t*22)*3;
+    const fur=gold?"#587197":"#a65a36";
+    for(const i of [-1,1]){
+      plot(i*6-stride,6,4,8,dark);
+      plot(i*6+stride,6,4,9,fur);
+      plot(i*6+stride+1,10,5,2,white);
     }
+    ctx.translate(0,-Math.round(Math.abs(stride)));
+    pixelLine(-7,0,-15,-6+stride,fur,5);
+    plot(-1,0,20,11,fur); plot(-2,-3,14,6,dark);
+    plot(7,-5,11,14,fur); plot(5,-13,5,6,dark);
+    plot(6,-15,3,5,dark); plot(12,-3,9,5,white);
+    plot(16,-5,4,3,dark); plot(10,-8,3,3,gold?"#68ffff":dark);
+    plot(6,0,10,3,gold?"#50ffff":"#ff3835"); plot(8,3,3,3,"#ffce50");
+    if(gold) pixelLine(-11,-6,-6,-10+stride,"#85ffff",2);
+  } else if(id==="pen"){
+    ctx.rotate(angle);
+    plot(-9,0,22,7,dark); plot(-9,0,19,5,"#e99a35");
+    plot(-9,-2,18,2,white); plot(-18,0,4,6,"#e54d45");
+    if(gold) for(let i=0;i<4;i++) plot(-12+i*4,0,3,12-i*2,i%2?white:light);
+    plot(1,0,5,5,white); plot(4,0,3,3,dark);
+  } else if(id==="steel"||id==="ball"){
+    const hot=id==="steel";
+    ctx.rotate(angle);
+    for(let i=6;i>0;i--){
+      ctx.globalAlpha=(7-i)/8;
+      plot(-i*5,Math.sin(i+spin*2)*i*.65,9,14-i*2,hot?"#ff4925":light);
+    }
+    ctx.globalAlpha=1;
+    plot(0,0,18,12,dark); plot(0,0,12,18,dark);
+    plot(0,0,14,10,hot?"#ff5122":"#50679b");
+    plot(0,0,10,14,hot?"#ff9825":"#819bc8");
+    plot(1,-1,8,8,hot?"#ffe564":light); plot(3,-3,4,4,white);
+    if(gold) pixelRing(0,0,10,"#ffcb53",2);
+  } else {
+    const gear=id==="gear";
+    ctx.rotate(spin*(gear?1:-1));
+    pixelRing(0,0,9,dark,4);
+    pixelRing(0,0,8,gear?"#e78b38":light,3);
+    for(let i=0;i<8;i++){
+      ctx.rotate(Math.PI/4);
+      plot(5,0,7,2,gear?"#b65c2f":"#8697bc");
+      if(gear) plot(10,0,5,5,light);
+      else if(gold) plot(12,0,3,3,"#7fffff");
+    }
+    plot(0,0,9,9,dark); plot(0,0,5,5,gold?white:"#ff5835");
   }
+  ctx.restore();
+}
+
+function drawWorkshop() {
+  const g=run.player.gear;
+  for(const e of run.effects){
+    const {x,y,life,color,mark}=e;
+    if(e.angle!==undefined){drawSteelArc(e);continue;}
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,life*6);
+    if(mark){
+      const t=1-life/.42;
+      const tx=e.target?x+(e.target.x-x)*t:x;
+      const ty=e.target?y+(e.target.y-y)*t-18*Math.sin(t*Math.PI):y-15-20*t;
+      if(mark==="union") pixelLine(x,y,e.target.x,e.target.y,"#ff9060",3);
+      else stamp(mark,tx,ty,{a:"#fff5cc",b:g[mark].evolved?"#ffcf42":"#fd7051",c:"#81374a"});
+    } else if(e.end){
+      const tint=g.beam.evolved?"#91ffbe":color;
+      const dx=e.end.x-x,dy=e.end.y-y;
+      for(const side of [-1,1])
+        pixelLine(x,y,e.end.x-side*dy*.014,e.end.y+side*dx*.014,tint,3);
+      ctx.globalAlpha*=.24;
+      pixelLine(x,y,e.end.x,e.end.y,tint,18);
+      ctx.globalAlpha=Math.min(1,life*8);
+      pixelLine(x,y,e.end.x,e.end.y,"#fffde3",5);
+    } else {
+      const t=1-life/.3, r=e.radius*(1-(1-t)**2);
+      const bell=color==="#ffe19d", steam=color==="#96c1da", fire=e.burn>0;
+      if(bell) stamp("bell",x+28,y-16-14*t,{a:"#ffffc5",b:"#ffc749",c:"#b45d2d"});
+      if(!steam) pixelRing(x,y,r,color,3);
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6+(steam?t*.7:0), u=Math.cos(a),v=Math.sin(a);
+        const px=x+r*u,py=y+r*v;
+        if(steam){
+          pixelLine(px,py,x+r*Math.cos(a+.31),y+r*Math.sin(a+.31),g.field.evolved?"#bc98ff":color,4);
+          plot(px,py-12*t,6,6,"#d4f6ff");
+        } else if(fire){
+          const h=(1-t)*(15+i%3*9);
+          plot(px,py-h/2,9,h+3,"#f34124");
+          plot(px,py-h/3,5,h*.65+2,"#ffda51");
+          plot(px,py-h-6,3,3,"#fff8bd");
+        } else if(bell){
+          plot(px,py,3,11,color);plot(px,py,7,3,"#fffcd4");
+        } else pixelLine(px,py,px-10*u,py-10*v,"#fff1bd",3);
+      }
+    }
+    ctx.restore();
+  }
+  for(const item of run.tools) drawMachine(item);
+  for(const item of run.decals) drawMachine(item);
 }
