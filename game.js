@@ -704,14 +704,19 @@ function spawnInterval(progress) {
 }
 
 // Snapshot the build once. Upgrades during a fight keep their full benefit.
-function bossDifficulty(p, seconds, endless) {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  // Quick gives more early XP. Cap the reference at a fully evolved build.
-  const expected = Math.min(4 * 6.7 + workshop.length * 10.5, endless ? 8 + 9 * (minutes - 1) : 10 + 13 * (minutes - 1));
+function enemyDifficulty(p, seconds, endless, boss) {
+  const minutes = boss ? Math.max(1, Math.round(seconds / 60)) : seconds / 60;
+  const first = endless ? 8 : 10;
+  const target = minutes < 1 ? 1 + (first - 1) * minutes
+    : first + (endless ? 9 : 13) * (minutes - 1);
+  const expected = Math.min(4 * 6.7 + workshop.length * 10.5, target);
   const strength = p.skills.reduce((sum, skill) =>
     sum + skill.attack + .6 * skill.support + (skill.evolved ? 2.5 : 0), 0);
   const delta = clamp(strength / expected - 1, -1, 1);
-  return { health: 1 + delta * .3, tempo: 1 + delta * .1 };
+  if (boss) return { health: 1 + delta * .3, tempo: 1 + delta * .1, speed: 1, damage: 1 };
+  const adjustment = delta * Math.min(1, seconds / 60);
+  return { health: 1 + adjustment * .2, tempo: 1 + adjustment * .06,
+    speed: 1 + adjustment * .08, damage: 1 + adjustment * .1 };
 }
 
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
@@ -721,9 +726,9 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const x = clamp(p.x + Math.cos(angle) * edge, -arena.x + 24, arena.x - 24);
   const y = clamp(p.y + Math.sin(angle) * edge, -arena.y + 24, arena.y - 24);
   const baseHp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
-  const tuning = type.boss ? bossDifficulty(p, run.t, run.endless) : null;
-  const hp = Math.round(baseHp * (tuning?.health ?? 1) * (1 + run.wave * (type.boss ? .45 : .25) + .035 * run.wave ** 2));
-  run.enemies.push({ x, y, type, attackTempo: tuning?.tempo ?? 1, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+  const tuning = enemyDifficulty(p, run.t, run.endless, type.boss);
+  const hp = Math.round(baseHp * tuning.health * (1 + run.wave * (type.boss ? .45 : .25) + .035 * run.wave ** 2));
+  run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
 }
 
 function announce(message, time = 2.25) {
@@ -791,13 +796,13 @@ function drawAntler(shot) {
 function fireEnemy(e, angle) {
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
-  if (!e.type.boss) addShot(e.x, e.y, angle, 205, 9, "orb");
+  if (!e.type.boss) addShot(e.x, e.y, angle, 205, 9 * e.tuning.damage, "orb");
   switch (e.type.skill) {
     case "poison":
-      for (const offset of [-.24, 0, .24]) addShot(e.x, e.y, angle + offset, 175, 7, "poison");
+      for (const offset of [-.24, 0, .24]) addShot(e.x, e.y, angle + offset, 175, 7 * e.tuning.damage, "poison");
       break;
     case "water":
-      for (const offset of [-.15, .15]) addShot(e.x, e.y, angle + offset, 255, 10, "water", 9);
+      for (const offset of [-.15, .15]) addShot(e.x, e.y, angle + offset, 255, 10 * e.tuning.damage, "water", 9);
       break;
     case "winter":
       for (const side of [-1, 1]) {
@@ -1114,7 +1119,7 @@ function update(dt) {
       continue;
     }
     const range = distance(p, enemy);
-    let speed = enemy.type.speed * (1 + Math.min(.85, run.wave * .055));
+    let speed = enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));
     let dx = Math.cos(angle);
     let dy = Math.sin(angle);
     if (enemy.charge > 0) {
@@ -1134,9 +1139,9 @@ function update(dt) {
       enemy.y = clamp(enemy.y + dy * speed * dt, -arena.y, arena.y);
     }
     enemy.hit -= dt;
-    enemy.fire -= dt * enemy.attackTempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
+    enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
     if (enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
-    if (distance(p, enemy) < enemy.type.size + 12) hurt(enemy.type.boss ? 18 : 10);
+    if (distance(p, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage);
   }
 
   for (let i = 0; i < run.enemies.length; i++) {
