@@ -275,16 +275,21 @@ const music = new Audio();
 music.loop = true;
 music.volume = .35;
 
+function shouldPlayMusic() {
+  return musicEnabled && musicUrl && (mode === "playing" || mode === "upgrade");
+}
+
 function syncMusic() {
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
   ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
-  if (!musicEnabled || mode !== "playing" || !musicUrl) {
+  if (!shouldPlayMusic()) {
     music.pause();
     return;
   }
+  if (!music.paused) return;
   music.play().catch(error => {
-    if (error.name === "AbortError" || mode !== "playing") return;
+    if (error.name === "AbortError" || !shouldPlayMusic()) return;
     musicEnabled = false;
     syncMusic();
     announce("BGMを再生するには「BGM OFF」を押してください");
