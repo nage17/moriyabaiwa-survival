@@ -141,6 +141,49 @@ function applySkill(p, choice) {
   }
 }
 
+function makeBolt(origin, target, evolved) {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  const length = Math.max(1, Math.hypot(dx, dy));
+  const count = Math.max(5, Math.ceil(length / 22));
+  const points = [];
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    const offset = i === 0 || i === count ? 0 : (Math.random() - .5) * Math.min(32, length / 3);
+    points.push([origin.x + dx * t - dy / length * offset, origin.y + dy * t + dx / length * offset]);
+  }
+  return { x: target.x, y: target.y, points, evolved, life: .32 };
+}
+
+function drawBolt(spell) {
+  const { points, x, y, life, evolved } = spell;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, life * 6);
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  const glow = evolved ? "#df9cff" : "#62caff";
+  ctx.strokeStyle = glow + "50";
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.strokeStyle = glow;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  for (let i = 2; i < points.length - 1; i += 4) {
+    const [bx, by] = points[i];
+    const side = i % 8 === 2 ? 1 : -1;
+    line(bx, by, bx + 15 * side, by + 6, glow, 2);
+    line(bx + 15 * side, by + 6, bx + 22 * side, by + 20, glow);
+  }
+  ring(x, y, 5 + (.32 - life) * 75, glow, 2);
+  diamond(x, y, 12, "#fffce8");
+  ctx.restore();
+}
+
 function castSpells(p, dt) {
   run.spells = run.spells.filter(spell => (spell.life -= dt) > 0);
   const boost = p.buff > 0 ? 1.5 : 1;
@@ -158,7 +201,9 @@ function castSpells(p, dt) {
         .sort((a, b) => distance(a, origin) - distance(b, origin))[0];
       if (!target) break;
       struck.add(target);
-      run.spells.push({ x: target.x, y: target.y, startX: origin.x, startY: origin.y, life: .2 });
+      const start = lightning.evolved && i > 0 ? origin :
+        { x: target.x + 35, y: p.y - height / 2 - 40 };
+      run.spells.push(makeBolt(start, target, lightning.evolved));
       hitEnemy(target, (17 + lightning.attack * 8) * boost);
       origin = target;
     }
@@ -223,8 +268,57 @@ function playTone(freq, length = .1, type = "triangle") {
   voice.stop(audio.currentTime + length);
 }
 
+let musicPlayer;
+let musicEnabled = false;
+let musicReady = false;
+
+function syncMusic() {
+  const playing = musicEnabled && mode === "playing";
+  ui.music.hidden = !playing;
+  ui.bgm.hidden = mode === "gate";
+  if (!playing) {
+    if (musicReady) musicPlayer.pauseVideo();
+    return;
+  }
+  if (musicReady) {
+    musicPlayer.playVideo();
+  } else if (!document.getElementById("youtube-api")) {
+    window.onYouTubeIframeAPIReady = () => {
+      musicPlayer = new YT.Player("music-video", {
+        width: "100%", height: "100%", videoId: "l_rbFhbcbT8",
+        playerVars: { playsinline: 1, loop: 1, playlist: "l_rbFhbcbT8" },
+        events: {
+          onReady(event) {
+            musicReady = true;
+            event.target.setVolume(35);
+            syncMusic();
+          },
+          onError: showMusicError
+        }
+      });
+    };
+    const script = document.createElement("script");
+    script.id = "youtube-api";
+    script.src = "https://www.youtube.com/iframe_api";
+    script.onerror = showMusicError;
+    document.head.append(script);
+  }
+}
+
+function showMusicError() {
+  ui["music-error"].hidden = false;
+}
+
+ui.bgm.addEventListener("click", () => {
+  musicEnabled = !musicEnabled;
+  ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
+  ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
+  syncMusic();
+});
+
 function setMode(next) {
   mode = next;
+  syncMusic();
   if (mode !== "playing") {
     keys.clear();
     pointer = null;
@@ -896,8 +990,7 @@ function draw(time) {
       if (spell.radius) {
         ring(spell.x, spell.y, spell.radius * (1 - spell.life / .36), "#ffa365", 4);
       } else {
-        line(spell.startX, spell.startY, spell.x, spell.y, "#9beaff", 3);
-        diamond(spell.x, spell.y, 12, "#efffff");
+        drawBolt(spell);
       }
     }
     for (const bullet of run.bullets) {
