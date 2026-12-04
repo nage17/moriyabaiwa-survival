@@ -1,0 +1,737 @@
+"use strict";
+
+const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
+const ctx = ui.field.getContext("2d");
+const duration = 180;
+const arena = { x: 1120, y: 810 };
+const enemyTypes = [
+  { name: "よぴなが", hp: 16, speed: 64, size: 9, ink: "#c3a0dc" },
+  { name: "いずみ", hp: 16, speed: 64, size: 9, ink: "#80c7d1" },
+  { name: "ふせ", hp: 16, speed: 64, size: 9, ink: "#df9b83" },
+  { name: "毒素を含んだヨピナガ", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
+  { name: "水術のいずみ", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
+  { name: "冬をエンジョイする吉永", hp: 365, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
+  { name: "超陰湿悪魔龍 フセゴン", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true }
+];
+const upgrades = [
+  { name: "結晶弾", desc: "自動攻撃の威力 ＋7", apply: p => { p.power += 7; } },
+  { name: "速射回路", desc: "自動攻撃の間隔 −15%", apply: p => { p.rate *= .85; }, available: p => p.rate > .23 },
+  { name: "追撃回路", desc: "一度に撃つ弾 ＋1", apply: p => { p.shots++; }, available: p => p.shots < 5 },
+  { name: "光の輪", desc: "自分の周囲を攻撃する光輪を強化", apply: p => { p.aura++; } },
+  { name: "推進靴", desc: "移動速度 ＋15%", apply: p => { p.speed *= 1.15; }, available: p => p.speed < 330 },
+  { name: "結晶磁石", desc: "経験値を引き寄せる範囲 ＋45", apply: p => { p.magnet += 45; } },
+  { name: "再生装甲", desc: "最大HP ＋20、HPを40回復", apply: p => { p.maxHp += 20; p.hp = Math.min(p.maxHp, p.hp + 40); } }
+];
+const keys = new Set();
+const vectors = { KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1], KeyA: [-1,0], ArrowLeft: [-1,0], KeyD: [1,0], ArrowRight: [1,0] };
+const dots = Array.from({ length: 260 }, (_, i) => ({
+  x: ((i * 137.568) % 1) * arena.x * 2 - arena.x,
+  y: ((i * 371.173) % 1) * arena.y * 2 - arena.y,
+  size: i % 5 === 0 ? 3 : 1
+}));
+const pillars = [[-560,-430],[510,-395],[-680,380],[660,430],[-110,-360],[170,395]];
+const gateHash = "481354c04a58f1ac2261f04ca33fcfb177133db99ca8940c5debca5dc005c01f";
+let width, height, scale, run, pointer, audio;
+let mode = "gate";
+let sound = false;
+let lastTime = performance.now();
+const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const byDistance = (a, b) => distance(a,run.player) - distance(b,run.player);
+
+function resize() {
+  const bounds = ui.field.getBoundingClientRect();
+  width = bounds.width;
+  height = bounds.height;
+  scale = Math.min(window.devicePixelRatio || 1, 2);
+  ui.field.width = Math.round(width * scale);
+  ui.field.height = Math.round(height * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+
+function clock(seconds) {
+  const number = Math.max(0, Math.ceil(seconds));
+  return [Math.floor(number / 60), number % 60].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+function playTone(freq, length = .1, type = "triangle") {
+  if (!sound || !audio || audio.state !== "running") return;
+  const voice = audio.createOscillator();
+  const gain = audio.createGain();
+  voice.type = type;
+  voice.frequency.setValueAtTime(freq, audio.currentTime);
+  voice.frequency.exponentialRampToValueAtTime(freq * .72, audio.currentTime + length);
+  gain.gain.setValueAtTime(.06, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + length);
+  voice.connect(gain).connect(audio.destination);
+  voice.start();
+  voice.stop(audio.currentTime + length);
+}
+
+function setMode(next) {
+  mode = next;
+  if (mode !== "playing") {
+    keys.clear();
+    pointer = null;
+  }
+  ui.overlay.hidden = mode === "playing";
+  ui.gate.hidden = mode !== "gate";
+  ui.intro.hidden = mode !== "intro";
+  ui.modal.hidden = ["gate", "intro", "playing"].includes(mode);
+  ui.hud.hidden = mode !== "playing";
+  ui.notice.hidden = mode !== "playing" || run.noticeTime <= 0;
+  ui.pause.hidden = mode !== "playing";
+  ui.sound.hidden = mode === "gate";
+}
+
+function record() {
+  try { return JSON.parse(localStorage.getItem("moriyabaiwa-best-v1") || "null"); }
+  catch { return null; }
+}
+
+function startGame() {
+  run = {
+    t: 0, kills: 0, enemies: [], bullets: [], threats: [], gems: [], particles: [],
+    player: { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
+      speed: 182, power: 20, rate: .71, shots: 1, aura: 0, magnet: 79,
+      shot: 0, pulse: 0, poison: 0, poisonTick: 0, frost: 0, buff: 0,
+      hurt: 0, knock: {x: 0, y: 0}, face: 1 },
+    bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
+  };
+  for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
+  announce("観測区に侵入 · 3分間生き延びろ", 3);
+  setMode("playing");
+  updateHud();
+}
+
+function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
+  const type = enemyTypes[index];
+  const p = run.player;
+  const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
+  const x = clamp(p.x + Math.cos(angle) * edge, -arena.x + 24, arena.x - 24);
+  const y = clamp(p.y + Math.sin(angle) * edge, -arena.y + 24, arena.y - 24);
+  const hp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
+  run.enemies.push({ x, y, type, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+}
+
+function announce(message, time = 2.25) {
+  run.noticeTime = time;
+  ui.notice.textContent = message;
+  ui.notice.hidden = mode !== "playing";
+}
+
+function addShot(x, y, angle, speed, damage, kind, radius = 5) {
+  run.threats.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, damage, kind, radius, life: 4 });
+}
+
+function fireEnemy(e, angle) {
+  e.fire = e.type.boss ? 1.2 : 2.7;
+  e.phase++;
+  addShot(e.x, e.y, angle, 205, 9, "orb");
+  switch (e.type.skill) {
+    case "poison":
+      for (const offset of [-.24, 0, .24]) addShot(e.x, e.y, angle + offset, 175, 7, "poison");
+      break;
+    case "water":
+      for (const offset of [-.15, .15]) addShot(e.x, e.y, angle + offset, 255, 10, "water", 9);
+      break;
+    case "winter":
+      if (e.phase % 2 === 0) {
+        for (let i = 0; i < 9; i++) addShot(e.x, e.y, angle + i * Math.PI * 2 / 9, 174, 11, "frost");
+      } else {
+        e.charge = .82;
+        e.dx = Math.cos(angle);
+        e.dy = Math.sin(angle);
+      }
+      break;
+    case "dragon":
+      for (let i = -2; i <= 2; i++) addShot(e.x, e.y, angle + i * .18, 215, 12, "flame", 8);
+      if (e.phase % 3 === 0) {
+        for (let i = 0; i < 4; i++) spawnEnemy(2, 130, angle + i * 1.57);
+      }
+      break;
+  }
+}
+
+function movement() {
+  const pressed = (...names) => Number(names.some(name => keys.has(name)));
+  let x = pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft");
+  let y = pressed("KeyS", "ArrowDown") - pressed("KeyW", "ArrowUp");
+  if (pointer) {
+    x += (pointer.x - pointer.startX) / 33;
+    y += (pointer.y - pointer.startY) / 33;
+  }
+  const length = Math.max(1, Math.hypot(x, y));
+  return { x: x / length, y: y / length };
+}
+
+function hurt(damage) {
+  const p = run.player;
+  if (p.hurt > 0 || p.hp <= 0) return false;
+  p.hp = Math.max(0, p.hp - damage);
+  p.hurt = .58;
+  playTone(126, .14, "sawtooth");
+  return true;
+}
+
+function hitEnemy(enemy, amount) {
+  enemy.hp -= amount;
+  enemy.hit = .11;
+}
+
+function releaseGems() {
+  run.enemies = run.enemies.filter(enemy => {
+    if (enemy.hp > 0) return true;
+    run.kills++;
+    const { x, y, type } = enemy;
+    run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 24 + Math.random() * 95;
+      run.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: .42, color: type.ink });
+    }
+    if (type.boss) announce(type.name + " 撃破 · ギフト出現", 3);
+    return false;
+  });
+}
+
+function update(dt) {
+  const p = run.player;
+  run.t += dt;
+  run.noticeTime -= dt;
+  ui.notice.hidden = run.noticeTime <= 0;
+  p.hurt -= dt;
+  p.buff -= dt;
+  p.frost -= dt;
+  p.poison -= dt;
+  if (p.poison > 0) {
+    p.poisonTick -= dt;
+    if (p.poisonTick <= 0) {
+      p.hp = Math.max(0, p.hp - 3);
+      p.poisonTick = .85;
+    }
+  }
+  const move = movement();
+  const speed = p.speed * (p.frost > 0 ? .61 : 1);
+  p.x = clamp(p.x + (move.x * speed + p.knock.x) * dt, -arena.x, arena.x);
+  p.y = clamp(p.y + (move.y * speed + p.knock.y) * dt, -arena.y, arena.y);
+  p.knock.x *= Math.pow(.014, dt);
+  p.knock.y *= Math.pow(.014, dt);
+  if (move.x !== 0) p.face = Math.sign(move.x);
+  if (run.bossIndex < 2 && run.t >= [58, 121][run.bossIndex]) {
+    const index = 5 + run.bossIndex++;
+    spawnEnemy(index, 270);
+    announce(enemyTypes[index].name + " 出現", 3);
+    playTone(175, .5);
+  }
+  run.spawn -= dt;
+  if (run.spawn <= 0 && run.enemies.length < 145) {
+    run.spawn = Math.max(.17, .83 - run.t * .00355);
+    const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
+    spawnEnemy(medium ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3));
+  }
+
+  p.shot -= dt;
+  p.pulse -= dt;
+  if (p.shot <= 0 && run.enemies.length) {
+    const targets = run.enemies.slice().sort(byDistance).slice(0, p.shots);
+    for (const target of targets) {
+      const angle = Math.atan2(target.y - p.y, target.x - p.x);
+      run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle) * 515, vy: Math.sin(angle) * 515,
+        damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
+    }
+    p.shot = p.rate;
+  }
+  if (p.aura && p.pulse <= 0) {
+    p.pulse = .62;
+    for (const enemy of run.enemies) {
+      if (distance(p, enemy) < 53 + 9 * p.aura + enemy.type.size) {
+        hitEnemy(enemy, (8 + 6 * p.aura) * (p.buff > 0 ? 1.5 : 1));
+      }
+    }
+  }
+
+  for (const enemy of run.enemies) {
+    const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+    const range = distance(p, enemy);
+    let speed = enemy.type.speed;
+    let dx = Math.cos(angle);
+    let dy = Math.sin(angle);
+    if (enemy.charge > 0) {
+      enemy.charge -= dt;
+      speed = enemy.charge > .42 ? 0 : 370;
+      dx = enemy.dx;
+      dy = enemy.dy;
+    } else if (enemy.type.skill && range < (enemy.type.boss ? 158 : 216)) {
+      speed = 0;
+    }
+    if (range > enemy.type.size + 9 || enemy.charge > 0) {
+      enemy.x = clamp(enemy.x + dx * speed * dt, -arena.x, arena.x);
+      enemy.y = clamp(enemy.y + dy * speed * dt, -arena.y, arena.y);
+    }
+    enemy.hit -= dt;
+    enemy.fire -= dt;
+    if (enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
+    if (distance(p, enemy) < enemy.type.size + 12) hurt(enemy.type.boss ? 18 : 10);
+  }
+
+  for (let i = 0; i < run.enemies.length; i++) {
+    const a = run.enemies[i];
+    for (let j = i + 1; j < run.enemies.length; j++) {
+      const b = run.enemies[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const spacing = (a.type.size + b.type.size) * .8;
+      const squared = dx * dx + dy * dy;
+      if (squared >= spacing * spacing) continue;
+      const gap = Math.sqrt(squared);
+      const shift = Math.min(65 * dt, (spacing - gap) * .5);
+      const x = gap ? dx / gap * shift : shift;
+      const y = gap ? dy / gap * shift : 0;
+      a.x = clamp(a.x - x, -arena.x, arena.x);
+      a.y = clamp(a.y - y, -arena.y, arena.y);
+      b.x = clamp(b.x + x, -arena.x, arena.x);
+      b.y = clamp(b.y + y, -arena.y, arena.y);
+    }
+  }
+
+  run.bullets = run.bullets.filter(bullet => {
+    bullet.x += bullet.vx * dt;
+    bullet.y += bullet.vy * dt;
+    bullet.life -= dt;
+    const enemy = run.enemies.find(e => e.hp > 0 && distance(e, bullet) < e.type.size + 5);
+    if (enemy) hitEnemy(enemy, bullet.damage);
+    return bullet.life > 0 && !enemy;
+  });
+
+  run.threats = run.threats.filter(shot => {
+    shot.x += shot.vx * dt;
+    shot.y += shot.vy * dt;
+    shot.life -= dt;
+    if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
+    if (hurt(shot.damage)) {
+      if (shot.kind === "poison") {
+        p.poison = 3.5;
+        p.poisonTick = .5;
+      }
+      if (shot.kind === "water") {
+        p.knock.x = shot.vx * 1.3;
+        p.knock.y = shot.vy * 1.3;
+      }
+      if (shot.kind === "frost") p.frost = 1.9;
+    }
+    return false;
+  });
+  if (p.hp <= 0) {
+    finish(false);
+    return;
+  }
+
+  releaseGems();
+  run.gems = run.gems.filter(gem => {
+    const gap = distance(p, gem);
+    if (gap < (gem.gift ? 31 : 16)) {
+      p.xp += gem.value;
+      if (gem.gift) {
+        p.hp = p.maxHp;
+        p.poison = p.frost = 0;
+        p.buff = 16;
+        announce("ギフト獲得 · 全回復 ／ 与ダメージ1.5倍", 3);
+        playTone(630, .26);
+      }
+      return false;
+    }
+    if (gap < p.magnet || gem.pulling) {
+      gem.pulling = true;
+      const step = Math.min(gap, dt * 345);
+      gem.x += (p.x - gem.x) / gap * step;
+      gem.y += (p.y - gem.y) / gap * step;
+    }
+    return true;
+  });
+  run.particles = run.particles.filter(spark => {
+    spark.x += spark.vx * dt;
+    spark.y += spark.vy * dt;
+    spark.life -= dt;
+    return spark.life > 0;
+  });
+  if (run.t >= duration) finish(true);
+  else if (p.xp >= p.goal) offerUpgrade();
+  updateHud();
+}
+
+function updateHud() {
+  const p = run.player;
+  ui.hp.max = p.maxHp;
+  ui.hp.value = p.hp;
+  ui["hp-label"].textContent = p.hp + " / " + p.maxHp;
+  ui.xp.max = p.goal;
+  ui.xp.value = p.xp;
+  ui["xp-label"].textContent = p.xp + " / " + p.goal;
+  ui.level.textContent = "Lv. " + p.level;
+  ui.clock.textContent = clock(duration - run.t);
+  ui.kills.textContent = run.kills;
+  const effects = [];
+  if (p.poison > 0) effects.push("毒");
+  if (p.frost > 0) effects.push("凍傷");
+  if (p.buff > 0) effects.push("強化 " + Math.ceil(p.buff) + "秒");
+  ui.effects.hidden = effects.length === 0;
+  ui.effects.textContent = effects.join(" ／ ");
+  const boss = run.enemies.find(e => e.type.boss);
+  ui["boss-hud"].hidden = !boss;
+  if (boss) {
+    ui["boss-name"].textContent = boss.type.name;
+    ui["boss-hp"].max = boss.maxHp;
+    ui["boss-hp"].value = boss.hp;
+  }
+}
+
+function button(label, className, action) {
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = className;
+  control.textContent = label;
+  control.addEventListener("click", action);
+  return control;
+}
+
+function modal(next, tag, title, copy) {
+  setMode(next);
+  ui["modal-tag"].textContent = tag;
+  ui["modal-title"].textContent = title;
+  ui["modal-copy"].textContent = copy;
+  ui.choices.hidden = next !== "upgrade";
+  ui.choices.replaceChildren();
+  ui.actions.replaceChildren();
+}
+
+function offerUpgrade() {
+  const p = run.player;
+  p.xp -= p.goal;
+  p.level++;
+  p.goal = Math.floor(p.goal * 1.18) + 3;
+  playTone(790, .23);
+  modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "好きな強化を1つ選択");
+  const pool = upgrades.filter(upgrade => !upgrade.available || upgrade.available(p));
+  run.offer = Array.from({ length: 3 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  run.offer.forEach((upgrade, i) => {
+    const control = button("", "choice", () => chooseUpgrade(i));
+    const number = document.createElement("span");
+    number.className = "choice-number";
+    number.textContent = i + 1;
+    const text = document.createElement("span");
+    const name = document.createElement("strong");
+    const desc = document.createElement("small");
+    name.textContent = upgrade.name;
+    desc.textContent = upgrade.desc;
+    text.append(name, desc);
+    control.append(number, text);
+    ui.choices.append(control);
+  });
+  ui.choices.firstElementChild.focus();
+}
+
+function chooseUpgrade(index) {
+  if (mode !== "upgrade" || !run.offer[index]) return;
+  run.offer[index].apply(run.player);
+  if (run.player.xp >= run.player.goal) offerUpgrade();
+  else setMode("playing");
+  updateHud();
+}
+
+function pauseGame() {
+  if (mode === "pause") {
+    setMode("playing");
+    return;
+  }
+  if (mode !== "playing") return;
+  modal("pause", "PAUSED", "一時停止", "残り " + clock(duration - run.t));
+  ui.actions.append(button("再開する", "primary", pauseGame));
+  ui.actions.firstElementChild.focus();
+}
+
+function finish(cleared) {
+  const elapsed = Math.min(duration, run.t);
+  const best = record();
+  if (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills)) {
+    try { localStorage.setItem("moriyabaiwa-best-v1", JSON.stringify({ elapsed, kills: run.kills })); }
+    catch { /* ローカル保存が無効でもゲームは続けられる */ }
+  }
+  playTone(cleared ? 910 : 145, .4);
+  modal("result", cleared ? "COMPLETE" : "FAILED", cleared ? "生存成功" : "試験終了",
+    "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
+  ui.actions.append(button("もう一度", "primary", startGame), button("タイトルへ", "tool", intro));
+  ui.actions.firstElementChild.focus();
+}
+
+function intro() {
+  run = undefined;
+  setMode("intro");
+  const best = record();
+  ui.record.hidden = !best;
+  if (best) ui.record.textContent = "最高記録 " + clock(best.elapsed) + " ／ " + best.kills + "撃破";
+  ui.start.focus();
+}
+
+function diamond(x, y, size, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - size);
+  ctx.lineTo(x + size * .73, y);
+  ctx.lineTo(x, y + size);
+  ctx.lineTo(x - size * .73, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function line(x, y, targetX, targetY, color, lineWidth = 1) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(targetX, targetY);
+  ctx.stroke();
+}
+
+function ring(x, y, radius, color, lineWidth = 1) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawGround(x, y, art, time) {
+  ctx.fillStyle = "#101a1e";
+  ctx.fillRect(-width / 2 + x, -height / 2 + y, width, height);
+  ctx.fillStyle = "#172527";
+  ctx.fillRect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
+  const left = Math.max(-arena.x, x - width / 2);
+  const right = Math.min(arena.x, x + width / 2);
+  const top = Math.max(-arena.y, y - height / 2);
+  const bottom = Math.min(arena.y, y + height / 2);
+  for (let col = Math.ceil(left / 48) * 48; col < right; col += 48) {
+    line(col, top, col, bottom, col % 192 ? "#203032" : "#273739");
+  }
+  for (let row = Math.ceil(top / 48) * 48; row < bottom; row += 48) {
+    line(left, row, right, row, row % 192 ? "#203032" : "#273739");
+  }
+  for (const dot of dots) {
+    ctx.fillStyle = dot.size === 3 ? "#42574d" : "#314643";
+    ctx.fillRect(dot.x, dot.y, dot.size * 1.8, dot.size);
+  }
+  ctx.strokeStyle = "#697b57";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
+  for (const [px, py] of pillars) {
+    ctx.fillStyle = "#111c20";
+    ctx.fillRect(px - 21, py - 28, 42, 52);
+    ctx.strokeStyle = "#475850";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px - 15, py - 21, 30, 38);
+    diamond(px, py - 5, 8, "#879b63");
+    line(px - 28, py + 28, px + 28, py + 28, "#43584d", 2);
+  }
+  if (!art) return;
+  ctx.save();
+  ctx.globalAlpha = .72;
+  for (const radius of [130, 197, 260, 329, 400]) ring(0, 0, radius, "#54675a");
+  line(left, 0, right, 0, "#5e705e");
+  line(0, top, 0, bottom, "#5e705e");
+  for (let i = 0; i < 11; i++) {
+    const angle = i * 2.399 + time * .020;
+    const radius = 277 + (i * 73) % 250;
+    const sx = Math.cos(angle) * radius;
+    const sy = Math.sin(angle) * radius;
+    drawEnemy({ x: sx, y: sy, type: enemyTypes[i % 5], hp: 1, maxHp: 1 }, time + i);
+  }
+  ctx.restore();
+}
+
+function drawEnemy(enemy, time) {
+  const { x, y, type } = enemy;
+  const r = type.size;
+  const bounce = Math.sin(time * 7 + x * .06) * 2;
+  if (enemy.charge > .42) line(x, y, x + enemy.dx * 155, y + enemy.dy * 155, "#ffad9e", 3);
+  ctx.fillStyle = "#10181ac9";
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * .75, r * 1.18, r * .45, 0, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y + bounce);
+  ctx.fillStyle = enemy.hit > 0 ? "#fffef1" : type.ink;
+  ctx.beginPath();
+  ctx.moveTo(-r, r * .7);
+  ctx.lineTo(-r, -r * .5);
+  ctx.lineTo(-r * .7, -r * 1.04);
+  ctx.lineTo(-r * .38, -r * .79);
+  ctx.lineTo(r * .39, -r * .79);
+  ctx.lineTo(r * .73, -r * 1.04);
+  ctx.lineTo(r, -r * .47);
+  ctx.lineTo(r, r * .7);
+  ctx.lineTo(r * .4, r * .49);
+  ctx.lineTo(0, r * .78);
+  ctx.lineTo(-r * .42, r * .49);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#1b2226";
+  ctx.fillRect(-r * .55, -r * .26, r * .36, r * .28);
+  ctx.fillRect(r * .19, -r * .26, r * .36, r * .28);
+  if (type.boss) {
+    diamond(0, r * .38, r * .27, "#1b2226");
+    line(-r - 12, -r * .5, -r, 0, type.ink, 4);
+    line(r + 12, -r * .5, r, 0, type.ink, 4);
+    ring(0, 0, r + 9, type.ink);
+  }
+  if (type.skill && !type.boss && enemy.hp < enemy.maxHp) {
+    ctx.fillStyle = "#142022";
+    ctx.fillRect(-r, r + 6, r * 2, 3);
+    ctx.fillStyle = type.ink;
+    ctx.fillRect(-r, r + 6, r * 2 * enemy.hp / enemy.maxHp, 3);
+  }
+  ctx.restore();
+}
+
+function drawPlayer(p) {
+  if (p.aura) {
+    const radius = 53 + 9 * p.aura;
+    ring(p.x, p.y, radius, "#86b6a360");
+    if (p.pulse > .56) ring(p.x, p.y, radius * (1.0 + .28 * (.56 - p.pulse)), "#b6ead9", 3);
+  }
+  if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
+  ring(p.x, p.y, 17, "#e4f19a82");
+  ctx.fillStyle = "#10191b";
+  ctx.fillRect(p.x - 8, p.y - 10, 16, 23);
+  ctx.fillStyle = p.hurt > 0 ? "#ff8d9e" : "#a0be73";
+  ctx.fillRect(p.x - 8, p.y - 3, 16, 13);
+  ctx.fillStyle = "#e8f4c6";
+  ctx.fillRect(p.x - 5, p.y - 11, 10, 10);
+  ctx.fillStyle = "#1b2730";
+  ctx.fillRect(p.x + p.face * 2 - 2, p.y - 9, 4, 4);
+  ctx.fillStyle = "#e3f398";
+  ctx.fillRect(p.x + p.face * 8 - 2, p.y, 5, 4);
+}
+
+function draw(time) {
+  const camera = run?.player || { x: 0, y: 0 };
+  ctx.save();
+  ctx.translate(width / 2 - camera.x, height / 2 - camera.y);
+  drawGround(camera.x, camera.y, !run, time);
+  if (run) {
+    for (const gem of run.gems) {
+      if (gem.gift) {
+        ring(gem.x, gem.y, 17 + Math.sin(time * 5) * 3, "#ffe69d");
+        diamond(gem.x, gem.y, 11, "#ffe69d");
+      } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
+    }
+    for (const enemy of run.enemies) drawEnemy(enemy, run.t);
+    for (const bullet of run.bullets) {
+      line(bullet.x, bullet.y, bullet.x - bullet.vx * .035, bullet.y - bullet.vy * .035, "#c5e98682", 2);
+      diamond(bullet.x, bullet.y, 5, "#f4ffca");
+    }
+    const colors = { orb: "#e9a7b8", poison: "#a7dc70", water: "#70dcff", frost: "#b7e9ff", flame: "#ff937d" };
+    for (const shot of run.threats) {
+      line(shot.x, shot.y, shot.x - shot.vx * .052, shot.y - shot.vy * .052, colors[shot.kind], 2);
+      diamond(shot.x, shot.y, shot.radius, colors[shot.kind]);
+    }
+    for (const spark of run.particles) {
+      ctx.globalAlpha = Math.min(1, spark.life * 3);
+      ctx.fillStyle = spark.color;
+      ctx.fillRect(spark.x, spark.y, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    drawPlayer(run.player);
+  }
+  ctx.restore();
+  const shade = ctx.createRadialGradient(width / 2, height / 2, Math.min(width,height) * .22, width / 2, height / 2, Math.max(width,height) * .71);
+  shade.addColorStop(0, "#0a141600");
+  shade.addColorStop(1, "#080f14b8");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, width, height);
+}
+
+function frame(now) {
+  const dt = Math.min(.034, (now - lastTime) / 1000);
+  lastTime = now;
+  if (mode === "playing") update(dt);
+  draw(now / 1000);
+  requestAnimationFrame(frame);
+}
+
+ui["gate-form"].addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = ui.password;
+  const formButton = ui["gate-form"].querySelector("button");
+  formButton.disabled = true;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.value));
+    const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    if (hash === gateHash) {
+      input.value = "";
+      ui.gate.hidden = true;
+      intro();
+      return;
+    }
+    ui["gate-error"].textContent = "パスワードが違います。";
+    input.select();
+  } catch {
+    ui["gate-error"].textContent = "パスワードを確認できませんでした。HTTPS またはローカルで開いてください。";
+  } finally {
+    formButton.disabled = false;
+  }
+  ui["gate-error"].hidden = false;
+});
+
+ui.start.addEventListener("click", startGame);
+ui.pause.addEventListener("click", pauseGame);
+ui.sound.addEventListener("click", async () => {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  if (!sound) {
+    audio ??= new Audio();
+    try { await audio.resume(); }
+    catch { return; }
+  }
+  sound = !sound;
+  ui.sound.textContent = sound ? "音 ON" : "音 OFF";
+  ui.sound.setAttribute("aria-pressed", String(sound));
+  ui.sound.setAttribute("aria-label", sound ? "効果音をオフにする" : "効果音をオンにする");
+  playTone(540);
+});
+
+window.addEventListener("keydown", event => {
+  if (event.code in vectors && mode === "playing") {
+    event.preventDefault();
+    keys.add(event.code);
+  }
+  if (event.repeat) return;
+  if (event.code === "Escape" || event.code === "KeyP") pauseGame();
+  if (mode === "upgrade" && /^Digit[123]$/.test(event.code)) chooseUpgrade(Number(event.code.at(-1)) - 1);
+});
+window.addEventListener("keyup", event => keys.delete(event.code));
+window.addEventListener("blur", () => {
+  keys.clear();
+  pointer = undefined;
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && mode === "playing") pauseGame();
+});
+
+ui.field.addEventListener("pointerdown", event => {
+  if (mode !== "playing" || pointer) return;
+  pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
+  ui.field.setPointerCapture(event.pointerId);
+});
+ui.field.addEventListener("pointermove", event => {
+  if (pointer?.id !== event.pointerId) return;
+  pointer.x = event.clientX;
+  pointer.y = event.clientY;
+});
+for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  ui.field.addEventListener(kind, event => {
+    if (pointer?.id === event.pointerId) pointer = undefined;
+  });
+}
+window.addEventListener("resize", resize);
+resize();
+requestAnimationFrame(frame);

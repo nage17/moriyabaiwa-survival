@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10191b">
+<title>モリヤバイワー｜生存試験</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+</head>
+<body>
+<main id="game">
+  <canvas id="field" aria-label="戦闘フィールド"></canvas>
+  <header class="topline">
+    <div class="brand"><span class="mark" aria-hidden="true">✦</span><span>モリヤバイワー</span></div>
+    <div class="tools">
+      <button id="sound" class="tool" type="button" aria-pressed="false" aria-label="効果音をオンにする">音 OFF</button>
+      <button id="pause" class="tool" type="button" hidden>一時停止</button>
+    </div>
+  </header>
+  <section id="hud" hidden aria-label="戦闘状況">
+    <div class="hud-player">
+      <div><span>HP</span><strong id="hp-label">100 / 100</strong></div>
+      <progress id="hp" value="100" max="100" aria-label="体力"></progress>
+      <div><span id="level">Lv. 1</span><strong id="xp-label">0 / 5</strong></div>
+      <progress id="xp" value="0" max="5" aria-label="経験値"></progress>
+      <p id="effects" hidden></p>
+    </div>
+    <div class="hud-clock"><time id="clock">03:00</time><span>残り時間</span></div>
+    <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>
+    <div class="boss-hud" id="boss-hud" hidden>
+      <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
+    </div>
+  </section>
+  <p id="notice" hidden role="status"></p>
+  <section id="overlay">
+    <div class="panel" id="gate">
+      <div class="sigil" aria-hidden="true"><span>✦</span></div>
+      <p class="eyebrow">モリヤバイワー</p>
+      <h2>観測区入口</h2>
+      <p class="intro-copy">入場パスワードを入力してください。</p>
+      <form id="gate-form">
+        <input id="password" type="password" aria-label="入場パスワード" required autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button class="primary" type="submit">入場する</button>
+        <p id="gate-error" role="alert" hidden></p>
+      </form>
+    </div>
+    <div class="panel" id="intro" hidden>
+      <div class="sigil" aria-hidden="true"><span>✦</span></div>
+      <p class="eyebrow">モリヤバイワー</p>
+      <h1>生存試験</h1>
+      <p class="intro-copy">夜の観測区を、3分間生き延びろ。</p>
+      <button class="primary" id="start" type="button">試験を始める</button>
+      <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
+      <p class="record" id="record" hidden></p>
+    </div>
+    <div class="panel secondary" id="modal" hidden aria-labelledby="modal-title">
+      <p class="eyebrow" id="modal-tag"></p>
+      <h2 id="modal-title"></h2>
+      <p id="modal-copy"></p>
+      <div id="choices" hidden></div>
+      <div id="actions"></div>
+    </div>
+  </section>
+  <footer id="hint">攻撃は自動 · 結晶を集めて強化</footer>
+</main>
+</body>
+</html>
