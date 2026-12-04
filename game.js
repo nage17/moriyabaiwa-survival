@@ -5,12 +5,12 @@ const ctx = ui.field.getContext("2d");
 const duration = 180;
 const arena = { x: 1120, y: 810 };
 const enemyTypes = [
-  { name: "よぴなが", hp: 16, speed: 64, size: 9, ink: "#c3a0dc" },
-  { name: "いずみ", hp: 16, speed: 64, size: 9, ink: "#80c7d1" },
-  { name: "ふせ", hp: 16, speed: 64, size: 9, ink: "#df9b83" },
-  { name: "毒素を含んだヨピナガ", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
-  { name: "水術のいずみ", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
-  { name: "冬をエンジョイする吉永", hp: 365, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
+  { name: "よぴなが", sprite: "yopinaga", hp: 16, speed: 64, size: 9, ink: "#c3a0dc" },
+  { name: "いずみ", sprite: "izumi", hp: 16, speed: 64, size: 9, ink: "#80c7d1" },
+  { name: "ふせ", sprite: "fuse", hp: 16, speed: 64, size: 9, ink: "#df9b83" },
+  { name: "毒素を含んだヨピナガ", sprite: "poison", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
+  { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
+  { name: "冬をエンジョイする吉永", sprite: "winter", hp: 365, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
   { name: "超陰湿悪魔龍 フセゴン", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true }
 ];
 const upgrades = [
@@ -30,6 +30,7 @@ const dots = Array.from({ length: 260 }, (_, i) => ({
   size: i % 5 === 0 ? 3 : 1
 }));
 const pillars = [[-560,-430],[510,-395],[-680,380],[660,430],[-110,-360],[170,395]];
+let enemyArt = {};
 const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885dae7";
 let width, height, scale, run, pointer, audio;
 let mode = "gate";
@@ -543,12 +544,12 @@ function drawGround(x, y, art, time) {
     const radius = 277 + (i * 73) % 250;
     const sx = Math.cos(angle) * radius;
     const sy = Math.sin(angle) * radius;
-    drawEnemy({ x: sx, y: sy, type: enemyTypes[i % 5], hp: 1, maxHp: 1 }, time + i);
+    drawEnemy({ x: sx, y: sy, type: enemyTypes[i % 5], hp: 1, maxHp: 1 }, time + i, false);
   }
   ctx.restore();
 }
 
-function drawEnemy(enemy, time) {
+function drawEnemy(enemy, time, useSprite = true) {
   const { x, y, type } = enemy;
   const r = type.size;
   const bounce = Math.sin(time * 7 + x * .06) * 2;
@@ -559,26 +560,36 @@ function drawEnemy(enemy, time) {
   ctx.fill();
   ctx.save();
   ctx.translate(x, y + bounce);
-  ctx.fillStyle = enemy.hit > 0 ? "#fffef1" : type.ink;
-  ctx.beginPath();
-  ctx.moveTo(-r, r * .7);
-  ctx.lineTo(-r, -r * .5);
-  ctx.lineTo(-r * .7, -r * 1.04);
-  ctx.lineTo(-r * .38, -r * .79);
-  ctx.lineTo(r * .39, -r * .79);
-  ctx.lineTo(r * .73, -r * 1.04);
-  ctx.lineTo(r, -r * .47);
-  ctx.lineTo(r, r * .7);
-  ctx.lineTo(r * .4, r * .49);
-  ctx.lineTo(0, r * .78);
-  ctx.lineTo(-r * .42, r * .49);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#1b2226";
-  ctx.fillRect(-r * .55, -r * .26, r * .36, r * .28);
-  ctx.fillRect(r * .19, -r * .26, r * .36, r * .28);
+  const sprite = useSprite ? enemyArt[type.sprite] : undefined;
+  if (sprite) {
+    const [, , cropWidth, cropHeight] = sprite.crop;
+    const height = r * (type.boss ? 3.3 : 3.05);
+    const width = height * cropWidth / cropHeight;
+    if (enemy.hit > 0) ctx.filter = "brightness(1.8)";
+    ctx.drawImage(sprite.image, ...sprite.crop, -width / 2, r * .94 - height, width, height);
+    ctx.filter = "none";
+  } else {
+    ctx.fillStyle = enemy.hit > 0 ? "#fffef1" : type.ink;
+    ctx.beginPath();
+    ctx.moveTo(-r, r * .7);
+    ctx.lineTo(-r, -r * .5);
+    ctx.lineTo(-r * .7, -r * 1.04);
+    ctx.lineTo(-r * .38, -r * .79);
+    ctx.lineTo(r * .39, -r * .79);
+    ctx.lineTo(r * .73, -r * 1.04);
+    ctx.lineTo(r, -r * .47);
+    ctx.lineTo(r, r * .7);
+    ctx.lineTo(r * .4, r * .49);
+    ctx.lineTo(0, r * .78);
+    ctx.lineTo(-r * .42, r * .49);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#1b2226";
+    ctx.fillRect(-r * .55, -r * .26, r * .36, r * .28);
+    ctx.fillRect(r * .19, -r * .26, r * .36, r * .28);
+  }
   if (type.boss) {
-    diamond(0, r * .38, r * .27, "#1b2226");
+    if (!sprite) diamond(0, r * .38, r * .27, "#1b2226");
     line(-r - 12, -r * .5, -r, 0, type.ink, 4);
     line(r + 12, -r * .5, r, 0, type.ink, 4);
     ring(0, 0, r + 9, type.ink);
@@ -658,15 +669,49 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+function fromBase64(text) {
+  return Uint8Array.from(atob(text), character => character.charCodeAt(0));
+}
+
+async function unlockEnemyArt(password) {
+  // Format: 16-byte salt, 12-byte IV, AES-GCM ciphertext with authentication tag.
+  const pack = fromBase64(encryptedEnemyArt);
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: pack.subarray(0, 16), iterations: 310000 },
+    material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
+  const artwork = JSON.parse(new TextDecoder().decode(decrypted));
+  const entries = await Promise.all(Object.entries(artwork).map(async ([id, { crop, png }]) => {
+    const image = new Image();
+    const url = URL.createObjectURL(new Blob([fromBase64(png)], { type: "image/png" }));
+    try {
+      image.src = url;
+      await image.decode();
+      return [id, { image, crop }];
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }));
+  enemyArt = Object.fromEntries(entries);
+}
+
 ui["gate-form"].addEventListener("submit", async event => {
   event.preventDefault();
   const input = ui.password;
+  const password = input.value;
   const formButton = ui["gate-form"].querySelector("button");
   formButton.disabled = true;
   try {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.value));
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password));
     const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
     if (hash === gateHash) {
+      try {
+        await unlockEnemyArt(password);
+      } catch {
+        ui["gate-error"].textContent = "敵画像を読み込めませんでした。ページを再読み込みしてお試しください。";
+        ui["gate-error"].hidden = false;
+        return;
+      }
       input.value = "";
       ui.gate.hidden = true;
       intro();
