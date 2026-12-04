@@ -283,11 +283,6 @@ function castSpells(p, dt) {
 
 const keys = new Set();
 const vectors = { KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1], KeyA: [-1,0], ArrowLeft: [-1,0], KeyD: [1,0], ArrowRight: [1,0] };
-const dots = Array.from({ length: 260 }, (_, i) => ({
-  x: ((i * 137.568) % 1) * arena.x * 2 - arena.x,
-  y: ((i * 371.173) % 1) * arena.y * 2 - arena.y,
-  size: i % 5 === 0 ? 3 : 1
-}));
 const pillars = [[-560,-430],[510,-395],[-680,380],[660,430],[-110,-360],[170,395]];
 let enemyArt = {};
 const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885dae7";
@@ -300,6 +295,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const byDistance = (a, b) => distance(a,run.player) - distance(b,run.player);
 
 function resize() {
+  skyline = undefined;
   const bounds = ui.field.getBoundingClientRect();
   width = bounds.width;
   height = bounds.height;
@@ -307,6 +303,7 @@ function resize() {
   ui.field.width = Math.round(width * scale);
   ui.field.height = Math.round(height * scale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = false;
 }
 
 function clock(seconds) {
@@ -841,13 +838,11 @@ function intro() {
 
 function diamond(x, y, size, color) {
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x, y - size);
-  ctx.lineTo(x + size * .73, y);
-  ctx.lineTo(x, y + size);
-  ctx.lineTo(x - size * .73, y);
-  ctx.closePath();
-  ctx.fill();
+  const unit = Math.max(1, Math.round(size / 3));
+  for (let row = -2; row <= 2; row++) {
+    const span = 5 - 2 * Math.abs(row);
+    ctx.fillRect(Math.round(x - span * unit / 2), Math.round(y + (row - .5) * unit), span * unit, unit);
+  }
 }
 
 function line(x, y, targetX, targetY, color, lineWidth = 1) {
@@ -867,85 +862,131 @@ function ring(x, y, radius, color, lineWidth = 1) {
   ctx.stroke();
 }
 
+function pixelScene(w, h, title) {
+  const layer = document.createElement("canvas");
+  layer.width = w;
+  layer.height = h;
+  const brush = layer.getContext("2d");
+  function box(x, y, width, height, color) {
+    brush.fillStyle = color;
+    brush.fillRect(Math.floor(x), Math.floor(y), width, height);
+  }
+  let seed = 1922;
+  function random(n) {
+    seed = seed * 16807 % 2147483647;
+    return Math.floor(seed / 2147483647 * n);
+  }
+  if (title) {
+    const horizon = Math.floor(h * .75);
+    const sky = ["#632c3d", "#8c343a", "#b84132", "#d65d39", "#ee8750", "#ffba67"];
+    for (let y = 0; y < horizon; y++) {
+      const band = y / horizon * (sky.length - 1);
+      box(0, y, w, 1, sky[Math.floor(band)]);
+      for (let x = y % 2; x < w; x += 2) {
+        if (random(100) < (band % 1) * 100) box(x, y, 1, 1, sky[Math.ceil(band)]);
+      }
+    }
+    const radius = Math.max(12, Math.floor(Math.min(w, h) * .15));
+    for (let y = -radius; y <= radius; y++) {
+      const half = Math.floor(Math.sqrt(radius ** 2 - y ** 2));
+      box(w * .18 - half, h * .36 + y, half * 2, 1, "#ffdb88");
+    }
+    for (let i = 0; i < w / 4; i++) {
+      const x = random(w), y = random(horizon);
+      box(x, y, 5 + random(25), 1, "#ffca803d");
+    }
+    for (let depth = 0; depth < 2; depth++) {
+      const base = horizon + depth * 13;
+      const wall = depth ? "#232332" : "#663344";
+      for (let x = -3; x < w; x += 26 + random(12)) {
+        const roof = base - 7 - random(18);
+        const stack = roof - 10 - random(Math.max(10, Math.floor(h * .26)));
+        box(x, roof, 40, h, wall);
+        box(x + 6, stack, 5, roof - stack, wall);
+        box(x + 5, stack, 7, 2, "#362435");
+        box(x + 7, stack + 3, 1, roof - stack - 3, "#ae4840");
+        for (let i = 0; i < 6; i++) {
+          box(x + 6 + i * 3, stack - 3 - i * 2, 4 + i * 2, 2 + i, "#492b3d80");
+        }
+        for (let j = 0; j < 12; j++) box(x + 14 + j, roof - Math.floor(j / 2), 1, 7, wall);
+        for (let j = 0; j < 6; j++) {
+          box(x + 2 + j * 5, roof + 4, 3, 4, random(3) ? "#f5a452" : "#483447");
+          box(x + 2 + j * 5, roof + 6, 3, 1, wall);
+        }
+      }
+    }
+    box(0, h - 9, w, 9, "#141a27");
+    for (let x = 0; x < w; x += 8) box(x, h - 14, 2, 6, "#141a27");
+    box(0, h - 13, w, 1, "#141a27");
+  } else {
+    box(0, 0, w, h, "#455563");
+    for (let i = 0; i < 5100; i++) {
+      const x = random(w), y = random(h);
+      box(x, y, random(5) + 1, 1, i % 2 ? "#526572" : "#394955");
+      if (i % 11 === 0) box(x + 1, y - 1, 2, 1, "#718592");
+    }
+    for (const track of [-430, 225, 825]) {
+      const x = Math.round((track + arena.x) / 3);
+      box(x - 10, 0, 21, h, "#374450");
+      for (let y = 0; y < h; y += 6) {
+        box(x - 9, y, 19, 3, "#29343d");
+        box(x - 9, y, 19, 1, "#63595a");
+      }
+      for (const rail of [x - 6, x + 5]) {
+        box(rail, 0, 2, h, "#222c36");
+        box(rail, 0, 1, h, "#8a99a0");
+      }
+    }
+    for (const [px, py] of pillars) {
+      const x = Math.round((px + arena.x) / 3), y = Math.round((py + arena.y) / 3);
+      box(x - 16, y - 7, 34, 19, "#2b3846");
+      box(x - 16, y - 9, 32, 18, "#653e3c");
+      for (let row = 0; row < 4; row++) {
+        box(x - 16, y - 7 + row * 4, 32, 1, "#4c3337");
+      }
+      box(x - 12, y - 24, 5, 15, "#49343b");
+      box(x - 13, y - 25, 7, 2, "#abbec7");
+      box(x - 17, y - 11, 34, 3, "#a7bcc5");
+      for (let j = 0; j < 4; j++) {
+        box(x - 13 + j * 7, y - 5, 5, 8, "#302e36");
+        box(x - 12 + j * 7, y - 4, 3, 5, "#e4a95e");
+        box(x - 12 + j * 7, y - 2, 3, 1, "#71493b");
+      }
+      box(x + 10, y - 25, 1, 14, "#222736");
+      box(x + 11, y - 25, 10, 6, "#c23d37");
+      box(x + 14, y - 24, 2, 2, "#ffce74");
+    }
+    for (let i = 0; i < 4; i++) {
+      brush.strokeStyle = i % 2 ? "#8698a2" : "#273443";
+      brush.strokeRect(i + .5, i + .5, w - 2 * i - 1, h - 2 * i - 1);
+    }
+  }
+  return layer;
+}
+
+let skyline;
+let yard;
 function drawGround(x, y, art, time) {
   const left = x - width / 2;
   const top = y - height / 2;
-  ctx.fillStyle = "#192229";
-  ctx.fillRect(left, top, width, height);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
-  ctx.clip();
-  ctx.fillStyle = "#45535b";
-  ctx.fillRect(left, top, width, height);
-  for (const dot of dots) {
-    ctx.fillStyle = "#72818a";
-    ctx.fillRect(dot.x, dot.y, dot.size * 4, dot.size);
-  }
-  for (const track of [-430, 225, 825]) {
-    ctx.fillStyle = "#323b40";
-    for (let row = Math.floor(top / 18) * 18; row < top + height; row += 18) {
-      ctx.fillRect(track - 26, row, 52, 5);
-    }
-    for (const offset of [-16, 16]) {
-      line(track + offset, top, track + offset, top + height, "#899397", 3);
-    }
-  }
-  for (const [px, py] of pillars) {
-    ctx.fillStyle = "#253039";
-    ctx.fillRect(px - 40, py - 21, 80, 45);
-    ctx.fillStyle = "#89979b";
-    ctx.fillRect(px - 42, py - 24, 84, 5);
-    ctx.fillStyle = "#b68d56";
-    for (let i = -30; i <= 30; i += 17) ctx.fillRect(px + i, py - 9, 9, 12);
-    line(px + 24, py - 20, px + 24, py - 61, "#1e272e", 3);
-    ctx.fillStyle = "#aa3832";
-    ctx.fillRect(px + 25, py - 60, 32, 18);
-    ctx.fillStyle = "#ffdb91";
-    ctx.font = "13px sans-serif";
-    ctx.fillText("★", px + 27, py - 46);
-  }
-  ctx.restore();
-  ctx.strokeStyle = "#c2b19b";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-arena.x, -arena.y, arena.x * 2, arena.y * 2);
+  ctx.imageSmoothingEnabled = false;
   if (art) {
-    ctx.save();
-    ctx.fillStyle = "#ad392e";
+    skyline ??= pixelScene(Math.ceil(width / 4), Math.ceil(height / 4), true);
+    ctx.drawImage(skyline, left, top, width, height);
+  } else {
+    yard ??= pixelScene(Math.ceil(arena.x * 2 / 3), Math.ceil(arena.y * 2 / 3), false);
+    ctx.fillStyle = "#19232e";
     ctx.fillRect(left, top, width, height);
-    ctx.fillStyle = "#d9b981";
-    for (let i = 0; i < 18; i++) {
-      ctx.rotate(Math.PI / 9);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(width + height, 0);
-      ctx.lineTo(width + height, (width + height) * .13);
-      ctx.fill();
-    }
-    ctx.restore();
-    const base = top + height * .78;
-    for (let i = 0; i < width / 145 + 1; i++) {
-      const px = left + i * 145;
-      const chimney = height * (.18 + (i % 3) * .065);
-      ctx.fillStyle = "#27292a";
-      ctx.fillRect(px + 27, base - chimney, 17, chimney);
-      ctx.fillRect(px + 23, base - chimney, 25, 7);
-      ctx.beginPath();
-      ctx.moveTo(px, base);
-      ctx.lineTo(px + 145, base - 52);
-      ctx.lineTo(px + 145, base);
-      ctx.fill();
-      ctx.fillRect(px, base - 1, 146, height);
-      ctx.fillStyle = "#d59954";
-      for (let j = 0; j < 6; j++) ctx.fillRect(px + j * 23, base + 12, 12, 20);
-    }
+    ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
-  ctx.fillStyle = "#f2f5eb80";
-  for (let i = 0; i < 150; i++) {
+  ctx.fillStyle = "#f9f6df99";
+  for (let i = 0; i < 130; i++) {
     const sx = (i * 139.7 + time * 9) % width;
     const sy = (i * 73.1 + time * (18 + i % 24)) % height;
-    ctx.fillRect(left + sx, top + sy, 2, 2);
+    ctx.fillRect(left + Math.floor(sx / 2) * 2, top + Math.floor(sy / 2) * 2, 2, 2);
   }
+  ctx.restore();
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
