@@ -155,32 +155,92 @@ function makeBolt(origin, target, evolved) {
   return { x: target.x, y: target.y, points, evolved, life: .32 };
 }
 
-function drawBolt(spell) {
-  const { points, x, y, life, evolved } = spell;
+const projectileArt = {
+  crystal: ["#91db87", ["..x..", ".xox.", "xo@ox", ".xox.", "..x.."]],
+  evolved: ["#fbc54b", ["..o..", "x.o.x", ".o@o.", "x.o.x", "..o.."]],
+  orb: ["#ff889f", [".xxx.", "x@oox", "xooox", "xooox", ".xxx."]],
+  poison: ["#93d947", ["..x..", ".xox.", "x@oox", "xooox", ".xxx."]],
+  water: ["#43bfff", ["...xx", "..xo.", ".xoo.", "xo@ox", ".xxx."]],
+  frost: ["#8fe9ff", ["x.x.x", ".ooo.", "xo@ox", ".ooo.", "x.x.x"]],
+  flame: ["#ff703c", ["..x..", "x.ox.", "xooxx", "xo@ox", ".xxx."]]
+};
+
+function pixelShot(shot, kind, size) {
+  const [color, rows] = projectileArt[kind];
+  const x = Math.round(shot.x);
+  const y = Math.round(shot.y);
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let i = 3; i > 0; i--) {
+    ctx.globalAlpha = .8 - i * .18;
+    ctx.fillRect(x - Math.round(shot.vx * i * .012) - size,
+      y - Math.round(shot.vy * i * .012) - size, size * 2, size * 2);
+  }
+  ctx.globalAlpha = 1;
+  for (let row = 0; row < rows.length; row++) {
+    for (let col = 0; col < rows[row].length; col++) {
+      const cell = rows[row][col];
+      if (cell === ".") continue;
+      ctx.fillStyle = cell === "@" ? "#fffbe3" : cell === "o" ? color : "#251e30";
+      ctx.fillRect(x + (col - 2) * size - 1, y + (row - 2) * size - 1, size, size);
+    }
+  }
+  ctx.restore();
+}
+
+function pixelRing(x, y, radius, color, size) {
+  const count = Math.ceil(2 * Math.PI * radius / size);
+  ctx.fillStyle = color;
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2 * Math.PI / count;
+    ctx.fillRect(Math.round(x) + Math.round(Math.cos(angle) * radius / size) * size,
+      Math.round(y) + Math.round(Math.sin(angle) * radius / size) * size, size, size);
+  }
+}
+
+function pixelLine(x, y, endX, endY, color, size) {
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(endX - x), Math.abs(endY - y)) / 3));
+  ctx.fillStyle = color;
+  for (let i = 0; i <= steps; i++) {
+    const px = Math.round((x + (endX - x) * i / steps) / 3) * 3;
+    const py = Math.round((y + (endY - y) * i / steps) / 3) * 3;
+    ctx.fillRect(px - size / 2, py - size / 2, size, size);
+  }
+}
+
+function drawBolt({ points, x, y, life, evolved }) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, life * 6);
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(...points[0]);
-  for (const point of points.slice(1)) ctx.lineTo(...point);
-  const glow = evolved ? "#df9cff" : "#62caff";
-  ctx.strokeStyle = glow + "50";
-  ctx.lineWidth = 10;
-  ctx.stroke();
-  ctx.strokeStyle = glow;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  const glow = evolved ? "#d284ff" : "#57c4ff";
+  for (const size of [7, 3]) {
+    for (let i = 1; i < points.length; i++) {
+      pixelLine(...points[i - 1], ...points[i], size === 7 ? glow : "#fffef2", size);
+    }
+  }
   for (let i = 2; i < points.length - 1; i += 4) {
     const [bx, by] = points[i];
     const side = i % 8 === 2 ? 1 : -1;
-    line(bx, by, bx + 15 * side, by + 6, glow, 2);
-    line(bx + 15 * side, by + 6, bx + 22 * side, by + 20, glow);
+    pixelLine(bx, by, bx + 15 * side, by + 6, glow, 3);
+    pixelLine(bx + 15 * side, by + 6, bx + 22 * side, by + 20, glow, 3);
   }
-  ring(x, y, 5 + (.32 - life) * 75, glow, 2);
-  diamond(x, y, 12, "#fffce8");
+  pixelRing(x, y, 5 + (.32 - life) * 75, glow, 3);
+  ctx.restore();
+}
+
+function drawExplosion({ x, y, radius, life }) {
+  const progress = 1 - life / .32;
+  const edge = radius * Math.sqrt(progress);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, life * 7);
+  pixelRing(x, y, edge, "#f75a26", 5);
+  pixelRing(x, y, edge * .83, "#ffcf60", 3);
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8;
+    const reach = edge * (i % 2 ? .74 : 1.08);
+    const dx = Math.cos(angle) * reach;
+    const dy = Math.sin(angle) * reach;
+    pixelLine(x + dx * .72, y + dy * .72, x + dx, y + dy, i % 2 ? "#fff3a2" : "#ff8b38", 4);
+  }
   ctx.restore();
 }
 
@@ -953,8 +1013,11 @@ const playerFrames = {
 function drawPlayer(p) {
   if (p.aura) {
     const radius = (p.skills[1].evolved ? 122 : 53 + 9 * p.aura);
-    ring(p.x, p.y, radius, "#86b6a360");
-    if (p.pulse > .56) ring(p.x, p.y, radius * (1.0 + .28 * (.56 - p.pulse)), "#b6ead9", 3);
+    pixelRing(p.x, p.y, radius, "#86b6a380", 3);
+    if (p.pulse > .42) {
+      const progress = (.62 - p.pulse) / .2;
+      pixelRing(p.x, p.y, radius * (.75 + .25 * progress), p.skills[1].evolved ? "#ffe590" : "#b6ead9", 4);
+    }
   }
   if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
   ring(p.x, p.y, 17, p.hurt > 0 ? "#ff8d9e" : "#e4f19a82");
@@ -1009,19 +1072,16 @@ function draw(time) {
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
     for (const spell of run.spells) {
       if (spell.radius) {
-        ring(spell.x, spell.y, spell.radius * (1 - spell.life / .36), "#ffa365", 4);
+        drawExplosion(spell);
       } else {
         drawBolt(spell);
       }
     }
     for (const bullet of run.bullets) {
-      line(bullet.x, bullet.y, bullet.x - bullet.vx * .035, bullet.y - bullet.vy * .035, "#c5e98682", 2);
-      diamond(bullet.x, bullet.y, 5, "#f4ffca");
+      pixelShot(bullet, bullet.struck ? "evolved" : "crystal", 2);
     }
-    const colors = { orb: "#e9a7b8", poison: "#a7dc70", water: "#70dcff", frost: "#b7e9ff", flame: "#ff937d" };
     for (const shot of run.threats) {
-      line(shot.x, shot.y, shot.x - shot.vx * .052, shot.y - shot.vy * .052, colors[shot.kind], 2);
-      diamond(shot.x, shot.y, shot.radius, colors[shot.kind]);
+      pixelShot(shot, shot.kind, Math.round(shot.radius / 2.5));
     }
     for (const spark of run.particles) {
       ctx.globalAlpha = Math.min(1, spark.life * 3);
