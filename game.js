@@ -521,7 +521,11 @@ function castSpells(p, dt) {
 
 const keys = new Set();
 const vectors = { KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1], KeyA: [-1,0], ArrowLeft: [-1,0], KeyD: [1,0], ArrowRight: [1,0] };
-const pillars = [[-560,-430],[510,-395],[-680,380],[660,430],[-110,-360],[170,395]];
+const railCenters = [-430,225,825];
+const factories = [
+  [-625,-430],[510,-395],[-680,380],[620,430],[-110,-360],
+  [20,395],[-865,-40],[996,10],[-40,720],[-20,-600]
+];
 let enemyArt = {};
 const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885dae7";
 let width, height, scale, run, pointer, audio;
@@ -1522,7 +1526,7 @@ function pixelScene(w, h, title) {
     star(cx,cy,30,"#873f47");
     star(cx,cy,23,"#773845");
     for(let i=0;i<180;i++) box(cx+random(96)-48,cy+random(96)-48,random(4)+1,1,"#7797aa35");
-    for(const track of [-430,225,825]) {
+    for(const track of railCenters) {
       const x=Math.round((track+arena.x)/3);
       box(x-13,0,27,h,"#243449");
       for(let y=0;y<h;y+=7) {
@@ -1549,7 +1553,7 @@ function pixelScene(w, h, title) {
       }
     }
     // Snow-capped brick workshops, furnaces and banners.
-    for(const [px,py] of [...pillars,[-865,-40],[902,10],[-40,720],[-20,-685]]) {
+    for(const [px,py] of factories) {
       const x=Math.round((px+arena.x)/3), y=Math.round((py+arena.y)/3);
       box(x-23,y-11,56,30,"#19293c88");
       for(const off of [-19,-9]) {
