@@ -799,9 +799,6 @@ function drawAntler(shot) {
   if (!image) return pixelShot(shot, "frost", 4);
   ctx.save();
   ctx.translate(Math.round(shot.x), Math.round(shot.y));
-  for (let i = 1; i <= 3; i++) {
-    plot(-shot.vx * .035 * i, -shot.vy * .035 * i, 7-i, 7-i, i === 1 ? "#ff544d" : "#ffe6ae");
-  }
   ctx.rotate(shot.spin);
   ctx.drawImage(image, -12, -21, 24, 42);
   ctx.restore();
