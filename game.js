@@ -96,7 +96,7 @@ function startGame() {
     player: { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
       speed: 182, power: 20, rate: .71, shots: 1, aura: 0, magnet: 79,
       shot: 0, pulse: 0, poison: 0, poisonTick: 0, frost: 0, buff: 0,
-      hurt: 0, knock: {x: 0, y: 0}, face: "front" },
+      hurt: 0, knock: {x: 0, y: 0}, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
@@ -213,9 +213,14 @@ function update(dt) {
     }
   }
   const move = movement();
+  const oldX = p.x;
+  const oldY = p.y;
   const speed = p.speed * (p.frost > 0 ? .61 : 1);
   p.x = clamp(p.x + (move.x * speed + p.knock.x) * dt, -arena.x, arena.x);
   p.y = clamp(p.y + (move.y * speed + p.knock.y) * dt, -arena.y, arena.y);
+  const distanceMoved = Math.hypot(p.x - oldX, p.y - oldY);
+  const walking = (move.x !== 0 || move.y !== 0) && distanceMoved > 0;
+  p.walkPhase = walking ? (p.walkPhase + distanceMoved * Math.PI / 42) % (2 * Math.PI) : 0;
   p.knock.x *= Math.pow(.014, dt);
   p.knock.y *= Math.pow(.014, dt);
   if (Math.abs(move.x) > Math.abs(move.y)) {
@@ -630,8 +635,32 @@ function drawPlayer(p) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (p.hurt > 0) ctx.globalAlpha = .7;
-  ctx.drawImage(image, left, 0, frameWidth, image.height,
-    p.x - width / 2, p.y - 23, width, height);
+  ctx.translate(p.x - width / 2, p.y - 23);
+  if (p.walkPhase === 0) {
+    ctx.drawImage(image, left, 0, frameWidth, image.height, 0, 0, width, height);
+  } else {
+    const stride = Math.sin(p.walkPhase);
+    const bob = Math.round(2 * Math.abs(stride));
+    const sideView = p.face === "left" || p.face === "right";
+    const hip = 29;
+    const split = Math.round(frameWidth / 2);
+    const legTop = Math.round(hip * image.height / height);
+    // Pivot each leg at the hip, keeping the top edge tucked under the torso.
+    for (const side of [-1, 1]) {
+      const step = side * stride;
+      const lift = Math.round(3 * Math.max(0, step));
+      const sourceX = side < 0 ? 0 : split;
+      const sourceWidth = side < 0 ? split : frameWidth - split;
+      const pivot = width * (side < 0 ? .25 : .75);
+      ctx.save();
+      ctx.translate(pivot, hip - bob);
+      ctx.rotate(step * (sideView ? .34 : .09));
+      ctx.drawImage(image, left + sourceX, legTop, sourceWidth, image.height - legTop,
+        -width / 4, -1, width / 2, height - hip + 1 - lift + bob);
+      ctx.restore();
+    }
+    ctx.drawImage(image, left, 0, frameWidth, legTop, 0, -bob, width, hip);
+  }
   ctx.restore();
 }
 
