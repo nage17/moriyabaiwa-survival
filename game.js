@@ -679,6 +679,20 @@ function startGame(endless = false) {
   updateHud();
 }
 
+// Quick reaches peak density in three minutes, Endless in sixteen.
+function crowdProgress(seconds, endless) {
+  const fraction = Math.min(1, seconds / (endless ? 960 : duration));
+  return endless ? fraction : fraction ** 1.35;
+}
+
+function crowdLimit(progress) {
+  return 45 + Math.floor(100 * progress);
+}
+
+function spawnInterval(progress) {
+  return 1 / (1.2 + 8.8 * progress);
+}
+
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const type = enemyTypes[index];
   const p = run.player;
@@ -803,7 +817,7 @@ function fireEnemy(e, angle) {
       } else {
         for (let i=0; i<10; i++) addShot(e.x,e.y,angle+i*Math.PI/5,158,14,"magenta",10);
       }
-      if (e.phase % 3 === 0 && run.enemies.length < 141) {
+      if (e.phase % 3 === 0 && run.enemies.length + 4 <= crowdLimit(crowdProgress(run.t, run.endless))) {
         for (let i = 0; i < 4; i++) spawnEnemy(2, 130, angle + i * 1.57);
       }
       break;
@@ -993,9 +1007,12 @@ function update(dt) {
     announce(enemyTypes[index].name + " 出現", 3);
     playTone(175, .5);
   }
-  run.spawn -= dt;
-  if (run.spawn <= 0 && run.enemies.length < 145) {
-    run.spawn = Math.max(.17, .83 - run.t * .00355);
+  const density = crowdProgress(run.t, run.endless);
+  const limit = crowdLimit(density);
+  // Keep fractional timing across frames without banking spawns at the cap.
+  run.spawn = run.enemies.length >= limit ? 0 : run.spawn - dt;
+  if (run.spawn <= 0 && run.enemies.length < limit) {
+    run.spawn += spawnInterval(density);
     const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
     spawnEnemy(medium ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3));
   }
