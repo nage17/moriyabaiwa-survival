@@ -14,9 +14,9 @@ const enemyTypes = [
   { name: "超陰湿悪魔龍 フセゴン", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true }
 ];
 const skillPairs = [
-  { attack: "結晶弾", support: "速射回路", evolution: "流星連弾",
-    attackEffect: "弾の威力が7上がる", supportEffect: "攻撃の間隔が15%短くなる",
-    effect: "貫通弾で最大3体を同時に狙う" },
+  { attack: "赤星の流弾", support: "速射回路", evolution: "革命の流星群",
+    attackEffect: "回転する赤い星を放つ。威力＋7", supportEffect: "攻撃の間隔が15%短くなる",
+    effect: "金色の星が最大3体を同時に狙って貫通する" },
   { attack: "光の輪", support: "結晶磁石", evolution: "星の結界",
     attackEffect: "周囲に繰り返しダメージ", supportEffect: "結晶の回収範囲が45広がる",
     effect: "光輪が広がり、範囲内の敵弾を消す" },
@@ -32,9 +32,9 @@ const skillPairs = [
 // Each row of the pixel art uses a highlight, a main color and a shadow.
 const skillArt = [
   {
-    attack: "....a..../...aba.../..abbba../.abbbbba./.abbccca./..abcca../...aca.../....a..../.........",
+    attack: "....a..../...aba.../...aba.../aaabbbaaa/.abbaaba./..abbba../..ababa../.aba.aba./.a.....a.",
     support: "........./.aa..aa../..ab..ab./...ab..ab/....ab..b/...ab..ab/..ab..ab./.aa..aa../.........",
-    evolution: "......aaa/...a.abba/..ab.aca../.aba..a../.ca..abb./....abca./..a.aca../.a..a..../........."
+    evolution: "....a..../.a.aba.a./...aba.../aaabbbaaa/.abbabba./..abbba../..ababa../.aba.aba./a...a...a"
   },
   {
     attack: "...aaa.../.aabbbaa./.ab...ba./ab.....ba/ab..a..ba/ab.....ba/.ab...ba./.aabbbaa./...aaa...",
@@ -167,14 +167,62 @@ function makeBolt(origin, target, evolved) {
 }
 
 const projectileArt = {
-  crystal: ["#91db87", ["..x..", ".xox.", "xo@ox", ".xox.", "..x.."]],
-  evolved: ["#fbc54b", ["..o..", "x.o.x", ".o@o.", "x.o.x", "..o.."]],
   orb: ["#ff889f", [".xxx.", "x@oox", "xooox", "xooox", ".xxx."]],
   poison: ["#93d947", ["..x..", ".xox.", "x@oox", "xooox", ".xxx."]],
   water: ["#43bfff", ["...xx", "..xo.", ".xoo.", "xo@ox", ".xxx."]],
   frost: ["#8fe9ff", ["x.x.x", ".ooo.", "xo@ox", ".ooo.", "x.x.x"]],
   flame: ["#ff703c", ["..x..", "x.ox.", "xooxx", "xo@ox", ".xxx."]]
 };
+
+const redStar = [
+  ".....a.....",
+  ".....a.....",
+  "....aba....",
+  "....aba....",
+  "aaaabbbaaaa",
+  ".abbcccbba.",
+  "..abcccba..",
+  "...abbba...",
+  "..abbabba..",
+  "..aba.aba..",
+  "..a.....a.."
+];
+
+function drawRedStar(bullet) {
+  const gold = Boolean(bullet.struck);
+  const color = gold ? "#ffc13f" : "#f64432";
+  const angle = Math.atan2(bullet.vy, bullet.vx);
+  ctx.save();
+  ctx.translate(Math.round(bullet.x), Math.round(bullet.y));
+  ctx.rotate(angle);
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i < 2 ? "#fff5ba" : color;
+    ctx.globalAlpha = 1 - i * .14;
+    ctx.fillRect(-10 - i * 6, -2, 6, 4);
+    ctx.fillRect(-7 - i * 4, -6 + Math.floor(i / 2), 4, 2);
+    ctx.fillRect(-7 - i * 4, 4 - Math.floor(i / 2), 4, 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.rotate(-angle + Math.round(run.t * 18) * Math.PI / 10);
+  const palette = { a: gold ? "#fffadc" : "#ffc962", b: color, c: "#fff5c9" };
+  redStar.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === ".") continue;
+      ctx.fillStyle = palette[row[x]];
+      ctx.fillRect(x * 2 - 11, y * 2 - 11, 2, 2);
+    }
+  });
+  ctx.restore();
+}
+
+function starImpact(bullet) {
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 5;
+    const speed = i % 2 ? 135 : 74;
+    run.particles.push({ x: bullet.x, y: bullet.y, vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed, life: .22, color: i % 2 ? "#ffcc54" : "#ff5838" });
+  }
+}
 
 function pixelShot(shot, kind, size) {
   const [color, rows] = projectileArt[kind];
@@ -789,7 +837,10 @@ function update(dt) {
     bullet.y += bullet.vy * dt;
     bullet.life -= dt;
     const enemy = run.enemies.find(e => e.hp > 0 && !bullet.struck?.has(e) && distance(e, bullet) < e.type.size + 5);
-    if (enemy) hitEnemy(enemy, bullet.damage);
+    if (enemy) {
+      hitEnemy(enemy, bullet.damage);
+      starImpact(bullet);
+    }
     if (enemy && bullet.struck) bullet.struck.add(enemy);
     return bullet.life > 0 && (!enemy || bullet.struck);
   });
@@ -1304,7 +1355,7 @@ function draw(time) {
       }
     }
     for (const bullet of run.bullets) {
-      pixelShot(bullet, bullet.struck ? "evolved" : "crystal", 2);
+      drawRedStar(bullet);
     }
     for (const shot of run.threats) {
       pixelShot(shot, shot.kind, Math.round(shot.radius / 2.5));

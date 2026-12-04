@@ -6,7 +6,7 @@ const workshop = [
   ["ration", "配給チョコ", "工場の汽笛", "冬季配給箱", "最大HPの10%×Lvを回復。Lv.5で自動回復", "初期装備の剣を増やす", "自動回復が倍になる", "包", "笛"],
   ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追って攻撃する相棒", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える", "犬", "休"],
   ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "周囲を回る歯車が敵を削る", "ボスに最大HPに応じた追加ダメージ", "歯車が8個になり威力倍増", "歯", "鍋"],
-  ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "通常攻撃と結晶弾の間隔を短縮", "鉄球が加速して3個に増える", "球", "拍"],
+  ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "通常攻撃と赤星の流弾の間隔を短縮", "鉄球が加速して3個に増える", "球", "拍"],
   ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "敵の足元で爆発し、火傷を与える", "移動速度上昇。走ると衝撃波を放つ", "爆発が大きくなり炎上が長続きする", "炭", "靴"],
   ["dice", "真鍮のサイコロ", "幸運の硬貨", "勝負師の勲章", "会心ダメージ＋20%ずつ", "会心率＋4%ずつ", "会心ダメージがさらに倍増", "六", "運"],
   ["drain", "赤い徽章", "蓄電池", "赤星の勲章", "撃破時に最大HPのLv%回復", "与えたダメージの一部を吸収", "撃破時の回復量が倍になる", "血", "電"],
@@ -77,8 +77,7 @@ function tickWorkshop(p, dt, moved) {
     const aim = Math.atan2(nearest.y - p.y, nearest.x - p.x);
     for (let i = 0; i < count; i++) {
       const angle = aim + i * 2 * Math.PI / count;
-      const end = { x: p.x + Math.cos(angle) * 57, y: p.y + Math.sin(angle) * 57 };
-      run.effects.push({ x: p.x, y: p.y, end, color: "#fff2bd", life: .16 });
+      run.effects.push({ x: p.x, y: p.y, angle, life: .24 });
       for (const enemy of enemies) {
         const dx = enemy.x - p.x, dy = enemy.y - p.y;
         const along = dx * Math.cos(angle) + dy * Math.sin(angle);
@@ -183,9 +182,31 @@ function tickWorkshop(p, dt, moved) {
   });
 }
 
+function drawSteelArc(effect) {
+  const progress = 1 - effect.life / .24;
+  const sweep = effect.angle + (progress - .5) * .85;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, effect.life * 9);
+  for (let i = -16; i <= 16; i++) {
+    const angle = sweep + i * .055;
+    const thickness = 1 - Math.abs(i) / 17;
+    const radius = 51 + 6 * thickness;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    const inner = radius - 15 * thickness;
+    pixelLine(effect.x + inner * x, effect.y + inner * y,
+      effect.x + radius * x, effect.y + radius * y, "#da4931", 3);
+    pixelLine(effect.x + (radius - 7 * thickness) * x, effect.y + (radius - 7 * thickness) * y,
+      effect.x + radius * x, effect.y + radius * y, "#ffcd62", 3);
+    ctx.fillStyle = "#fff5cf";
+    ctx.fillRect(Math.round(effect.x + radius * x), Math.round(effect.y + radius * y), 3, 3);
+  }
+  ctx.restore();
+}
+
 function drawWorkshop() {
   for (const effect of run.effects) {
-    if (effect.end) pixelLine(effect.x, effect.y, effect.end.x, effect.end.y, effect.color, 4);
+    if (effect.angle !== undefined) drawSteelArc(effect);
+    else if (effect.end) pixelLine(effect.x, effect.y, effect.end.x, effect.end.y, effect.color, 4);
     else pixelRing(effect.x, effect.y, effect.radius * (1 - effect.life / .32), effect.color, 3);
   }
   for (const item of [...run.tools, ...run.decals]) {
