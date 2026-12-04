@@ -1,23 +1,23 @@
 "use strict";
 
 const workshop = [
-  ["steel", "焼けた鋼球", "圧延機", "赤熱鋼塊", "最寄りの敵に鋼球を飛ばし、炎上させる", "全ダメージ＋2%ずつ", "着弾時の爆発が広がる", "●", "圧"],
-  ["cloak", "雪中迷彩", "工兵の眼鏡", "白夜の幻影", "回避率＋6%ずつ", "雑魚に追加ダメージ", "回避すると周囲を攻撃", "雪", "眼"],
-  ["ration", "配給チョコ", "工場の汽笛", "冬季配給箱", "最大HPの10%×Lvを回復。Lv.5で自動回復", "初期装備の剣を増やす", "自動回復が倍になる", "包", "笛"],
-  ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追って攻撃する相棒", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える", "犬", "休"],
-  ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "周囲を回る歯車が敵を削る", "ボスに最大HPに応じた追加ダメージ", "歯車が8個になり威力倍増", "歯", "鍋"],
-  ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "通常攻撃と赤星の流弾の間隔を短縮", "鉄球が加速して3個に増える", "球", "拍"],
-  ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "敵の足元で爆発し、火傷を与える", "移動速度上昇。走ると衝撃波を放つ", "爆発が大きくなり炎上が長続きする", "炭", "靴"],
-  ["dice", "真鍮のサイコロ", "幸運の硬貨", "勝負師の勲章", "会心ダメージ＋20%ずつ", "会心率＋4%ずつ", "会心ダメージがさらに倍増", "六", "運"],
-  ["drain", "赤い徽章", "蓄電池", "赤星の勲章", "撃破時に最大HPのLv%回復", "与えたダメージの一部を吸収", "撃破時の回復量が倍になる", "血", "電"],
-  ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ", "輪", "線"],
-  ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる", "光", "衣"],
-  ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "圧場内の敵を減速", "蒸", "盾"],
-  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "ランダムに鉛筆を飛ばす。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "鉛筆が敵を追尾して着弾時に爆発", "筆", "本"],
-  ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる", "鐘", "祈"],
-  ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる", "団", "医"]
-].map(([id, attack, support, evolution, attackEffect, supportEffect, effect, symbol, badge]) =>
-  ({ id, attack, support, evolution, attackEffect, supportEffect, effect, symbol, badge }));
+  ["steel", "焼けた鋼球", "圧延機", "赤熱鋼塊", "最寄りの敵に鋼球を飛ばし、炎上させる", "全ダメージ＋2%ずつ", "着弾時の爆発が広がる"],
+  ["cloak", "雪中迷彩", "工兵の眼鏡", "白夜の幻影", "回避率＋6%ずつ", "雑魚に追加ダメージ", "回避すると周囲を攻撃"],
+  ["ration", "配給チョコ", "工場の汽笛", "冬季配給箱", "最大HPの10%×Lvを回復。Lv.5で自動回復", "初期装備の攻撃本数を増やす", "自動回復が倍になる"],
+  ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追って攻撃する相棒", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える"],
+  ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "周囲を回る歯車が敵を削る", "ボスに最大HPに応じた追加ダメージ", "歯車が8個になり威力倍増"],
+  ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "初期装備の攻撃間隔を短縮", "鉄球が加速して3個に増える"],
+  ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "敵の足元で爆発し、火傷を与える", "移動速度上昇。走ると衝撃波を放つ", "爆発が大きくなり炎上が長続きする"],
+  ["dice", "真鍮のサイコロ", "幸運の硬貨", "勝負師の勲章", "会心ダメージ＋20%ずつ", "会心率＋4%ずつ", "会心ダメージがさらに倍増"],
+  ["drain", "赤い徽章", "蓄電池", "赤星の勲章", "撃破時に最大HPのLv%回復", "与えたダメージの一部を吸収", "撃破時の回復量が倍になる"],
+  ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
+  ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
+  ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "圧場内の敵を減速"],
+  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "ランダムに鉛筆を飛ばす。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "鉛筆が敵を追尾して着弾時に爆発"],
+  ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
+  ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
+].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
+  ({ id, attack, support, evolution, attackEffect, supportEffect, effect }));
 
 function initWorkshop(p) {
   p.gear = Object.fromEntries(workshop.map((pair, i) => [pair.id, p.skills[i + 4]]));
@@ -72,17 +72,24 @@ function tickWorkshop(p, dt, moved) {
     run.tools.push({ id, x: p.x, y: p.y, angle, speed, damage, target, hits: new Set(), life: 3 });
   }
   const haste = Math.max(.25, 1 - .15 * g.ball.support);
-  if (nearest && ready("sword", .68 * haste)) {
-    const count = g.ration.support === 5 ? 8 : 1 + g.ration.support;
+  const reach = 82 + 12 * p.skills[0].attack;
+  if (p.sword && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
+    const extra = g.ration.support === 5 ? 7 : g.ration.support;
+    const count = (p.skills[0].evolved ? 5 : 1) + extra;
+    const struck = new Set();
     const aim = Math.atan2(nearest.y - p.y, nearest.x - p.x);
     for (let i = 0; i < count; i++) {
       const angle = aim + i * 2 * Math.PI / count;
-      run.effects.push({ x: p.x, y: p.y, angle, life: .24 });
+      run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
       for (const enemy of enemies) {
         const dx = enemy.x - p.x, dy = enemy.y - p.y;
         const along = dx * Math.cos(angle) + dy * Math.sin(angle);
         const across = Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle));
-        if (along >= 0 && along <= 57 + enemy.type.size && across < 13 + enemy.type.size) hitEnemy(enemy, 2 * p.level + 5);
+        if (struck.has(enemy) || distance(p, enemy) > reach + enemy.type.size) continue;
+        if (along >= 0 && across <= along * 1.15 + enemy.type.size) {
+          struck.add(enemy);
+          hitEnemy(enemy, (p.power + 2 * p.level) * (p.buff > 0 ? 1.5 : 1));
+        }
       }
     }
   }
@@ -190,7 +197,7 @@ function drawSteelArc(effect) {
   for (let i = -16; i <= 16; i++) {
     const angle = sweep + i * .055;
     const thickness = 1 - Math.abs(i) / 17;
-    const radius = 51 + 6 * thickness;
+    const radius = effect.reach - 6 + 6 * thickness;
     const x = Math.cos(angle), y = Math.sin(angle);
     const inner = radius - 15 * thickness;
     pixelLine(effect.x + inner * x, effect.y + inner * y,

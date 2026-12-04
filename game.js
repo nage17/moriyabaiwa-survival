@@ -14,8 +14,8 @@ const enemyTypes = [
   { name: "超陰湿悪魔龍 フセゴン", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true }
 ];
 const skillPairs = [
-  { attack: "赤星の流弾", support: "速射回路", evolution: "革命の流星群",
-    attackEffect: "回転する赤い星を放つ。威力＋7", supportEffect: "攻撃の間隔が15%短くなる",
+  { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
+    attackEffect: "氷青の結晶を放つ。威力＋7", supportEffect: "攻撃の間隔が15%短くなる",
     effect: "金色の星が最大3体を同時に狙って貫通する" },
   { attack: "光の輪", support: "結晶磁石", evolution: "星の結界",
     attackEffect: "周囲に繰り返しダメージ", supportEffect: "結晶の回収範囲が45広がる",
@@ -53,6 +53,40 @@ const skillArt = [
   }
 ];
 
+const swordPair = {
+  attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
+  attackEffect: "斬撃の範囲と威力が上がる", supportEffect: "斬撃の間隔が15%短くなる",
+  effect: "周囲を一度に薙ぎ払う"
+};
+
+const swordArt = {
+  attack: ".......aa/......aba/.....aba./....aba../a..aba.../.aaba..../..aa...../.a..a..../a........",
+  evolution: "a.......a/aa.....aa/.aa...aa./..aa.aa../...aaa.../.a.aaa.a./..aa.aa../.a..a..a./a.......a"
+};
+
+// Hand-drawn masks: attack and support for each workshop connection.
+const workshopArt = {
+  steel: ["....a..../..a.ab.../..abbba../.abbbbaa./.baabbbb./.babbbbc./.bbbbbbc./..bbccc../...ccc...", "aa.....aa/abbbbbbba/aa.....aa/........./aaaaaaaaa/........./aa.....aa/abbbbbbba/aa.....aa"],
+  cloak: ["...aaa.../..abbba../..accba../.abcccba./.abbbbba./.abbabba./abba.abba/abb...bba/aa.....aa", "........./a.......a/a.......a/.aa...aa./abbaaabba/abba.abba/.aa...aa./........./........."],
+  ration: ["......aaa/.....abaa/....abaab/...abaaba/..abaaba./.abaaba../abaaba.../aaaba..../aaa......", "..aaa..../..aba..../..aba..../..aba..../.aabaaa../abbbbbba./aaaaaaaa./...aa..../........."],
+  dog: ["aa.....aa/aba...aba/abba.abba/abbbbbbba/ababbbaba/.abaaaba./..aacaa../...aca.../....a....", "....a..../...aba.../..abbba../.abbbbba./aaaaaaaaa/.abbbbba./.abaaaba./.aba.aba./.aba.aba."],
+  gear: ["...aaa.../.aabbbaa./.bbbbbbb./abbbabbba/abba.abba/abbbabbba/.bbbbbbb./.aabbbaa./...aaa...", "..a.a.a../.a.a.a.../..a.a.a../........./aaaaaaaaa/.abbbbba./.abbbbba./..abbba../...aaa..."],
+  ball: ["...aaa.../.aabbbaa./.aabbbba./abbbbbbba/abbbbbbba/abbbbbbba/.abbbbba./.aabbbaa./...aaa...", "......aa./......a../....aa.../....a..../..aa...../..a....../aa......./a......../........."],
+  coal: ["...a.a.../..ab.ba../...aba.../.a..a..a./abbbbbbba/.abbbbba./..aaaaa../..a...a../.aa...aa.", "...aaa.../...aba.../...aba.../...aba.../...abba../..abbbba./.abbbbbba/.aaaaaaaa/........."],
+  dice: [".aaaaaaa./abbbbbbba/ababbbaba/abbbbbbba/abbbabbba/abbbbbbba/ababbbaba/abbbbbbba/.aaaaaaa.", "...aaa.../..abbba../.abaaaba./ababbbaba/ababababa/ababbbaba/.abaaaba./..abbba../...aaa..."],
+  drain: [".aa...aa./.aba.aba./..ababa../...aba.../..aaaaa../.abbabba./.abaaaba./..abbba../...aaa...", "...aaa.../.aaaaaaa./.abbbbba./.abbabba./.abaaaba./.abbabba./.abbbbba./.aaaaaaa./........."],
+  rail: ["...aaa.../.aaabaaa./.abbabba./ababbbaba/aaaaaaaaa/ababbbaba/.abbabba./.aaabaaa./...aaa...", "..aaa..../.abbba.../.ababa.../..aaa..../....a..../....aaaa./.......a./......aa./........."],
+  beam: [".......aa/.....aabb/...aabbbb/.aabbbbbb/.aabbbbbb/...aabbbb/....a..aa/...aaa.../..a...a..", "..aa.aa../.abbabba./abbbabbba/abbbabbba/ababaabba/aabababaa/..bbabb../..bbabb../..aa.aa.."],
+  field: [".a..a..a./..a..a..a/.a..a..a./a..a..a../.a..a..a./........./.aaaaaaa./..abbba../...aaa...", "....a..../..aabaa../aabbbbbaa/abbbabbba/abbbabbba/.abbabba./..ababa../...aba.../....a...."],
+  pen: ["......aaa/.....abba/....abba./...abba../..abba.../.abba..../.aba...../.aa....../a........", "........./aaa...aaa/abbaaabba/abbbabbba/abbbabbba/abbbabbba/abbbabbba/aaaabaaaa/....a...."],
+  bell: ["....a..../...aaa.../..abbba../..abbba../.abbbbba./.abbbbba./aaaaaaaaa/...aba.../....a....", "...aaa.../..abbba../.abababa./.abaaaba./.abbabba./.abbabba./.abbabba./.aaaaaaa./........."],
+  union: ["....a..../...aba.../....a..../..aa.aa../.a.....a./aaa...aaa/aba...aba/aaaaaaaaa/.........", "........./..aaaaa../..abbba../aaabbbaaa/abbbbbbba/aaabbbaaa/..abbba../..aaaaa../........."]
+};
+
+function skillPair(index) {
+  return index === 0 && run.player.sword ? swordPair : skillPairs[index];
+}
+
 function skillIcon(index, kind) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 9;
@@ -64,15 +98,21 @@ function skillIcon(index, kind) {
     b: kind === "support" ? "#75d9cd" : kind === "evolution" ? "#ffc044" : "#ff7455",
     c: "#a34732"
   };
-  if (skillPairs[index].id) {
-    canvas.width = canvas.height = 24;
-    brush.fillStyle = colors.b;
-    brush.font = "bold 20px DotGothic16, monospace";
-    brush.textAlign = "center";
-    brush.fillText(kind === "support" ? skillPairs[index].badge : skillPairs[index].symbol, 12, 20);
-    return canvas;
+  const pair = skillPair(index);
+  let pattern;
+  if (pair.id) {
+    pattern = workshopArt[pair.id][kind === "support" ? 1 : 0];
+  } else if (index === 0 && run.player.sword && kind !== "support") {
+    pattern = swordArt[kind];
+  } else {
+    pattern = skillArt[index][kind];
   }
-  skillArt[index][kind].split("/").forEach((row, y) => {
+  if (index === 0 && !run.player.sword && kind === "attack") {
+    colors.b = "#5ab9ff";
+    colors.c = "#3065ab";
+    pattern = "....a..../...aba.../..aabba../.aabbbba./.abbbbca./..abbca../...aca.../....a..../.........";
+  }
+  pattern.split("/").forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       if (row[x] === ".") continue;
       brush.fillStyle = colors[row[x]];
@@ -91,7 +131,7 @@ function updateSkillBar() {
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
-      slot.title = skillPairs[index][iconKind] + " " + level;
+      slot.title = skillPair(index)[iconKind] + " " + level;
       slot.setAttribute("aria-label", slot.title);
       slot.append(skillIcon(index, iconKind), level);
       bar.append(slot);
@@ -102,7 +142,7 @@ function updateSkillBar() {
 function skillOptions(p) {
   const choices = [];
   p.skills.forEach((skill, index) => {
-    const pair = skillPairs[index];
+    const pair = skillPair(index);
     for (const kind of ["attack", "support"]) {
       const maximum = pair.id ? 5 : kind === "attack" ? 3 : 2;
       if (skill[kind] >= maximum) continue;
@@ -142,11 +182,11 @@ function applySkill(p, choice) {
   }
   p.power = 20 + (p.skills[0].attack - 1) * 7;
   p.aura = p.skills[1].attack;
-  const selected = skillPairs[choice.index];
+  const selected = skillPair(choice.index);
   if (selected.id) upgradeWorkshop(p, selected, choice.kind);
   if (choice.evolves) {
     skill.evolved = true;
-    const pair = skillPairs[choice.index];
+    const pair = skillPair(choice.index);
     announce(pair.evolution + " に進化！　" + pair.effect, 3);
     playTone(990, .4);
   }
@@ -188,9 +228,9 @@ const redStar = [
   "..a.....a.."
 ];
 
-function drawRedStar(bullet) {
+function drawStarterShot(bullet) {
   const gold = Boolean(bullet.struck);
-  const color = gold ? "#ffc13f" : "#f64432";
+  const color = gold ? "#ffc13f" : "#64cbff";
   const angle = Math.atan2(bullet.vy, bullet.vx);
   ctx.save();
   ctx.translate(Math.round(bullet.x), Math.round(bullet.y));
@@ -203,6 +243,13 @@ function drawRedStar(bullet) {
     ctx.fillRect(-7 - i * 4, 4 - Math.floor(i / 2), 4, 2);
   }
   ctx.globalAlpha = 1;
+  if (!gold) {
+    diamond(0, 0, 12, "#67bfff");
+    diamond(0, 0, 7, "#c0f7ff");
+    diamond(-2, 0, 4, "#fff");
+    ctx.restore();
+    return;
+  }
   ctx.rotate(-angle + Math.round(run.t * 18) * Math.PI / 10);
   const palette = { a: gold ? "#fffadc" : "#ffc962", b: color, c: "#fff5c9" };
   redStar.forEach((row, y) => {
@@ -220,7 +267,7 @@ function starImpact(bullet) {
     const angle = i * Math.PI / 5;
     const speed = i % 2 ? 135 : 74;
     run.particles.push({ x: bullet.x, y: bullet.y, vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed, life: .22, color: i % 2 ? "#ffcc54" : "#ff5838" });
+      vy: Math.sin(angle) * speed, life: .22, color: bullet.struck ? "#ffcc54" : "#a4efff" });
   }
 }
 
@@ -575,7 +622,7 @@ function startGame() {
   if (musicUrl) music.currentTime = 0;
   run = {
     t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], gems: [], particles: [],
-    player: { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
+    player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
       lastPair: 0, lightning: 0, fire: 0,
@@ -586,7 +633,7 @@ function startGame() {
   initWorkshop(run.player);
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
   updateSkillBar();
-  announce("1922年12月 · 雪の工業地区", 3);
+  announce("初期装備　" + skillPair(0).attack, 2);
   setMode("playing");
   updateHud();
 }
@@ -758,8 +805,9 @@ function update(dt) {
   castSpells(p, dt);
   p.shot -= dt;
   p.pulse -= dt;
-  if (p.shot <= 0 && run.enemies.length) {
-    const targets = run.enemies.slice().sort(byDistance).slice(0, p.skills[0].evolved ? 3 : 1);
+  if (!p.sword && p.shot <= 0 && run.enemies.length) {
+    const extra = p.gear.ration.support === 5 ? 7 : p.gear.ration.support;
+    const targets = run.enemies.slice().sort(byDistance).slice(0, (p.skills[0].evolved ? 3 : 1) + extra);
     for (const target of targets) {
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
       run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle) * 515, vy: Math.sin(angle) * 515,
@@ -1013,7 +1061,8 @@ function pauseGame() {
   }
   if (mode !== "playing") return;
   modal("pause", "PAUSED", "一時停止", "残り " + clock(duration - run.t));
-  ui["modal-copy"].textContent += "\n" + skillPairs.map((pair, i) => {
+  ui["modal-copy"].textContent += "\n" + skillPairs.map((_, i) => {
+    const pair = skillPair(i);
     const skill = run.player.skills[i];
     if (!skill.attack && !skill.support) return "";
     return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
@@ -1355,7 +1404,7 @@ function draw(time) {
       }
     }
     for (const bullet of run.bullets) {
-      drawRedStar(bullet);
+      drawStarterShot(bullet);
     }
     for (const shot of run.threats) {
       pixelShot(shot, shot.kind, Math.round(shot.radius / 2.5));
