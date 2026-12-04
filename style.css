@@ -86,16 +86,7 @@ kbd { color: #edf4db; font-size: 1em; }
 .choice .skill-link { color: var(--lime); }
 #modal-copy { white-space: pre-line; }
 #modal { width: min(100%, 570px); }
-.hud-player {
-  position: fixed;
-  bottom: calc(50% + 30px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: 108px;
-  padding: 3px 5px;
-  border: 0;
-  background: #0b1417cf;
-}
+.hud-player { width: min(158px, 100%); padding: 7px 9px; }
 .hud-player div { font-size: .75rem; line-height: 1.1; }
 .hud-player div:not(:first-child) { margin-top: 3px; }
 .hud-player progress { height: 3px; margin-top: 2px; }

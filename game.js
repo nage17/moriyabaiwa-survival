@@ -813,6 +813,12 @@ function draw(time) {
     }
     ctx.globalAlpha = 1;
     drawPlayer(run.player);
+    const barX = run.player.x - 15;
+    const barY = run.player.y - 32;
+    ctx.fillStyle = "#10191bd9";
+    ctx.fillRect(barX - 1, barY - 1, 32, 5);
+    ctx.fillStyle = "#f597a6";
+    ctx.fillRect(barX, barY, 30 * run.player.hp / run.player.maxHp, 3);
   }
   ctx.restore();
   const shade = ctx.createRadialGradient(width / 2, height / 2, Math.min(width,height) * .22, width / 2, height / 2, Math.max(width,height) * .71);
