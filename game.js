@@ -727,9 +727,13 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
   const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
   const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
-  const baseHp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
+  // Stop stacking a second time multiplier on ordinary enemies after minute five.
+  const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, run.t) / 40) * 5);
   const tuning = enemyDifficulty(p, run.t, run.endless, type.boss);
-  const hp = Math.round(baseHp * tuning.health * (1 + run.wave * (type.boss ? .45 : .25) + .035 * run.wave ** 2));
+  const age = type.boss ? run.wave : run.endless ? run.t / 60 : 0;
+  const growth = type.boss ? 1 + .45*age + .035*age**2
+    : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
+  const hp = Math.round(baseHp * tuning.health * growth);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
 }
 
@@ -953,12 +957,25 @@ function giantFury(enemy) {
   return enemy.type.skill === "trinity" && enemy.hp <= enemy.maxHp / 2;
 }
 
+function drainHeal(p, amount) {
+  if (p.hp >= p.maxHp) return;
+  if (!(p.drainReset > run.t)) {
+    p.drainReset = run.t + 1;
+    p.drainUsed = 0;
+  }
+  const remaining = Math.max(0, p.maxHp * .1 - p.drainUsed);
+  if (!remaining) return;
+  const before = p.hp;
+  restoreHp(p, amount);
+  p.hp = Math.min(p.hp, before + remaining);
+  p.drainUsed += p.hp - before;
+}
+
 function hitEnemy(enemy, amount) {
   if (enemy.hp <= 0) return;
   const p = run.player;
   const g = p.gear;
   if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
-  if (enemy.type.boss && g.gear.support) amount += percentBase(enemy) * (.02 * g.gear.support - .01);
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   if (Math.random() < .05 + .04 * g.dice.support) {
@@ -966,7 +983,11 @@ function hitEnemy(enemy, amount) {
     amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
   }
   amount *= 1 + .02 * g.steel.support;
-  if (g.drain.support) restoreHp(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
+  if (enemy.type.boss && g.gear.support && !(enemy.gearBonusUntil > run.t)) {
+    enemy.gearBonusUntil = run.t + .5;
+    amount += percentBase(enemy) * .005 * g.gear.support;
+  }
+  if (g.drain.support) drainHeal(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   showDamage(enemy, amount);
   enemy.hp -= amount;
   enemy.hit = .11;
@@ -991,7 +1012,7 @@ function releaseGems() {
     run.kills++;
     const p = run.player;
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
-    if (p.gear.drain.attack) restoreHp(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
+    if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
     run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
@@ -1468,7 +1489,92 @@ function chooseUpgrade(index) {
   updateHud();
 }
 
+const saveSlot = "endless-v1";
+let savingRun = false;
+
+async function showSavedRun() {
+  const control = ui["continue-run"];
+  control.hidden = true;
+  try {
+    const saved = await entryStorage("readonly", store => store.get(saveSlot));
+    if (mode !== "intro" || !saved?.endless) return;
+    control.textContent = "続きから　" + clock(Math.floor(saved.t)) + "　Lv." + saved.player.level;
+    control.hidden = false;
+  } catch {
+    entryStatus("このブラウザでは中断データを読み込めません。");
+  }
+}
+
+async function suspendRun() {
+  if (mode !== "pause" || !run.endless || savingRun) return;
+  savingRun = true;
+  const control = ui.actions.lastElementChild;
+  control.disabled = true;
+  try {
+    const previous = await entryStorage("readonly", store => store.get(saveSlot));
+    if (previous && previous.saveId !== run.saveId &&
+        !window.confirm("前の中断データ（" + clock(Math.floor(previous.t)) + "）を上書きしますか？")) return;
+    // IndexedDB preserves enemy references, hit sets and shared skill objects.
+    // Exclude transient canvas labels and rebuild visible districts on resume.
+    const snapshot = {...run, saveId:crypto.randomUUID(), numbers:[], chests:[], district:null, offer:[]};
+    await entryStorage("readwrite", store => store.put(snapshot, saveSlot));
+    intro();
+    announceSave("中断しました。同じブラウザで「続きから」を選べます。");
+  } catch {
+    ui["modal-copy"].textContent = "保存できませんでした。ブラウザの空き容量や保存設定をご確認ください。";
+  } finally {
+    control.disabled = false;
+    savingRun = false;
+  }
+}
+
+function announceSave(message) {
+  ui["save-message"].textContent = message;
+  ui["save-message"].hidden = false;
+}
+
+async function continueRun() {
+  if (mode !== "intro") return;
+  const control = ui["continue-run"];
+  control.disabled = true;
+  try {
+    const saved = await entryStorage("readonly", store => store.get(saveSlot));
+    if (mode !== "intro") return;
+    if (!saved?.endless || !(saved.opened instanceof Set) || saved.player.skills.length !== skillPairs.length) {
+      announceSave("再開できる中断データがありません。");
+      return;
+    }
+    run = saved;
+    refreshChests();
+    updateSkillBar();
+    run.noticeTime = 0;
+    setMode("playing");
+    updateHud();
+    pauseGame();
+  } catch {
+    run = undefined;
+    setMode("intro");
+    announceSave("中断データの読み込みに失敗しました。");
+  } finally {
+    control.disabled = false;
+  }
+}
+
+async function clearFinishedRun(id) {
+  if (!id) return;
+  try {
+    await entryStorage("readwrite", store => {
+      const request = store.get(saveSlot);
+      request.onsuccess = () => {
+        if (request.result?.saveId === id) store.delete(saveSlot);
+      };
+      return request;
+    });
+  } catch { entryStatus("終了した中断データを削除できませんでした。"); }
+}
+
 function pauseGame() {
+  if (savingRun) return;
   if (mode === "pause") {
     setMode("playing");
     return;
@@ -1483,10 +1589,12 @@ function pauseGame() {
       pair.attack + " " + skill.attack + (pair.id ? "/5 ＋ " : "/3 ＋ ") + pair.support + " " + skill.support + (pair.id ? "/5 → " : "/2 → ") + pair.evolution;
   }).filter(Boolean).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
+  if (run.endless) ui.actions.append(button("保存して中断", "tool", suspendRun));
   ui.actions.firstElementChild.focus();
 }
 
 function finish(cleared) {
+  if (run.saveId) clearFinishedRun(run.saveId);
   const elapsed = run.endless ? Math.floor(run.t) : Math.min(duration, run.t);
   const best = record(run.endless);
   if (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills)) {
@@ -1503,6 +1611,8 @@ function finish(cleared) {
 function intro() {
   run = undefined;
   setMode("intro");
+  ui["save-message"].hidden = true;
+  showSavedRun();
   const records = [false,true].map(endless => {
     const best = record(endless);
     return best ? (endless ? "エンドレス " : "クイック ") + clock(best.elapsed) + " ／ " + best.kills + "撃破" : "";
@@ -2220,7 +2330,7 @@ ui["gate-form"].addEventListener("submit", async event => {
 ui["forget-entry"].addEventListener("click", async () => {
   const forget = ui["forget-entry"];
   forget.disabled = true;
-  ui.start.disabled = true;
+  ui.start.disabled = ui.endless.disabled = ui["continue-run"].disabled = true;
   try {
     await entryStorage("readwrite", store => store.delete("key"));
     clearMusic();
@@ -2234,11 +2344,12 @@ ui["forget-entry"].addEventListener("click", async () => {
     entryStatus("入場の記憶を解除できませんでした。もう一度お試しください。");
   } finally {
     forget.disabled = false;
-    ui.start.disabled = false;
+    ui.start.disabled = ui.endless.disabled = ui["continue-run"].disabled = false;
   }
 });
 
 ui.start.addEventListener("click", () => startGame(false));
+ui["continue-run"].addEventListener("click", continueRun);
 ui.endless.addEventListener("click", () => startGame(true));
 ui.pause.addEventListener("click", pauseGame);
 ui.sound.addEventListener("click", async () => {
