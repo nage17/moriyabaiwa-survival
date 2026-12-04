@@ -1056,7 +1056,7 @@ function chestDistrict(col, row) {
     return seed / 4294967296;
   }
   const boxes = [];
-  const count = 4 + Math.floor(roll()*3);
+  const count = (run.endless ? 1 : 2) + Math.floor(roll()*2);
   for (let i=0; i<count; i++) {
     let pos;
     do {
