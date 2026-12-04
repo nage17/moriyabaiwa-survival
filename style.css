@@ -290,3 +290,17 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 @media (max-width: 440px) {
   .topline:has(#boss-hud:not([hidden])) .tool { padding-inline: 4px; font-size: 11px; }
 }
+
+.game-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.game-modes .primary { padding: 10px 2px; font-size: clamp(15px,4vw,20px); }
+.game-modes small { display: block; margin-top: 4px; font: 13px var(--mono); color: #ffe1ad; }
+#endless { background: #263f51; border-color: #95c7cb; box-shadow: 4px 4px #142331; }
+#endless:is(:hover,:focus-visible) { background: #366178; }
+#record { white-space: pre-line; }
+#pet-status { margin-top: 5px; color: #9ef2ce; }
+#pet-hp { --bar: #60daa8; }
+#pet-status div { font-size: 12px; }
+@media (max-width: 849px), (max-height: 539px) {
+  #pet-status div { font-size: 10px; gap: 1px; }
+  #pet-status { margin-top: 2px; }
+}

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=11">
-<script src="enemy-art.js?v=3" defer></script>
-<script src="workshop.js?v=6" defer></script>
-<script src="game.js?v=24" defer></script>
+<link rel="stylesheet" href="style.css?v=12">
+<script src="enemy-art.js?v=4" defer></script>
+<script src="workshop.js?v=7" defer></script>
+<script src="game.js?v=25" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -31,10 +31,14 @@
       <progress id="hp" value="100" max="100" aria-label="体力"></progress>
       <div><span id="level">Lv. 1</span><strong id="xp-label">0 / 5</strong></div>
       <progress id="xp" value="0" max="5" aria-label="経験値"></progress>
+      <section id="pet-status" hidden>
+        <div><span id="pet-name">巡回犬</span><strong id="pet-life"></strong></div>
+        <progress id="pet-hp" max="100" value="100" aria-label="ペットの体力"></progress>
+      </section>
       <ul id="skill-bar" aria-label="取得スキル"></ul>
       <p id="effects" hidden></p>
     </div>
-    <div class="hud-clock"><time id="clock">03:00</time><span>残り時間</span></div>
+    <div class="hud-clock"><time id="clock">03:00</time><span id="clock-label">残り時間</span></div>
     <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>
     <aside id="skill-tip" hidden><strong id="tip-name"></strong><span id="tip-effect"></span></aside>
   </section>
@@ -59,8 +63,11 @@
       <div class="sigil" aria-hidden="true"><span>★</span></div>
       <p class="eyebrow">1922年12月　モスクワ</p>
       <h1><span>ソヴィエト</span><span>サバイバー</span></h1>
-      <p class="intro-copy">建国の冬。雪の工業地区で3分間生き延びろ。</p>
-      <button class="primary" id="start" type="button">ゲーム開始</button>
+      <p class="intro-copy">建国の冬。雪の工業地区で生き延びろ。</p>
+      <div class="game-modes">
+        <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
+        <button class="primary" id="endless" type="button">エンドレス<small>時間無制限</small></button>
+      </div>
       <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
       <p class="record" id="record" hidden></p>
       <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>

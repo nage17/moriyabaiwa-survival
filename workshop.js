@@ -22,7 +22,7 @@ const workshop = [
 function initWorkshop(p) {
   p.gear = Object.fromEntries(workshop.map((pair, i) => [pair.id, p.skills[i + 4]]));
   p.timers = {};
-  p.pet = { x: p.x, y: p.y, hp: 100 };
+  p.pet = { x: p.x, y: p.y, hp: 100, revive: 0 };
   p.travel = 0;
   run.effects = [];
   run.tools = [];
@@ -44,7 +44,7 @@ function upgradeWorkshop(p, pair, kind) {
   const gear = p.gear[pair.id];
   if (kind === "attack" && pair.id === "ration") rationHeal(p, p.maxHp * gear.attack / 10);
   if (kind !== "support") return;
-  if (pair.id === "dog") p.pet.hp = 100;
+  if (pair.id === "dog" && p.pet.hp > 0) p.pet.hp = 100;
   if (pair.id === "coal") p.speed += 12;
   if (pair.id === "beam") {
     p.maxHp += 100;
@@ -150,7 +150,13 @@ function tickWorkshop(p, dt, moved) {
   }
   if (g.dog.attack) {
     const dog = p.pet;
-    if (g.dog.support === 5) dog.hp = Math.min(100, dog.hp + dt * 2);
+    if (dog.hp <= 0) {
+      dog.revive = Math.max(0, dog.revive - dt);
+      if (dog.revive === 0) {
+        Object.assign(dog, {hp:100, x:p.x, y:p.y});
+        p.timers.dog = .35;
+      }
+    } else if (g.dog.support === 5) dog.hp = Math.min(100, dog.hp + dt * 2);
     if (dog.hp > 0) {
       const target = nearest || p;
       const step = Math.min(1, dt * 250 / Math.max(1, distance(dog, target)));
@@ -158,7 +164,8 @@ function tickWorkshop(p, dt, moved) {
       dog.y += (target.y - dog.y) * step;
       run.decals.push({ x: dog.x, y: dog.y, id: "dog", face: target.x < dog.x ? -1 : 1 });
       if (nearest && distance(dog, nearest) < 20 && ready("dog", .55)) {
-        dog.hp -= 2;
+        dog.hp = Math.max(0, dog.hp - 2);
+        if (!dog.hp) dog.revive = 10;
         hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1));
         if (g.dog.evolved) {
           nearest.slow = 2;

@@ -11,7 +11,8 @@ const enemyTypes = [
   { name: "毒素を含んだヨピナガ", sprite: "poison", hp: 55, speed: 49, size: 15, ink: "#a7dc70", skill: "poison" },
   { name: "水術のいずみ", sprite: "water", hp: 66, speed: 52, size: 16, ink: "#70dcff", skill: "water" },
   { name: "冬をエンジョイする吉永", sprite: "winter", hp: 365, speed: 38, size: 25, ink: "#92d7f4", skill: "winter", boss: true },
-  { name: "超陰湿悪魔龍 フセゴン", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true }
+  { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 590, speed: 52, size: 31, ink: "#ff8b9f", skill: "dragon", boss: true },
+  { name: "三面の巨像", sprite: "trinity", hp: 1450, speed: 48, size: 38, ink: "#ffd36b", skill: "trinity", boss: true }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -649,15 +650,19 @@ function setMode(next) {
   ui.sound.hidden = mode === "gate";
 }
 
-function record() {
-  try { return JSON.parse(localStorage.getItem("moriyabaiwa-best-v1") || "null"); }
+function recordKey(endless) {
+  return endless ? "moriyabaiwa-endless-v1" : "moriyabaiwa-best-v1";
+}
+
+function record(endless = false) {
+  try { return JSON.parse(localStorage.getItem(recordKey(endless)) || "null"); }
   catch { return null; }
 }
 
-function startGame() {
+function startGame(endless = false) {
   if (musicUrl) music.currentTime = 0;
   run = {
-    t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], gems: [], particles: [],
+    endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
     player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
@@ -680,7 +685,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
   const x = clamp(p.x + Math.cos(angle) * edge, -arena.x + 24, arena.x - 24);
   const y = clamp(p.y + Math.sin(angle) * edge, -arena.y + 24, arena.y - 24);
-  const hp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
+  const baseHp = type.hp + (type.skill ? 0 : Math.floor(run.t / 40) * 5);
+  const hp = Math.round(baseHp * (1 + run.wave * (type.boss ? .45 : .25) + .035 * run.wave ** 2));
   run.enemies.push({ x, y, type, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
 }
 
@@ -709,6 +715,28 @@ function bounceAntler(shot, p, dt) {
   }
 }
 
+function drawDragonFire(shot) {
+  const purple = shot.kind === "violet";
+  const edge = purple ? "#6923cc" : "#c0146e";
+  const core = purple ? "#bc69ff" : "#ff4bc6";
+  const r = shot.radius;
+  ctx.save();
+  ctx.translate(Math.round(shot.x), Math.round(shot.y));
+  ctx.rotate(Math.atan2(shot.vy,shot.vx));
+  const phase = Math.floor(run.t*16) + Math.floor(shot.life*9);
+  for (let i=0; i<3; i++) {
+    const len = r + (i===1 ? 14 : 5) + (phase+i*2)%5;
+    const y = (i-1)*6;
+    plot(-len/2,y,len,6,edge);
+    plot(-len/2+3,y,len-3,3,core);
+    plot(-len-4,y+2*Math.sin(phase+i),3,3,core);
+  }
+  diamond(0,0,r+4,edge);
+  diamond(1,0,r,core);
+  diamond(3,0,5,"#fff2ff");
+  ctx.restore();
+}
+
 function drawAntler(shot) {
   const image = enemyArt[shot.side < 0 ? "antlerL" : "antlerR"]?.image;
   if (!image) return pixelShot(shot, "frost", 4);
@@ -727,7 +755,7 @@ function drawAntler(shot) {
 function fireEnemy(e, angle) {
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
-  if (e.type.skill !== "winter") addShot(e.x, e.y, angle, 205, 9, "orb");
+  if (!e.type.boss) addShot(e.x, e.y, angle, 205, 9, "orb");
   switch (e.type.skill) {
     case "poison":
       for (const offset of [-.24, 0, .24]) addShot(e.x, e.y, angle + offset, 175, 7, "poison");
@@ -751,9 +779,31 @@ function fireEnemy(e, angle) {
         e.dy = Math.sin(angle);
       }
       break;
+    case "trinity": {
+      e.fire = 2.7;
+      if (e.phase % 3 === 1) {
+        e.charge = 1.08;
+        e.dx = Math.cos(angle);
+        e.dy = Math.sin(angle);
+      } else if (e.phase % 3 === 2) {
+        e.jump = {x:e.x, y:e.y, tx:run.player.x, ty:run.player.y, age:0};
+      } else {
+        for (let i = -1; i <= 1; i++) {
+          const x = e.x + i * 41, y = e.y - 55;
+          const aim = Math.atan2(run.player.y-y, run.player.x-x) + i*.26;
+          run.threats.push({kind:"head", face:i+1, x, y, vx:Math.cos(aim)*240,
+            vy:Math.sin(aim)*240, radius:15, damage:15, life:3.5});
+        }
+      }
+      break;
+    }
     case "dragon":
-      for (let i = -2; i <= 2; i++) addShot(e.x, e.y, angle + i * .18, 215, 12, "flame", 8);
-      if (e.phase % 3 === 0) {
+      if (e.phase % 2) {
+        for (let i=-2; i<=2; i++) addShot(e.x,e.y,angle+i*.19,215,12,"violet",8);
+      } else {
+        for (let i=0; i<10; i++) addShot(e.x,e.y,angle+i*Math.PI/5,158,14,"magenta",10);
+      }
+      if (e.phase % 3 === 0 && run.enemies.length < 141) {
         for (let i = 0; i < 4; i++) spawnEnemy(2, 130, angle + i * 1.57);
       }
       break;
@@ -781,7 +831,7 @@ function hurt(damage) {
     if (p.gear.cloak.evolved) blast(p, 90, 30);
     return false;
   }
-  p.hp = Math.max(0, p.hp - damage * (1 - .08 * p.gear.field.support));
+  p.hp = Math.max(0, p.hp - damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support));
   p.hurt = .58;
   playTone(126, .14, "sawtooth");
   return true;
@@ -933,8 +983,12 @@ function update(dt) {
   } else if (move.y !== 0) {
     p.face = move.y < 0 ? "back" : "front";
   }
-  if (run.bossIndex < 2 && run.t >= [58, 121][run.bossIndex]) {
-    const index = 5 + run.bossIndex++;
+  if (run.endless) run.wave = Math.floor(run.t / 60);
+  const minute = run.bossIndex + 1;
+  const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
+  if (run.t >= bossTime) {
+    const index = minute % 5 === 0 ? 7 : 5 + run.bossIndex % 2;
+    run.bossIndex++;
     spawnEnemy(index, 270);
     announce(enemyTypes[index].name + " 出現", 3);
     playTone(175, .5);
@@ -988,8 +1042,23 @@ function update(dt) {
       enemy.pendingDamage = enemy.damageTime = 0;
     }
     if (enemy.hp <= 0) continue;
+    if (enemy.jump) {
+      const j = enemy.jump;
+      j.age += dt;
+      const t = Math.min(1,j.age / 1.08);
+      enemy.x = j.x + (j.tx-j.x)*t;
+      enemy.y = j.y + (j.ty-j.y)*t;
+      enemy.hit -= dt;
+      if (t >= 1) {
+        enemy.jump = null;
+        enemy.fire = 1.4;
+        run.waves.push({x:j.tx,y:j.ty,r:0,hit:false});
+        playTone(90,.22,"triangle");
+      }
+      continue;
+    }
     const range = distance(p, enemy);
-    let speed = enemy.type.speed;
+    let speed = enemy.type.speed * (1 + Math.min(.85, run.wave * .055));
     let dx = Math.cos(angle);
     let dy = Math.sin(angle);
     if (enemy.charge > 0) {
@@ -1009,7 +1078,7 @@ function update(dt) {
       enemy.y = clamp(enemy.y + dy * speed * dt, -arena.y, arena.y);
     }
     enemy.hit -= dt;
-    enemy.fire -= dt;
+    enemy.fire -= dt * (1 + Math.min(.75, run.wave * .045));
     if (enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
     if (distance(p, enemy) < enemy.type.size + 12) hurt(enemy.type.boss ? 18 : 10);
   }
@@ -1018,6 +1087,7 @@ function update(dt) {
     const a = run.enemies[i];
     for (let j = i + 1; j < run.enemies.length; j++) {
       const b = run.enemies[j];
+      if (a.jump || b.jump) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const spacing = (a.type.size + b.type.size) * .8;
@@ -1045,6 +1115,15 @@ function update(dt) {
     }
     if (enemy && bullet.struck) bullet.struck.add(enemy);
     return bullet.life > 0 && (!enemy || bullet.struck);
+  });
+
+  run.waves = run.waves.filter(wave => {
+    wave.r += dt*235;
+    if (!wave.hit && Math.abs(distance(p,wave)-wave.r) < 18) {
+      hurt(17);
+      wave.hit = true;
+    }
+    return wave.r < 180;
   });
 
   run.threats = run.threats.filter(shot => {
@@ -1104,7 +1183,7 @@ function update(dt) {
     spark.life -= dt;
     return spark.life > 0;
   });
-  if (run.t >= duration) finish(true);
+  if (!run.endless && run.t >= duration) finish(true);
   else if (p.xp >= p.goal) offerUpgrade();
   updateHud();
 }
@@ -1118,7 +1197,14 @@ function updateHud() {
   ui.xp.value = p.xp;
   ui["xp-label"].textContent = Math.floor(p.xp) + " / " + p.goal;
   ui.level.textContent = "Lv. " + p.level;
-  ui.clock.textContent = clock(duration - run.t);
+  ui.clock.textContent = run.endless ? clock(Math.floor(run.t)) : clock(duration - run.t);
+  ui["clock-label"].textContent = run.endless ? "経過時間" : "残り時間";
+  ui["pet-status"].hidden = !p.gear.dog.attack;
+  if (p.gear.dog.attack) {
+    ui["pet-name"].textContent = p.gear.dog.evolved ? "電撃猟犬" : "巡回犬";
+    ui["pet-hp"].value = p.pet.hp;
+    ui["pet-life"].textContent = p.pet.hp > 0 ? Math.ceil(p.pet.hp) + "/100" : "復活 " + Math.ceil(p.pet.revive) + "秒";
+  }
   ui.kills.textContent = run.kills;
   const effects = [];
   if (p.poison > 0) effects.push("毒");
@@ -1126,7 +1212,7 @@ function updateHud() {
   if (p.buff > 0) effects.push("強化 " + Math.ceil(p.buff) + "秒");
   ui.effects.hidden = effects.length === 0;
   ui.effects.textContent = effects.join(" ／ ");
-  const boss = run.enemies.find(e => e.type.boss);
+  const boss = run.enemies.findLast(e => e.type.boss);
   ui["boss-hud"].hidden = !boss || mode !== "playing";
   if (boss) {
     ui["boss-name"].textContent = boss.type.name;
@@ -1215,7 +1301,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", "残り " + clock(duration - run.t));
+  modal("pause", "PAUSED", "一時停止", run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : "クイック　残り " + clock(duration - run.t));
   ui["modal-copy"].textContent += "\n" + skillPairs.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
@@ -1228,25 +1314,28 @@ function pauseGame() {
 }
 
 function finish(cleared) {
-  const elapsed = Math.min(duration, run.t);
-  const best = record();
+  const elapsed = run.endless ? Math.floor(run.t) : Math.min(duration, run.t);
+  const best = record(run.endless);
   if (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills)) {
-    try { localStorage.setItem("moriyabaiwa-best-v1", JSON.stringify({ elapsed, kills: run.kills })); }
+    try { localStorage.setItem(recordKey(run.endless), JSON.stringify({ elapsed, kills: run.kills })); }
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
   playTone(cleared ? 910 : 145, .4);
-  modal("result", cleared ? "COMPLETE" : "FAILED", cleared ? "生存成功" : "生存失敗",
+  modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? "生存成功" : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
-  ui.actions.append(button("もう一度", "primary", startGame), button("タイトルへ", "tool", intro));
+  ui.actions.append(button("もう一度", "primary", () => startGame(run.endless)), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
 }
 
 function intro() {
   run = undefined;
   setMode("intro");
-  const best = record();
-  ui.record.hidden = !best;
-  if (best) ui.record.textContent = "最高記録 " + clock(best.elapsed) + " ／ " + best.kills + "撃破";
+  const records = [false,true].map(endless => {
+    const best = record(endless);
+    return best ? (endless ? "エンドレス " : "クイック ") + clock(best.elapsed) + " ／ " + best.kills + "撃破" : "";
+  }).filter(Boolean);
+  ui.record.hidden = !records.length;
+  ui.record.textContent = records.join("\n");
   ui.start.focus();
 }
 
@@ -1407,13 +1496,20 @@ function drawEnemy(enemy, time, useSprite = true) {
   const { x, y, type } = enemy;
   const r = type.size;
   const bounce = Math.sin(time * 7 + x * .06) * 2;
+  if (enemy.jump) {
+    const j = enemy.jump;
+    pixelRing(j.tx,j.ty,48,"#ff6648",4);
+    pixelRing(j.tx,j.ty,48*(1-j.age/1.08),"#ffda70",3);
+    plot(j.tx,j.ty,16,3,"#ffebbc");
+    plot(j.tx,j.ty,3,16,"#ffebbc");
+  }
   if (enemy.charge > .42) line(x, y, x + enemy.dx * 155, y + enemy.dy * 155, "#ffad9e", 3);
   ctx.fillStyle = "#10181ac9";
   ctx.beginPath();
   ctx.ellipse(x, y + r * .75, r * 1.18, r * .45, 0, 0, 2 * Math.PI);
   ctx.fill();
   ctx.save();
-  ctx.translate(x, y + bounce);
+  ctx.translate(x, y + bounce - (enemy.jump ? Math.sin(Math.PI*enemy.jump.age/1.08)*128 : 0));
   const sprite = useSprite ? enemyArt[type.sprite] : undefined;
   if (sprite) {
     const [, , cropWidth, cropHeight] = sprite.crop;
@@ -1591,8 +1687,30 @@ function draw(time) {
     for (const bullet of run.bullets) {
       drawStarterShot(bullet);
     }
+    for (const wave of run.waves) {
+      pixelRing(wave.x,wave.y,wave.r,"#e64226",7);
+      pixelRing(wave.x,wave.y,wave.r,"#ffda74",4);
+      if (wave.r>12) pixelRing(wave.x,wave.y,wave.r-12,"#ff9262",3);
+    }
     drawDamage();
     for (const shot of run.threats) {
+      if (shot.kind === "violet" || shot.kind === "magenta") {
+        drawDragonFire(shot);
+        continue;
+      }
+      if (shot.kind === "head" && enemyArt.trinity) {
+        const sx = [136,371,645][shot.face];
+        ctx.save();
+        ctx.translate(shot.x,shot.y);
+        ctx.rotate((3.5-shot.life)*4*(shot.face===1 ? -1 : 1));
+        ctx.beginPath();
+        ctx.ellipse(0,0,16,19,0,0,Math.PI*2);
+        ctx.clip();
+        ctx.drawImage(enemyArt.trinity.image,sx,278,246,337,-16,-19,32,38);
+        ctx.restore();
+        pixelRing(shot.x,shot.y,18,"#ffab49",3);
+        continue;
+      }
       if (shot.kind === "antler") {
         drawAntler(shot);
         continue;
@@ -1652,6 +1770,22 @@ async function readEnemyArt(key, pack) {
     try {
       image.src = url;
       await image.decode();
+      if (id === "trinity") {
+        // Key out the white backdrop once at load time.
+        const art = document.createElement("canvas");
+        art.width = image.width;
+        art.height = image.height;
+        const brush = art.getContext("2d");
+        brush.drawImage(image, 0, 0);
+        const pixels = brush.getImageData(0,0,art.width,art.height);
+        const data = pixels.data;
+        for (let i=0; i<data.length; i+=4) {
+          const white = Math.min(data[i],data[i+1],data[i+2]);
+          if (white > 235) data[i+3] = Math.min(data[i+3], (255-white)*13);
+        }
+        brush.putImageData(pixels,0,0);
+        return [id, {image:art, crop}];
+      }
       return [id, { image, crop }];
     } finally {
       URL.revokeObjectURL(url);
@@ -1769,7 +1903,8 @@ ui["forget-entry"].addEventListener("click", async () => {
   }
 });
 
-ui.start.addEventListener("click", startGame);
+ui.start.addEventListener("click", () => startGame(false));
+ui.endless.addEventListener("click", () => startGame(true));
 ui.pause.addEventListener("click", pauseGame);
 ui.sound.addEventListener("click", async () => {
   const Audio = window.AudioContext || window.webkitAudioContext;
