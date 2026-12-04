@@ -657,7 +657,7 @@ function record() {
 function startGame() {
   if (musicUrl) music.currentTime = 0;
   run = {
-    t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], gems: [], particles: [],
+    t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], gems: [], particles: [],
     player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
@@ -787,6 +787,68 @@ function hurt(damage) {
   return true;
 }
 
+const damageDigits = {
+  0:[7,5,5,5,7], 1:[2,6,2,2,7], 2:[7,1,7,4,7], 3:[7,1,7,1,7],
+  4:[5,5,7,1,1], 5:[7,4,7,1,7], 6:[7,4,7,5,7], 7:[7,1,2,2,2],
+  8:[7,5,7,5,7], 9:[7,5,7,1,7], ".":[0,0,0,0,2], "<":[1,2,4,2,1]
+};
+
+function showDamage(enemy, amount) {
+  if (!(amount > 0)) return;
+  const value = amount < .1 ? "<0.1" : String(amount < 1 ? Math.round(amount*10)/10 : Math.round(amount));
+  const rounded = Math.round(amount);
+  const tier = rounded >= 100 ? 3 : rounded >= 50 ? 2 : rounded >= 25 ? 1 : 0;
+  const unit = [2, 3, 4, 5][tier];
+  const label = document.createElement("canvas");
+  label.width = (value.length*4-1)*unit+4;
+  label.height = 5*unit+4;
+  const brush = label.getContext("2d");
+  for (const pad of [2,0]) {
+    for (let i=0; i<value.length; i++) {
+      damageDigits[value[i]].forEach((bits,row) => {
+        brush.fillStyle = pad ? "#211628" : ["#fffdee","#ffe168","#ff9138","#ff4454"][tier];
+        if (!pad && tier && row === 0) brush.fillStyle = "#fff6c2";
+        for (let col=0; col<3; col++) if (bits & (4>>col)) {
+          brush.fillRect((i*4+col)*unit+2-pad,row*unit+2-pad,unit+pad*2,unit+pad*2);
+        }
+      });
+    }
+  }
+  const lane = (enemy.damageLane || 0) % 3;
+  enemy.damageLane = lane+1;
+  const x = enemy.x + [0,-16,16][lane];
+  let y = enemy.y - enemy.type.size*1.55 - 11;
+  for (let i=0; i<3; i++) {
+    if (!run.numbers.some(n => Math.abs(n.x-x)<(n.label.width+label.width)/2 &&
+      Math.abs(n.y-(run.t-n.start)*60-y)<(n.label.height+label.height)/2)) break;
+    y -= label.height+3;
+  }
+  run.numbers.push({x,y,label,tier,start:run.t,life:.58+tier*.07});
+  if (run.numbers.length>90) run.numbers.shift();
+}
+
+function drawDamage() {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (const n of run.numbers) {
+    const age = run.t-n.start;
+    const scale = 1 + n.tier*.13*Math.max(0,1-age/.14);
+    const w = Math.round(n.label.width*scale), h = Math.round(n.label.height*scale);
+    const x = Math.round(n.x), y = Math.round(n.y-age*60-n.tier*5*Math.min(1,age*9));
+    ctx.globalAlpha = Math.min(1,(n.life-age)*5);
+    if (n.tier >= 2 && age < .23) {
+      for (let i=0; i<n.tier*2; i++) {
+        const a = i*Math.PI/n.tier;
+        const d = w/2+4+age*48;
+        const dx = Math.cos(a), dy = Math.sin(a);
+        pixelLine(x+d*dx,y+d*dy,x+(d+7)*dx,y+(d+7)*dy,i%2?"#ff7241":"#ffdc56",3);
+      }
+    }
+    ctx.drawImage(n.label,x-Math.floor(w/2),y-Math.floor(h/2),w,h);
+  }
+  ctx.restore();
+}
+
 function hitEnemy(enemy, amount) {
   if (enemy.hp <= 0) return;
   const p = run.player;
@@ -801,12 +863,14 @@ function hitEnemy(enemy, amount) {
   }
   amount *= 1 + .02 * g.steel.support;
   if (g.drain.support) restoreHp(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
+  showDamage(enemy, amount);
   enemy.hp -= amount;
   enemy.hit = .11;
   if (g.union.attack) {
     const reach = 40 + 10 * g.union.attack;
     for (const other of run.enemies) {
       if (other === enemy || other.hp <= 0 || distance(enemy, other) > reach) continue;
+      showDamage(other, 5 * p.level);
       other.hp -= 5 * p.level;
       other.hit = .11;
       workshopMark("union",enemy.x,enemy.y,other);
@@ -819,6 +883,7 @@ function hitEnemy(enemy, amount) {
 function releaseGems() {
   run.enemies = run.enemies.filter(enemy => {
     if (enemy.hp > 0) return true;
+    if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
     const p = run.player;
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
@@ -838,6 +903,7 @@ function releaseGems() {
 function update(dt) {
   const p = run.player;
   run.t += dt;
+  run.numbers = run.numbers.filter(n => run.t-n.start < n.life);
   run.noticeTime -= dt;
   ui.notice.hidden = run.noticeTime <= 0;
   p.hurt -= dt;
@@ -907,11 +973,20 @@ function update(dt) {
   for (const enemy of run.enemies) {
     const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
     if (enemy.hp <= 0) continue;
+    const beforeStatus = enemy.hp;
     if (enemy.burn > 0) {
       enemy.burn -= dt;
       enemy.hp -= enemy.maxHp * .03 * dt;
     }
     if (enemy.poisonUntil > run.t) enemy.hp -= enemy.maxHp * .1 * dt;
+    if (beforeStatus > enemy.hp) {
+      enemy.pendingDamage = (enemy.pendingDamage || 0) + beforeStatus - enemy.hp;
+      enemy.damageTime = (enemy.damageTime || 0) + dt;
+    }
+    if (enemy.pendingDamage && (enemy.damageTime >= .4 || beforeStatus === enemy.hp)) {
+      showDamage(enemy, enemy.pendingDamage);
+      enemy.pendingDamage = enemy.damageTime = 0;
+    }
     if (enemy.hp <= 0) continue;
     const range = distance(p, enemy);
     let speed = enemy.type.speed;
@@ -1516,6 +1591,7 @@ function draw(time) {
     for (const bullet of run.bullets) {
       drawStarterShot(bullet);
     }
+    drawDamage();
     for (const shot of run.threats) {
       if (shot.kind === "antler") {
         drawAntler(shot);
