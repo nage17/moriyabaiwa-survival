@@ -24,8 +24,8 @@ const skillPairs = [
     attackEffect: "近くの敵に雷を落とす", supportEffect: "移動速度が15%上がる",
     effect: "雷が周囲の敵へ最大5回連鎖する" },
   { attack: "火球", support: "再生装甲", evolution: "不死鳥の炎",
-    attackEffect: "敵の位置で火球が爆発する", supportEffect: "最大HP＋20、HPを40回復",
-    effect: "爆発範囲が広がり、命中時にHPを3回復" },
+    attackEffect: "上空から火球が落ち、着弾時に爆発", supportEffect: "最大HP＋20、HPを40回復",
+    effect: "フェニックスが急降下し、広範囲を攻撃。命中時にHPを3回復" },
   ...workshop
 ];
 
@@ -255,6 +255,100 @@ function drawExplosion({ x, y, radius, life }) {
   ctx.restore();
 }
 
+const flamePalette = ["", "#a32328", "#ed4221", "#ff8222", "#ffcc42", "#fff6bb"];
+const phoenixWing = [
+  "2.............",
+  "32............",
+  "2432..........",
+  ".34322........",
+  "2.344332......",
+  "33.3444332....",
+  ".34334544332..",
+  "..234445544332",
+  ".2233344554443",
+  "...22333444433",
+  ".....23333322.",
+  "....2223322...",
+  ".......22....."
+];
+const phoenixBody = [
+  "2.....2", "32.2.23", ".32323.", ".24342.", ".34543.", ".34543.",
+  "2345432", "3445443", "2345432", ".34543.", ".43534.", "..454..", "...4..."
+];
+const fallingOrb = [
+  "....3....", "..2.43...", "..3243.2.", ".2345432.", ".3445443.",
+  "234555432", "345555543", "234555432", ".2344432.", "..22322.."
+];
+
+function flamePixels(rows, left, top, size) {
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === ".") continue;
+      ctx.fillStyle = flamePalette[row[x]];
+      ctx.fillRect(left + x * size, top + y * size, size, size);
+    }
+  });
+}
+
+function drawFireDive(dive) {
+  const progress = dive.elapsed / dive.duration;
+  const lift = 1 - progress * progress;
+  const x = dive.x + lift * dive.drift;
+  const y = dive.y - lift * dive.altitude;
+  const size = dive.evolved ? 3 : 2;
+  pixelRing(dive.x, dive.y, 10 + 12 * progress, "#ffc65ab0", 2);
+  for (let i = 1; i <= 18; i++) {
+    const offset = Math.sin(i * 4 + dive.elapsed * 17) * size * 2;
+    const tailX = x + offset + i * dive.drift / dive.altitude * 4;
+    const tailY = y - i * 4;
+    ctx.fillStyle = i < 6 ? "#ffdb5f" : i < 12 ? "#ff7624" : "#e53d2480";
+    ctx.fillRect(Math.round(tailX), Math.round(tailY), size * 2, size * 3);
+  }
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  if (dive.evolved) {
+    for (const direction of [-1, 1]) {
+      ctx.save();
+      ctx.scale(direction, 1);
+      ctx.rotate(.22 * Math.sin(progress * Math.PI * 4) - .22 * progress);
+      flamePixels(phoenixWing, -48, -28, 3);
+      ctx.restore();
+    }
+    flamePixels(phoenixBody, -10, -21, 3);
+  } else {
+    flamePixels(fallingOrb, -9, -12, 2);
+  }
+  ctx.restore();
+}
+
+function updateFireDive(p, dt) {
+  const dive = run.dive;
+  if (!dive) return;
+  dive.elapsed += dt;
+  if (dive.target.hp > 0) {
+    dive.x = dive.target.x;
+    dive.y = dive.target.y;
+  }
+  if (dive.elapsed < dive.duration) return;
+  run.dive = null;
+  const { x, y, radius } = dive;
+  run.spells.push({ x, y, radius, life: .32 });
+  let hit = false;
+  for (const enemy of run.enemies) {
+    if (enemy.hp <= 0 || distance(dive, enemy) > radius + enemy.type.size) continue;
+    hitEnemy(enemy, dive.damage);
+    hit = true;
+  }
+  if (dive.evolved && hit) restoreHp(p, 3);
+  const sparks = dive.evolved ? 32 : 14;
+  for (let i = 0; i < sparks; i++) {
+    const angle = i * 2 * Math.PI / sparks;
+    const speed = radius * (1.3 + i % 3);
+    run.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: .42, color: flamePalette[2 + i % 4] });
+  }
+}
+
 function castSpells(p, dt) {
   run.spells = run.spells.filter(spell => (spell.life -= dt) > 0);
   const boost = p.buff > 0 ? 1.5 : 1;
@@ -262,6 +356,7 @@ function castSpells(p, dt) {
   const fire = p.skills[3];
   p.lightning -= dt;
   p.fire -= dt;
+  updateFireDive(p, dt);
   if (lightning.attack && p.lightning <= 0 && run.enemies.length) {
     p.lightning = 1.5 - .2 * lightning.attack;
     let origin = p;
@@ -283,12 +378,14 @@ function castSpells(p, dt) {
     const target = run.enemies.filter(e => e.hp > 0).sort(byDistance)[0];
     if (!target) return;
     p.fire = 2.2 - .25 * fire.attack;
-    const radius = fire.evolved ? 130 : 48 + fire.attack * 12;
-    run.spells.push({ x: target.x, y: target.y, radius, life: .32 });
-    for (const enemy of run.enemies) {
-      if (distance(target, enemy) <= radius + enemy.type.size) hitEnemy(enemy, (18 + 12 * fire.attack) * boost);
-    }
-    if (fire.evolved) p.hp = Math.min(p.maxHp, p.hp + 3);
+    run.dive = {
+      target, x: target.x, y: target.y, elapsed: 0,
+      evolved: fire.evolved, duration: fire.evolved ? .74 : .55,
+      altitude: Math.max(180, target.y - p.y + height / 2 + 40),
+      drift: target.x > p.x ? -55 : 55,
+      radius: fire.evolved ? 130 : 48 + fire.attack * 12,
+      damage: (18 + 12 * fire.attack) * boost
+    };
   }
 }
 
@@ -1198,6 +1295,7 @@ function draw(time) {
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
     if (run.player.aura) drawAura(run.player);
     drawWorkshop();
+    if (run.dive) drawFireDive(run.dive);
     for (const spell of run.spells) {
       if (spell.radius) {
         drawExplosion(spell);
