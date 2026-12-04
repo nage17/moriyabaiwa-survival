@@ -268,51 +268,66 @@ function playTone(freq, length = .1, type = "triangle") {
   voice.stop(audio.currentTime + length);
 }
 
-let musicPlayer;
-let musicEnabled = false;
-let musicReady = false;
+let musicEnabled = true;
+let musicUrl;
+let musicSession = 0;
+const music = new Audio();
+music.loop = true;
+music.volume = .35;
 
 function syncMusic() {
-  const playing = musicEnabled && mode === "playing";
-  ui.music.hidden = !playing;
   ui.bgm.hidden = mode === "gate";
-  if (!playing) {
-    if (musicReady) musicPlayer.pauseVideo();
+  ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
+  ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
+  if (!musicEnabled || mode !== "playing" || !musicUrl) {
+    music.pause();
     return;
   }
-  if (musicReady) {
-    musicPlayer.playVideo();
-  } else if (!document.getElementById("youtube-api")) {
-    window.onYouTubeIframeAPIReady = () => {
-      musicPlayer = new YT.Player("music-video", {
-        width: "100%", height: "100%", videoId: "l_rbFhbcbT8",
-        playerVars: { playsinline: 1, loop: 1, playlist: "l_rbFhbcbT8" },
-        events: {
-          onReady(event) {
-            musicReady = true;
-            event.target.setVolume(35);
-            syncMusic();
-          },
-          onError: showMusicError
-        }
-      });
-    };
-    const script = document.createElement("script");
-    script.id = "youtube-api";
-    script.src = "https://www.youtube.com/iframe_api";
-    script.onerror = showMusicError;
-    document.head.append(script);
-  }
+  music.play().catch(error => {
+    if (error.name === "AbortError" || mode !== "playing") return;
+    musicEnabled = false;
+    syncMusic();
+    announce("BGMを再生するには「BGM OFF」を押してください");
+  });
 }
 
-function showMusicError() {
-  ui["music-error"].hidden = false;
+function clearMusic() {
+  musicSession++;
+  music.pause();
+  music.removeAttribute("src");
+  music.load();
+  if (musicUrl) URL.revokeObjectURL(musicUrl);
+  musicUrl = undefined;
+}
+
+async function prepareMusic(key) {
+  clearMusic();
+  const session = musicSession;
+  try {
+    if (typeof encryptedMarch === "undefined") {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "march.js";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+    const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(encryptedMarch) : fromBase64(encryptedMarch);
+    const track = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+    if (session !== musicSession) return;
+    musicUrl = URL.createObjectURL(new Blob([track], { type: "audio/mpeg" }));
+    music.src = musicUrl;
+    syncMusic();
+  } catch {
+    if (session !== musicSession) return;
+    ui.bgm.textContent = "BGM 読込失敗";
+    ui.bgm.title = "ページを再読み込みしてください";
+  }
 }
 
 ui.bgm.addEventListener("click", () => {
   musicEnabled = !musicEnabled;
-  ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
-  ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
   syncMusic();
 });
 
@@ -339,6 +354,7 @@ function record() {
 }
 
 function startGame() {
+  if (musicUrl) music.currentTime = 0;
   run = {
     t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], gems: [], particles: [],
     player: { x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: 5,
@@ -1061,6 +1077,7 @@ async function readEnemyArt(key, pack) {
     }
   }));
   enemyArt = Object.fromEntries(entries);
+  prepareMusic(key);
 }
 
 async function entryStorage(mode, operation) {
@@ -1156,6 +1173,7 @@ ui["forget-entry"].addEventListener("click", async () => {
   ui.start.disabled = true;
   try {
     await entryStorage("readwrite", store => store.delete("key"));
+    clearMusic();
     enemyArt = {};
     forget.hidden = true;
     ui["remember-entry"].checked = false;

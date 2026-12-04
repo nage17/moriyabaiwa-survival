@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script src="enemy-art.js?v=2" defer></script>
-<script src="game.js?v=11" defer></script>
+<script src="game.js?v=12" defer></script>
 </head>
 <body>
 <main id="game">
@@ -15,7 +15,7 @@
   <header class="topline">
     <div class="brand"><span class="mark" aria-hidden="true">★</span><span>ソヴィエトサバイバー</span></div>
     <div class="tools">
-      <button id="bgm" class="tool" type="button" aria-pressed="false" title="Soviet March · YouTube" hidden>BGM OFF</button>
+      <button id="bgm" class="tool" type="button" aria-pressed="true" title="Soviet March" hidden>BGM ON</button>
       <button id="sound" class="tool" type="button" aria-pressed="false" aria-label="効果音をオンにする">音 OFF</button>
       <button id="pause" class="tool" type="button" hidden>一時停止</button>
     </div>
@@ -71,10 +71,6 @@
       <div id="actions"></div>
     </div>
   </section>
-  <aside id="music" hidden aria-label="Soviet March">
-    <div id="music-video"></div>
-    <a id="music-error" hidden target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=l_rbFhbcbT8">YouTube で再生</a>
-  </aside>
   <footer id="hint">攻撃は自動 · 結晶を集めて強化</footer>
 </main>
 </body>
