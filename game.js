@@ -1819,7 +1819,6 @@ function drawAfflictions(p) {
 function drawPlayer(p) {
   drawAfflictions(p);
   if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
-  ring(p.x, p.y, 17, p.hurt > 0 ? "#ff8d9e" : "#e4f19a82");
   const [left, frameWidth] = playerFrames[p.face];
   const image = enemyArt.player.image;
   const height = 40;
