@@ -25,7 +25,8 @@ const skillPairs = [
     effect: "雷が周囲の敵へ最大5回連鎖する" },
   { attack: "火球", support: "再生装甲", evolution: "不死鳥の炎",
     attackEffect: "敵の位置で火球が爆発する", supportEffect: "最大HP＋20、HPを40回復",
-    effect: "爆発範囲が広がり、命中時にHPを3回復" }
+    effect: "爆発範囲が広がり、命中時にHPを3回復" },
+  ...workshop
 ];
 
 // Each row of the pixel art uses a highlight, a main color and a shadow.
@@ -63,6 +64,14 @@ function skillIcon(index, kind) {
     b: kind === "support" ? "#75d9cd" : kind === "evolution" ? "#ffc044" : "#ff7455",
     c: "#a34732"
   };
+  if (skillPairs[index].id) {
+    canvas.width = canvas.height = 24;
+    brush.fillStyle = colors.b;
+    brush.font = "bold 20px DotGothic16, monospace";
+    brush.textAlign = "center";
+    brush.fillText(kind === "support" ? skillPairs[index].badge : skillPairs[index].symbol, 12, 20);
+    return canvas;
+  }
   skillArt[index][kind].split("/").forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       if (row[x] === ".") continue;
@@ -95,11 +104,11 @@ function skillOptions(p) {
   p.skills.forEach((skill, index) => {
     const pair = skillPairs[index];
     for (const kind of ["attack", "support"]) {
-      const maximum = kind === "attack" ? 3 : 2;
+      const maximum = pair.id ? 5 : kind === "attack" ? 3 : 2;
       if (skill[kind] >= maximum) continue;
       const next = skill[kind] + 1;
       const other = kind === "attack" ? "support" : "attack";
-      const otherMax = other === "attack" ? 3 : 2;
+      const otherMax = pair.id ? 5 : other === "attack" ? 3 : 2;
       const evolves = next === maximum && skill[other] === otherMax;
       const label = kind === "attack" ? "攻撃" : "サポート";
       choices.push({
@@ -133,7 +142,9 @@ function applySkill(p, choice) {
   }
   p.power = 20 + (p.skills[0].attack - 1) * 7;
   p.aura = p.skills[1].attack;
-  if (skill.attack === 3 && skill.support === 2) {
+  const selected = skillPairs[choice.index];
+  if (selected.id) upgradeWorkshop(p, selected, choice.kind);
+  if (choice.evolves) {
     skill.evolved = true;
     const pair = skillPairs[choice.index];
     announce(pair.evolution + " に進化！　" + pair.effect, 3);
@@ -427,6 +438,7 @@ function startGame() {
       hurt: 0, knock: {x: 0, y: 0}, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
+  initWorkshop(run.player);
   for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
   updateSkillBar();
   announce("1922年12月 · 雪の工業地区", 3);
@@ -498,21 +510,48 @@ function movement() {
 function hurt(damage) {
   const p = run.player;
   if (p.hurt > 0 || p.hp <= 0) return false;
-  p.hp = Math.max(0, p.hp - damage);
+  if (Math.random() < .06 * p.gear.cloak.attack) {
+    p.hurt = .45;
+    if (p.gear.cloak.evolved) blast(p, 90, 30);
+    return false;
+  }
+  p.hp = Math.max(0, p.hp - damage * (1 - .08 * p.gear.field.support));
   p.hurt = .58;
   playTone(126, .14, "sawtooth");
   return true;
 }
 
 function hitEnemy(enemy, amount) {
+  if (enemy.hp <= 0) return;
+  const p = run.player;
+  const g = p.gear;
+  if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
+  if (enemy.type.boss && g.gear.support) amount += enemy.maxHp * (.02 * g.gear.support - .01);
+  if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
+  if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
+  if (Math.random() < .05 + .04 * g.dice.support) amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
+  amount *= 1 + .02 * g.steel.support;
+  if (g.drain.support) restoreHp(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   enemy.hp -= amount;
   enemy.hit = .11;
+  if (g.union.attack) {
+    const reach = 40 + 10 * g.union.attack;
+    for (const other of run.enemies) {
+      if (other === enemy || other.hp <= 0 || distance(enemy, other) > reach) continue;
+      other.hp -= 5 * p.level;
+      other.hit = .11;
+      if (!g.union.evolved) break;
+    }
+    if (g.union.evolved) run.effects.push({ x: enemy.x, y: enemy.y, radius: reach, color: "#ffbb88", life: .3 });
+  }
 }
 
 function releaseGems() {
   run.enemies = run.enemies.filter(enemy => {
     if (enemy.hp > 0) return true;
     run.kills++;
+    const p = run.player;
+    if (p.gear.drain.attack) restoreHp(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
     run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
@@ -570,6 +609,7 @@ function update(dt) {
     spawnEnemy(medium ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3));
   }
 
+  tickWorkshop(p, dt, distanceMoved);
   castSpells(p, dt);
   p.shot -= dt;
   p.pulse -= dt;
@@ -580,13 +620,13 @@ function update(dt) {
       run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle) * 515, vy: Math.sin(angle) * 515,
         struck: p.skills[0].evolved ? new Set() : null, damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
     }
-    p.shot = p.rate;
+    p.shot = p.rate * Math.max(.25, 1 - .15 * p.gear.ball.support);
   }
   if (p.aura && p.pulse <= 0) {
     p.pulse = .62;
     if (p.skills[1].evolved) run.threats = run.threats.filter(shot => distance(p, shot) > 122);
     for (const enemy of run.enemies) {
-      if (distance(p, enemy) < (p.skills[1].evolved ? 122 : 53 + 9 * p.aura) + enemy.type.size) {
+      if (distance(p, enemy) < auraRadius(p) + enemy.type.size) {
         hitEnemy(enemy, (8 + 6 * p.aura) * (p.buff > 0 ? 1.5 : 1));
       }
     }
@@ -594,6 +634,13 @@ function update(dt) {
 
   for (const enemy of run.enemies) {
     const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+    if (enemy.hp <= 0) continue;
+    if (enemy.burn > 0) {
+      enemy.burn -= dt;
+      enemy.hp -= enemy.maxHp * .03 * dt;
+    }
+    if (enemy.poisonUntil > run.t) enemy.hp -= enemy.maxHp * .1 * dt;
+    if (enemy.hp <= 0) continue;
     const range = distance(p, enemy);
     let speed = enemy.type.speed;
     let dx = Math.cos(angle);
@@ -605,6 +652,10 @@ function update(dt) {
       dy = enemy.dy;
     } else if (enemy.type.skill && range < (enemy.type.boss ? 158 : 216)) {
       speed = 0;
+    }
+    if (enemy.slow > 0) {
+      enemy.slow -= dt;
+      speed *= .5;
     }
     if (range > enemy.type.size + 9 || enemy.charge > 0) {
       enemy.x = clamp(enemy.x + dx * speed * dt, -arena.x, arena.x);
@@ -664,6 +715,11 @@ function update(dt) {
     }
     return false;
   });
+  if (p.hp <= 0 && Math.random() < .1 * p.gear.bell.support) {
+    p.hp = p.maxHp * .1;
+    p.hurt = 2;
+    announce("守りの聖像で復活");
+  }
   if (p.hp <= 0) {
     finish(false);
     return;
@@ -673,7 +729,7 @@ function update(dt) {
   run.gems = run.gems.filter(gem => {
     const gap = distance(p, gem);
     if (gap < (gem.gift ? 31 : 16)) {
-      p.xp += gem.value;
+      p.xp += gem.value * (1 + .25 * p.gear.pen.support);
       if (gem.gift) {
         p.hp = p.maxHp;
         p.poison = p.frost = 0;
@@ -706,10 +762,10 @@ function updateHud() {
   const p = run.player;
   ui.hp.max = p.maxHp;
   ui.hp.value = p.hp;
-  ui["hp-label"].textContent = p.hp + " / " + p.maxHp;
+  ui["hp-label"].textContent = Math.ceil(p.hp) + " / " + p.maxHp;
   ui.xp.max = p.goal;
   ui.xp.value = p.xp;
-  ui["xp-label"].textContent = p.xp + " / " + p.goal;
+  ui["xp-label"].textContent = Math.floor(p.xp) + " / " + p.goal;
   ui.level.textContent = "Lv. " + p.level;
   ui.clock.textContent = clock(duration - run.t);
   ui.kills.textContent = run.kills;
@@ -751,14 +807,19 @@ function offerUpgrade() {
   const p = run.player;
   p.xp -= p.goal;
   p.level++;
-  p.goal = Math.min(32, p.goal + 2);
+  p.goal = Math.min(15, p.goal + 1);
   playTone(790, .23);
-  modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "攻撃 Lv.3 ＋ 対応サポート Lv.2 で自動進化");
+  modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "組み合わせた2つの技を上限まで育てると進化");
   const pool = skillOptions(p);
   run.offer = [];
   const priority = pool.find(option => option.evolves) || pool.find(option => option.index === p.lastPair &&
     option.kind === (p.skills[p.lastPair].attack > p.skills[p.lastPair].support ? "support" : "attack"));
   if (priority) run.offer.push(...pool.splice(pool.indexOf(priority), 1));
+  const newAttacks = pool.filter(o => o.kind === "attack" && !p.skills[o.index].attack);
+  if (newAttacks.length) {
+    const pick = newAttacks[Math.floor(Math.random() * newAttacks.length)];
+    run.offer.push(...pool.splice(pool.indexOf(pick), 1));
+  }
   while (pool.length && run.offer.length < 3) {
     run.offer.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
   }
@@ -806,9 +867,10 @@ function pauseGame() {
   modal("pause", "PAUSED", "一時停止", "残り " + clock(duration - run.t));
   ui["modal-copy"].textContent += "\n" + skillPairs.map((pair, i) => {
     const skill = run.player.skills[i];
+    if (!skill.attack && !skill.support) return "";
     return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
-      pair.attack + " " + skill.attack + "/3 ＋ " + pair.support + " " + skill.support + "/2 → " + pair.evolution;
-  }).join("\n");
+      pair.attack + " " + skill.attack + (pair.id ? "/5 ＋ " : "/3 ＋ ") + pair.support + " " + skill.support + (pair.id ? "/5 → " : "/2 → ") + pair.evolution;
+  }).filter(Boolean).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
   ui.actions.firstElementChild.focus();
 }
@@ -1051,15 +1113,38 @@ const playerFrames = {
   right: [617, 111]
 };
 
-function drawPlayer(p) {
-  if (p.aura) {
-    const radius = (p.skills[1].evolved ? 122 : 53 + 9 * p.aura);
-    pixelRing(p.x, p.y, radius, "#86b6a380", 3);
-    if (p.pulse > .42) {
-      const progress = (.62 - p.pulse) / .2;
-      pixelRing(p.x, p.y, radius * (.75 + .25 * progress), p.skills[1].evolved ? "#ffe590" : "#b6ead9", 4);
-    }
+function auraRadius(p) {
+  return p.skills[1].evolved ? 122 : 53 + 9 * p.aura;
+}
+
+function drawAura(p) {
+  const radius = auraRadius(p);
+  const evolved = p.skills[1].evolved;
+  const light = evolved ? "#ffe7a0" : "#a2f5e4";
+  const edge = evolved ? "#ffac39" : "#36cdbd";
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.lineWidth = 1;
+  ring(0, 0, radius, edge + "32", 7);
+  ring(0, 0, radius, light, 1.5);
+  ring(0, 0, radius - 6, edge + "b0", 1);
+  const count = evolved ? 8 : 4;
+  for (let i = 0; i < count; i++) {
+    const angle = run.t * .48 + i * 2 * Math.PI / count;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 3, angle - .32, angle);
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const x = Math.cos(angle) * (radius - 3);
+    const y = Math.sin(angle) * (radius - 3);
+    diamond(x, y, 6, edge);
+    diamond(x, y, 3, "#fff8d6");
   }
+  ctx.restore();
+}
+
+function drawPlayer(p) {
   if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
   ring(p.x, p.y, 17, p.hurt > 0 ? "#ff8d9e" : "#e4f19a82");
   const [left, frameWidth] = playerFrames[p.face];
@@ -1111,6 +1196,8 @@ function draw(time) {
       } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
     }
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
+    if (run.player.aura) drawAura(run.player);
+    drawWorkshop();
     for (const spell of run.spells) {
       if (spell.radius) {
         drawExplosion(spell);

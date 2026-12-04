@@ -209,3 +209,57 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
   .choice.has-icon { gap: 5px; padding: 9px 6px; }
   .hud-player div { font-family: monospace; }
 }
+/* Desktop: the upgrade cards share a row and the skill bar stays at upper left. */
+#modal-copy { max-height: 40dvh; overflow-y: auto; }
+#skill-bar { max-height: 132px; overflow-y: auto; pointer-events: auto; }
+#modal:has(#choices:not([hidden])) { width: min(960px, 94vw); }
+@media (min-width: 850px) and (min-height: 540px) {
+  .hud-player { width: 218px; padding: 10px 12px; }
+  .hud-player div { font-size: 15px; }
+  .hud-player progress { height: 7px; margin: 5px 0; }
+  #skill-bar { grid-template-columns: repeat(5, 1fr); gap: 8px 4px; }
+  #skill-bar .skill-icon { width: 24px; height: 24px; }
+  #choices { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .choice.has-icon { grid-template-columns: 20px 1fr; align-content: start; padding: 17px; }
+  .choice.has-icon > span:last-child { grid-column: 1/-1; }
+  .choice .skill-icon { width: 42px; height: 42px; }
+  .choice small { font-size: 15px; line-height: 1.5; margin-top: 8px; }
+  .tool { min-height: 39px; }
+}
+/* Narrow and landscape phones */
+@media (max-width: 849px), (max-height: 539px) {
+  .topline { padding: 8px 10px; }
+  .tools { gap: 5px; }
+  .tools .tool { min-height: 38px; padding: 6px 9px; font-size: 13px; }
+  #hud { inset: 55px 10px auto; gap: 5px; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  .hud-player { width: min(145px, 100%); padding: 5px; }
+  .hud-player div { font: bold 12px/1.2 monospace; }
+  .hud-player progress { height: 4px; }
+  #skill-bar { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px 1px; max-height: 68px; }
+  #skill-bar li { font-size: 10px; }
+  #skill-bar .skill-icon { width: 16px; height: 16px; }
+  .hud-clock, .hud-score { padding: 5px 7px; min-width: 0; }
+  .hud-clock time, .hud-score strong { font-size: 19px; }
+  .boss-hud { width: min(285px, 78vw); font-size: 12px; padding: 4px 8px; }
+  #overlay { padding: 54px 12px 18px; }
+  #modal:has(#choices:not([hidden])) { width: min(510px, 100%); padding: 18px 14px; }
+  #modal-copy { margin: 8px 0 12px; font-size: 14px; }
+  .choice.has-icon { grid-template-columns: 24px 1fr; padding: 10px; min-height: 68px; }
+  .choice-number { display: none; }
+  .choice strong { font-size: 15px; }
+  .choice small { font-size: 13px; line-height: 1.35; }
+  #hint { display: none; }
+  .primary { min-height: 48px; }
+}
+@media (max-height: 539px) {
+  .brand { display: none; }
+  .tools { margin-left: auto; }
+  #hud { top: 9px; }
+  .hud-score { margin-top: 48px; }
+  #skill-bar { max-height: 32px; }
+  #choices { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+  #modal:has(#choices:not([hidden])) { width: 100%; }
+  #modal h2 { font-size: 22px; }
+  .choice.has-icon { display: flex; flex-direction: column; align-items: start; }
+  .boss-hud { position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%); }
+}
