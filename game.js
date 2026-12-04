@@ -30,7 +30,7 @@ const dots = Array.from({ length: 260 }, (_, i) => ({
   size: i % 5 === 0 ? 3 : 1
 }));
 const pillars = [[-560,-430],[510,-395],[-680,380],[660,430],[-110,-360],[170,395]];
-const gateHash = "481354c04a58f1ac2261f04ca33fcfb177133db99ca8940c5debca5dc005c01f";
+const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885dae7";
 let width, height, scale, run, pointer, audio;
 let mode = "gate";
 let sound = false;
