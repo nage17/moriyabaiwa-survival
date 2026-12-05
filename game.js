@@ -20,7 +20,7 @@ const enemyTypes = [
   { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true },
   {name:"赤星の帝王",sprite:"sovereign",hp:16000,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true},
   {name:"まじきも石ころ兄弟",sprite:"rock0",hp:2400,speed:60,size:44,ink:"#6ceaff",skill:"rocks",boss:true},
-  {name:"伝説の戦士",sprite:"legend",hp:52000,speed:78,size:41,ink:"#ffcb56",skill:"legend",boss:true}
+  {name:"伝説の戦士",sprite:"legend",hp:520000,speed:78,size:41,ink:"#ffcb56",skill:"legend",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
