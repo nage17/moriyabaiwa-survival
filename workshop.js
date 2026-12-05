@@ -13,7 +13,7 @@ const workshop = [
   ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
   ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を押し返して減速"],
-  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "前方90度・距離320以内に敵がいると3〜5本を一斉発射", "獲得経験値＋25%ずつ", "前方に敵がいる間、7本ずつ高速連射。着弾時に爆発"],
+  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "前方90度・距離320以内に3〜5本発射。敵弾と45%で相殺", "獲得経験値＋25%ずつ", "7本ずつ高速連射。敵弾と45%で相殺、敵に着弾すると爆発"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
@@ -97,6 +97,28 @@ function assignPatrol(pack,targets,p){
   }
   for(const dog of pack)patrolLocks.set(dog,assigned.get(dog));
   return assigned;
+}
+
+// Closest point along the relative path catches crossings between frames.
+function cancelWithPencil(item,dt){
+  const vx=Math.cos(item.angle)*item.speed,vy=Math.sin(item.angle)*item.speed;
+  for(let i=run.threats.length-1;i>=0;i--){
+    const shot=run.threats[i];
+    if(shot.delay>0 || shot.life<=0 || item.hits.has(shot))continue;
+    const x=shot.x-item.x,y=shot.y-item.y;
+    const dx=shot.vx-vx,dy=shot.vy-vy;
+    const t=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,dt);
+    if((x+t*dx)**2+(y+t*dy)**2>(shot.radius+6)**2)continue;
+    item.hits.add(shot);
+    if(Math.random()>=.45)continue;
+    run.threats.splice(i,1);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3;
+      run.particles.push({x:item.x+vx*t,y:item.y+vy*t,vx:95*Math.cos(a),vy:95*Math.sin(a),life:.16,color:j%2?"#ffcf56":"#fffbe4"});
+    }
+    return true;
+  }
+  return false;
 }
 
 function tickWorkshop(p, dt, moved) {
@@ -272,6 +294,7 @@ function tickWorkshop(p, dt, moved) {
   run.tools = run.tools.filter(item => {
     const bouncing = item.id === "ball";
     if (item.id !== "pen" && item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
+    if(item.id==="pen" && cancelWithPencil(item,dt))return false;
     item.x += Math.cos(item.angle) * item.speed * dt;
     item.y += Math.sin(item.angle) * item.speed * dt;
     if (bouncing) {
