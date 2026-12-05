@@ -1,5 +1,49 @@
 "use strict";
 
+// Gold silhouettes on a shared grid so the two tools cross when evolved.
+const insigniaCache = new Map();
+function insignia(weapon, evolved) {
+  const key = weapon + (evolved ? "-star" : "");
+  if (insigniaCache.has(key)) return insigniaCache.get(key);
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 24;
+  const pen = tile.getContext("2d");
+  const pixels = new Set();
+  function shape(points) {
+    for (let y=0;y<24;y++) {
+      const cuts=[];
+      points.forEach(([x1,y1],i)=>{
+        const [x2,y2]=points[(i+1)%points.length];
+        if ((y1>y+.5)!==(y2>y+.5)) cuts.push(x1+(y+.5-y1)*(x2-x1)/(y2-y1));
+      });
+      cuts.sort((a,b)=>a-b);
+      for(let k=0;k<cuts.length;k+=2)
+        for(let x=Math.round(cuts[k]);x<Math.round(cuts[k+1]);x++) pixels.add(y*24+x);
+    }
+  }
+  if (weapon==="scythe" || evolved) {
+    shape([[10,1],[15,3],[19,6],[22,11],[22,15],[20,19],[17,21],[12,21],[8,19],[5,16],[4,13],[7,12],[9,15],[12,17],[16,17],[19,14],[19,10],[16,5]]);
+    shape([[7,14],[10,17],[4,23],[1,21]]);
+  }
+  if (weapon==="hammer" || evolved) {
+    shape([[2,9],[10,1],[15,5],[6,14]]);
+    shape([[7,10],[10,7],[23,20],[20,23]]);
+  }
+  pen.fillStyle="#700f24";
+  for(const i of pixels) pen.fillRect(i%24-1,Math.floor(i/24)-1,3,3);
+  for(const i of pixels) {
+    pen.fillStyle=!pixels.has(i-24)?"#fff0a0":!pixels.has(i+24)?"#ec9019":"#ffce32";
+    pen.fillRect(i%24,Math.floor(i/24),1,1);
+  }
+  insigniaCache.set(key,tile);
+  return tile;
+}
+
+function drawInsignia(id,up,size) {
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(insignia(id,up),-size/2,-size/2,size,size);
+}
+
 const starterPairs = {
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
     attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
@@ -163,10 +207,10 @@ function drawArsenal(e) {
   ctx.translate(Math.round(e.x),Math.round(e.y));
   ctx.globalAlpha=Math.min(1,e.life*6);
   if(cold||e.move==="hammer"){
-    const edge=cold?"#92eaff":e.up?"#ff633d":"#f3ac4f";
+    const edge=cold?"#92eaff":e.up?"#ffcc32":"#c42c31";
     const d=r*(1-(1-t)**3);
     pixelRing(0,0,d,edge,5);
-    pixelRing(0,0,d*.78,"#fff1ce",2);
+    pixelRing(0,0,d*.78,cold?"#fff1ce":"#ffcf42",3);
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6,x=Math.cos(a)*d,y=Math.sin(a)*d;
       if(cold){
@@ -180,12 +224,12 @@ function drawArsenal(e) {
     }
     if(!cold){
       ctx.translate(0,-30*Math.max(0,1-6*t));
-      plot(-16,0,39,6,"#884635");plot(0,0,20,28,"#282535");
-      plot(0,0,16,24,edge);plot(0,-7,14,5,"#fff2bd");
+      ctx.rotate(-.65*Math.max(0,1-6*t));
+      drawInsignia("hammer",e.up,e.up?60:48);
     }
   } else {
     const axe=e.move==="axe";
-    const edge=axe?"#ff742f":"#e33459";
+    const edge=axe?"#ff742f":"#cb202f";
     const end=Math.min(1,t*3.5),start=Math.max(0,(t-.42)*1.72);
     const steps=Math.ceil(r*2*e.half/3);
     for(let i=Math.floor(steps*start); i<=steps*end; i++){
@@ -193,17 +237,22 @@ function drawArsenal(e) {
       const dx=Math.cos(a),dy=Math.sin(a);
       const thick=(axe?32:13)*Math.sin(u*Math.PI);
       pixelLine((r-thick)*dx,(r-thick)*dy,r*dx,r*dy,edge,5);
-      plot(dx*r,dy*r,5,5,e.up?"#ffda64":"#fffbe3");
+      plot(dx*r,dy*r,5,5,!axe||e.up?"#ffda64":"#fffbe3");
     }
     const swing = e.aim+(end*2-1)*e.half;
     ctx.save();
     ctx.translate(Math.cos(swing)*(r-12),Math.sin(swing)*(r-12));
-    ctx.rotate(swing+.72);
-    const mask=starterMasks[e.move][0].split("/");
-    mask.forEach((row,j)=>{
-      for(let i=0;i<row.length;i++) if(row[i]!==".")
-        plot((i-4)*3,(j-4)*3,3,3,row[i]==="a"?"#fff7cd":e.up?"#ffc642":edge);
-    });
+    if (!axe) {
+      ctx.rotate(.35*Math.sin(swing));
+      drawInsignia("scythe",e.up,e.up?54:44);
+    } else {
+      ctx.rotate(swing+.72);
+      const mask=starterMasks[e.move][0].split("/");
+      mask.forEach((row,j)=>{
+        for(let i=0;i<row.length;i++) if(row[i]!==".")
+          plot((i-4)*3,(j-4)*3,3,3,row[i]==="a"?"#fff7cd":e.up?"#ffc642":edge);
+      });
+    }
     ctx.restore();
     if(axe&&e.up){
       ctx.rotate(e.aim);
