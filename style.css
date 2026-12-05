@@ -386,3 +386,16 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 }
 
 #lab-awaken[aria-pressed="true"]{background:#ffcc66;color:#291924}
+#online{display:block;width:100%;margin:14px 0 8px;padding:10px;background:#194942;border-color:#81cfba;font-size:17px}
+#lobby{background:#211e28;color:#ffe8bd;border:3px solid #d4a454;width:min(440px,94vw);padding:20px;text-align:center;max-height:92dvh;overflow:auto}
+#lobby::backdrop{background:#080911ce}
+#lobby p{font-size:14px;line-height:1.65}
+#roomSetup:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:12px}
+#roomSetup>*{min-width:0;padding:10px 6px;font-size:15px}
+#roomSetup input,#roomSetup select{background:#17151f;color:#ffefbd;border:2px solid #967655}
+#roomKey{display:block;color:#ffdc63;font:bold 30px monospace;letter-spacing:4px;user-select:all}
+#roomStatus{color:#83f2de}
+#guestView{position:fixed;inset:0;z-index:100;background:black}
+#guestScreen{width:100%;height:100%;object-fit:contain;touch-action:none}
+#guestHud,#leaveRoom{position:absolute;top:8px;right:8px}
+#guestHud{left:8px;right:auto;max-width:calc(100% - 90px);background:#10151ada;padding:6px;color:#8af6ff;font:bold 14px monospace;pointer-events:none}

@@ -629,7 +629,8 @@ function record(endless = false, limit=180) {
 }
 
 function xpGoal(level) {
-  return level + 4;
+  const n=level-1;
+  return level + 4 + Math.round(n*.2 + n*n*.013);
 }
 
 function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180) {
@@ -645,6 +646,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
       hurt: 0, flash: 0, toxicHit: false, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
+  if(coop.hosting)run.partner={x:48,y:0,face:"front",walkPhase:0,shot:0};
   initWorkshop(run.player);
   if (lab) initLab(lab);
   else refreshChests();
@@ -1279,7 +1281,7 @@ function spawnWave(p,dt) {
     refreshChests();
   }
   for (let i=run.chests.length-1;i>=0;i--) {
-    if (distance(p,run.chests[i]) < 33) openChest(run.chests.splice(i,1)[0]);
+    if (distance(closestHero(run.chests[i]),run.chests[i]) < 33) openChest(run.chests.splice(i,1)[0]);
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
   if(run.limit===900 && run.t>=900){
@@ -1342,6 +1344,7 @@ function update(dt) {
   } else if (move.y !== 0) {
     p.face = move.y < 0 ? "back" : "front";
   }
+  if(run.partner)movePartner(p,dt,speed);
   if (run.lab) tickLab(dt);
   else spawnWave(p,dt);
 
@@ -1374,7 +1377,8 @@ function update(dt) {
     if (enemy.type.skill === "dragon" && Math.abs(p.x - enemy.x) > 8) {
       enemy.facingRight = p.x > enemy.x;
     }
-    const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+    const target=enemy.type.boss?p:closestHero(enemy);
+    const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
     if(enemy.cast?.kind==="doom"){
       enemy.cast.age+=dt;
       if(enemy.cast.age>=2.8){masterBurst(enemy,275,42);enemy.detonated=true;enemy.hp=0}
@@ -1441,7 +1445,7 @@ function update(dt) {
       continue;
     }
     if(enemy.type.boss)tickBossBasic(enemy,p,dt);
-    const range = distance(p, enemy);
+    const range = distance(target, enemy);
     let speed = enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));
     let dx = Math.cos(angle);
     let dy = Math.sin(angle);
@@ -1466,7 +1470,7 @@ function update(dt) {
     enemy.hit -= dt;
     if (!enemy.charge) enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
     if (!enemy.charge && enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
-    if (distance(p, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage);
+    if (distance(closestHero(enemy), enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage);
   }
 
   for (let i = 0; i < run.enemies.length; i++) {
@@ -1519,7 +1523,7 @@ function update(dt) {
   run.waves = run.waves.filter(wave => {
     if (wave.delay > 0) { wave.delay -= dt; return true; }
     wave.r += dt*245;
-    if (!wave.hit && Math.abs(distance(p,wave)-wave.r) < 18) {
+    if (!wave.hit && [p,run.partner].some(h=>h && Math.abs(distance(h,wave)-wave.r)<18)) {
       hurt(17);
       wave.hit = true;
     }
@@ -1537,7 +1541,7 @@ function update(dt) {
       if(shot.life>0 && distance(p,shot)>26)return true;
       burstOre(shot,p);return false;
     }
-    if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
+    if (distance(closestHero(shot), shot) >= 11 + shot.radius) return shot.life > 0;
     if (hurt(shot.damage,shot.duel)) {
       if (shot.kind === "poison") {
         p.poison = 3.5;
@@ -1572,7 +1576,8 @@ function update(dt) {
     fillCrowd(crowdLimit(crowdProgress(run.t,run.endless)));
   }
   run.gems = run.gems.filter(gem => {
-    const gap = distance(p, gem);
+    const collector=closestHero(gem);
+    const gap = distance(collector, gem);
     if (gap < (gem.gift ? 31 : 16)) {
       p.xp += gem.value * (1 + .25 * p.gear.pen.support);
       if (gem.gift) {
@@ -1588,8 +1593,8 @@ function update(dt) {
     if (gap < p.magnet || gem.pulling || gem.magnetized) {
       gem.pulling = true;
       const step = Math.min(gap, dt * (gem.magnetized ? Math.max(650,gap*3) : 345));
-      gem.x += (p.x - gem.x) / gap * step;
-      gem.y += (p.y - gem.y) / gap * step;
+      gem.x += (collector.x - gem.x) / gap * step;
+      gem.y += (collector.y - gem.y) / gap * step;
     }
     return true;
   });
@@ -1779,6 +1784,7 @@ async function continueRun() {
       return;
     }
     run = saved;
+    run.player.goal=xpGoal(run.player.level);
     run.player.weapon ??= run.player.sword ? "sword" : "crystal";
     while (run.player.skills.length < skillPairs.length) {
       const entry = {attack:0,support:0,evolved:false};
@@ -1834,7 +1840,8 @@ function pauseGame() {
       pair.attack + " " + skill.attack + (pair.id ? "/5 ＋ " : "/3 ＋ ") + pair.support + " " + skill.support + (pair.id ? "/5 → " : "/2 → ") + pair.evolution;
   }).filter(Boolean).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
-  if (run.endless) ui.actions.append(button("保存して中断", "tool", suspendRun));
+  if (run.partner) ui.actions.append(button("協力を終了", "tool", ()=>closeCoop()));
+  if (run.endless && !run.partner) ui.actions.append(button("保存して中断", "tool", suspendRun));
   ui.actions.firstElementChild.focus();
 }
 
@@ -1842,7 +1849,7 @@ function finish(cleared) {
   if (run.saveId) clearFinishedRun(run.saveId);
   const elapsed = run.endless ? Math.floor(run.t) : Math.min(run.limit, run.t);
   const best = record(run.endless,run.limit);
-  if (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills)) {
+  if (!run.partner && (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills))) {
     try { localStorage.setItem(recordKey(run.endless,run.limit), JSON.stringify({ elapsed, kills: run.kills })); }
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
@@ -1854,6 +1861,7 @@ function finish(cleared) {
 }
 
 function intro() {
+  if(coop.peer)return closeCoop();
   run = undefined;
   setMode("intro");
   ui["save-message"].hidden = true;
@@ -2462,6 +2470,7 @@ function draw(time) {
     const veil=run.enemies.find(e=>e.cast?.kind==="veil");
     if(veil)drawVeil(veil.cast,run.player);
     drawPlayer(run.player);
+    if(run.partner)drawPartner();
     if(run.player.bound>0)for(let j=-1;j<=1;j++){
       pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#351940",6);
       pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#cb77fb",2);
@@ -2486,7 +2495,8 @@ function frame(now) {
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
   if (mode === "playing") update(dt);
-  draw(now / 1000);
+  if(!coop.watching)draw(now / 1000);
+  if(coop.hosting)sendTeamHud(now);
   requestAnimationFrame(frame);
 }
 
@@ -2518,6 +2528,7 @@ function flashSprite(source, color) {
 
 async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
+  coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
   const entries = await Promise.all(Object.entries(artwork).map(async ([id, { crop, png }]) => {
     const image = new Image();
@@ -2646,6 +2657,7 @@ ui["forget-entry"].addEventListener("click", async () => {
   try {
     await entryStorage("readwrite", store => store.delete("key"));
     clearMusic();
+    coop.secret=null;
     enemyArt = {};
     forget.hidden = true;
     ui["remember-entry"].checked = false;
@@ -2683,11 +2695,12 @@ ui.sound.addEventListener("click", async () => {
 });
 
 window.addEventListener("keydown", event => {
-  if (event.code in vectors && mode === "playing") {
+  if (event.code in vectors && (mode === "playing" || coop.watching)) {
     event.preventDefault();
     keys.add(event.code);
   }
   if (event.repeat) return;
+  if(coop.watching)return;
   if (event.code === "Escape" || event.code === "KeyP") pauseGame();
   if (mode === "upgrade" && /^Digit[123]$/.test(event.code)) chooseUpgrade(Number(event.code.at(-1)) - 1);
 });
@@ -2718,4 +2731,5 @@ for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
 window.addEventListener("resize", resize);
 resize();
 requestAnimationFrame(frame);
+setupCoop();
 restoreEntry();

@@ -75,6 +75,9 @@ function arcPoint(w,f){
   const a=w.aim+f*1.12;
   return {x:w.x+Math.cos(a)*99,y:w.y+Math.sin(a)*99};
 }
+function teamInRange(test){
+  return test(run.player) || (run.partner && test(run.partner));
+}
 function tickLegend(e,p,dt){
   const c=e.cast;
   e.hit-=dt;
@@ -104,7 +107,7 @@ function tickLegend(e,p,dt){
     e.x=c.x+2*(c.center.x-c.x)*f;e.y=c.y+2*(c.center.y-c.y)*f;
     if(!c.done){
       c.done=true;playTone(72,.38,"sawtooth");playTone(530,.13,"triangle");
-      if(c.cuts.some(q=>lineGap(p,q)<c.half+11))hurt(25,duelPower(e));
+      if(teamInRange(p=>c.cuts.some(q=>lineGap(p,q)<c.half+11)))hurt(25,duelPower(e));
     }
     return;
   }
@@ -117,7 +120,7 @@ function tickLegend(e,p,dt){
     e.x=c.x+Math.cos(c.aim)*c.length*f;e.y=c.y+Math.sin(c.aim)*c.length*f;
     if(t>=.26&&!c.done){
       c.done=true;
-      if(lineGap(p,c)<44)hurt(26,duelPower(e));
+      if(teamInRange(p=>lineGap(p,c)<44))hurt(26,duelPower(e));
       playTone(124,.2,"sawtooth");
     }
   }else if(c.kind==="crescent"){
@@ -133,8 +136,10 @@ function tickLegend(e,p,dt){
     for(const w of c.waves){
       const step=dt*335*(1+.15*(e.tuning.duel||0));
       w.x+=Math.cos(w.aim)*step;w.y+=Math.sin(w.aim)*step;
-      const f=clamp(Math.atan2(Math.sin(Math.atan2(p.y-w.y,p.x-w.x)-w.aim),Math.cos(Math.atan2(p.y-w.y,p.x-w.x)-w.aim))/1.12,-1,1);
-      if(!w.hit && distance(p,arcPoint(w,f))<27)w.hit=hurt(16,duelPower(e));
+      if(!w.hit && teamInRange(p=>{
+        const f=clamp(Math.atan2(Math.sin(Math.atan2(p.y-w.y,p.x-w.x)-w.aim),Math.cos(Math.atan2(p.y-w.y,p.x-w.x)-w.aim))/1.12,-1,1);
+        return distance(p,arcPoint(w,f))<27;
+      }))w.hit=hurt(16,duelPower(e));
     }
   }else if(c.kind==="spiral"){
     for(let i=0;i<8;i++){
@@ -142,7 +147,7 @@ function tickLegend(e,p,dt){
       const steps=Math.ceil(dt*150);
       for(let j=0;j<steps;j++){
         const q=orbitSword(c,i,Math.max(0,t-j*dt/steps));
-        if(lineGap(p,{x:q.x-42*Math.cos(q.a),y:q.y-42*Math.sin(q.a),aim:q.a,length:84})<22){
+        if(teamInRange(p=>lineGap(p,{x:q.x-42*Math.cos(q.a),y:q.y-42*Math.sin(q.a),aim:q.a,length:84})<22)){
           hurt(17,duelPower(e));break;
         }
       }
@@ -158,7 +163,7 @@ function tickLegend(e,p,dt){
     }
     if(t>=.7&&!c.done){
       c.done=true;playTone(78,.32,"sawtooth");
-      if(c.cuts.some(q=>Math.abs((p.x-q.x)*Math.sin(q.aim)-(p.y-q.y)*Math.cos(q.aim))<32))hurt(32,duelPower(e));
+      if(teamInRange(p=>c.cuts.some(q=>Math.abs((p.x-q.x)*Math.sin(q.aim)-(p.y-q.y)*Math.cos(q.aim))<32)))hurt(32,duelPower(e));
     }
   }else if(c.kind==="finale"){
     const index=Math.floor(t/.42);
@@ -175,7 +180,7 @@ function tickLegend(e,p,dt){
       e.y=c.strike.y+travel*Math.sin(c.strike.aim);
       if(t% .42>=.28&&!c.strike.hit){
         c.strike.hit=true;playTone(270,.1);
-        if(lineGap(p,c.strike)<45)hurt(13,duelPower(e));
+        if(teamInRange(p=>lineGap(p,c.strike)<45))hurt(13,duelPower(e));
       }
     }else{
       if(!c.drop)c.drop={x:p.x,y:p.y,fromX:e.x,fromY:e.y};
@@ -185,12 +190,11 @@ function tickLegend(e,p,dt){
       e.y=c.drop.fromY+(c.drop.y-c.drop.fromY)*rise-Math.min(height*.38,245)*rise*(1-f*f*f);
       if(f===1&&!c.done){
         c.done=true;playTone(62,.42,"sawtooth");
-        if(distance(p,c.drop)<155)c.slamHit=hurt(30,duelPower(e));
+        if(teamInRange(p=>distance(p,c.drop)<155))c.slamHit=hurt(30,duelPower(e));
       }
       if(c.done){
         c.radius=144+Math.min(1,(t-2.62)/.72)*255;
-        const a=Math.atan2(p.y-c.drop.y,p.x-c.drop.x);
-        if(!c.slamHit && Math.abs(distance(p,c.drop)-c.radius)<17 && !safeArc(a,0))
+        if(!c.slamHit && teamInRange(p=>Math.abs(distance(p,c.drop)-c.radius)<17 && !safeArc(Math.atan2(p.y-c.drop.y,p.x-c.drop.x),0)))
           c.slamHit=hurt(19,duelPower(e));
       }
     }
