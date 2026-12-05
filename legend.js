@@ -83,6 +83,76 @@ function ironVisor(side,t){
   for(let i=0;i<10;i++)row(32+i*4,-73-i*5,8,25-i*2,"#f2b350");
   ctx.restore();
 }
+function drawLegendArmor(e){
+  const up=e.enraged,ink="#11101e",steel="#38394e",shine="#777893",gold="#f6bf51",brass="#ae6231";
+  const cape=up?"#f02d44":"#bb2037",glow=up?"#ff5340":gold;
+  const stride=e.cast?.kind==="rush"?1:e.cast?0:Math.sin(run.t*6)*.65;
+  const lift=Math.round(Math.sin(run.t*3)*1.5);
+  ctx.save();ctx.scale(3,3);
+  function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    for(let y=-17;y<30;y++){
+      const n=y+17,w=17+Math.floor(n*.25+Math.sin(n*.14-run.t*4)*2);
+      box(0,y,w,1,ink);
+      box(0,y,w-1,1,"#531429");
+      box(w-7,y,5,1,cape);
+      box(w-3,y,1,1,"#ff6251");
+      if(y>25)box(w-10,y,9,1,brass);
+    }
+    const foot=Math.round(stride*side*3);
+    ctx.save();ctx.translate(foot,Math.min(0,foot));
+    box(3,7,12,28,ink);box(5,9,8,22,steel);
+    box(5,18,11,7,ink);box(6,18,9,5,brass);box(7,18,6,3,gold);
+    box(6,25,8,7,steel);box(7,25,2,7,shine);
+    box(3,32,15,5,ink);box(5,31,10,4,steel);box(6,32,10,1,brass);
+    ctx.restore();
+    ctx.restore();
+  }
+  ctx.translate(0,lift);
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    const swing=Math.round(-side*stride*3);
+    ctx.save();ctx.translate(0,swing);
+    box(14,-11,11,23,ink);box(16,-8,7,17,steel);
+    box(16,1,11,12,ink);box(17,2,9,9,steel);box(17,2,9,2,gold);
+    box(23,5,2,6,shine);box(17,11,9,2,brass);
+    box(17,13,9,8,ink);box(18,14,7,5,steel);box(16,14,3,4,shine);
+    for(let x=19;x<26;x+=2)box(x,16,1,3,brass);
+    ctx.restore();
+    for(let i=0;i<15;i++){
+      const x=10+Math.floor(i/5),w=12+Math.min(5,i)-Math.floor(i/5);
+      box(x,-20+i,w,1,ink);box(x+1,-20+i,w-3,1,i<3?gold:i<5?brass:i<11?steel:ink);
+      if(i>3)box(x+w-4,-20+i,2,1,gold);
+    }
+    box(18,-15,6,2,shine);box(19,-11,4,4,brass);box(20,-10,2,2,gold);
+    for(let y=-15;y<9;y++){
+      const w=16-Math.floor((y+15)/5);
+      box(0,y,w,1,ink);box(0,y,w-2,1,steel);
+      if(y<0)box(w-5,y,2,1,shine);
+    }
+    for(let i=0;i<13;i++){
+      const y=-4-Math.floor(i*.55);
+      box(i,y,1,3,brass);box(i,y,1,1,gold);
+      box(i,y+6,1,2,ink);
+    }
+    box(0,7,13,4,ink);box(0,8,13,1,gold);
+    for(let i=0;i<9;i++){
+      box(2,11+i,12+Math.floor(i/3),1,ink);
+      box(3,11+i,10+Math.floor(i/3),1,i%4===0?brass:steel);
+    }
+    ctx.restore();
+  }
+  box(-4,6,8,6,brass);box(-3,7,6,4,gold);box(-2,8,4,2,cape);
+  box(-12,-18,24,5,cape);box(-8,-14,16,2,"#801629");
+  box(-5,-10,10,9,ink);
+  const star=["......x......",".....xxx.....",".....xxx.....","xxxxxxxxxxxxx",".xxxxxxxxxxx.","...xxxxxxx...","...xxxxxxx...","...xxx.xxx...","..xx.....xx.."];
+  star.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="x")box(x-6,y-10,1,1,y<4?"#ff6851":"#fa2136")}));
+  ctx.restore();
+  ctx.translate(0,-76+lift*3);
+  ctx.scale(.36,.36);
+}
+
 function drawLegend(e){
   const c=e.cast,up=e.enraged;
   if(c?.kind==="cross"&&c.age<2.58){
@@ -115,6 +185,7 @@ function drawLegend(e){
       plot(x,y,13,13,"#c3224d");plot(x,y,7,7,"#ffdf72");
     }
   }
+  drawLegendArmor(e);
   const t=c?.kind==="break"?Math.min(1,c.age/.88):up?1:0;
   for(let i=0;i<12;i++){
     const a=run.t*(up ? .65 :.28)+i*Math.PI/6;
