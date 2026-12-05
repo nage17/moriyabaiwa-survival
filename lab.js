@@ -6,7 +6,7 @@ labEnemy.add(new Option("固定ダミー 1体","dummy"));
 labEnemy.add(new Option("雑魚ランダム","mix"));
 const localLab=location.protocol==="file:" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
 enemyTypes.forEach((type,i)=>{
-  if(localLab || type.skill!=="legend")labEnemy.add(new Option(type.name,String(i)));
+  if(localLab || type.skill!=="legend")labEnemy.add(new Option(type.skill==="legend" ? type.name+"（15分ラスボス）" : type.name,String(i)));
 });
 
 function labRows(levels=[]){
@@ -57,13 +57,14 @@ const awaken=button("HP50％から開始","tool",()=>{
 awaken.id="lab-awaken";
 if(localLab)ui["lab-help"].before(awaken);
 function labFields(){
-  awaken.hidden=labEnemy.value!=="14";
-  const dummy=labEnemy.value==="dummy" || labEnemy.value==="13";
+  const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
+  awaken.hidden=!warrior;
+  const dummy=warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
   }
-  ui["lab-help"].textContent=labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
+  ui["lab-help"].textContent=warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
 function openLab(){
   const current=run?.lab;
@@ -101,8 +102,8 @@ ui["lab-start"].onclick=()=>{
     if(!input.reportValidity())return;
   }
   const type=labEnemy.value, weapon=labWeapon.value;
-  const config={weapon,type,awaken:type==="14"&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
-    count:type==="dummy"||type==="13"?1:+ui["lab-count"].value,delay:type==="dummy"||type==="13"?1:+ui["lab-delay"].value};
+  const config={weapon,type,awaken:enemyTypes[+type]?.skill==="legend"&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+    count:type==="dummy"||type==="13"||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:type==="dummy"||type==="13"||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
 };

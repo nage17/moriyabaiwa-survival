@@ -58,7 +58,7 @@ function legendPose(e){
       target.right=raised?2.65:c.kind==="crescent"?2.1:c.kind==="spiral" ? .05:-.35;
       target.left=raised?1.85:-.36;target.flare=k*.65;
     }else{
-      const slash=c.kind==="finale"?f%.42/.42:c.kind==="crescent"?Math.min(f,.6)%.3/.3:Math.min(1,f/.24);
+      const slash=c.kind==="finale"?(f<1.68?clamp((f%.42-.19)/.2,0,1):clamp((f-2.32)/.3,0,1)):c.kind==="crescent"&&f<.6?(f%.3)/.3:Math.min(1,f/.24);
       target.right=2.5*(1-slash)+.27;target.left=1.18;target.flare=.9;
       target.lean=-dir*.29;target.stride=dir*1.25;
       if(c.kind==="spiral"){target.right=.1;target.left=.25;target.lift=4}
@@ -240,6 +240,12 @@ function poseBlade(e,rest){
     if(f>=c.action){
       const u=(f-c.action)/.8;
       angle=rest+.86*Math.sin(u*Math.PI*2)*(1-u);
+    }else if(c.kind==="finale" && f>=0){
+      angle=upright(f<1.68?(c.strike?.aim??c.aim)+3.6*(clamp((f%.42-.18)/.22,0,1)-.5):-Math.PI/2+Math.PI*clamp((f-2.32)/.3,0,1));
+    }else if(c.kind==="crescent" && f>=0 && f<.6){
+      angle=upright(c.aim+(f<.3?1:-1)*1.7*Math.cos(Math.PI*(f%.3)/.3));
+    }else if(c.kind==="flash" && f>=0){
+      angle=upright(c.aim+2.6*(clamp(f/.19,0,1)-.5));
     }else if(c.kind==="spiral")angle=upright(Math.PI/2+.08);
     else if(c.kind==="rift" && f<.7)angle=upright(-Math.PI/2+.09);
     else if(c.kind==="flash" && f<0)angle=upright(sign>0?2.87:.27);
@@ -253,7 +259,7 @@ function legendBlade(up){
   for(let i=0;i<36;i++){
     const y=-Math.floor(i*i/225);
     plot(9+i,y,2,i>31?3:5,"#26213e");
-    plot(9+i,y,2,i>31?1:3,up?"#ff9252":"#acbcf0");
+    plot(9+i,y,2,i>31?1:3,up?"#ff3922":"#ffcf24");
     plot(9+i,y-1,2,1,"#fff9d9");
   }
 }
