@@ -502,6 +502,7 @@ const byDistance = (a, b) => distance(a,run.player) - distance(b,run.player);
 
 function resize() {
   skyline = undefined;
+  ui.field.classList.toggle("coop-pixels",coop.hosting);
   const bounds = ui.field.getBoundingClientRect();
   width = bounds.width;
   height = bounds.height;
@@ -2211,7 +2212,9 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
   ctx.fillStyle = "#f9f6df99";
-  for (let i = 0; i < 130; i++) {
+  // Fewer moving snow pixels leave more of the same video budget for sprites.
+  const flakes=coop.hosting?36:130;
+  for (let i = 0; i < flakes; i++) {
     const sx = (i * 139.7 + time * 9) % width;
     const sy = (i * 73.1 + time * (18 + i % 24)) % height;
     ctx.fillRect(left + Math.floor(sx / 2) * 2, top + Math.floor(sy / 2) * 2, 2, 2);

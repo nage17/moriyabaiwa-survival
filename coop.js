@@ -32,13 +32,14 @@ function initPartner(){
   run.kit={bullets:[],spells:[]};
   asPartner(initWorkshop);
 }
+const rescueSeconds=5;
 function checkRescue(dt){
   const a=run.player,b=run.partner;
   if(!b || (a.hp>0 && b.hp>0))return;
   const fallen=a.hp<=0?a:b,helper=a===fallen?b:a;
   if(helper.hp<=0)return;
   fallen.rescue=distance(fallen,helper)<=74?(fallen.rescue||0)+dt:0;
-  if(fallen.rescue>=10-1e-7){
+  if(fallen.rescue>=rescueSeconds-1e-7){
     Object.assign(fallen,{hp:Math.ceil(fallen.maxHp*.5),hurt:2,flash:0,poison:0,frost:0,bound:0,rescue:0});
     announce((fallen===a?"1P":"2P")+" 復活！");
     playTone(840,.32);
@@ -54,8 +55,9 @@ function drawPartner(){
       plot(h.x,h.y,26,8,color);plot(h.x,h.y,8,26,color);
       const cam=leadHero(),x=cam.x+clamp(h.x-cam.x,62-width/2,width/2-62),y=cam.y+clamp(h.y-cam.y-27,84-height/2,height/2-36);
       plot(x,y,118,23,"#101823ef");ctx.fillStyle=color;
-      ctx.fillText(id+" 救助 "+(10-(h.rescue||0)).toFixed(1)+"秒",x,y+4);
-      plot(x-54+(h.rescue||0)*5.4,y+10,(h.rescue||0)*10.8,3,color);
+      ctx.fillText(id+" 救助 "+(Math.ceil((rescueSeconds-(h.rescue||0))*10)/10).toFixed(1)+"秒",x,y+4);
+      const progress=108*(h.rescue||0)/rescueSeconds;
+      plot(x-54+progress/2,y+10,progress,3,color);
       continue;
     }
     drawPlayer(h);
@@ -224,7 +226,7 @@ async function openRoom(host){
       coop.stream=coop.output.captureStream(24);
       coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
       const track=coop.stream.getVideoTracks()[0];
-      track.contentHint="motion";
+      track.contentHint="detail";
       const call=peer.call(conn.peer,coop.stream);
       const pc=call.peerConnection;
       pc?.addEventListener("connectionstatechange",()=>{
