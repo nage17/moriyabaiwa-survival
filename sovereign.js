@@ -1,7 +1,7 @@
 "use strict";
 
 function castSovereign(e){
-  const p=run.player,stage=[0,3,1,4,2][e.phase++%5];
+  const p=leadHero(),stage=[0,3,1,4,2][e.phase++%5];
   e.cast={stage,age:0,count:0,aim:Math.atan2(p.y-e.y,p.x-e.x),
     fury:e.hp<=e.maxHp*.5,marks:[],duration:[2.15,3.45,2.1,1.55,3.6][stage]};
   if(stage===3)prepareRush(e,p);
@@ -35,14 +35,14 @@ function tickSovereign(e,p,dt){
     c.marks=c.marks.filter(m=>{
       if(c.age-m.time<.82)return true;
       run.spells.push({x:m.x,y:m.y,radius:m.r,life:.32});
-      if(distance(m,p)<m.r+8)hurt(21*e.tuning.damage);
+      areaHurt(21*e.tuning.damage,h=>distance(m,h)<m.r+8);
       return false;
     });
   }else if(c.stage===3){
     const t=clamp((c.age-.82)/.48,0,1);
     e.x=c.x+Math.cos(c.aim)*c.length*t;
     e.y=c.y+Math.sin(c.aim)*c.length*t;
-    if(t>0 && t<1 && !c.hit && distance(e,p)<83)c.hit=hurt(24*e.tuning.damage);
+    if(t>0 && t<1 && !c.hit)c.hit=areaHurt(24*e.tuning.damage,h=>distance(e,h)<83);
     if(t===1&&!c.landed){
       c.landed=true;playTone(91,.24,"sawtooth");
       run.spells.push({x:e.x,y:e.y,radius:94,life:.32});
@@ -53,18 +53,17 @@ function tickSovereign(e,p,dt){
       if(c.age<wave.delay)continue;
       if(!wave.r)playTone(114,.24);
       wave.r=90+(c.age-wave.delay)*250;
-      const a=Math.atan2(p.y-e.y,p.x-e.x);
-      if(!wave.hit && Math.abs(distance(e,p)-wave.r)<17 && !safeArc(a,wave.gap)){
-        wave.hit=hurt(17*e.tuning.damage);
-      }
+      if(!wave.hit)wave.hit=areaHurt(17*e.tuning.damage,h=>Math.abs(distance(e,h)-wave.r)<17 && !safeArc(Math.atan2(h.y-e.y,h.x-e.x),wave.gap));
     }
   }else{
     const active=c.age>=1.05;
     const angle=c.aim+Math.max(0,c.age-1.05)*(c.fury?1.12:.68);
     c.rays=Array.from({length:c.fury?7:5},(_,i)=>angle+i*2*Math.PI/(c.fury?7:5));
     if(active)for(const a of c.rays){
-      const dx=p.x-e.x,dy=p.y-e.y,u=Math.cos(a),v=Math.sin(a);
-      if(dx*u+dy*v>0 && Math.abs(dx*v-dy*u)<23)hurt(19*e.tuning.damage);
+      areaHurt(19*e.tuning.damage,h=>{
+        const dx=h.x-e.x,dy=h.y-e.y,u=Math.cos(a),v=Math.sin(a);
+        return dx*u+dy*v>0 && Math.abs(dx*v-dy*u)<23;
+      });
     }
   }
   if(c.age>=c.duration){e.cast=null;e.fire=c.fury ? .88:1.35}

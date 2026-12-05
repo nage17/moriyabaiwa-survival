@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script src="enemy-art.js?v=10" defer></script>
-<script src="workshop.js?v=30" defer></script>
+<script src="workshop.js?v=31" defer></script>
 <script src="arsenal.js?v=12" defer></script>
 <script src="skill-art.js?v=5" defer></script>
-<script src="indica.js?v=3" defer></script>
+<script src="indica.js?v=4" defer></script>
 <script src="skill-fx.js?v=7" defer></script>
-<script src="abyss.js?v=2" defer></script>
+<script src="abyss.js?v=3" defer></script>
 <script src="encounter.js?v=2" defer></script>
-<script src="sovereign.js?v=2" defer></script>
-<script src="rocks.js?v=1" defer></script>
-<script src="duel.js?v=12" defer></script>
+<script src="sovereign.js?v=3" defer></script>
+<script src="rocks.js?v=2" defer></script>
+<script src="duel.js?v=13" defer></script>
 <script src="legend.js?v=8" defer></script>
 <script src="peerjs.js" defer></script>
-<script src="coop.js?v=1" defer></script>
-<script src="game.js?v=77" defer></script>
+<script src="coop.js?v=2" defer></script>
+<script src="game.js?v=78" defer></script>
 <script src="lab.js?v=7" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
@@ -44,6 +44,7 @@
       <progress id="hp" value="100" max="100" aria-label="体力"></progress>
       <div><span id="level">Lv. 1</span><strong id="xp-label">0 / 5</strong></div>
       <progress id="xp" value="0" max="5" aria-label="経験値"></progress>
+      <div id="allyLife" hidden></div>
       <section id="pet-status" hidden>
         <div><span id="pet-name">巡回犬</span><strong id="pet-life"></strong></div>
         <progress id="pet-hp" max="100" value="100" aria-label="ペットの体力"></progress>
@@ -124,9 +125,9 @@
 </dialog>
   <dialog id="lobby">
     <h2>オンライン協力</h2>
-    <p>1Pがモードと強化を選択。2Pは結晶で援護。HP・経験値は共有です。</p>
+    <p>初期武器は各自タイトルで選択。経験値は共有、HPとスキルは個別。倒れた仲間の円内に10秒間いると復活します。</p>
     <div id="roomSetup">
-      <select id="roomMode" aria-label="協力モード"><option value="180">クイック・3分</option><option value="420">7分モード</option><option value="900">15分モード</option><option value="0">エンドレス</option></select>
+      <select id="roomMode" aria-label="協力モード"><option value="180">クイック・3分</option><option value="420">7分モード</option><option value="900">15分モード</option></select>
       <button id="hostRoom" class="primary">部屋を作る</button>
       <input id="roomCode" aria-label="部屋コード" placeholder="8桁の部屋コード" maxlength="8" autocomplete="off" autocapitalize="characters">
       <button id="joinRoom" class="primary">参加する</button>
@@ -135,7 +136,7 @@
     <p>PeerJSで接続し、ゲーム画面と操作を共有します。信頼できる相手と遊んでください。協力中は中断保存できません。</p>
     <button class="tool" id="closeRoom">閉じる</button>
   </dialog>
-  <section id="guestView" hidden><video id="guestScreen" autoplay muted playsinline></video><span id="guestHud"></span><button id="leaveRoom" class="tool">退出</button></section>
+  <section id="guestView" hidden><video id="guestScreen" autoplay muted playsinline></video><span id="guestHud"></span><details id="guestLoadout"><summary>2P スキル</summary><p id="guestSkills"></p></details><div id="guestChoices" hidden></div><button id="leaveRoom" class="tool">退出</button></section>
 </main>
 </body>
 </html>

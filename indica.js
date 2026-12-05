@@ -7,7 +7,7 @@ function indicaBounds(){
 }
 
 function indicaAttack(e){
-  const p=run.player;
+  const p=leadHero();
   e.phase++;
   const phase=(e.phase-1)%3;
   const base={age:0,x:e.x,y:e.y,tx:p.x,ty:p.y};
@@ -33,13 +33,12 @@ function tickIndica(e,p,dt){
     const curve=.22*Math.sin(t*2*Math.PI);
     e.x=c.x+dx*f-dy*curve;
     e.y=c.y+dy*f+dx*curve;
-    if(t>0 && distance(e,p)<48)hurt(19*e.tuning.damage);
+    if(t>0)areaHurt(19*e.tuning.damage,h=>distance(e,h)<48);
     if(t===1){e.x=c.x;e.y=c.y}
   }else if(c.kind==="laser"){
     if(c.age>=1.08 && !c.hit){
       for(const {x,y,a} of indicaRays(c,p)){
-        const gap=Math.abs((p.x-x)*Math.sin(a)-(p.y-y)*Math.cos(a));
-        if(gap<c.radius+8 && hurt(23*e.tuning.damage)){c.hit=true;break}
+        if(areaHurt(23*e.tuning.damage,h=>Math.abs((h.x-x)*Math.sin(a)-(h.y-y)*Math.cos(a))<c.radius+8)){c.hit=true;break}
       }
     }
   }else if(c.fired<3 && c.age>=.34+c.fired*.27){

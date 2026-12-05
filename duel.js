@@ -14,7 +14,7 @@ function legendWarningScale(p){
   return clamp(90/Math.max(1,speed),.3,.9);
 }
 function castLegend(e,choice){
-  const p=run.player,d=distance(p,e);
+  const p=leadHero(),d=distance(p,e);
   const order=e.enraged?["finale","flash","crescent","spiral","rift"]:["flash","crescent","spiral","rift"];
   // Prioritize the appropriate range without suppressing the other arts.
   const pool=e.artPool ||= [];
@@ -75,8 +75,10 @@ function arcPoint(w,f){
   const a=w.aim+f*1.12;
   return {x:w.x+Math.cos(a)*99,y:w.y+Math.sin(a)*99};
 }
-function teamInRange(test){
-  return test(run.player) || (run.partner && test(run.partner));
+function strikeTeam(power,e,test){
+  let landed=false;
+  for(const hero of [run.player,run.partner])if(hero?.hp>0 && test(hero))landed=hurt(power,duelPower(e),hero)||landed;
+  return landed;
 }
 function tickLegend(e,p,dt){
   const c=e.cast;
@@ -107,7 +109,7 @@ function tickLegend(e,p,dt){
     e.x=c.x+2*(c.center.x-c.x)*f;e.y=c.y+2*(c.center.y-c.y)*f;
     if(!c.done){
       c.done=true;playTone(72,.38,"sawtooth");playTone(530,.13,"triangle");
-      if(teamInRange(p=>c.cuts.some(q=>lineGap(p,q)<c.half+11)))hurt(25,duelPower(e));
+      strikeTeam(25,e,p=>c.cuts.some(q=>lineGap(p,q)<c.half+11));
     }
     return;
   }
@@ -120,7 +122,7 @@ function tickLegend(e,p,dt){
     e.x=c.x+Math.cos(c.aim)*c.length*f;e.y=c.y+Math.sin(c.aim)*c.length*f;
     if(t>=.26&&!c.done){
       c.done=true;
-      if(teamInRange(p=>lineGap(p,c)<44))hurt(26,duelPower(e));
+      strikeTeam(26,e,p=>lineGap(p,c)<44);
       playTone(124,.2,"sawtooth");
     }
   }else if(c.kind==="crescent"){
@@ -136,10 +138,10 @@ function tickLegend(e,p,dt){
     for(const w of c.waves){
       const step=dt*335*(1+.15*(e.tuning.duel||0));
       w.x+=Math.cos(w.aim)*step;w.y+=Math.sin(w.aim)*step;
-      if(!w.hit && teamInRange(p=>{
+      if(!w.hit)w.hit=strikeTeam(16,e,p=>{
         const f=clamp(Math.atan2(Math.sin(Math.atan2(p.y-w.y,p.x-w.x)-w.aim),Math.cos(Math.atan2(p.y-w.y,p.x-w.x)-w.aim))/1.12,-1,1);
         return distance(p,arcPoint(w,f))<27;
-      }))w.hit=hurt(16,duelPower(e));
+      });
     }
   }else if(c.kind==="spiral"){
     for(let i=0;i<8;i++){
@@ -147,8 +149,8 @@ function tickLegend(e,p,dt){
       const steps=Math.ceil(dt*150);
       for(let j=0;j<steps;j++){
         const q=orbitSword(c,i,Math.max(0,t-j*dt/steps));
-        if(teamInRange(p=>lineGap(p,{x:q.x-42*Math.cos(q.a),y:q.y-42*Math.sin(q.a),aim:q.a,length:84})<22)){
-          hurt(17,duelPower(e));break;
+        if(strikeTeam(17,e,p=>lineGap(p,{x:q.x-42*Math.cos(q.a),y:q.y-42*Math.sin(q.a),aim:q.a,length:84})<22)){
+          break;
         }
       }
     }
@@ -163,7 +165,7 @@ function tickLegend(e,p,dt){
     }
     if(t>=.7&&!c.done){
       c.done=true;playTone(78,.32,"sawtooth");
-      if(teamInRange(p=>c.cuts.some(q=>Math.abs((p.x-q.x)*Math.sin(q.aim)-(p.y-q.y)*Math.cos(q.aim))<32)))hurt(32,duelPower(e));
+      strikeTeam(32,e,p=>c.cuts.some(q=>Math.abs((p.x-q.x)*Math.sin(q.aim)-(p.y-q.y)*Math.cos(q.aim))<32));
     }
   }else if(c.kind==="finale"){
     const index=Math.floor(t/.42);
@@ -180,7 +182,7 @@ function tickLegend(e,p,dt){
       e.y=c.strike.y+travel*Math.sin(c.strike.aim);
       if(t% .42>=.28&&!c.strike.hit){
         c.strike.hit=true;playTone(270,.1);
-        if(teamInRange(p=>lineGap(p,c.strike)<45))hurt(13,duelPower(e));
+        strikeTeam(13,e,p=>lineGap(p,c.strike)<45);
       }
     }else{
       if(!c.drop)c.drop={x:p.x,y:p.y,fromX:e.x,fromY:e.y};
@@ -190,12 +192,11 @@ function tickLegend(e,p,dt){
       e.y=c.drop.fromY+(c.drop.y-c.drop.fromY)*rise-Math.min(height*.38,245)*rise*(1-f*f*f);
       if(f===1&&!c.done){
         c.done=true;playTone(62,.42,"sawtooth");
-        if(teamInRange(p=>distance(p,c.drop)<155))c.slamHit=hurt(30,duelPower(e));
+        c.slamHit=strikeTeam(30,e,p=>distance(p,c.drop)<155);
       }
       if(c.done){
         c.radius=144+Math.min(1,(t-2.62)/.72)*255;
-        if(!c.slamHit && teamInRange(p=>Math.abs(distance(p,c.drop)-c.radius)<17 && !safeArc(Math.atan2(p.y-c.drop.y,p.x-c.drop.x),0)))
-          c.slamHit=hurt(19,duelPower(e));
+        if(!c.slamHit)c.slamHit=strikeTeam(19,e,p=>Math.abs(distance(p,c.drop)-c.radius)<17 && !safeArc(Math.atan2(p.y-c.drop.y,p.x-c.drop.x),0));
       }
     }
   }
@@ -268,7 +269,7 @@ function drawDuel(e,c){
     }
   }
   if(c.kind==="rift"){
-    const p=run.player,span=Math.hypot(width,height)*1.6;
+    const p=leadHero(),span=Math.hypot(width,height)*1.6;
     ctx.fillStyle="rgba(10,4,25,"+(.32*Math.min(1,c.age*3,(c.action-t)*4))+")";
     ctx.fillRect(p.x-width/2,p.y-height/2,width,height);
     if(t>=.7){
@@ -335,7 +336,7 @@ function legendActive(){
   return run?.enemies.some(e=>e.type.skill==="legend" && e.hp>0);
 }
 function beginDuel(e){
-  const p=run.player;
+  const p=leadHero();
   run.enemies=[e];
   run.threats.length=run.waves.length=run.numbers.length=0;
   run.cue=null;

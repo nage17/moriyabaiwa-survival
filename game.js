@@ -44,9 +44,9 @@ const swordPair = {
 };
 
 
-function skillPair(index) {
+function skillPair(index,p=run.player) {
   if (index !== 0) return skillPairs[index];
-  return starterPairs[run.player.weapon] || (run.player.sword ? swordPair : skillPairs[0]);
+  return starterPairs[p.weapon] || (p.sword ? swordPair : skillPairs[0]);
 }
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
@@ -505,7 +505,7 @@ function resize() {
   const bounds = ui.field.getBoundingClientRect();
   width = bounds.width;
   height = bounds.height;
-  scale = Math.min(window.devicePixelRatio || 1, 2);
+  scale = coop.hosting ? Math.min(1,1024/Math.max(width,height),Math.sqrt(550000/(width*height))) : Math.min(window.devicePixelRatio || 1, 2);
   ui.field.width = Math.round(width * scale);
   ui.field.height = Math.round(height * scale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -646,8 +646,8 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
       hurt: 0, flash: 0, toxicHit: false, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
-  if(coop.hosting)run.partner={x:48,y:0,face:"front",walkPhase:0,shot:0};
   initWorkshop(run.player);
+  if(coop.hosting)initPartner();
   if (lab) initLab(lab);
   else refreshChests();
   if (!lab) for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
@@ -729,7 +729,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if (legendActive()) return;
   const type = enemyTypes[index];
-  const p = run.player;
+  const p = leadHero();
   const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
   const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
   const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
@@ -742,6 +742,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     tuning.health *= 1 + .35 * tuning.duel;
     tuning.damage = 1;
   }
+  if(run.partner)tuning.health*=type.boss?1.75:1.45;
   const pressure = endlessPressure();
   tuning.health *= 1 + pressure * (type.boss ? .45 : .30);
   tuning.speed *= 1 + pressure * (type.boss ? .06 : .12);
@@ -824,7 +825,7 @@ function tickClaw(e, p, angle, dt) {
     strike.age += dt;
     if (!strike.fired && strike.age >= .36) {
       strike.fired = true;
-      if (gap <= clawReach && Math.cos(angle-strike.aim) >= .5) hurt(13 * e.tuning.damage);
+      if (gap <= clawReach && Math.cos(angle-strike.aim) >= .5) hurt(13 * e.tuning.damage,undefined,p);
     }
     if (strike.age >= .6) e.claw = null;
     return;
@@ -953,13 +954,13 @@ function fireEnemy(e, angle) {
         e.dx = Math.cos(angle);
         e.dy = Math.sin(angle);
       } else if (e.phase % 3 === 2) {
-        e.jump = {x:e.x, y:e.y, tx:run.player.x, ty:run.player.y, age:0, fury:giantFury(e)};
+        e.jump = {x:e.x, y:e.y, tx:leadHero().x, ty:leadHero().y, age:0, fury:giantFury(e)};
       } else {
         const fury = giantFury(e);
         if (fury) e.headRound = (e.headRound || 0) + 1;
         const bursts = fury && e.headRound % 2 === 0 ? 3 : 1;
         const spread = fury && bursts === 1 ? 2 : 1;
-        const aim = Math.atan2(run.player.y-e.y+77, run.player.x-e.x);
+        const aim = Math.atan2(leadHero().y-e.y+77, leadHero().x-e.x);
         for (let j=0; j<bursts; j++) {
           for (let i=-spread; i<=spread; i++) {
             const x = e.x + i*55/spread, y = e.y-77;
@@ -1006,8 +1007,7 @@ function duelDamage(p, power, duel) {
   return p.maxHp * fraction * duel * (1 - .04 * p.gear.field.support);
 }
 
-function hurt(damage, duel) {
-  const p = run.player;
+function hurt(damage, duel, p=leadHero()) {
   if (p.hurt > 0 || p.hp <= 0) return false;
   if (Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
@@ -1018,7 +1018,7 @@ function hurt(damage, duel) {
   const loss = duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss);
+  p.hp = Math.max(0, p.hp - loss*(run.partner?1.1:1));
   p.hurt = .58;
   p.flash = .19;
   p.toxicHit = false;
@@ -1100,7 +1100,7 @@ function giantFury(enemy) {
 }
 
 function drainHeal(p, amount) {
-  if (p.hp >= p.maxHp) return;
+  if (p.hp<=0 || p.hp >= p.maxHp) return;
   if (!(p.drainReset > run.t)) {
     p.drainReset = run.t + 1;
     p.drainUsed = 0;
@@ -1136,6 +1136,7 @@ function hitEnemy(enemy, amount) {
   amount = incomingDamage(enemy, amount);
   if (g.drain.support) drainHeal(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   showDamage(enemy, amount);
+  if(run.partner)enemy.lastHit=p;
   enemy.hp -= amount;
   enemy.hit = .11;
   if (g.union.attack) {
@@ -1159,7 +1160,7 @@ function releaseGems() {
     if (enemy.hp > 0) return true;
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
-    const p = run.player;
+    const p = enemy.lastHit || leadHero();
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
@@ -1281,7 +1282,11 @@ function spawnWave(p,dt) {
     refreshChests();
   }
   for (let i=run.chests.length-1;i>=0;i--) {
-    if (distance(closestHero(run.chests[i]),run.chests[i]) < 33) openChest(run.chests.splice(i,1)[0]);
+    const hero=closestHero(run.chests[i]);
+    if(distance(hero,run.chests[i])<33){
+      const chest=run.chests.splice(i,1)[0];
+      if(hero===run.partner)asPartner(()=>openChest(chest));else openChest(chest);
+    }
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
   if(run.limit===900 && run.t>=900){
@@ -1302,19 +1307,14 @@ function spawnWave(p,dt) {
   const limit = crowdLimit(density);
   run.spawn -= dt;
   while(run.spawn<=0){
-    run.spawn += spawnInterval(density) / (1 + .30 * endlessPressure());
+    run.spawn += spawnInterval(density) / (run.partner?1.25:1) / (1 + .30 * endlessPressure());
     run.waiting=(run.waiting||0)+1;
   }
   fillCrowd(limit);
 }
 
-function update(dt) {
-  const p = run.player;
-  if (run.duelIntro > 0) { run.duelIntro=Math.max(0,run.duelIntro-dt); return; }
-  run.t += dt;
-  run.numbers = run.numbers.filter(n => run.t-n.start < n.life);
-  run.noticeTime -= dt;
-  ui.notice.hidden = run.noticeTime <= 0;
+function moveHero(p,dt,input){
+  if(p.hp<=0)return 0;
   p.hurt -= dt;
   p.flash = Math.max(0, p.flash - dt);
   p.buff -= dt;
@@ -1330,7 +1330,7 @@ function update(dt) {
     }
   }
   p.bound=Math.max(0,(p.bound||0)-dt);
-  const move = p.bound ? {x:0,y:0} : movement();
+  const move = p.bound ? {x:0,y:0} : input;
   const oldX = p.x;
   const oldY = p.y;
   const speed = p.speed * (p.frost > 0 ? .61 : 1);
@@ -1344,11 +1344,9 @@ function update(dt) {
   } else if (move.y !== 0) {
     p.face = move.y < 0 ? "back" : "front";
   }
-  if(run.partner)movePartner(p,dt,speed);
-  if (run.lab) tickLab(dt);
-  else spawnWave(p,dt);
-
-  if(run.duelIntro>0)return;
+  return distanceMoved;
+}
+function heroAttacks(p,dt,distanceMoved){
   tickWorkshop(p, dt, distanceMoved);
   castSpells(p, dt);
   p.shot -= dt;
@@ -1373,7 +1371,68 @@ function update(dt) {
     }
   }
 
+}
+function tickBullets(dt){
+  run.bullets = run.bullets.filter(bullet => {
+    bullet.x += bullet.vx * dt;
+    bullet.y += bullet.vy * dt;
+    bullet.life -= dt;
+    if (bullet.arrow) {
+      for (const e of run.enemies) {
+        if (e.hp <= 0 || bullet.struck.has(e)) continue;
+        const dx=e.x-bullet.x,dy=e.y-bullet.y;
+        const back=clamp(-(dx*bullet.vx+dy*bullet.vy)/(680*680),0,dt);
+        if (Math.hypot(dx+back*bullet.vx,dy+back*bullet.vy)>e.type.size+4) continue;
+        bullet.struck.add(e);
+        hitEnemy(e,bullet.damage);
+        starImpact(bullet);
+      }
+      return bullet.life>0;
+    }
+    const enemy = run.enemies.find(e => e.hp > 0 && !bullet.struck?.has(e) && distance(e, bullet) < e.type.size + 5);
+    if (enemy) {
+      hitEnemy(enemy, bullet.damage);
+      starImpact(bullet);
+    }
+    if (enemy && bullet.struck) bullet.struck.add(enemy);
+    return bullet.life > 0 && (!enemy || bullet.struck);
+  });
+
+}
+function update(dt) {
+  const p = run.player;
+  if (run.duelIntro > 0) { run.duelIntro=Math.max(0,run.duelIntro-dt); return; }
+  run.t += dt;
+  run.numbers = run.numbers.filter(n => run.t-n.start < n.life);
+  run.noticeTime -= dt;
+  ui.notice.hidden = run.noticeTime <= 0;
+  const distanceMoved=moveHero(p,dt,movement());
+  const q=run.partner;
+  let moved=0;
+  if(q){
+    moved=moveHero(q,dt,performance.now()-coop.received<400?coop.move:{x:0,y:0});
+    if(p.hp>0 && q.hp>0){
+      const dx=Math.max(30,width/2-34),dy=Math.max(30,height/2-68);
+      q.x=clamp(q.x,p.x-dx,p.x+dx);q.y=clamp(q.y,p.y-dy,p.y+dy);
+    }
+  }
+  if (run.lab) tickLab(dt);
+  else spawnWave(leadHero(),dt);
+
+  if(run.duelIntro>0)return;
+  if(p.hp<=0){
+    run.spells=run.spells.filter(spell=>(spell.life-=dt)>0);
+    run.effects.length=run.tools.length=run.bullets.length=run.embers.length=0;
+    run.dive=null;
+  }
+  if(q?.hp<=0){
+    for(const key of personalKeys)if(Array.isArray(run.kit[key]))run.kit[key].length=0;
+    run.kit.dive=null;
+  }
+  if(p.hp>0)heroAttacks(p,dt,distanceMoved);
+  if(q?.hp>0)asPartner(hero=>heroAttacks(hero,dt,moved));
   for (const enemy of run.enemies) {
+    const p=leadHero();
     if (enemy.type.skill === "dragon" && Math.abs(p.x - enemy.x) > 8) {
       enemy.facingRight = p.x > enemy.x;
     }
@@ -1425,7 +1484,7 @@ function update(dt) {
       continue;
     }
     if (enemy.type.skill === "claw") {
-      tickClaw(enemy,p,angle,dt);
+      tickClaw(enemy,target,angle,dt);
       continue;
     }
     if (enemy.jump) {
@@ -1470,13 +1529,19 @@ function update(dt) {
     enemy.hit -= dt;
     if (!enemy.charge) enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
     if (!enemy.charge && enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
-    if (distance(closestHero(enemy), enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage);
+    const victim=closestHero(enemy);
+    if (distance(victim, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage,undefined,victim);
   }
 
-  for (let i = 0; i < run.enemies.length; i++) {
-    const a = run.enemies[i];
-    for (let j = i + 1; j < run.enemies.length; j++) {
-      const b = run.enemies[j];
+  // Sweep along X to skip pairs that cannot overlap.
+  const bodies=run.enemies.slice().sort((a,b)=>a.x-b.x);
+  let largest=0;
+  for(const body of bodies)largest=Math.max(largest,body.type.size);
+  for (let i = 0; i < bodies.length; i++) {
+    const a = bodies[i];
+    for (let j = i + 1; j < bodies.length; j++) {
+      const b = bodies[j];
+      if(b.x-a.x>(a.type.size+largest)*.8+5)break;
       if (a.claw || b.claw || a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
       if(a.cast || b.cast || a.group || b.group || a.type.skill==="legend" || b.type.skill==="legend") continue;
       const dx = b.x - a.x;
@@ -1495,54 +1560,33 @@ function update(dt) {
     }
   }
 
-  run.bullets = run.bullets.filter(bullet => {
-    bullet.x += bullet.vx * dt;
-    bullet.y += bullet.vy * dt;
-    bullet.life -= dt;
-    if (bullet.arrow) {
-      for (const e of run.enemies) {
-        if (e.hp <= 0 || bullet.struck.has(e)) continue;
-        const dx=e.x-bullet.x,dy=e.y-bullet.y;
-        const back=clamp(-(dx*bullet.vx+dy*bullet.vy)/(680*680),0,dt);
-        if (Math.hypot(dx+back*bullet.vx,dy+back*bullet.vy)>e.type.size+4) continue;
-        bullet.struck.add(e);
-        hitEnemy(e,bullet.damage);
-        starImpact(bullet);
-      }
-      return bullet.life>0;
-    }
-    const enemy = run.enemies.find(e => e.hp > 0 && !bullet.struck?.has(e) && distance(e, bullet) < e.type.size + 5);
-    if (enemy) {
-      hitEnemy(enemy, bullet.damage);
-      starImpact(bullet);
-    }
-    if (enemy && bullet.struck) bullet.struck.add(enemy);
-    return bullet.life > 0 && (!enemy || bullet.struck);
-  });
-
+  if(p.hp>0)tickBullets(dt);
+  if(q?.hp>0)asPartner(()=>tickBullets(dt));
   run.waves = run.waves.filter(wave => {
     if (wave.delay > 0) { wave.delay -= dt; return true; }
     wave.r += dt*245;
-    if (!wave.hit && [p,run.partner].some(h=>h && Math.abs(distance(h,wave)-wave.r)<18)) {
-      hurt(17);
+    const victim=[p,q].find(h=>h?.hp>0 && Math.abs(distance(h,wave)-wave.r)<18);
+    if (!wave.hit && victim) {
+      hurt(17,undefined,victim);
       wave.hit = true;
     }
     return wave.r < (wave.limit || 235);
   });
 
-  tickOre(p,dt);
+  tickOre(leadHero(),dt);
   run.threats = run.threats.filter(shot => {
     if (shot.delay > 0) { shot.delay -= dt; return true; }
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
     if (shot.kind === "antler") bounceAntler(shot, p, dt);
     shot.life -= dt;
+    const p=closestHero(shot);
     if(shot.kind==="ore"){
       if(shot.life>0 && distance(p,shot)>26)return true;
       burstOre(shot,p);return false;
     }
-    if (distance(closestHero(shot), shot) >= 11 + shot.radius) return shot.life > 0;
-    if (hurt(shot.damage,shot.duel)) {
+    if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
+    if (hurt(shot.damage,shot.duel,p)) {
       if (shot.kind === "poison") {
         p.poison = 3.5;
         p.poisonTick = .5;
@@ -1551,13 +1595,14 @@ function update(dt) {
     }
     return false;
   });
-  if (p.hp <= 0 && Math.random() < .1 * p.gear.bell.support) {
+  if (!q && p.hp <= 0 && Math.random() < .1 * p.gear.bell.support) {
     p.hp = p.maxHp * .1;
     p.hurt = 2;
     announce("守りの聖像で復活");
   }
   if (run.lab && p.hp <= 0) p.hp = p.maxHp;
-  if (p.hp <= 0) {
+  if(q)checkRescue(dt);
+  if (p.hp <= 0 && !(q?.hp>0)) {
     finish(false);
     return;
   }
@@ -1577,9 +1622,12 @@ function update(dt) {
   }
   run.gems = run.gems.filter(gem => {
     const collector=closestHero(gem);
+    const p=collector;
     const gap = distance(collector, gem);
     if (gap < (gem.gift ? 31 : 16)) {
-      p.xp += gem.value * (1 + .25 * p.gear.pen.support);
+      const xp=gem.value*(1+.25*p.gear.pen.support);
+      run.player.xp+=xp;
+      if(q)q.xp+=xp;
       if (gem.gift) {
         p.hp = p.maxHp;
         p.poison = p.frost = 0;
@@ -1605,7 +1653,7 @@ function update(dt) {
     return spark.life > 0;
   });
   if (!run.endless && run.t >= run.limit && (run.limit!==900 || (run.finalBattle && !legendActive()))) finish(true);
-  else if (p.xp >= p.goal) offerUpgrade();
+  else nextUpgrade();
   updateHud();
 }
 
@@ -1615,6 +1663,8 @@ function hudValue(node, key, value) {
 
 function updateHud() {
   const p = run.player;
+  ui.allyLife.hidden=!run.partner;
+  if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
   hudValue(ui.hp, "max", p.maxHp);
   hudValue(ui.hp, "value", p.hp);
   hudValue(ui["hp-label"], "textContent", Math.ceil(p.hp) + " / " + p.maxHp);
@@ -1673,6 +1723,12 @@ function modal(next, tag, title, copy) {
   ui.actions.replaceChildren();
 }
 
+function nextUpgrade(){
+  const a=run.player,b=run.partner;
+  if(a.hp>0 && a.xp>=a.goal)offerUpgrade();
+  else if(b?.hp>0 && b.xp>=b.goal)asPartner(offerUpgrade);
+  else if(mode==="upgrade")setMode("playing");
+}
 function offerUpgrade() {
   const p = run.player;
   p.xp -= p.goal;
@@ -1694,6 +1750,13 @@ function offerUpgrade() {
     run.offer.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
   }
   if (!run.offer.length) run.offer.push({ recovery: true, name: "応急手当", desc: "HPを35回復", link: "全スキル進化済み" });
+  if(p===run.partner){
+    run.guestOffer=crypto.randomUUID();
+    ui["modal-title"].textContent="2P が強化を選択中";
+    ui["modal-copy"].textContent="相手の選択を待っています";
+    coop.conn.send({id:run.guestOffer,options:run.offer.map(o=>o.name+"　"+o.desc+"　"+o.link)});
+    return;
+  }
   run.offer.forEach((upgrade, i) => {
     const control = button("", "choice", () => chooseUpgrade(i));
     const number = document.createElement("span");
@@ -1719,12 +1782,15 @@ function offerUpgrade() {
   ui.choices.firstElementChild.focus();
 }
 
-function chooseUpgrade(index) {
+function chooseUpgrade(index,guest=false) {
+  if(!!run?.guestOffer!==guest)return;
   if (mode !== "upgrade" || !run.offer[index]) return;
-  applySkill(run.player, run.offer[index]);
+  if(guest){
+    run.guestOffer=null;
+    asPartner(p=>applySkill(p,run.offer[index]));
+  }else applySkill(run.player,run.offer[index]);
   updateSkillBar();
-  if (run.player.xp >= run.player.goal) offerUpgrade();
-  else setMode("playing");
+  nextUpgrade();
   updateHud();
 }
 
@@ -2378,8 +2444,23 @@ function drawPlayer(p) {
   }
 }
 
+function drawHeroSkills(){
+    if (run.player.aura) drawAura(run.player);
+    drawWorkshop();
+    if (run.dive) drawFireDive(run.dive);
+    for (const spell of run.spells) {
+      if (spell.radius) {
+        drawExplosion(spell);
+      } else {
+        drawBolt(spell);
+      }
+    }
+    for (const bullet of run.bullets) {
+      drawStarterShot(bullet);
+    }
+}
 function draw(time) {
-  const camera = run?.player || { x: 0, y: 0 };
+  const camera = run ? leadHero() : {x:0,y:0};
   ctx.save();
   ctx.translate(width / 2 - camera.x, height / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time);
@@ -2394,23 +2475,16 @@ function draw(time) {
     }
     for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
     for(const e of run.enemies)if(e.cast?.kind==="doom")drawDanger(e);
-    drawSkillGround();
+    if(run.player.hp>0){drawSkillGround();drawSteelEmbers()}
+    if(run.partner?.hp>0)asPartner(()=>{
+      for(const e of run.effects)if(e.move==="axe"&&e.up)drawAxeRift(e);
+      drawSkillGround();drawSteelEmbers();
+    });
     drawOreField();
-    drawSteelEmbers();
     for (const enemy of run.enemies) if(!enemy.type.boss) drawEnemy(enemy, run.t);
-    if (run.player.aura) drawAura(run.player);
-    drawWorkshop();
-    if (run.dive) drawFireDive(run.dive);
-    for (const spell of run.spells) {
-      if (spell.radius) {
-        drawExplosion(spell);
-      } else {
-        drawBolt(spell);
-      }
-    }
-    for (const bullet of run.bullets) {
-      drawStarterShot(bullet);
-    }
+    if(run.player.hp>0)drawHeroSkills();
+    else for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
+    if(run.partner?.hp>0)asPartner(drawHeroSkills);
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage();
     for(const boss of run.enemies){
@@ -2468,19 +2542,20 @@ function draw(time) {
     }
     ctx.globalAlpha = 1;
     const veil=run.enemies.find(e=>e.cast?.kind==="veil");
-    if(veil)drawVeil(veil.cast,run.player);
-    drawPlayer(run.player);
-    if(run.partner)drawPartner();
+    if(veil)drawVeil(veil.cast,leadHero());
+    if(run.partner)drawPartner();else drawPlayer(run.player);
     if(run.player.bound>0)for(let j=-1;j<=1;j++){
       pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#351940",6);
       pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#cb77fb",2);
     }
+    if(!run.partner){
     const barX = run.player.x - 15;
     const barY = run.player.y - 32;
     ctx.fillStyle = "#10191bd9";
     ctx.fillRect(barX - 1, barY - 1, 32, 5);
     ctx.fillStyle = "#f597a6";
     ctx.fillRect(barX, barY, 30 * run.player.hp / run.player.maxHp, 3);
+    }
   }
   ctx.restore();
   const shade = ctx.createRadialGradient(width / 2, height / 2, Math.min(width,height) * .22, width / 2, height / 2, Math.max(width,height) * .71);
@@ -2495,7 +2570,7 @@ function frame(now) {
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
   if (mode === "playing") update(dt);
-  if(!coop.watching)draw(now / 1000);
+  if(!coop.watching && (!coop.hosting || !coop.drawAt || now-coop.drawAt>=22)){draw(now/1000);coop.drawAt=now}
   if(coop.hosting)sendTeamHud(now);
   requestAnimationFrame(frame);
 }

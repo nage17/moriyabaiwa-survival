@@ -2,7 +2,7 @@
 
 const oreColors=["#84eaff","#42ee96","#ff526a","#ce89ff","#ffc54c"];
 function spawnTwins(first,angle,radius){
-  const p=run.player;
+  const p=leadHero();
   const group={max:first.maxHp*2,ores:[],falls:[],warning:0,serial:0};
   const second={...first,tuning:{...first.tuning},x:p.x-Math.cos(angle)*radius,y:p.y-Math.sin(angle)*radius};
   run.enemies.push(second);
@@ -31,7 +31,7 @@ function tickRock(e,p,dt){
   e.roll+=step/47*(e.dx<0?-1:1);
   e.trail+=step;
   if(e.trail>=94){leaveOre(g,e.x,e.y);e.trail=0}
-  if(distance(p,e)<e.type.size+10)hurt(14*e.tuning.damage);
+  areaHurt(14*e.tuning.damage,h=>distance(h,e)<e.type.size+10);
   tickBossBasic(e,p,dt);
   e.fire-=dt*e.tuning.tempo;
   if(e.fire>0)return;
@@ -53,7 +53,7 @@ function tickRock(e,p,dt){
 }
 function burstOre(shot,p){
   run.spells.push({x:shot.x,y:shot.y,radius:67,life:.32});
-  if(distance(p,shot)<75)hurt(shot.damage);
+  areaHurt(shot.damage,h=>distance(h,shot)<75);
   for(let i=0;i<7;i++){
     const a=i*Math.PI*2/7,d=55+i%3*22;
     leaveOre(shot.group,shot.x+Math.cos(a)*d,shot.y+Math.sin(a)*d);
@@ -68,14 +68,14 @@ function tickOre(p,dt){
       m.time-=dt;
       if(m.time>0)return true;
       leaveOre(g,m.x,m.y);
-      if(distance(p,m)<37)hurt(16);
+      areaHurt(16,h=>distance(h,m)<37);
       return false;
     });
     if(g.warning>0){
       g.warning=Math.max(0,g.warning-dt);
       if(!g.warning){
         for(const m of g.ores){
-          if(distance(m,p)<52)hurt(20);
+          areaHurt(20,h=>distance(h,m)<52);
           if(Math.abs(m.x-p.x)<width/2+50&&Math.abs(m.y-p.y)<height/2+50)
             run.spells.push({x:m.x,y:m.y,radius:44,life:.32});
         }

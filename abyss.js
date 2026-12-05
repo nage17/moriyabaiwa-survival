@@ -1,7 +1,7 @@
 "use strict";
 
 function castMyth(e){
-  const p=run.player;
+  const p=leadHero();
   const kind=["needles","bind","veil"][e.phase++%3];
   e.cast={kind,age:0,x:p.x,y:p.y,duration:kind==="veil"?3.6:kind==="bind"?1.8:.78};
 }
@@ -15,7 +15,7 @@ function tickMyth(e,p,dt){
   }
   if(c.kind==="bind" && c.age>=.88 && !c.fired){
     c.fired=true;
-    if(distance(p,c)<63){
+    for(const p of [run.player,run.partner])if(p?.hp>0 && distance(p,c)<63){
       p.bound=1.05;
       announce("拘束の毛　移動封じ",1.05);
     }
@@ -65,7 +65,7 @@ function drawMyth(e){
   ctx.drawImage(enemyArt.myth.image,e.x-85,e.y-99,170,188);ctx.restore();
 }
 function splitMaster(e){
-  const p=run.player;
+  const p=leadHero();
   const split={x:e.x,y:e.y,tx:p.x,ty:p.y,start:run.t,max:e.maxHp};
   const hp=e.hp/4;
   for(let i=0;i<4;i++){
@@ -91,7 +91,7 @@ function tickPart(e,p,dt){
   }
 }
 function masterBurst(e,r,damage){
-  if(distance(e,run.player)<r+10)hurt(damage*e.tuning.damage);
+  areaHurt(damage*e.tuning.damage,h=>distance(e,h)<r+10);
   run.spells.push({x:e.x,y:e.y,radius:r,life:.32});
   playTone(74,.24,"sawtooth");
 }

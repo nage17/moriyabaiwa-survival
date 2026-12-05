@@ -2,50 +2,97 @@
 const coop={secret:null,peer:null,hosting:false,watching:false};
 function closestHero(obj){
   const q=run.partner,p=run.player;
-  return q && distance(obj,q)<distance(obj,p)?q:p;
+  return q && q.hp>0 && (p.hp<=0 || distance(obj,q)<distance(obj,p))?q:p;
 }
-function movePartner(p,dt,speed){
-  const q=run.partner;
-  const {x,y}=performance.now()-coop.received<400 && !p.bound?coop.move:{x:0,y:0};
-  const dx=clamp(q.x+x*speed*dt-p.x,-Math.max(30,width/2-32),Math.max(30,width/2-32));
-  const dy=clamp(q.y+y*speed*dt-p.y,-Math.max(30,height/2-64),Math.max(30,height/2-64));
-  q.x=fieldBound(p.x+dx,arena.x);q.y=fieldBound(p.y+dy,arena.y);
-  q.walkPhase=x||y?q.walkPhase+dt*13:0;
-  if(x||y)q.face=Math.abs(x)>Math.abs(y)?(x<0?"left":"right"):(y<0?"back":"front");
-  q.shot-=dt;
-  if(q.shot>0)return;
-  let best=500,target;
-  for(const e of run.enemies){
-    const d=distance(q,e);
-    if(e.hp>0&&d<best){best=d;target=e}
+function areaHurt(damage,inside){
+  let landed=false;
+  for(const h of [run.player,run.partner]){
+    if(h?.hp>0 && inside(h))landed=hurt(damage,undefined,h)||landed;
   }
-  if(!target)return;
-  const aim=Math.atan2(target.y-q.y,target.x-q.x);
-  for(const offset of p.skills[0].evolved?[-.14,0,.14]:[0]){
-    run.bullets.push({x:q.x,y:q.y,vx:515*Math.cos(aim+offset),vy:515*Math.sin(aim+offset),
-      damage:p.power*(p.buff>0?1.5:1),life:1.35,struck:p.skills[0].evolved?new Set():null});
+  return landed;
+}
+function leadHero(){return run.player.hp<=0 && run.partner ? run.partner:run.player}
+
+// Each player owns their projectiles, timers, pets and effects. The world stays shared.
+const personalKeys=["effects","embers","tools","decals","spells","bullets","dive"];
+function asPartner(fn){
+  const primary=run.player,kit=run.kit;
+  run.player=run.partner;
+  for(const key of personalKeys)[run[key],kit[key]]=[kit[key],run[key]];
+  try{return fn(run.partner)}
+  finally{
+    for(const key of personalKeys)[run[key],kit[key]]=[kit[key],run[key]];
+    run.player=primary;
   }
-  q.shot=Math.max(.18,p.rate*(1-.12*p.gear.ball.support));
+}
+function initPartner(){
+  run.partner=structuredClone(run.player);
+  Object.assign(run.partner,{x:48,weapon:coop.weapon||"crystal",sword:coop.weapon==="sword"});
+  run.kit={bullets:[],spells:[]};
+  asPartner(initWorkshop);
+}
+function checkRescue(dt){
+  const a=run.player,b=run.partner;
+  if(!b || (a.hp>0 && b.hp>0))return;
+  const fallen=a.hp<=0?a:b,helper=a===fallen?b:a;
+  if(helper.hp<=0)return;
+  fallen.rescue=distance(fallen,helper)<=74?(fallen.rescue||0)+dt:0;
+  if(fallen.rescue>=10-1e-7){
+    Object.assign(fallen,{hp:Math.ceil(fallen.maxHp*.5),hurt:2,flash:0,poison:0,frost:0,bound:0,rescue:0});
+    announce((fallen===a?"1P":"2P")+" 復活！");
+    playTone(840,.32);
+  }
 }
 function drawPartner(){
-  const p=run.player,q=run.partner;
-  q.flash=p.flash;
-  drawPlayer(q);
+  const a=run.player,b=run.partner;
   ctx.save();ctx.font="bold 12px monospace";ctx.textAlign="center";
-  for(const h of [p,q]){
+  for(const h of [a,b]){
+    const color=h===a?"#ffda68":"#62eeff",id=h===a?"1P":"2P";
+    if(h.hp<=0){
+      pixelRing(h.x,h.y,74,"#75ecd78c",3);
+      plot(h.x,h.y,26,8,color);plot(h.x,h.y,8,26,color);
+      const cam=leadHero(),x=cam.x+clamp(h.x-cam.x,62-width/2,width/2-62),y=cam.y+clamp(h.y-cam.y-27,84-height/2,height/2-36);
+      plot(x,y,118,23,"#101823ef");ctx.fillStyle=color;
+      ctx.fillText(id+" 救助 "+(10-(h.rescue||0)).toFixed(1)+"秒",x,y+4);
+      plot(x-54+(h.rescue||0)*5.4,y+10,(h.rescue||0)*10.8,3,color);
+      continue;
+    }
+    drawPlayer(h);
     plot(h.x,h.y-44,25,15,"#12151fea");
-    ctx.fillStyle=h===p?"#ffda68":"#62eeff";
-    ctx.fillText(h===p?"1P":"2P",h.x,h.y-40);
+    ctx.fillStyle=color;ctx.fillText(id,h.x,h.y-40);
+    plot(h.x,h.y-31,34,6,"#10191b");
+    const w=32*h.hp/h.maxHp;plot(h.x-16+w/2,h.y-31,w,4,color);
   }
   ctx.restore();
 }
+function guestChoices(msg){
+  if(msg.id===coop.choiceId)return;
+  coop.choiceId=msg.id;
+  ui.guestChoices.replaceChildren();
+  ui.guestChoices.hidden=!msg.options?.length;
+  for(const [index,text] of (msg.options||[]).entries()){
+    const b=button(text,"tool",()=>{
+      if(coop.conn?.open)coop.conn.send({pick:index,id:msg.id});
+      ui.guestChoices.hidden=true;
+    });
+    ui.guestChoices.append(b);
+  }
+}
 function sendTeamHud(now){
-  if(!coop.conn?.open || now-coop.lastHud<120)return;
+  if(!coop.conn?.open || now-coop.lastHud<170)return;
   coop.lastHud=now;
-  const p=run.player;
+  const p=run.partner,a=run.player;
   const status=mode==="playing"?[ui.clock.textContent,ui["boss-hud"].hidden?"":ui["boss-name"].textContent+" "+Math.ceil(ui["boss-hp"].position*100)+"%",ui.notice.hidden?"":ui.notice.textContent].filter(Boolean).join("  "):
-    mode==="upgrade"?"1Pが強化を選択中":mode==="pause"?"一時停止中":ui["modal-title"].textContent;
-  coop.conn.send({status:"2P  HP "+Math.ceil(p.hp)+"/"+p.maxHp+"  Lv."+p.level+"  "+status});
+    mode==="upgrade"?(run.guestOffer?"2P 強化を選択":"1Pが強化を選択中"):mode==="pause"?"一時停止中":ui["modal-title"].textContent;
+  const skills=p.skills.flatMap((s,i)=>{
+    const pair=skillPair(i,p);
+    return s.evolved?[pair.evolution+"★"]:[s.attack?pair.attack+s.attack:"",s.support?pair.support+s.support:""].filter(Boolean);
+  }).join(" · ");
+  const text="2P HP "+Math.ceil(p.hp)+"/"+p.maxHp+"   1P HP "+Math.ceil(a.hp)+"/"+a.maxHp+"   Lv."+p.level+"  "+status;
+  if(text!==coop.lastText||skills!==coop.lastSkills){
+    coop.conn.send({status:text,skills});
+    coop.lastText=text;coop.lastSkills=skills;
+  }
 }
 function closeCoop(reason=""){
   const guest=coop.watching,host=coop.hosting;
@@ -57,6 +104,9 @@ function closeCoop(reason=""){
   ui.overlay.inert=false;ui.sound.closest("header").inert=false;
   ui.guestScreen.srcObject=null;ui.guestView.hidden=true;
   ui.roomSetup.hidden=false;ui.roomKey.textContent="";ui.roomStatus.textContent=reason;
+  ui.guestChoices.hidden=true;ui.guestSkills.textContent="";
+  coop.choiceId=null;coop.lastText=null;coop.lastSkills=null;
+  if(host)resize();
   keys.clear();pointer=null;
   if(guest || host){ui.lobby.close();intro()}
   if(reason && !ui.lobby.open)ui.lobby.showModal();
@@ -74,7 +124,7 @@ async function openRoom(host){
   const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode(code)]);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   if(!ui.lobby.open)return;
-  const room="soviet-v1-"+hash.slice(0,32),proof=hash.slice(32);
+  const room="soviet-v2-"+hash.slice(0,32),proof=hash.slice(32);
   const peer=coop.peer=new Peer(host?room:undefined,{secure:true});
   const live=()=>coop.peer===peer;
   const fail=(msg="接続が切れました。部屋を作り直してください。")=>{if(live())closeCoop(msg)};
@@ -90,14 +140,21 @@ async function openRoom(host){
       if(host && msg.ready && !coop.hosting){
         clearTimeout(coop.timeout);
         coop.hosting=true;coop.lastHud=-Infinity;
+        coop.weapon=Object.hasOwn(starterLabels,msg.weapon)&&msg.weapon!=="random"?msg.weapon:"crystal";
+        resize();
         ui.lobby.close();
-        const limit=Number(ui.roomMode.value);
+        const limit=[180,420,900].includes(+ui.roomMode.value)?+ui.roomMode.value:180;
         startGame(limit===0,resolveStarter(),null,limit);
         announce("協力開始　1P 黄 ／ 2P 水色");
+      }else if(host && run?.guestOffer && msg.id===run.guestOffer && Number.isInteger(msg.pick)){
+        chooseUpgrade(msg.pick,true);
       }else if(host && Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
         const length=Math.max(1,Math.hypot(msg.x,msg.y));
         coop.move={x:msg.x/length,y:msg.y/length};coop.received=performance.now();
-      }else if(!host && typeof msg.status==="string")ui.guestHud.textContent=msg.status.slice(0,160);
+      }else if(!host && typeof msg.status==="string"){
+        ui.guestHud.textContent=msg.status.slice(0,160);
+        ui.guestSkills.textContent=String(msg.skills||"").slice(0,700);
+      }else if(!host && Array.isArray(msg.options))guestChoices(msg);
     });
   };
   peer.on("open",()=>{
@@ -113,8 +170,20 @@ async function openRoom(host){
     conn.on("open",()=>{
       if(!live())return;
       ui.roomKey.textContent="";ui.roomStatus.textContent="2Pの映像接続を待っています…";
-      coop.stream=ui.field.captureStream(30);
+      coop.stream=ui.field.captureStream(24);
+      const track=coop.stream.getVideoTracks()[0];
+      track.contentHint="motion";
       const call=peer.call(conn.peer,coop.stream);
+      const pc=call.peerConnection;
+      pc?.addEventListener("connectionstatechange",()=>{
+        if(pc.connectionState!=="connected")return;
+        const sender=pc.getSenders().find(s=>s.track?.kind==="video");
+        const params=sender?.getParameters();
+        if(params?.encodings?.length){
+          params.encodings[0].maxBitrate=1500000;
+          sender.setParameters(params).catch(()=>{});
+        }
+      });
       call.on("close",()=>fail());call.on("error",()=>fail());
     });
   });
@@ -123,13 +192,20 @@ async function openRoom(host){
     call.on("close",()=>fail());call.on("error",()=>fail());
     call.on("stream",async stream=>{
       if(!live()||coop.watching)return;
+      const receiver=call.peerConnection?.getReceivers().find(r=>r.track.kind==="video");
+      if(receiver && "jitterBufferTarget" in receiver)receiver.jitterBufferTarget=35;
       ui.guestScreen.srcObject=stream;
       try{await ui.guestScreen.play()}catch{return fail("映像を再生できませんでした。")}
       if(!live()||coop.watching)return;
       clearTimeout(coop.timeout);coop.watching=true;
       ui.lobby.close();ui.overlay.inert=true;ui.sound.closest("header").inert=true;ui.guestView.hidden=false;ui.guestHud.textContent="2P 接続完了";
-      coop.conn.send({ready:true});
-      coop.timer=setInterval(()=>{if(coop.conn?.open)coop.conn.send(movement())},33);
+      coop.conn.send({ready:true,weapon:resolveStarter()});
+      let last={},sent=0;
+      coop.timer=setInterval(()=>{
+        const m=movement(),now=performance.now();
+        if(!coop.conn?.open || (m.x===last.x&&m.y===last.y&&now-sent<155))return;
+        coop.conn.send(m);last=m;sent=now;
+      },33);
     });
     call.answer();
   });

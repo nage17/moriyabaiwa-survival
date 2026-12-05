@@ -31,7 +31,7 @@ function initWorkshop(p) {
 }
 
 function restoreHp(p, amount, limit = Infinity, item = false) {
-  if (!item && legendActive()) return;
+  if (p.hp<=0 || (!item && legendActive())) return;
   const support = p.gear.union.support;
   const multiplier = support === 5 ? 2 : 1 + Math.max(0, support - 1) * .2;
   p.hp = Math.min(p.maxHp, p.hp + Math.min(limit, amount * multiplier));
@@ -124,8 +124,16 @@ function cancelWithGear(item,wheel,index,dt){
 function tickWorkshop(p, dt, moved) {
   const g = p.gear;
   const enemies = run.enemies.filter(e => e.hp > 0);
-  const ordered = enemies.slice().sort(byDistance);
-  const nearest = ordered[0];
+  function nearestLiving(){
+    let best,range=Infinity;
+    for(const e of enemies){
+      if(e.hp<=0)continue;
+      const d=(e.x-p.x)**2+(e.y-p.y)**2;
+      if(d<range){range=d;best=e}
+    }
+    return best;
+  }
+  const nearest=nearestLiving();
   const oldWheels=g.gear.attack ? run.decals.filter(d=>d.id==="gear") : [];
   run.decals = [];
   run.embers = run.embers.filter(patch => run.t - patch.start < 1.6);
@@ -207,7 +215,7 @@ function tickWorkshop(p, dt, moved) {
     for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 10 * g.rail.attack);
   }
   if(g.pen.attack && !(p.timers.pen>0)){
-    const target=ordered.find(e=>e.hp>0);
+    const target=nearestLiving();
     if(target && distance(p,target)<=320){
       const aim=Math.atan2(target.y-p.y,target.x-p.x);
       const up=g.pen.evolved;
@@ -248,7 +256,7 @@ function tickWorkshop(p, dt, moved) {
   }
   if (g.dog.attack) {
     const pack = patrol(p);
-    const targets = ordered.filter(e=>e.hp>0);
+    const targets = enemies.filter(e=>e.hp>0);
     for (const [i,dog] of pack.entries()) {
       const timer = "dog"+i;
 
