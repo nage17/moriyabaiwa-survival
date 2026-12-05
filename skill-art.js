@@ -179,8 +179,8 @@ function skillTile(id, support, up) {
       dot(11,11,white,5);break;
     case "coldS":rect(6,3,13,16,aqua);rect(2,9,6,7,blue);rect(5,18,14,4,pale);for(const x of [9,12,15])rect(x,3,1,7,metal);break;
     case "coil":
-      rect(9,4,6,16,metal);for(const y of [7,11,15]){rect(3,y,18,3,purple);rect(3,y,16,1,white)}
-      rect(6,19,12,3,metal);disc(12,4,3,main);break;
+      rect(9,4,6,16,metal);for(const y of [7,11,15]){rect(3,y,18,3,gold);rect(3,y,16,1,white)}
+      rect(6,19,12,3,metal);disc(12,4,3,gold);break;
     case "coilS":rect(3,4,18,17,metal);rect(5,6,14,13,dark);rect(5,2,4,3,aqua);rect(15,2,4,3,aqua);line(13,7,9,12,gold,2);line(9,12,14,12,gold,2);line(14,12,10,17,gold,2);break;
     default: throw Error("Missing skill art: "+name);
   }

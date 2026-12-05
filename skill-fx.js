@@ -28,21 +28,21 @@ function drawCircuit(e){
   const fade=dead?1-(age-e.cutAt)/.15:1;
   if(fade<=0)return;
   const dx=to.x-from.x,dy=to.y-from.y,d=Math.max(1,Math.hypot(dx,dy));
-  const u=dx/d,v=dy/d,steps=Math.max(3,Math.ceil(d/13));
-  const tint=e.up?"#59ffae":"#46e5ff",core=e.up?"#d6ffac":"#d8fbff";
+  const u=dx/d,v=dy/d,steps=Math.max(3,Math.ceil(d/17));
+  const tint=e.up?"#ffce29":"#ffb821",core=e.up?"#fffde1":"#fff3a3";
   const phase=age*21+e.order*5;
   ctx.save();
   ctx.globalAlpha=Math.min(1,e.life*5,fade)*(e.source ? .58:.92);
   let x=from.x,y=from.y;
   for(let i=1;i<=steps;i++){
     const f=i/steps;
-    const offset=Math.sin(Math.PI*f)*(Math.sin(i*8.3+phase)*6+Math.sin(i*3.12-phase*.5)*4);
+    const offset=Math.sin(Math.PI*f)*(Math.sin(i*8.3+phase)*10+Math.sin(i*3.12-phase*.5)*6);
     const nx=from.x+dx*f-v*offset,ny=from.y+dy*f+u*offset;
     pixelLine(x,y,nx,ny,e.up?"#00796288":"#1262a388",7);
-    pixelLine(x,y,nx,ny,tint,e.source?2:4);
+    pixelLine(x,y,nx,ny,tint,e.source?4:6);
     if(!e.source){
-      pixelLine(x,y,nx,ny,core,2);
-      if(i%4===2)pixelLine(x,y,nx-v*offset*1.6,ny+u*offset*1.6,tint,2);
+      pixelLine(x,y,nx,ny,core,3);
+      if(i%4===2)forkFlash(x,y,Math.atan2(dy,dx)+(offset<0?-.8:.8),e.up?24:16,tint);
       if(Math.abs(f-(age*3%1))<.55/steps){
         plot(nx,ny,10,3,core);plot(nx,ny,3,10,core);
       }
