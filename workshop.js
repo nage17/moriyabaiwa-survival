@@ -13,7 +13,7 @@ const workshop = [
   ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
   ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を押し返して減速"],
-  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "近くの敵に鉛筆を発射。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "追尾鉛筆を高速連射。着弾時に爆発"],
+  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "近くの敵に鉛筆を発射。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "直進する鉛筆を高速連射。着弾時に爆発"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
@@ -186,9 +186,8 @@ function tickWorkshop(p, dt, moved) {
   if(nearest && g.pen.attack && ready("pen",g.pen.evolved ? .115 : 1.32-.17*g.pen.attack)){
     const aim=Math.atan2(nearest.y-p.y,nearest.x-p.x);
     const spread=(Math.random()*2-1)*(g.pen.evolved ? .19:.075);
-    launch("pen",aim+spread,g.pen.evolved?650:510,g.pen.evolved?25:22*g.pen.attack,g.pen.evolved?nearest:null);
+    launch("pen",aim+spread,g.pen.evolved?650:510,g.pen.evolved?25:22*g.pen.attack);
     const pencil=run.tools.at(-1);
-    pencil.straight=Math.min(.105,distance(p,nearest)/1100);
     pencil.jitter=spread;
   }
   if (nearest && g.beam.attack && ready("beam", 1.2)) {
@@ -260,8 +259,7 @@ function tickWorkshop(p, dt, moved) {
   while (run.tools.filter(item => item.id === "ball").length < balls) launch("ball", Math.random() * 6.28, g.ball.evolved ? 410 : 260, 0);
   run.tools = run.tools.filter(item => {
     const bouncing = item.id === "ball";
-    if(item.straight>0)item.straight-=dt;
-    else if (item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
+    if (item.id !== "pen" && item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
     item.x += Math.cos(item.angle) * item.speed * dt;
     item.y += Math.sin(item.angle) * item.speed * dt;
     if (bouncing) {

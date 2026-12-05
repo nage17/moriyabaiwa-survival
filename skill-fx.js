@@ -103,10 +103,6 @@ function drawPressure(p){
     const d=r*(up ? .19+.74*f:.93-.74*f);
     cell(Math.cos(a)*d,Math.sin(a)*d,light,2);
   }
-  if(up)for(let i=0;i<160;i++){
-    const a=i*Math.PI/80,x=46*Math.cos(a),y=15*Math.sin(a)-x*.25;
-    cell(x,y,"#271931",3);cell(x,y-3,"#b492ce");
-  }
   if(up){
     const age=1-clamp(p.timers.field??0,0,1);
     const progress=Math.min(1,age/.48);
