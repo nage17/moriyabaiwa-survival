@@ -464,7 +464,9 @@ function castSpells(p, dt) {
       struck.add(target);
       const start = lightning.evolved && i > 0 ? origin :
         { x: target.x + 35, y: p.y - height / 2 - 40 };
-      run.spells.push(makeBolt(start, target, lightning.evolved));
+      const bolt=makeBolt(start,target,lightning.evolved);
+      run.spells.push(bolt);
+      cancelAlong(bolt,start.x,start.y,8);
       hitEnemy(target, (17 + lightning.attack * 8) * boost * (1+.1*p.gear.coil.support));
       origin = target;
     }
@@ -779,6 +781,26 @@ function announce(message, time = 2.25) {
   ui.notice.hidden = mode !== "playing";
 }
 
+const projectileAttempts=new WeakMap();
+function cancelSmallShots(attack, overlaps){
+  if(!run.threats.some(shot=>shot.life>0 && (shot.delay||0)<=0 && ["orb","poison","water"].includes(shot.kind)))return;
+  let tried=projectileAttempts.get(attack);
+  if(!tried){tried=new WeakSet();projectileAttempts.set(attack,tried)}
+  for(const shot of run.threats){
+    if(shot.life<=0 || shot.delay>0 || !["orb","poison","water"].includes(shot.kind) || tried.has(shot) || !overlaps(shot))continue;
+    tried.add(shot);
+    if(Math.random()>=.4)continue;
+    shot.life=0;
+    run.particles.push({x:shot.x,y:shot.y,vx:0,vy:-24,life:.22,color:"#ffe47d"});
+  }
+}
+function cancelAlong(attack,x,y,radius){
+  const dx=attack.x-x,dy=attack.y-y;
+  cancelSmallShots(attack,shot=>{
+    const t=clamp(((shot.x-x)*dx+(shot.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
+    return Math.hypot(shot.x-x-t*dx,shot.y-y-t*dy)<=radius+shot.radius;
+  });
+}
 function addShot(x, y, angle, speed, damage, kind, radius = 5) {
   run.threats.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, damage, kind, radius, life: 4 });
 }
@@ -1402,6 +1424,7 @@ function heroAttacks(p,dt,distanceMoved){
   }
   if (p.aura && p.pulse <= 0) {
     p.pulse = .62;
+    cancelSmallShots({},shot=>distance(p,shot)<=auraRadius(p)+shot.radius);
     if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.delay > 0 || distance(p, shot) > 122);
     for (const enemy of run.enemies) {
       if (distance(p, enemy) < auraRadius(p) + enemy.type.size) {
@@ -1413,9 +1436,11 @@ function heroAttacks(p,dt,distanceMoved){
 }
 function tickBullets(dt){
   run.bullets = run.bullets.filter(bullet => {
+    const x=bullet.x,y=bullet.y;
     bullet.x += bullet.vx * dt;
     bullet.y += bullet.vy * dt;
     bullet.life -= dt;
+    cancelAlong(bullet,x,y,bullet.arrow?4:5);
     if (bullet.arrow) {
       for (const e of run.enemies) {
         if (e.hp <= 0 || bullet.struck.has(e)) continue;
@@ -1611,6 +1636,7 @@ function update(dt) {
 
   tickOre(leadHero(),dt);
   run.threats = run.threats.filter(shot => {
+    if(shot.life<=0)return false;
     if (shot.delay > 0) { shot.delay -= dt; return true; }
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;

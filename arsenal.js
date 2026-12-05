@@ -426,6 +426,13 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     const center=hammer?target:p;
     const radius=hammer?48+lv*7+skill.support*12+(up?32:0):reach;
     run.effects.push({move:id,x:center.x,y:center.y,aim,half,radius,up,life:axe&&up?riftLife:.34});
+    cancelSmallShots(hit,shot=>{
+      const d=distance(center,shot),dx=shot.x-p.x,dy=shot.y-p.y;
+      const along=dx*Math.cos(aim)+dy*Math.sin(aim);
+      const across=Math.abs(dy*Math.cos(aim)-dx*Math.sin(aim));
+      return (d<=radius+shot.radius && (hammer || along>=Math.cos(half)*d-shot.radius)) ||
+        (axe&&up&&d<=reach*riftLength+shot.radius&&along>=0&&across*Math.cos(riftHalf)-along*Math.sin(riftHalf)<=shot.radius);
+    });
     for(const e of enemies){
       if(hit.has(e)||e.hp<=0) continue;
       const dx=e.x-p.x,dy=e.y-p.y;

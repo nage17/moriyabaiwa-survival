@@ -55,6 +55,7 @@ function upgradeWorkshop(p, pair, kind) {
 }
 
 function blast(center, radius, damage, burn = 0, color = "#ff9b50") {
+  cancelSmallShots({},shot=>distance(center,shot)<=radius+shot.radius);
   run.effects.push({ x: center.x, y: center.y, radius, color, burn, life: .3 });
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(center, enemy) > radius + enemy.type.size) continue;
@@ -159,6 +160,11 @@ function tickWorkshop(p, dt, moved) {
     if (dance) run.effects.push({x:p.x, y:p.y, dance:true, aim, reach, life:danceDuration});
     for (let i = 0; i < count; i++) {
       const angle = aim + i * 2 * Math.PI / count;
+      cancelSmallShots(struck,shot=>{
+        const dx=shot.x-p.x,dy=shot.y-p.y;
+        const along=dx*Math.cos(angle)+dy*Math.sin(angle);
+        return distance(p,shot)<=reach+shot.radius && along>=0 && Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle))<=along*1.15+shot.radius;
+      });
       if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
       for (const enemy of enemies) {
         const dx = enemy.x - p.x, dy = enemy.y - p.y;
@@ -299,6 +305,7 @@ function tickWorkshop(p, dt, moved) {
   while (run.tools.filter(item => item.id === "ball").length < balls) launch("ball", Math.random() * 6.28, g.ball.evolved ? 410 : 260, 0);
   run.tools = run.tools.filter(item => {
     const bouncing = item.id === "ball";
+    const oldX=item.x,oldY=item.y;
     if (item.id !== "pen" && item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
     item.x += Math.cos(item.angle) * item.speed * dt;
     item.y += Math.sin(item.angle) * item.speed * dt;
@@ -311,6 +318,7 @@ function tickWorkshop(p, dt, moved) {
       item.x = x;
       item.y = y;
     }
+    cancelAlong(item,oldX,oldY,bouncing?12:9);
     for (const e of enemies) {
       if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > (bouncing ? 12 : 9) + e.type.size) continue;
       item.hits.add(e);
