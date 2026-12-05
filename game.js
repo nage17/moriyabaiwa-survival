@@ -1038,7 +1038,7 @@ function drainHeal(p, amount) {
     p.drainReset = run.t + 1;
     p.drainUsed = 0;
   }
-  const remaining = Math.max(0, p.maxHp * .1 - p.drainUsed);
+  const remaining = Math.max(0, p.maxHp * .03 - p.drainUsed);
   if (!remaining) return;
   const before = p.hp;
   restoreHp(p, amount);
