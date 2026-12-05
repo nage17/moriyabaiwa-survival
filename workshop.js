@@ -214,7 +214,7 @@ function tickWorkshop(p, dt, moved) {
       p.timers.pen=up ? .115 : 1.32-.17*g.pen.attack;
       for(let i=0;i<count;i++){
         const spread=((i+Math.random())/count-.5)*Math.PI/6;
-        launch("pen",aim+spread,up?650:510,up?14:16*g.pen.attack);
+        launch("pen",aim+spread,up?650:510,up?11:13*g.pen.attack);
         const pencil=run.tools.at(-1);
         pencil.jitter=spread;
       }
