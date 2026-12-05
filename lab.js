@@ -48,7 +48,13 @@ function labLevels(){
     return {attack:+a.value,support:+b.value};
   });
 }
+const awaken=button("HP50％から開始","tool",()=>{
+  awaken.setAttribute("aria-pressed",String(awaken.getAttribute("aria-pressed")!=="true"));
+});
+awaken.id="lab-awaken";
+ui["lab-help"].before(awaken);
 function labFields(){
+  awaken.hidden=labEnemy.value!=="14";
   const dummy=labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
@@ -66,6 +72,7 @@ function openLab(){
   ui["lab-level"].value=current?.level ?? 1;
   ui["lab-back"].hidden=!current;
   ui["lab-start"].textContent=current?"設定して再開始":"テスト開始";
+  awaken.setAttribute("aria-pressed",String(!!current?.awaken));
   labFields();
   labRows(current?.levels);
   ui.lab.showModal();
@@ -91,7 +98,7 @@ ui["lab-start"].onclick=()=>{
     if(!input.reportValidity())return;
   }
   const type=labEnemy.value, weapon=labWeapon.value;
-  const config={weapon,type,levels:labLevels(),level:+ui["lab-level"].value,
+  const config={weapon,type,awaken:type==="14"&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
     count:type==="dummy"||type==="13"?1:+ui["lab-count"].value,delay:type==="dummy"||type==="13"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
@@ -126,6 +133,7 @@ function initLab(config){
 function labSpawn(angle,radius){
   const type=run.lab.type;
   spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
+  if(run.lab.awaken){const e=run.enemies.at(-1);e.hp=e.maxHp/2;}
 }
 function tickLab(dt){
   if(run.lab.type==="dummy")return;

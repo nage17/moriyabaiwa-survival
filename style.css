@@ -384,3 +384,5 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 .lab-head,#lab-skills>div{gap:4px}
 .lab-head{top:-8px}
 }
+
+#lab-awaken[aria-pressed="true"]{background:#ffcc66;color:#291924}

@@ -18,7 +18,8 @@ const enemyTypes = [
   { name:"深淵神話 イズミャル",sprite:"myth",hp:2850,speed:54,size:48,ink:"#db88ff",skill:"myth",boss:true },
   { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true },
   {name:"赤星の帝王",sprite:"sovereign",hp:16000,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true},
-  {name:"まじきも石ころ兄弟",sprite:"rock0",hp:2400,speed:60,size:44,ink:"#6ceaff",skill:"rocks",boss:true}
+  {name:"まじきも石ころ兄弟",sprite:"rock0",hp:2400,speed:60,size:44,ink:"#6ceaff",skill:"rocks",boss:true},
+  {name:"伝説の戦士",sprite:"legend",hp:26000,speed:78,size:88,ink:"#ffcb56",skill:"legend",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -844,6 +845,7 @@ const bossBasics={
   myth:[2,220,"#c99cff"],
   master:[2.5,185,"#ff805d"],
   rocks:[2.9,195,"#67eaff"],
+  legend:[1.18,250,"#ff4659"],
   sovereign:[1.45,240,"#ffcc45"]
 };
 function tickBossBasic(e,p,dt){
@@ -866,6 +868,7 @@ function drawBossBasic(s){
 }
 
 function fireEnemy(e, angle) {
+  if(e.type.skill==="legend")return castLegend(e);
   if(e.type.skill==="sovereign")return castSovereign(e);
   if(e.type.skill==="myth")return castMyth(e);
   if(e.type.skill==="master")return splitMaster(e);
@@ -1031,6 +1034,7 @@ function drawDamage() {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
+  if(enemy.type.skill==="legend")return enemy.maxHp*.06;
   if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
   return enemy.type.skill === "trinity" ? enemy.maxHp * .35 : enemy.maxHp;
 }
@@ -1220,7 +1224,7 @@ function spawnWave(p,dt) {
   const minute = run.bossIndex + 1;
   const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime) {
-    const index = run.endless && minute%10===7 ? 13 : run.endless && minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
+    const index = run.endless && minute%20===0 ? 14 : run.endless && minute%10===7 ? 13 : run.endless && minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
     run.bossIndex++;
     spawnEnemy(index, 270);
     bossCue(run.enemies.at(-1),"enter");
@@ -1333,9 +1337,11 @@ function update(dt) {
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
-    if(enemy.type.boss)checkBossPhase(enemy);
+    if(enemy.type.skill==="legend")unmaskLegend(enemy);
+    else if(enemy.type.boss)checkBossPhase(enemy);
     if(enemy.cast){
-      if(enemy.type.skill==="sovereign")tickSovereign(enemy,p,dt);
+      if(enemy.type.skill==="legend")tickLegend(enemy,p,dt);
+      else if(enemy.type.skill==="sovereign")tickSovereign(enemy,p,dt);
       else if(enemy.split)tickPart(enemy,p,dt);
       else if(enemy.type.skill==="myth")tickMyth(enemy,p,dt);
       else tickIndica(enemy,p,dt);
@@ -1480,6 +1486,7 @@ function update(dt) {
   }
 
   if (run.lab?.type==="dummy") run.enemies[0].hp=run.enemies[0].maxHp;
+  for(const e of run.enemies)if(e.type.skill==="legend")unmaskLegend(e);
   settleMasters();
   releaseGems();
   run.gems = run.gems.filter(gem => {
@@ -1554,7 +1561,7 @@ function updateHud() {
   const boss = run.enemies.findLast(e => e.type.boss);
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {
-    hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.enraged || giantFury(boss) ? "【激昂】" : ""));
+    hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】") : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
     hudValue(ui["boss-hp"], "value", boss.group ? run.enemies.reduce((n,e)=>n+(e.group===boss.group?e.hp:0),0) : boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
@@ -2064,6 +2071,7 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.type.skill==="legend")return drawLegend(enemy);
   if(enemy.group)return drawRock(enemy);
   if(enemy.type.skill==="sovereign")return drawSovereign(enemy);
   if(enemy.type.skill==="myth")return drawMyth(enemy);
