@@ -17,7 +17,8 @@ const enemyTypes = [
   { name: "インディカ米みたいな布施", sprite: "indica", hp: 2450, speed: 51, size: 36, ink: "#78edff", skill: "indica", boss: true },
   { name:"深淵神話 イズミャル",sprite:"myth",hp:2850,speed:54,size:48,ink:"#db88ff",skill:"myth",boss:true },
   { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true },
-  {name:"赤星の帝王",sprite:"sovereign",hp:16000,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true}
+  {name:"赤星の帝王",sprite:"sovereign",hp:16000,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true},
+  {name:"まじきも石ころ兄弟",sprite:"rock0",hp:2400,speed:60,size:44,ink:"#6ceaff",skill:"rocks",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -708,6 +709,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+  if(type.skill==="rocks")spawnTwins(run.enemies.at(-1),angle,edge);
 }
 
 function announce(message, time = 2.25) {
@@ -841,6 +843,7 @@ const bossBasics={
   indica:[1.8,235,"#64f6ce"],
   myth:[2,220,"#c99cff"],
   master:[2.5,185,"#ff805d"],
+  rocks:[2.9,195,"#67eaff"],
   sovereign:[1.45,240,"#ffcc45"]
 };
 function tickBossBasic(e,p,dt){
@@ -1100,7 +1103,11 @@ function releaseGems() {
       const speed = 24 + Math.random() * 95;
       run.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: .42, color: type.ink });
     }
-    if(type.boss)bossCue(enemy,"clear");
+    if(type.boss && !enemy.group)bossCue(enemy,"clear");
+    if(enemy.group && !enemy.group.cleared && !run.enemies.some(other=>other.group===enemy.group && other.hp>0)){
+      enemy.group.cleared=true;
+      bossCue(enemy,"clear");
+    }
     return false;
   });
 }
@@ -1213,7 +1220,7 @@ function spawnWave(p,dt) {
   const minute = run.bossIndex + 1;
   const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime) {
-    const index = run.endless && minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
+    const index = run.endless && minute%10===7 ? 13 : run.endless && minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
     run.bossIndex++;
     spawnEnemy(index, 270);
     bossCue(run.enemies.at(-1),"enter");
@@ -1325,6 +1332,7 @@ function update(dt) {
     }
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
+    if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
     if(enemy.type.boss)checkBossPhase(enemy);
     if(enemy.cast){
       if(enemy.type.skill==="sovereign")tickSovereign(enemy,p,dt);
@@ -1387,7 +1395,7 @@ function update(dt) {
     for (let j = i + 1; j < run.enemies.length; j++) {
       const b = run.enemies[j];
       if (a.claw || b.claw || a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
-      if(a.cast || b.cast) continue;
+      if(a.cast || b.cast || a.group || b.group) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const spacing = (a.type.size + b.type.size) * .8;
@@ -1439,12 +1447,17 @@ function update(dt) {
     return wave.r < (wave.limit || 235);
   });
 
+  tickOre(p,dt);
   run.threats = run.threats.filter(shot => {
     if (shot.delay > 0) { shot.delay -= dt; return true; }
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
     if (shot.kind === "antler") bounceAntler(shot, p, dt);
     shot.life -= dt;
+    if(shot.kind==="ore"){
+      if(shot.life>0 && distance(p,shot)>26)return true;
+      burstOre(shot,p);return false;
+    }
     if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
     if (hurt(shot.damage)) {
       if (shot.kind === "poison") {
@@ -1542,8 +1555,8 @@ function updateHud() {
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {
     hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.enraged || giantFury(boss) ? "【激昂】" : ""));
-    hudValue(ui["boss-hp"], "max", boss.split?.max || boss.maxHp);
-    hudValue(ui["boss-hp"], "value", boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
+    hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
+    hudValue(ui["boss-hp"], "value", boss.group ? run.enemies.reduce((n,e)=>n+(e.group===boss.group?e.hp:0),0) : boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
 }
 
@@ -2051,6 +2064,7 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.group)return drawRock(enemy);
   if(enemy.type.skill==="sovereign")return drawSovereign(enemy);
   if(enemy.type.skill==="myth")return drawMyth(enemy);
   if(enemy.type.skill==="master")return drawMaster(enemy);
@@ -2282,6 +2296,7 @@ function draw(time) {
     for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
     for(const e of run.enemies)if(e.cast?.kind==="doom")drawDanger(e);
     drawSkillGround();
+    drawOreField();
     drawSteelEmbers();
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
     if (run.player.aura) drawAura(run.player);
@@ -2309,6 +2324,7 @@ function draw(time) {
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>width/2+60 || Math.abs(shot.y-camera.y)>height/2+60) continue;
       if(shot.kind==="basic"){drawBossBasic(shot);continue;}
+      if(shot.kind==="ore"){drawOre(shot.x,shot.y,"#9ffaff",5);continue;}
       if(shot.kind==="hair"){drawNeedle(shot);continue;}
       if(shot.kind==="spit"){drawSpit(shot);continue;}
       if (shot.kind === "violet" || shot.kind === "magenta") {

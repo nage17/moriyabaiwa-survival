@@ -49,12 +49,12 @@ function labLevels(){
   });
 }
 function labFields(){
-  const dummy=labEnemy.value==="dummy";
+  const dummy=labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
   }
-  ui["lab-help"].textContent=dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
+  ui["lab-help"].textContent=labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
 function openLab(){
   const current=run?.lab;
@@ -92,7 +92,7 @@ ui["lab-start"].onclick=()=>{
   }
   const type=labEnemy.value, weapon=labWeapon.value;
   const config={weapon,type,levels:labLevels(),level:+ui["lab-level"].value,
-    count:type==="dummy"?1:+ui["lab-count"].value,delay:type==="dummy"?1:+ui["lab-delay"].value};
+    count:type==="dummy"||type==="13"?1:+ui["lab-count"].value,delay:type==="dummy"||type==="13"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
 };
@@ -134,6 +134,7 @@ function tickLab(dt){
   run.spawn-=dt;
   if(run.spawn<=0){
     labSpawn(Math.random()*Math.PI*2,160);
+    if(run.lab.type==="13")bossCue(run.enemies.at(-1),"enter");
     run.spawn=run.lab.delay;
   }
 }
