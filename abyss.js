@@ -62,7 +62,7 @@ function drawMyth(e){
     }
   }
   ctx.save();ctx.globalAlpha=e.hit>0?.66:1;
-  ctx.drawImage(enemyArt.myth.image,e.x-68,e.y-79,136,150);ctx.restore();
+  ctx.drawImage(enemyArt.myth.image,e.x-85,e.y-99,170,188);ctx.restore();
 }
 function splitMaster(e){
   const p=run.player;
@@ -140,7 +140,7 @@ function drawMaster(e){
     pixelLine(e.x,e.y,c.target.x,c.target.y,"#ffba69",3);
     pixelRing(c.target.x,c.target.y,70,"#ff6046",2);
   }
-  const w=e.split?113:Math.min(452,width*1.13),h=w*375/666;
+  const w=e.split?141:Math.min(565,width*1.41),h=w*375/666;
   ctx.save();ctx.globalAlpha=e.hit>0?.7:1;
   ctx.drawImage(enemyArt.master.image,e.x-w/2,e.y-h/2,w,h);
   if(c?.kind==="doom"){

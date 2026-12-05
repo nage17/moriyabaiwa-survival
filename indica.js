@@ -15,9 +15,7 @@ function indicaAttack(e){
     e.cast={...base,kind:"return",duration:1.72};
   }else if(phase===1){
     const corner=e.phase%6===5;
-    const {w,h,top}=indicaBounds();
-    const a=Math.atan2(-top,w), b=Math.atan2(h,w);
-    e.cast={...base,kind:"laser",duration:1.63,angles:corner?[a,-a,b,-b]:[0,Math.PI/2],
+    e.cast={...base,kind:"laser",duration:1.63,corner,
       radius:Math.min(34,Math.max(19,Math.min(width,height)*.049))};
   }else{
     e.cast={...base,kind:"spit",duration:1.08,fired:0};
@@ -39,14 +37,14 @@ function tickIndica(e,p,dt){
     if(t===1){e.x=c.x;e.y=c.y}
   }else if(c.kind==="laser"){
     if(c.age>=1.08 && !c.hit){
-      for(const a of c.angles){
-        const gap=Math.abs((p.x-c.tx)*Math.sin(a)-(p.y-c.ty)*Math.cos(a));
+      for(const {x,y,a} of indicaRays(c,p)){
+        const gap=Math.abs((p.x-x)*Math.sin(a)-(p.y-y)*Math.cos(a));
         if(gap<c.radius+8 && hurt(23*e.tuning.damage)){c.hit=true;break}
       }
     }
   }else if(c.fired<3 && c.age>=.34+c.fired*.27){
-    const aim=Math.atan2(p.y-e.y-22,p.x-e.x);
-    addShot(e.x,e.y+22,aim,285,12*e.tuning.damage,"spit",10);
+    const aim=Math.atan2(p.y-e.y-28,p.x-e.x);
+    addShot(e.x,e.y+28,aim,285,12*e.tuning.damage,"spit",10);
     c.fired++;
   }
   if(c.age>=c.duration){
@@ -71,52 +69,47 @@ function drawIndica(e){
     }
   }
   ctx.globalAlpha=e.hit>0?.69:1;
-  ctx.drawImage(enemyArt.indica.image,-29,-69,58,138);
-  if(c?.kind==="spit")plot(0,22,14,8,"#b6ffd6");
+  ctx.drawImage(enemyArt.indica.image,-36,-86,72,172);
+  if(c?.kind==="spit")plot(0,28,14,8,"#b6ffd6");
   ctx.restore();
 }
 
-// The beams stay in world space while their emitters follow the viewport border.
-function drawIndicaBeams(c,p){
-  const active=c.age>=1.08;
+// Screen anchors stay put. Each emitter aims through the original world target.
+function indicaRays(c,p){
   const {w,h,top}=indicaBounds();
-  const span=Math.hypot(width,height)+distance({x:c.tx,y:c.ty},p);
-  ctx.save();
-  ctx.translate(c.tx,c.ty);
-  for(const [index,a] of c.angles.entries()){
-    const u=Math.cos(a),v=Math.sin(a);
-    ctx.save();ctx.rotate(a);
-    const r=c.radius;
+  const corners=c.corner ?? (c.angles?.length===4);
+  const anchors=corners?[[-w,top],[w,top],[-w,h],[w,h]]:[[0,top],[0,h],[-w,0],[w,0]];
+  return anchors.map(([sx,sy])=>{
+    const x=p.x+sx,y=p.y+sy;
+    return {x,y,a:Math.atan2(c.ty-y,c.tx-x)};
+  });
+}
+
+function drawIndicaBeams(c,p){
+  const active=c.age>=1.08,span=Math.hypot(width,height)*1.1;
+  const rays=indicaRays(c,p),r=c.radius;
+  const size=active?86:66+14*c.age, mouth=size*.16;
+  for(const {x,y,a} of rays){
+    ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.translate(mouth,0);
     if(active){
-      for(const [size,color] of [[r+5,"#6134fd8c"],[r,"#338afa"],[r*.76,"#58edff"],[r*.48,"#f5ffff"]]){
-        ctx.fillStyle=color;ctx.fillRect(-span,-size,span*2,2*size);
+      for(const [half,color] of [[r+5,"#6134fd8c"],[r,"#338afa"],[r*.76,"#58edff"],[r*.48,"#f5ffff"]]){
+        ctx.fillStyle=color;ctx.fillRect(0,-half,span,half*2);
       }
-      for(let x=-span+(c.age*580)%46;x<span;x+=46)
-        for(const side of [-1,1])plot(x,side*r*.8,23,3,"#c1ffff");
+      for(let i=(c.age*580)%46;i<span;i+=46)
+        for(const side of [-1,1])plot(i,side*r*.8,23,3,"#c1ffff");
     }else{
-      ctx.fillStyle="#ff524526";ctx.fillRect(-span,-r,2*span,2*r);
-      for(const side of [-1,1])plot(0,side*r,span*2,2,"#ff8278");
-      for(let x=-span+(c.age*90)%24;x<span;x+=24)plot(x,0,13,3,"#ffce60");
+      ctx.fillStyle="#ff52451a";ctx.fillRect(0,-r,span,2*r);
+      for(const side of [-1,1])plot(span/2,side*r,span,2,"#ff8278");
+      for(let i=(c.age*90)%24;i<span;i+=24)plot(i,0,13,3,"#ffce60");
     }
     ctx.restore();
-    let lo=-Infinity,hi=Infinity;
-    for(const [d,q,min,max] of [[u,p.x-c.tx,-w,w],[v,p.y-c.ty,top,h]]){
-      if(Math.abs(d)<.0001){if(-q<min||-q>max)hi=-Infinity;continue}
-      const m=(q+min)/d,n=(q+max)/d;
-      lo=Math.max(lo,Math.min(m,n));hi=Math.min(hi,Math.max(m,n));
-    }
-    if(lo>hi)continue;
-    const ends=c.angles.length===4 ? [[lo],[hi],[hi],[lo]][index] : [lo,hi];
-    for(const t of ends){
-      ctx.save();ctx.translate(t*u,t*v);
-      ctx.rotate(a+(t===lo?-1:1)*Math.PI/2);
-      const size=active?86:66+14*c.age;
-      ctx.drawImage(enemyArt.indicaWide.image,-size/2,-size*.295,size,size*.59);
-      plot(0,size*.16,active?18:8+c.age*6,6,active?"#eaffff":"#ff9950");
-      ctx.restore();
-    }
   }
-  ctx.restore();
+  for(const {x,y,a} of rays){
+    ctx.save();ctx.translate(x,y);ctx.rotate(a-Math.PI/2);
+    ctx.drawImage(enemyArt.indicaWide.image,-size/2,-size*.295,size,size*.59);
+    plot(0,mouth,active?18:8+c.age*6,6,active?"#eaffff":"#ff9950");
+    ctx.restore();
+  }
 }
 
 function drawSpit(s){

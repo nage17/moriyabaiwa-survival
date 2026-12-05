@@ -81,10 +81,10 @@ function drawPressure(p){
   }
   // Opaque pixels inside a single translucent layer avoid bright overlaps.
   const tile=pressureLayer,brush=tile.getContext("2d");
-  brush.clearRect(0,0,80,80);
+  brush.clearRect(0,0,112,112);
   function cell(x,y,color,size=1){
     brush.fillStyle=color;
-    brush.fillRect(40+Math.round(x/unit),40+Math.round(y/unit),size,size);
+    brush.fillRect(56+Math.round(x/unit),56+Math.round(y/unit),size,size);
   }
   for(let i=0;i<300;i++){
     const a=i*Math.PI/150;
@@ -100,19 +100,43 @@ function drawPressure(p){
   }
   for(let i=0;i<15;i++){
     const f=(time*.14+i*.618)%1,a=i*2.4+f*3.2;
-    const d=r*(.93-.74*f);
+    const d=r*(up ? .19+.74*f:.93-.74*f);
     cell(Math.cos(a)*d,Math.sin(a)*d,light,2);
   }
   if(up)for(let i=0;i<160;i++){
     const a=i*Math.PI/80,x=46*Math.cos(a),y=15*Math.sin(a)-x*.25;
     cell(x,y,"#271931",3);cell(x,y-3,"#b492ce");
   }
+  if(up){
+    const age=1-clamp(p.timers.field??0,0,1);
+    const progress=Math.min(1,age/.48);
+    const reach=18+136*(1-(1-progress)**2);
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6+time*.24;
+      const u=Math.cos(a),v=Math.sin(a);
+      for(let k=-3;k<=3;k++){
+        const d=r-3*Math.abs(k);
+        cell(u*d-v*k*3,v*d+u*k*3,"#bb98d6");
+      }
+    }
+    if(progress<1){
+      for(let i=0;i<360;i++){
+        if(i%30>24)continue;
+        const a=i*Math.PI/180+time*.24;
+        const u=Math.cos(a),v=Math.sin(a);
+        const d=reach-2*Math.abs(i%30-12)*.45;
+        cell(u*d,v*d,progress<.6?"#c99bea":"#825991",2);
+        cell(u*(d-8),v*(d-8),"#765697");
+        if(i%30===12)cell(u*(d+5),v*(d+5),"#ddb8ed",2);
+      }
+    }
+  }
   ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.62;
-  ctx.drawImage(tile,-121,-121,240,240);
+  ctx.drawImage(tile,-169,-169,336,336);
   ctx.restore();
 }
 const pressureLayer=document.createElement("canvas");
-pressureLayer.width=pressureLayer.height=80;
+pressureLayer.width=pressureLayer.height=112;
 
 function tickBraziers(p,enemies,nearest,ready,dt){
   const g=p.gear.coal;

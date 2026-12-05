@@ -12,7 +12,7 @@ const workshop = [
   ["drain", "赤い徽章", "蓄電池", "赤星の勲章", "撃破時に最大HPのLv%回復（吸収と合計で毎秒10%まで）", "与ダメージの一部を吸収（撃破回復と合計で毎秒10%まで）", "撃破時の回復量が倍になる"],
   ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
-  ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を減速"],
+  ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を押し返して減速"],
   ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "近くの敵に鉛筆を発射。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "追尾鉛筆を高速連射。着弾時に爆発"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
@@ -152,8 +152,23 @@ function tickWorkshop(p, dt, moved) {
 
     for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
       hitEnemy(e,p.level*g.field.attack);
-      if(up)e.slow=Math.max(e.slow||0,1.2);
+      if(up){
+        e.slow=Math.max(e.slow||0,1.2);
+        const a=Math.atan2(e.y-p.y,e.x-p.x);
+        e.repulse={x:Math.cos(a),y:Math.sin(a),age:0,delay:.18*Math.min(1,distance(p,e)/radius)};
+      }
     }
+  }
+  if(g.field.evolved)for(const e of enemies){
+    const force=e.repulse;
+    if(!force)continue;
+    if(e.dummy||e.cast||e.jump||e.claw||e.charge>0){delete e.repulse;continue}
+    const curve=age=>1-(1-clamp((age-force.delay)/.24,0,1))**3;
+    const push=(curve(force.age+dt)-curve(force.age))*(e.type.boss?12:54);
+    e.x=fieldBound(e.x+force.x*push,arena.x);
+    e.y=fieldBound(e.y+force.y*push,arena.y);
+    force.age+=dt;
+    if(force.age>=force.delay+.24)delete e.repulse;
   }
   if (g.coal.support) {
     p.travel += moved;
@@ -170,7 +185,11 @@ function tickWorkshop(p, dt, moved) {
   }
   if(nearest && g.pen.attack && ready("pen",g.pen.evolved ? .115 : 1.32-.17*g.pen.attack)){
     const aim=Math.atan2(nearest.y-p.y,nearest.x-p.x);
-    launch("pen",aim,g.pen.evolved?650:510,g.pen.evolved?25:22*g.pen.attack,g.pen.evolved?nearest:null);
+    const spread=(Math.random()*2-1)*(g.pen.evolved ? .19:.075);
+    launch("pen",aim+spread,g.pen.evolved?650:510,g.pen.evolved?25:22*g.pen.attack,g.pen.evolved?nearest:null);
+    const pencil=run.tools.at(-1);
+    pencil.straight=Math.min(.105,distance(p,nearest)/1100);
+    pencil.jitter=spread;
   }
   if (nearest && g.beam.attack && ready("beam", 1.2)) {
     const angle = Math.atan2(nearest.y - p.y, nearest.x - p.x) + (Math.random() - .5) * .18;
@@ -241,7 +260,8 @@ function tickWorkshop(p, dt, moved) {
   while (run.tools.filter(item => item.id === "ball").length < balls) launch("ball", Math.random() * 6.28, g.ball.evolved ? 410 : 260, 0);
   run.tools = run.tools.filter(item => {
     const bouncing = item.id === "ball";
-    if (item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
+    if(item.straight>0)item.straight-=dt;
+    else if (item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
     item.x += Math.cos(item.angle) * item.speed * dt;
     item.y += Math.sin(item.angle) * item.speed * dt;
     if (bouncing) {
@@ -421,7 +441,8 @@ function drawMachine(item) {
     if(gold) pixelLine(-11,-6,-6,-10+stride,"#85ffff",2);
   } else if(id==="pen"){
     ctx.rotate(angle);
-    for(let i=0;i<5;i++) plot(-22-i*6,Math.sin(spin+i)*3,4,3,gold?light:"#ff9779");
+    if(gold && item.life>2.92)plot(-28,0,23,3,"#ffcb58");
+    for(let i=0;i<5;i++) plot(-22-i*6,Math.sin(spin+i)*3+(item.jitter||0)*i*6,4,3,gold?light:"#ff9779");
     plot(-9,0,22,7,dark); plot(-9,0,19,5,"#e99a35");
     plot(-9,-2,18,2,white); plot(-18,0,4,6,"#e54d45");
     if(gold) for(let i=0;i<4;i++) plot(-12+i*4,0,3,12-i*2,i%2?white:light);

@@ -2041,7 +2041,7 @@ function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.dummy) return drawDummy(enemy);
   if(enemy.type.skill==="indica") return drawIndica(enemy);
   const { x, y, type } = enemy;
-  const r = type.size;
+  const r = type.size * (type.boss ? 1.25 : 1);
   const bounce = Math.sin(time * 7 + x * .06) * 2;
   if (enemy.jump) {
     const j = enemy.jump;
