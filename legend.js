@@ -351,63 +351,162 @@ function drawMantleWings(e,face){
   }
 }
 
+// Rasterize the plate silhouettes in local sprite coordinates.
+function plate(color,...points){
+  const ys=points.filter((_,i)=>i%2);
+  ctx.fillStyle=color;
+  for(let y=Math.min(...ys);y<Math.max(...ys);y++){
+    const xs=[];
+    for(let i=0,j=points.length-2;i<points.length;j=i,i+=2){
+      const a=points[i+1],b=points[j+1];
+      if((a>y)!==(b>y))xs.push(Math.round(points[i]+(y-a)*(points[j]-points[i])/(b-a)));
+    }
+    xs.sort((a,b)=>a-b);
+    for(let i=0;i<xs.length;i+=2)ctx.fillRect(xs[i],y,xs[i+1]-xs[i],1);
+  }
+}
+
 function drawLegendProfile(e,face){
   const back=face==="back",up=e.enraged;
   const {stride,lift,lean,left,right,flare}=legendPose(e);
-  const ink="#11101f",gold="#ffcb61",iron="#47465e",red=up?"#ff3c32":"#b41d38";
+  const ink="#100e20",deep="#252039",steel="#494863",silver="#9096b3";
+  const gold="#f4bc52",light="#fff0a1",bronze="#a3562d",wine="#57132e",red=up?"#ee2541":"#bf2039";
+  const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
+  function jewel(x,y){
+    box(x-3,y-2,7,5,ink);box(x-2,y-3,5,7,bronze);
+    box(x-2,y-2,5,5,gold);box(x-1,y-1,3,3,"#d71c42");box(x-1,y-1,1,1,light);
+  }
+  function arm(sign){
+    ctx.save();ctx.translate(back?sign*19:-5,-12);
+    if(back)ctx.scale(sign,1);
+    const swing=back?(sign>0?right:left):(face==="left"?left:right);
+    ctx.rotate(-(back ? .14+.36*swing:.12+.82*swing));
+    box(-6,0,12,23,ink);
+    for(let i=0;i<3;i++){
+      box(-5,3+i*3,10,2,steel);box(-4,3+i*3,3,1,silver);
+    }
+    ctx.translate(0,12);ctx.rotate(back ? .14:-.62);
+    plate(ink,-6,-2,7,0,5,14,-4,16,-7,9);
+    plate(steel,-5,0,5,2,3,12,-3,13);
+    box(-4,2,2,8,silver);box(-6,0,12,2,gold);box(-5,11,10,2,bronze);
+    if((back&&sign===1)||!back){
+      ctx.save();ctx.translate(1,16);ctx.rotate(back ? .5:.49);legendBlade(up);ctx.restore();
+    }
+    box(-5,13,10,8,ink);box(-4,14,8,4,steel);
+    for(let i=-3;i<4;i+=2)box(i,15,1,4,bronze);
+    ctx.restore();
+  }
+  function shoulder(x,sign){
+    ctx.save();ctx.translate(x,-14);ctx.scale(sign,1);
+    plate(ink,-10,-5,-4,-10,7,-9,13,-2,11,6,2,9,-10,5);
+    plate(bronze,-9,-4,-3,-9,6,-8,11,-2,10,5,3,7,-9,4);
+    plate(gold,-8,-5,-3,-9,6,-8,11,-1,2,-4,-9,0);
+    plate(light,-5,-7,-2,-9,6,-8,8,-6,0,-7);
+    plate(deep,-8,0,2,-4,10,0,8,4,2,6,-8,3);
+    plate(steel,-7,0,2,-3,8,0,2,1,-7,2);
+    jewel(2,1);ctx.restore();
+  }
   ctx.save();ctx.scale(face==="left"?-3:3,3);
-  for(const side of [-1,1]){
-    ctx.save();ctx.translate(side*(back?10:7+stride*7),9);
-    ctx.rotate(side*(back?-.08:-.24-stride*.28));
-    plot(0,13,11,26,ink);plot(0,13,8,24,iron);
-    plot(0,13,10,3,gold);plot(back?0:2,26,14,5,ink);
+  if(!back){
+    for(let i=0;i<50;i++){
+      const f=i/50,y=-17+i*.78+Math.sin(i*.13-run.t*4)*f*5;
+      const x=-5-i*(.76+flare*.37),h=9+f*14;
+      box(x,y-h/2,3,Math.ceil(h)+1,ink);box(x,y-h/2+1,3,Math.ceil(h)-2,wine);
+      box(x,y-h/2+2,3,Math.ceil(h*.35),red);box(x,y+2,2,3,"#8e1833");
+      box(x,y-h/2+1,2,1,"#ff6555");if(i>45)box(x,y-h/2+2,1,Math.ceil(h)-4,bronze);
+    }
+    // The far arm stays tucked behind the torso.
+    box(7,-11,9,17,ink);box(10,-9,5,12,steel);box(10,-2,6,2,gold);
+  }
+  for(const sign of [-1,1]){
+    ctx.save();ctx.translate(sign*(back?9:6),8);
+    ctx.rotate(-sign*(back ? .09:.32+stride*.29));
+    box(-6,0,12,23,ink);box(-4,3,8,16,steel);
+    plate(ink,-7,10,0,7,7,10,5,27,-6,27);
+    plate(steel,-5,11,0,9,5,11,3,25,-4,25);
+    plate(silver,-4,12,-1,12,-2,24,-4,23);
+    plate(gold,-6,10,0,8,6,10,5,13,0,15,-6,12);
+    box(-4,11,7,2,bronze);box(-4,21,8,2,bronze);
+    plate(ink,-6,24,5,23,back?7:11,27,back?7:11,30,-6,30);
+    box(-4,25,10,2,steel);box(-4,27,back?9:13,1,gold);
     ctx.restore();
   }
   ctx.translate(0,lift);ctx.rotate(lean);
-  if(!back){
-    for(let i=0;i<46;i++){
-      const x=-5-i*(.63+.55*flare)+Math.sin(i*.15-run.t*4)*i*.11;
-      plot(x,i-15,17,2,ink);plot(x,i-15,14,2,red);plot(x+4,i-15,4,2,"#641630");
-      if(i>41)plot(x,i-15,14,2,gold);
+  if(back){arm(-1);arm(1)}
+  else{
+    plate(ink,-13,-17,10,-19,18,-7,12,5,17,17,-16,19,-11,4);
+    plate(steel,-7,-15,9,-15,15,-7,10,3,-8,5);
+    plate(silver,4,-13,10,-14,14,-7,11,-4);
+    for(let i=0;i<3;i++){
+      const y=-6+i*4;
+      plate(ink,-7,y,9,y+1,14,y-2,12,y+2,-8,y+4);
+      box(-7,y+1,16,1,bronze);
     }
-    plot(1,-2,27,38,ink);plot(3,-3,20,31,iron);
-    plot(4,6,25,4,gold);plot(10,-6,6,13,red);
-    for(let j=0;j<4;j++)plot(0,10+j*3,29+j,2,"#aa6237");
-  }
-  for(const side of back?[-1,1]:[1]){
-    ctx.save();ctx.translate(back?side*19:-2,-12);
-    ctx.rotate(-side*(back ? .14+.29*(side===1?right:left):(.32+.58*(face==="left"?left:right))));
-    plot(0,12,12,28,ink);plot(0,12,9,24,iron);plot(0,18,11,4,gold);
-    if(side===1){ctx.save();ctx.translate(0,27);ctx.rotate(back ? .38:.49);legendBlade(up);ctx.restore()}
-    plot(0,27,10,9,ink);plot(0,26,7,5,iron);
-    plot(0,0,19,15,ink);plot(0,-1,16,12,iron);plot(0,-6,16,3,gold);plot(0,1,6,5,gold);
-    ctx.restore();
+    for(let i=0;i<3;i++){
+      const y=7+i*4;
+      plate(deep,-12-i,y,12,y-1,15,y+3,-14-i,y+5);
+      box(-12-i,y+3,26+i,1,i===2?gold:bronze);
+    }
+    box(-12,4,25,3,ink);jewel(9,5);
+    arm(1);shoulder(-6,-1);
   }
   if(back){
-    for(let i=0;i<50;i++){
-      const w=15+i*.24,dx=Math.sin(run.t*3-i*.12)*i*.11;
-      plot(dx,i-18,w*2+3,2,ink);plot(dx,i-18,w*2,2,red);
-      for(const side of [-1,1])plot(dx+side*w*.65,i-18,5,2,"#771931");
-      if(i===46)plot(dx,i-18,w*2,2,gold);
+    for(let i=0;i<47;i++){
+      const f=i/47,dx=Math.sin(run.t*3-f*5)*f*5,w=Math.round(13+f*12);
+      for(let x=-w;x<=w;x++){
+        const u=x/w,y=i-15+Math.floor((1-Math.abs(u))*5*f);
+        const fold=Math.sin(u*12+f*.8);
+        const col=fold<-.55?wine:fold<.1?"#90132f":fold>.86?"#e63a43":red;
+        box(x+dx,y,1,2,Math.abs(x)===w||i===46?ink:i===43||Math.abs(x)===w-2?gold:col);
+      }
     }
-    const emblem=["......x......",".....xxx.....",".....xxx.....","xxxxxxxxxxxxx",".xxxxxxxxxxx.","...xxxxxxx...","...xxxxxxx...","...xxx.xxx...","..xx.....xx.."];
-    emblem.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="x")plot((x-6)*1.6,y*2-10,2,2,gold)}));
+    for(const side of [-1,1]){
+      shoulder(side*18,side);
+      for(let j=0;j<13;j++)box(side*(j+2),-7-Math.floor(j*.48),2,2,j%3===0?light:bronze);
+    }
+    const emblem=["......x......",".....xxx.....",".....xxx.....","xxxxxxxxxxxxx","..xxxxxxxxx..","...xxxxxxx...","...xxxxxxx...","..xxx...xxx..","..x.......x.."];
+    emblem.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="x")box((x-6)*2,y*2-7,2,2,y<5?light:gold)}));
+    for(let i=0;i<9;i++)box(-1,12+i,3,1,i%3?bronze:gold);
   }
-  plot(0,-16,30,6,"#801730");plot(0,-18,26,3,"#ff4b39");
+  for(let i=0;i<38;i++){
+    const y=-17-i*.19+Math.sin(run.t*4-i*.16)*i*.12;
+    box(-10-i,y,2,Math.ceil(5-i*.1),red);box(-10-i,y,2,1,"#ff7957");
+  }
+  box(-12,-18,25,5,wine);box(-11,-18,24,2,red);
   ctx.translate(back?0:4,-27);
-  pixelRing(0,0,13,up?"#ff6040":gold,2);
-  if(back||!up){
-    plot(0,0,21,24,ink);plot(0,-3,23,14,iron);
-    plot(0,-12,15,3,ink);plot(0,-10,19,3,gold);plot(-2,4,18,3,"#8d633e");
-    if(back){plot(0,0,3,21,gold);plot(0,6,22,2,gold);for(const side of [-1,1])for(let i=0;i<7;i++)plot(side*(7+i),-8-i,3,3,gold)}
-    else{
-      plot(6,-2,14,5,ink);plot(8,-2,9,2,"#ff4744");plot(12,2,3,11,gold);
-      for(let i=0;i<9;i++)plot(7+i,-9-i,3,4,gold);
+  if(!up||back){
+    plate(ink,-13,-4,-9,-10,0,-13,9,-10,13,-3,11,6,5,12,-10,10);
+    plate(steel,-11,-4,-7,-9,0,-11,8,-9,11,-3,8,4,-10,6);
+    plate(silver,-9,-5,-6,-9,0,-10,5,-9,-2,-7);
+    if(back){
+      for(const side of [-1,1]){
+        ctx.save();ctx.scale(side,1);
+        plate(gold,3,-6,16,-16,12,-7,5,-2);
+        for(let j=0;j<3;j++){
+          const y=j*4-2;
+          plate(ink,0,y,12,y-3,13,y+1,0,y+5);
+          plate(j===0?gold:bronze,0,y+1,11,y-2,10,y,0,y+3);
+        }
+        ctx.restore();
+      }
+      box(-2,-11,5,19,ink);box(-1,-10,3,16,gold);jewel(0,1);
+    }else{
+      plate(ink,-4,-4,14,-6,11,0,14,6,8,13,-3,7);
+      plate(gold,-5,-6,12,-8,15,-6,1,-3);
+      plate("#ff3543",0,-2,13,-5,10,-1,4,0);
+      box(7,-3,4,1,"#fff6bd");
+      plate(steel,0,1,10,1,12,6,8,11,1,7);
+      for(let j=0;j<4;j++)box(2+j*2,2+j%2,1,5,ink);
+      plate(gold,9,-1,14,-3,12,1,14,6,10,11,11,5);
+      plate(gold,-4,-1,-17,-14,-7,-10,1,-3);
+      plate(light,-7,-6,-17,-14,-11,-11);
+      jewel(-6,0);
     }
   }else{
     ctx.save();ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.clip();
-    ctx.drawImage(enemyArt.legend.image,123,123,254,254,-11,-12,24,24);ctx.restore();
-    plot(-9,-1,5,16,ink);plot(-7,-2,2,15,gold);
+    ctx.drawImage(enemyArt.legend.image,123,123,254,254,-10,-12,24,24);ctx.restore();
+    plate(ink,-12,-6,-7,-11,-4,-9,-5,4,-1,11,-10,6);
+    jewel(-7,1);
   }
   ctx.restore();
 }
