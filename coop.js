@@ -65,25 +65,12 @@ function drawPartner(){
   }
   ctx.restore();
 }
-function guestChoices(msg){
-  if(msg.id===coop.choiceId)return;
-  coop.choiceId=msg.id;
-  ui.guestChoices.replaceChildren();
-  ui.guestChoices.hidden=!msg.options?.length;
-  for(const [index,text] of (msg.options||[]).entries()){
-    const b=button(text,"tool",()=>{
-      if(coop.conn?.open)coop.conn.send({pick:index,id:msg.id});
-      ui.guestChoices.hidden=true;
-    });
-    ui.guestChoices.append(b);
-  }
-}
 function sendTeamHud(now){
   if(!coop.conn?.open || now-coop.lastHud<170)return;
   coop.lastHud=now;
   const p=run.partner,a=run.player;
   const status=mode==="playing"?[ui.clock.textContent,ui["boss-hud"].hidden?"":ui["boss-name"].textContent+" "+Math.ceil(ui["boss-hp"].position*100)+"%",ui.notice.hidden?"":ui.notice.textContent].filter(Boolean).join("  "):
-    mode==="upgrade"?(run.guestOffer?"2P 強化を選択":"1Pが強化を選択中"):mode==="pause"?"一時停止中":ui["modal-title"].textContent;
+    mode==="pause"?"一時停止中":ui["modal-title"].textContent;
   const skills=p.skills.flatMap((s,i)=>{
     const pair=skillPair(i,p);
     return s.evolved?[pair.evolution+"★"]:[s.attack?pair.attack+s.attack:"",s.support?pair.support+s.support:""].filter(Boolean);
@@ -104,8 +91,8 @@ function closeCoop(reason=""){
   ui.overlay.inert=false;ui.sound.closest("header").inert=false;
   ui.guestScreen.srcObject=null;ui.guestView.hidden=true;
   ui.roomSetup.hidden=false;ui.roomKey.textContent="";ui.roomStatus.textContent=reason;
-  ui.guestChoices.hidden=true;ui.guestSkills.textContent="";
-  coop.choiceId=null;coop.lastText=null;coop.lastSkills=null;
+  ui.guestSkills.textContent="";
+  coop.lastText=null;coop.lastSkills=null;
   if(host)resize();
   keys.clear();pointer=null;
   if(guest || host){ui.lobby.close();intro()}
@@ -124,7 +111,7 @@ async function openRoom(host){
   const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode(code)]);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   if(!ui.lobby.open)return;
-  const room="soviet-v2-"+hash.slice(0,32),proof=hash.slice(32);
+  const room="soviet-v3-"+hash.slice(0,32),proof=hash.slice(32);
   const peer=coop.peer=new Peer(host?room:undefined,{secure:true});
   const live=()=>coop.peer===peer;
   const fail=(msg="接続が切れました。部屋を作り直してください。")=>{if(live())closeCoop(msg)};
@@ -146,15 +133,13 @@ async function openRoom(host){
         const limit=[180,420,900].includes(+ui.roomMode.value)?+ui.roomMode.value:180;
         startGame(limit===0,resolveStarter(),null,limit);
         announce("協力開始　1P 黄 ／ 2P 水色");
-      }else if(host && run?.guestOffer && msg.id===run.guestOffer && Number.isInteger(msg.pick)){
-        chooseUpgrade(msg.pick,true);
       }else if(host && Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
         const length=Math.max(1,Math.hypot(msg.x,msg.y));
         coop.move={x:msg.x/length,y:msg.y/length};coop.received=performance.now();
       }else if(!host && typeof msg.status==="string"){
         ui.guestHud.textContent=msg.status.slice(0,160);
         ui.guestSkills.textContent=String(msg.skills||"").slice(0,700);
-      }else if(!host && Array.isArray(msg.options))guestChoices(msg);
+      }
     });
   };
   peer.on("open",()=>{

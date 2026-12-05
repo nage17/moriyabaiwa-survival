@@ -1723,10 +1723,32 @@ function modal(next, tag, title, copy) {
   ui.actions.replaceChildren();
 }
 
+function randomTeamUpgrade(p){
+  p.xp-=p.goal;
+  p.goal=xpGoal(++p.level);
+  const pool=skillOptions(p);
+  const pick=pool[Math.floor(Math.random()*pool.length)];
+  applySkill(p,pick||{recovery:true});
+  if(!pick)return "応急手当";
+  const pair=skillPair(pick.index,p);
+  return pick.evolves?"★"+pair.evolution:pair[pick.kind]+" Lv."+p.skills[pick.index][pick.kind];
+}
 function nextUpgrade(){
   const a=run.player,b=run.partner;
+  if(b){
+    const gains=[];
+    if(a.hp>0 && a.xp>=a.goal){
+      gains.push("1P "+randomTeamUpgrade(a));
+      updateSkillBar();
+    }
+    if(b.hp>0 && b.xp>=b.goal)gains.push("2P "+asPartner(randomTeamUpgrade));
+    if(gains.length){
+      playTone(790,.23);
+      announce(gains.join(" ／ "),2.4);
+    }
+    return;
+  }
   if(a.hp>0 && a.xp>=a.goal)offerUpgrade();
-  else if(b?.hp>0 && b.xp>=b.goal)asPartner(offerUpgrade);
   else if(mode==="upgrade")setMode("playing");
 }
 function offerUpgrade() {
@@ -1750,13 +1772,6 @@ function offerUpgrade() {
     run.offer.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
   }
   if (!run.offer.length) run.offer.push({ recovery: true, name: "応急手当", desc: "HPを35回復", link: "全スキル進化済み" });
-  if(p===run.partner){
-    run.guestOffer=crypto.randomUUID();
-    ui["modal-title"].textContent="2P が強化を選択中";
-    ui["modal-copy"].textContent="相手の選択を待っています";
-    coop.conn.send({id:run.guestOffer,options:run.offer.map(o=>o.name+"　"+o.desc+"　"+o.link)});
-    return;
-  }
   run.offer.forEach((upgrade, i) => {
     const control = button("", "choice", () => chooseUpgrade(i));
     const number = document.createElement("span");
@@ -1782,13 +1797,9 @@ function offerUpgrade() {
   ui.choices.firstElementChild.focus();
 }
 
-function chooseUpgrade(index,guest=false) {
-  if(!!run?.guestOffer!==guest)return;
-  if (mode !== "upgrade" || !run.offer[index]) return;
-  if(guest){
-    run.guestOffer=null;
-    asPartner(p=>applySkill(p,run.offer[index]));
-  }else applySkill(run.player,run.offer[index]);
+function chooseUpgrade(index) {
+  if(mode!=="upgrade" || !run.offer[index])return;
+  applySkill(run.player,run.offer[index]);
   updateSkillBar();
   nextUpgrade();
   updateHud();
