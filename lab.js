@@ -1,0 +1,149 @@
+"use strict";
+
+const labWeapon=ui["lab-weapon"], labEnemy=ui["lab-enemy"];
+for(const [id,name] of Object.entries(starterLabels)) if(id!=="random") labWeapon.add(new Option(name,id));
+labEnemy.add(new Option("固定ダミー 1体","dummy"));
+labEnemy.add(new Option("雑魚ランダム","mix"));
+enemyTypes.forEach((type,i)=>labEnemy.add(new Option(type.name,String(i))));
+
+function labRows(levels=[]){
+  const list=ui["lab-skills"];
+  list.replaceChildren();
+  const weapon=labWeapon.value;
+  skillPairs.forEach((base,i)=>{
+    const pair=i ? base : starterPairs[weapon] || (weapon==="sword"?swordPair:base);
+    const row=document.createElement("div");
+    const levelsHere=levels[i] || {attack:i?0:1,support:0};
+    const picks=[];
+    for(const kind of ["attack","support"]){
+      const label=document.createElement("label");
+      label.title=pair[kind+"Effect"];
+      const select=document.createElement("select");
+      const max=pair.id?5:kind==="attack"?3:2;
+      for(let j=0;j<=max;j++) select.add(new Option(j?"Lv."+j:"なし",String(j)));
+      select.value=String(levelsHere[kind]);
+      select.setAttribute("aria-label",pair[kind]+"のレベル");
+      label.append(skillIcon(i,kind,weapon),pair[kind],select);
+      picks.push(select);
+      row.append(label);
+    }
+    const evolved=button(pair.evolution,"tool",()=>{
+      const on=evolved.getAttribute("aria-pressed")==="true";
+      for(const pick of picks) pick.selectedIndex=on?0:pick.length-1;
+      refresh();
+    });
+    evolved.title=pair.effect;
+    function refresh(){
+      evolved.setAttribute("aria-pressed",String(picks.every(p=>p.selectedIndex===p.length-1)));
+    }
+    row.onchange=refresh;
+    refresh();
+    row.append(evolved);
+    list.append(row);
+  });
+}
+function labLevels(){
+  return Array.from(ui["lab-skills"].children,row=>{
+    const [a,b]=row.querySelectorAll("select");
+    return {attack:+a.value,support:+b.value};
+  });
+}
+function labFields(){
+  const dummy=labEnemy.value==="dummy";
+  for(const field of [ui["lab-count"],ui["lab-delay"]]){
+    field.disabled=dummy;
+    field.parentElement.hidden=dummy;
+  }
+  ui["lab-help"].textContent=dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
+}
+function openLab(){
+  const current=run?.lab;
+  if(current) setMode("pause");
+  labWeapon.value=current?.weapon || resolveStarter();
+  labEnemy.value=current?.type ?? "dummy";
+  ui["lab-count"].value=current?.count ?? 10;
+  ui["lab-delay"].value=current?.delay ?? 1;
+  ui["lab-level"].value=current?.level ?? 1;
+  ui["lab-back"].hidden=!current;
+  ui["lab-start"].textContent=current?"設定して再開始":"テスト開始";
+  labFields();
+  labRows(current?.levels);
+  ui.lab.showModal();
+  ui.lab.querySelector(".lab-body").scrollTop=0;
+}
+labWeapon.onchange=()=>labRows(labLevels());
+labEnemy.onchange=labFields;
+ui["debug-mode"].onclick=()=>{if(mode==="intro")openLab()};
+ui["lab-reset"].onclick=()=>{
+  labEnemy.value="dummy";
+  ui["lab-level"].value=1;
+  ui["lab-count"].value=10;
+  ui["lab-delay"].value=1;
+  labFields();labRows();
+};
+ui["lab-exit"].onclick=()=>{ui.lab.close();intro()};
+ui["lab-back"].onclick=()=>{ui.lab.close();setMode("playing")};
+ui.lab.oncancel=()=>{if(run?.lab)setMode("playing")};
+ui["lab-start"].onclick=()=>{
+  for(const input of ui.lab.querySelectorAll("input")){
+    if(input.disabled)continue;
+    input.required=true;
+    if(!input.reportValidity())return;
+  }
+  const type=labEnemy.value, weapon=labWeapon.value;
+  const config={weapon,type,levels:labLevels(),level:+ui["lab-level"].value,
+    count:type==="dummy"?1:+ui["lab-count"].value,delay:type==="dummy"?1:+ui["lab-delay"].value};
+  ui.lab.close();
+  startGame(true,weapon,config);
+};
+
+function initLab(config){
+  const p=run.player;
+  run.chests=[];
+  p.level=config.level;
+  p.goal=xpGoal(p.level);
+  p.skills[0].attack=0;
+  config.levels.forEach((levels,index)=>{
+    for(const kind of ["attack","support"]){
+      for(let j=0;j<levels[kind];j++){
+        const option=skillOptions(p).find(o=>o.index===index && o.kind===kind);
+        applySkill(p,option);
+      }
+    }
+  });
+  p.power=20+7*Math.max(0,p.skills[0].attack-1);
+  p.hp=p.maxHp;
+  run.effects=[];
+  run.spawn=config.delay;
+  if(config.type==="dummy"){
+    spawnEnemy(0,76,0);
+    Object.assign(run.enemies[0],{dummy:true,hp:100000,maxHp:100000,
+      type:{name:"ダミー",size:17,hp:100000,speed:0,ink:"#ffb846"}});
+  }else{
+    for(let i=0;i<config.count;i++) labSpawn(i*2.4,100+Math.sqrt(i)*29);
+  }
+}
+function labSpawn(angle,radius){
+  const type=run.lab.type;
+  spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
+}
+function tickLab(dt){
+  if(run.lab.type==="dummy")return;
+  recycleDistantEnemies(run.player);
+  if(run.enemies.length>=run.lab.count){run.spawn=run.lab.delay;return}
+  run.spawn-=dt;
+  if(run.spawn<=0){
+    labSpawn(Math.random()*Math.PI*2,160);
+    run.spawn=run.lab.delay;
+  }
+}
+function drawDummy(e){
+  const {x,y}=e;
+  plot(x,y+22,30,5,"#32253a");
+  plot(x,y+15,7,17,"#b87842");
+  for(const [size,c] of [[34,"#312339"],[30,"#ffc86c"],[24,"#ad323d"],[16,"#fff0ba"],[8,"#d53436"]]){
+    plot(x,y,size,size-8,c);
+    plot(x,y,size-8,size,c);
+  }
+  if(e.hit>0)plot(x,y,8,8,"#fffbe2");
+}

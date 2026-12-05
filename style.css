@@ -354,3 +354,33 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 }
 
 #starters button:is([value="scythe"],[value="hammer"])[aria-pressed="true"] { background:#151a25; box-shadow:none; }
+
+#debug-mode{margin-top:10px}
+#lab{color:#fff1cc;background:#211e28;border:2px solid #d4a454;width:min(680px,96vw);max-width:96vw;max-height:94dvh;padding:0;font-size:14px;box-shadow:5px 5px #581c20}
+#lab[open]{display:flex;flex-direction:column}
+#lab::backdrop{background:#100e19db}
+#lab header,#lab footer{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 14px;background:#322733}
+#lab-title{font-size:19px;color:#ffe096}
+#lab button{margin:0;min-width:0;width:auto;padding:8px 10px;font-size:13px;min-height:36px}
+.lab-body{overflow:auto;overscroll-behavior:contain;padding:12px;touch-action:pan-y}
+.lab-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lab-wide{grid-column:span 2}
+#lab select,#lab input{font:inherit;color:#fff3d5;background:#141420;border:1px solid #78634d;border-radius:0;width:100%;padding:6px;min-height:35px;margin-top:4px}
+#lab input:disabled{opacity:.38}
+#lab-help{color:#a5d9d2;font-size:12px;margin:10px 0}
+.lab-head,#lab-skills>div{display:grid;grid-template-columns:1fr 1fr .72fr;gap:8px;align-items:center}
+.lab-head{position:sticky;top:-12px;background:#43323a;color:#ffd279;padding:7px 3px;z-index:1}
+#lab-skills>div{padding:7px 2px;border-bottom:1px solid #51404b}
+#lab-skills label{display:grid;grid-template-columns:24px 1fr;align-items:center;gap:3px;font-size:13px}
+#lab-skills select{grid-column:span 2;margin:0}
+#lab-skills .skill-icon{width:24px;height:24px}
+#lab-skills button{white-space:normal;padding:6px 2px;line-height:1.4}
+#lab-skills button[aria-pressed=true]{color:#211a26;background:#ffca62}
+@media(max-width:520px){
+.lab-grid{grid-template-columns:1fr 1fr}
+.lab-body{padding:8px}
+#lab header,#lab footer{padding:8px}
+#lab-skills label,#lab-skills button,.lab-head{font-size:11px}
+.lab-head,#lab-skills>div{gap:4px}
+.lab-head{top:-8px}
+}

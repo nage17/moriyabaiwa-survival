@@ -89,7 +89,7 @@ function tickWorkshop(p, dt, moved) {
   const haste = Math.max(.25, 1 - .15 * g.ball.support);
   tickArsenal(p,enemies,nearest,ready,haste);
   const reach = 82 + 12 * p.skills[0].attack;
-  if (p.sword && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
+  if (p.sword && p.skills[0].attack && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
     const extra = g.ration.support === 5 ? 7 : g.ration.support;
     const count = (p.skills[0].evolved ? 5 : 1) + extra;
     const dance = p.skills[0].evolved;

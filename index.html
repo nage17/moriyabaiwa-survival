@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <script src="enemy-art.js?v=5" defer></script>
-<script src="workshop.js?v=13" defer></script>
-<script src="arsenal.js?v=7" defer></script>
+<script src="workshop.js?v=14" defer></script>
+<script src="arsenal.js?v=8" defer></script>
 <script src="skill-art.js?v=4" defer></script>
-<script src="game.js?v=52" defer></script>
+<script src="game.js?v=53" defer></script>
+<script src="lab.js?v=1" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -78,6 +79,7 @@
         <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
         <button class="primary" id="endless" type="button">エンドレス<small>時間・移動無制限</small></button>
       </div>
+      <button class="tool" id="debug-mode" type="button">デバッグモード</button>
       <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
       <p class="record" id="record" hidden></p>
       <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>
@@ -91,6 +93,22 @@
       <div id="actions"></div>
     </div>
   </section>
+<dialog id="lab" aria-labelledby="lab-title">
+  <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-reset">初期化</button></header>
+  <div class="lab-body">
+    <div class="lab-grid">
+      <label>初期武器<select id="lab-weapon"></select></label>
+      <label>プレイヤーLv<input type="number" min="1" max="999" value="1" id="lab-level"></label>
+      <label class="lab-wide">出現する敵<select id="lab-enemy"></select></label>
+      <label>同時出現上限<input type="number" min="1" max="100" value="10" id="lab-count"></label>
+      <label>補充間隔（秒）<input type="number" min="0.1" max="10" step="0.1" value="1" id="lab-delay"></label>
+    </div>
+    <p id="lab-help"></p>
+    <div class="lab-head"><span>攻撃</span><span>サポート</span><span>両方最大</span></div>
+    <div id="lab-skills"></div>
+  </div>
+  <footer><button class="tool" id="lab-exit">タイトルへ</button><button class="tool" id="lab-back">再開</button><button class="primary" id="lab-start">テスト開始</button></footer>
+</dialog>
 </main>
 </body>
 </html>

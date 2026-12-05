@@ -154,6 +154,7 @@ function applySkill(p, choice) {
   if (selected.id) upgradeWorkshop(p, selected, choice.kind);
   if (choice.evolves) {
     skill.evolved = true;
+    if(run.lab) return;
     const pair = skillPair(choice.index);
     announce(pair.evolution + " に進化！　" + pair.effect, 3);
     playTone(990, .4);
@@ -624,10 +625,10 @@ function xpGoal(level) {
   return level + 4;
 }
 
-function startGame(endless = false, weapon = resolveStarter()) {
+function startGame(endless = false, weapon = resolveStarter(), lab = null) {
   if (musicUrl) music.currentTime = 0;
   run = {
-    mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
+    lab, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
     player: { weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
@@ -638,10 +639,11 @@ function startGame(endless = false, weapon = resolveStarter()) {
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   initWorkshop(run.player);
-  refreshChests();
-  for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
+  if (lab) initLab(lab);
+  else refreshChests();
+  if (!lab) for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
   updateSkillBar();
-  announce("初期装備　" + skillPair(0).attack, 2);
+  announce(lab ? "デバッグ　停止ボタンで再設定" : "初期装備　" + skillPair(0).attack, 2);
   setMode("playing");
   updateHud();
 }
@@ -879,7 +881,7 @@ function fireEnemy(e, angle) {
       } else {
         for (let i=0; i<10; i++) addShot(e.x,e.y,angle+i*Math.PI/5,158,14,"magenta",14);
       }
-      if (e.phase % 3 === 0 && run.enemies.length + 4 <= crowdLimit(crowdProgress(run.t, run.endless))) {
+      if (!run.lab && e.phase % 3 === 0 && run.enemies.length + 4 <= crowdLimit(crowdProgress(run.t, run.endless))) {
         for (let i = 0; i < 4; i++) spawnEnemy(2, 130, angle + i * 1.57);
       }
       break;
@@ -1043,13 +1045,13 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
-    run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
+    if (!run.lab) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 24 + Math.random() * 95;
       run.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: .42, color: type.ink });
     }
-    if (type.boss) announce(type.name + " 撃破 · ギフト出現", 3);
+    if (!run.lab && type.boss) announce(type.name + " 撃破 · ギフト出現", 3);
     return false;
   });
 }
@@ -1150,6 +1152,35 @@ function recycleDistantEnemies(p) {
   for(const dog of patrol(p)) if(distance(dog,p)>edge+400) { dog.x=p.x; dog.y=p.y; }
 }
 
+function spawnWave(p,dt) {
+  if (run.endless) {
+    run.wave = Math.floor(run.t / 60);
+    recycleDistantEnemies(p);
+    refreshChests();
+  }
+  for (let i=run.chests.length-1;i>=0;i--) {
+    if (distance(p,run.chests[i]) < 33) openChest(run.chests.splice(i,1)[0]);
+  }
+  const minute = run.bossIndex + 1;
+  const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
+  if (run.t >= bossTime) {
+    const index = minute % 5 === 0 ? 7 : 5 + run.bossIndex % 2;
+    run.bossIndex++;
+    spawnEnemy(index, 270);
+    announce(enemyTypes[index].name + " 出現", 3);
+    playTone(175, .5);
+  }
+  const density = crowdProgress(run.t, run.endless);
+  const limit = crowdLimit(density);
+  // Keep fractional timing across frames without banking spawns at the cap.
+  run.spawn = run.enemies.length >= limit ? 0 : run.spawn - dt;
+  if (run.spawn <= 0 && run.enemies.length < limit) {
+    run.spawn += spawnInterval(density);
+    const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
+    spawnEnemy(medium ? [3,4,8][Math.floor(Math.random() * 3)] : Math.floor(Math.random() * 3));
+  }
+}
+
 function update(dt) {
   const p = run.player;
   run.t += dt;
@@ -1184,38 +1215,14 @@ function update(dt) {
   } else if (move.y !== 0) {
     p.face = move.y < 0 ? "back" : "front";
   }
-  if (run.endless) {
-    run.wave = Math.floor(run.t / 60);
-    recycleDistantEnemies(p);
-    refreshChests();
-  }
-  for (let i=run.chests.length-1;i>=0;i--) {
-    if (distance(p,run.chests[i]) < 33) openChest(run.chests.splice(i,1)[0]);
-  }
-  const minute = run.bossIndex + 1;
-  const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
-  if (run.t >= bossTime) {
-    const index = minute % 5 === 0 ? 7 : 5 + run.bossIndex % 2;
-    run.bossIndex++;
-    spawnEnemy(index, 270);
-    announce(enemyTypes[index].name + " 出現", 3);
-    playTone(175, .5);
-  }
-  const density = crowdProgress(run.t, run.endless);
-  const limit = crowdLimit(density);
-  // Keep fractional timing across frames without banking spawns at the cap.
-  run.spawn = run.enemies.length >= limit ? 0 : run.spawn - dt;
-  if (run.spawn <= 0 && run.enemies.length < limit) {
-    run.spawn += spawnInterval(density);
-    const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
-    spawnEnemy(medium ? [3,4,8][Math.floor(Math.random() * 3)] : Math.floor(Math.random() * 3));
-  }
+  if (run.lab) tickLab(dt);
+  else spawnWave(p,dt);
 
   tickWorkshop(p, dt, distanceMoved);
   castSpells(p, dt);
   p.shot -= dt;
   p.pulse -= dt;
-  if (p.weapon === "crystal" && p.shot <= 0 && run.enemies.length) {
+  if (p.skills[0].attack && p.weapon === "crystal" && p.shot <= 0 && run.enemies.length) {
     const extra = p.gear.ration.support === 5 ? 7 : p.gear.ration.support;
     const targets = run.enemies.slice().sort(byDistance).slice(0, (p.skills[0].evolved ? 3 : 1) + extra);
     for (const target of targets) {
@@ -1263,6 +1270,7 @@ function update(dt) {
       enemy.pendingDamage = enemy.damageTime = 0;
     }
     if (enemy.hp <= 0) continue;
+    if (enemy.dummy) continue;
     if (enemy.type.skill === "claw") {
       tickClaw(enemy,p,angle,dt);
       continue;
@@ -1388,11 +1396,13 @@ function update(dt) {
     p.hurt = 2;
     announce("守りの聖像で復活");
   }
+  if (run.lab && p.hp <= 0) p.hp = p.maxHp;
   if (p.hp <= 0) {
     finish(false);
     return;
   }
 
+  if (run.lab?.type==="dummy") run.enemies[0].hp=run.enemies[0].maxHp;
   releaseGems();
   run.gems = run.gems.filter(gem => {
     const gap = distance(p, gem);
@@ -1441,7 +1451,7 @@ function updateHud() {
   hudValue(ui["xp-label"], "textContent", Math.floor(p.xp) + " / " + p.goal);
   hudValue(ui.level, "textContent", "Lv. " + p.level);
   hudValue(ui.clock, "textContent", run.endless ? clock(Math.floor(run.t)) : clock(duration - run.t));
-  hudValue(ui["clock-label"], "textContent", run.endless ? "経過時間" : "残り時間");
+  hudValue(ui["clock-label"], "textContent", run.lab ? "デバッグ" : run.endless ? "経過時間" : "残り時間");
   hudValue(ui["pet-status"], "hidden", !p.gear.dog.attack);
   if (p.gear.dog.attack) {
     const dogs = patrol(p);
@@ -1640,6 +1650,8 @@ async function clearFinishedRun(id) {
 }
 
 function pauseGame() {
+  if (ui.lab.open) return;
+  if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
   if (mode === "pause") {
     setMode("playing");
@@ -1974,6 +1986,7 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.dummy) return drawDummy(enemy);
   const { x, y, type } = enemy;
   const r = type.size;
   const bounce = Math.sin(time * 7 + x * .06) * 2;

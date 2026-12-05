@@ -394,7 +394,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     }
   }
   const id=p.weapon;
-  if(!starterPairs[id] || p.timers.starter>0) return;
+  if(!p.skills[0].attack || !starterPairs[id] || p.timers.starter>0) return;
   const skill=p.skills[0], lv=skill.attack, up=skill.evolved;
   const reach={axe:97+10*lv,bow:900,scythe:115+10*lv,hammer:125+10*lv}[id];
   const cooldown={axe:.9,bow:1.06,scythe:1.04,hammer:1.18}[id];
