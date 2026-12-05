@@ -47,7 +47,7 @@ function tickLegend(e,p,dt){
     const t=progress*progress*(3-2*progress);
     c.length??=clamp(distance(p,e)+160,320,620);
     e.x=c.x+Math.cos(c.aim)*c.length*t;e.y=c.y+Math.sin(c.aim)*c.length*t;
-    if(t>0&&t<1&&!c.hit&&distance(e,p)<88)c.hit=hurt(24*e.tuning.damage);
+    if(t>0&&t<1&&!c.hit&&distance(e,p)<50)c.hit=hurt(24*e.tuning.damage);
   }
   if(c.kind==="eclipse"){
     for(let i=0;i<3;i++){
@@ -204,6 +204,9 @@ function drawLegendArmor(e){
       }
       ctx.restore();
     }
+    if(side===1){
+      ctx.save();ctx.translate(21,17);ctx.rotate(.43);legendBlade(up);ctx.restore();
+    }
     box(17,13,9,8,ink);box(18,14,7,5,steel);box(16,14,3,4,shine);
     for(let x=19;x<26;x+=2)box(x,16,1,3,brass);
     ctx.restore();
@@ -257,7 +260,7 @@ function drawLegend(e){
     ctx.save();ctx.rotate(c.aim);
     const lead=c.age-c.count*1.45<.8;
     if(lead){
-      plot(230,0,460,150,"#f73b4738");
+      plot(230,0,460,80,"#f73b4738");
       for(let i=110;i<460;i+=48)for(const side of [-1,1])pixelLine(i,side*17,i+21,0,"#ffca49",5);
     }else for(let i=-3;i<=3;i++)plot(-115,i*18,105,7,"#ffba45");
     ctx.restore();
@@ -271,6 +274,14 @@ function drawLegend(e){
       const x=r*Math.cos(a),y=r*Math.sin(a);
       plot(x,y,13,13,"#c3224d");plot(x,y,7,7,"#ffdf72");
     }
+  }
+  const face=legendDirection(e);
+  ctx.scale(.49,.49);
+  drawMantleWings(e,face);
+  if(face!=="front"){
+    drawLegendProfile(e,face);
+    ctx.restore();
+    return;
   }
   drawLegendArmor(e);
   const t=c?.kind==="break"?Math.min(1,c.age/.88):up?1:0;
@@ -297,6 +308,106 @@ function drawLegend(e){
         pixelLine(0,-51,Math.cos(a)*18,-51+Math.sin(a)*18,"#fa243b",8);
       }
     }else impactRays(0,0,165*t,t,"#ffd659",26);
+  }
+  ctx.restore();
+}
+
+function legendDirection(e){
+  if(e.cast?.kind==="break")return "front";
+  const rush=e.cast?.kind==="rush";
+  const x=rush?Math.cos(e.cast.aim):run.player.x-e.x;
+  const y=rush?Math.sin(e.cast.aim):run.player.y-e.y;
+  const horizontal=Math.abs(x)>Math.abs(y);
+  if(!rush && e.direction && Math.abs(Math.abs(x)-Math.abs(y))<9)return e.direction;
+  return e.direction=horizontal?(x<0?"left":"right"):(y<0?"back":"front");
+}
+
+function legendBlade(up){
+  plot(0,0,20,5,"#191529");plot(7,0,3,13,"#ffce64");
+  for(let i=0;i<36;i++){
+    const y=-Math.floor(i*i/225);
+    plot(9+i,y,2,i>31?3:5,"#26213e");
+    plot(9+i,y,2,i>31?1:3,up?"#ff9252":"#acbcf0");
+    plot(9+i,y-1,2,1,"#fff9d9");
+  }
+}
+
+function drawMantleWings(e,face){
+  const side=face==="right"||face==="left";
+  const pose=legendPose(e);
+  for(const sign of side?[face==="right"?-1:1]:[-1,1]){
+    ctx.save();ctx.scale(sign*3,3);ctx.translate(side?4:15,-14);
+    ctx.rotate(-.09*Math.sin(run.t*3)-pose.flare*.32);
+    for(let j=0;j<5;j++){
+      const length=32-j*3;
+      for(let i=0;i<length;i++){
+        const h=1-i/length,y=3+j*3-Math.floor(i*(.27+.63*(1-j/4))*(.5+i/length*.65));
+        plot(i,y,2,Math.ceil(8*h)+2,"#271834");
+        plot(i,y,2,Math.ceil(7*h),e.enraged?"#ff7058":"#b9acd6");
+        plot(i,y-Math.ceil(h*2),2,Math.ceil(3*h),e.enraged?"#ffe192":"#fff5dc");
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function drawLegendProfile(e,face){
+  const back=face==="back",up=e.enraged;
+  const {stride,lift,lean,left,right,flare}=legendPose(e);
+  const ink="#11101f",gold="#ffcb61",iron="#47465e",red=up?"#ff3c32":"#b41d38";
+  ctx.save();ctx.scale(face==="left"?-3:3,3);
+  for(const side of [-1,1]){
+    ctx.save();ctx.translate(side*(back?10:7+stride*7),9);
+    ctx.rotate(side*(back?-.08:-.24-stride*.28));
+    plot(0,13,11,26,ink);plot(0,13,8,24,iron);
+    plot(0,13,10,3,gold);plot(back?0:2,26,14,5,ink);
+    ctx.restore();
+  }
+  ctx.translate(0,lift);ctx.rotate(lean);
+  if(!back){
+    for(let i=0;i<46;i++){
+      const x=-5-i*(.63+.55*flare)+Math.sin(i*.15-run.t*4)*i*.11;
+      plot(x,i-15,17,2,ink);plot(x,i-15,14,2,red);plot(x+4,i-15,4,2,"#641630");
+      if(i>41)plot(x,i-15,14,2,gold);
+    }
+    plot(1,-2,27,38,ink);plot(3,-3,20,31,iron);
+    plot(4,6,25,4,gold);plot(10,-6,6,13,red);
+    for(let j=0;j<4;j++)plot(0,10+j*3,29+j,2,"#aa6237");
+  }
+  for(const side of back?[-1,1]:[1]){
+    ctx.save();ctx.translate(back?side*19:-2,-12);
+    ctx.rotate(-side*(back ? .14+.29*(side===1?right:left):(.32+.58*(face==="left"?left:right))));
+    plot(0,12,12,28,ink);plot(0,12,9,24,iron);plot(0,18,11,4,gold);
+    if(side===1){ctx.save();ctx.translate(0,27);ctx.rotate(back ? .38:.49);legendBlade(up);ctx.restore()}
+    plot(0,27,10,9,ink);plot(0,26,7,5,iron);
+    plot(0,0,19,15,ink);plot(0,-1,16,12,iron);plot(0,-6,16,3,gold);plot(0,1,6,5,gold);
+    ctx.restore();
+  }
+  if(back){
+    for(let i=0;i<50;i++){
+      const w=15+i*.24,dx=Math.sin(run.t*3-i*.12)*i*.11;
+      plot(dx,i-18,w*2+3,2,ink);plot(dx,i-18,w*2,2,red);
+      for(const side of [-1,1])plot(dx+side*w*.65,i-18,5,2,"#771931");
+      if(i===46)plot(dx,i-18,w*2,2,gold);
+    }
+    const emblem=["......x......",".....xxx.....",".....xxx.....","xxxxxxxxxxxxx",".xxxxxxxxxxx.","...xxxxxxx...","...xxxxxxx...","...xxx.xxx...","..xx.....xx.."];
+    emblem.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="x")plot((x-6)*1.6,y*2-10,2,2,gold)}));
+  }
+  plot(0,-16,30,6,"#801730");plot(0,-18,26,3,"#ff4b39");
+  ctx.translate(back?0:4,-27);
+  pixelRing(0,0,13,up?"#ff6040":gold,2);
+  if(back||!up){
+    plot(0,0,21,24,ink);plot(0,-3,23,14,iron);
+    plot(0,-12,15,3,ink);plot(0,-10,19,3,gold);plot(-2,4,18,3,"#8d633e");
+    if(back){plot(0,0,3,21,gold);plot(0,6,22,2,gold);for(const side of [-1,1])for(let i=0;i<7;i++)plot(side*(7+i),-8-i,3,3,gold)}
+    else{
+      plot(6,-2,14,5,ink);plot(8,-2,9,2,"#ff4744");plot(12,2,3,11,gold);
+      for(let i=0;i<9;i++)plot(7+i,-9-i,3,4,gold);
+    }
+  }else{
+    ctx.save();ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.clip();
+    ctx.drawImage(enemyArt.legend.image,123,123,254,254,-11,-12,24,24);ctx.restore();
+    plot(-9,-1,5,16,ink);plot(-7,-2,2,15,gold);
   }
   ctx.restore();
 }
