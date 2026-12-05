@@ -84,49 +84,6 @@ function drawAllyDirection(camera){
   ctx.fillText(ally.hp<=0?"救助":ally===run.partner?"2P":"1P",0,4);
   ctx.restore();
 }
-// Nearby players share one scene. Distant views render directly to fixed-size canvases.
-
-function sizeCoopViews(){
-  const w=ui.field.width,h=ui.field.height;
-  coop.output.width=w;coop.output.height=h;
-  coop.scene.width=Math.ceil(w*1.5)+4;coop.scene.height=Math.ceil(h*1.5)+4;
-  for(const surface of [coop.output,coop.scene]){
-    const brush=surface.getContext("2d");
-    brush.setTransform(scale,0,0,scale,0,0);
-    brush.imageSmoothingEnabled=false;
-  }
-}
-function drawCoopViews(time,first){
-  const second=run.partner.hp>0?run.partner:first;
-  const center={x:(first.x+second.x)/2,y:(first.y+second.y)/2};
-  const {scene,output}=coop,host=ctx;
-  const w=output.width,h=output.height;
-  try{
-    if(Math.abs(first.x-second.x)*scale>scene.width-w-2 ||
-       Math.abs(first.y-second.y)*scale>scene.height-h-2){
-      drawWorld(time,first,width,height);
-      drawFrameEdges(first);
-      drawAllyDirection(first);
-      ctx=output.getContext("2d");
-      drawWorld(time,second,width,height);
-      drawFrameEdges(second);
-      drawAllyDirection(second);
-      return;
-    }
-    ctx=scene.getContext("2d");
-    drawWorld(time,center,scene.width/scale,scene.height/scale);
-    function crop(brush,hero){
-      ctx=brush;
-      const x=Math.round((scene.width-w)/2+(hero.x-center.x)*scale);
-      const y=Math.round((scene.height-h)/2+(hero.y-center.y)*scale);
-      ctx.drawImage(scene,x,y,w,h,0,0,w/scale,h/scale);
-      drawFrameEdges(hero);
-      drawAllyDirection(hero);
-    }
-    crop(host,first);
-    crop(output.getContext("2d"),second);
-  }finally{ctx=host}
-}
 function sendTeamHud(now){
   if(!coop.conn?.open || now-coop.lastHud<170)return;
   coop.lastHud=now;
@@ -179,16 +136,16 @@ function showGuestHud({hud:p,skills}){
 }
 function closeCoop(reason=""){
   const guest=coop.watching,host=coop.hosting;
-  const {peer,stream}=coop;
+  const {peer}=coop;
   clearTimeout(coop.timeout);clearInterval(coop.timer);
-  Object.assign(coop,{hosting:false,watching:false,peer:null,stream:null,conn:null,move:null,received:-Infinity});
-  stream?.getTracks().forEach(t=>t.stop());
+  Object.assign(coop,{hosting:false,watching:false,peer:null,conn:null,move:null,received:-Infinity});
+
   peer?.destroy();
   ui.overlay.inert=false;ui.sound.closest("header").inert=false;
-  ui.guestScreen.srcObject=null;ui.guestView.hidden=true;
+  coop.snapshot=null;coop.previous=null;coop.busy=false;coop.seq=0;coop.latest=0;ui.guestView.hidden=true;
   ui.roomSetup.hidden=false;ui.roomKey.textContent="";ui.roomStatus.textContent=reason;
   ui.game.classList.remove("watching");
-  coop.output=coop.scene=null;coop.musicPlaying=false;coop.musicRound=null;
+  coop.musicPlaying=false;coop.musicRound=null;
   coop.lastText=null;coop.lastSkills=null;
   if(host)resize();
   keys.clear();pointer=null;
@@ -201,14 +158,14 @@ async function openRoom(host){
   if(code.length!==8||![...code].every(c=>alphabet.includes(c))){
     ui.roomStatus.textContent="8桁の部屋コードを確認してください。";return;
   }
-  if(!coop.secret||!window.Peer||!ui.field.captureStream){
+  if(!coop.secret||!window.Peer||!window.CompressionStream || !window.DecompressionStream){
     ui.roomStatus.textContent="このブラウザでは接続できません。最新版のChromeまたはEdgeをお試しください。";return;
   }
   ui.roomSetup.hidden=true;ui.roomStatus.textContent="接続しています…";
   const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode(code)]);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   if(!ui.lobby.open)return;
-  const room="soviet-v5-"+hash.slice(0,32),proof=hash.slice(32);
+  const room="soviet-v6-"+hash.slice(0,32),proof=hash.slice(32);
   const peer=coop.peer=new Peer(host?room:undefined,{secure:true});
   const live=()=>coop.peer===peer;
   const fail=(msg="接続が切れました。部屋を作り直してください。")=>{if(live())closeCoop(msg)};
@@ -221,6 +178,8 @@ async function openRoom(host){
     conn.on("close",()=>fail());conn.on("error",()=>fail());
     conn.on("data",msg=>{
       if(!live()||!msg)return;
+      if(!host && msg.frame){receiveWorld(msg,conn).catch(()=>fail("同期データを受信できませんでした。再接続してください。"));return}
+      if(!host && msg.start && !coop.watching){joinWorld();return}
       if(host && msg.ready && !coop.hosting){
         clearTimeout(coop.timeout);
         coop.hosting=true;coop.lastHud=-Infinity;
@@ -241,45 +200,18 @@ async function openRoom(host){
     if(host){
       clearTimeout(coop.timeout);
       ui.roomKey.textContent=code;ui.roomStatus.textContent="このコードを相手に伝えてください。参加すると開始します。";
-    }else bind(peer.connect(room,{metadata:{proof},serialization:"json"}));
+    }else bind(peer.connect(room,{metadata:{proof},serialization:"binary"}));
   });
   peer.on("connection",conn=>{
     if(!host||coop.conn||conn.metadata?.proof!==proof||!live()){conn.close();return}
     bind(conn);timeout();
     conn.on("open",()=>{
       if(!live())return;
-      ui.roomKey.textContent="";ui.roomStatus.textContent="2Pの映像接続を待っています…";
-      coop.output=document.createElement("canvas");
-      coop.scene=document.createElement("canvas");
-      sizeCoopViews();
-      coop.stream=coop.output.captureStream(24);
-      coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
-      const track=coop.stream.getVideoTracks()[0];
-      track.contentHint="detail";
-      const call=peer.call(conn.peer,coop.stream);
-      const pc=call.peerConnection;
-      pc?.addEventListener("connectionstatechange",()=>{
-        if(pc.connectionState!=="connected")return;
-        const sender=pc.getSenders().find(s=>s.track?.kind==="video");
-        const params=sender?.getParameters();
-        if(params?.encodings?.length){
-          params.encodings[0].maxBitrate=3000000;
-          sender.setParameters(params).catch(()=>{});
-        }
-      });
-      call.on("close",()=>fail());call.on("error",()=>fail());
+      ui.roomKey.textContent="";
+      conn.send({start:true});
     });
   });
-  peer.on("call",call=>{
-    if(host||coop.watching||call.peer!==room||!live()||!coop.conn){call.close();return}
-    call.on("close",()=>fail());call.on("error",()=>fail());
-    call.on("stream",async stream=>{
-      if(!live()||coop.watching)return;
-      const receiver=call.peerConnection?.getReceivers().find(r=>r.track.kind==="video");
-      if(receiver && "jitterBufferTarget" in receiver)receiver.jitterBufferTarget=15;
-      ui.guestScreen.srcObject=stream;
-      try{await ui.guestScreen.play()}catch{return fail("映像を再生できませんでした。")}
-      if(!live()||coop.watching)return;
+  function joinWorld(){
       clearTimeout(coop.timeout);coop.watching=true;
       ui.lobby.close();ui.overlay.inert=true;ui.guestView.hidden=false;ui.game.classList.add("watching");ui.overlay.hidden=true;ui.leaveRoom.focus();
       coop.conn.send({ready:true,weapon:resolveStarter()});
@@ -289,9 +221,7 @@ async function openRoom(host){
         if(!coop.conn?.open || (m.x===last.x&&m.y===last.y&&now-sent<155))return;
         coop.conn.send(m);last=m;sent=now;
       },20);
-    });
-    call.answer();
-  });
+  }
 }
 function setupCoop(){
   ui.online.onclick=()=>{ui.roomStatus.textContent="";ui.lobby.showModal()};
@@ -311,4 +241,89 @@ function setupCoop(){
   };
   ui.guestScreen.onpointermove=e=>{if(pointer?.id===e.pointerId){pointer.x=e.clientX;pointer.y=e.clientY}};
   ui.guestScreen.onlostpointercapture=ui.guestScreen.onpointercancel=ui.guestScreen.onpointerup=e=>{if(pointer?.id===e.pointerId)pointer=null};
+}
+
+// One authoritative simulation. Send drawing state only, never the decrypted artwork.
+const remoteIds=new WeakMap();
+let nextRemoteId=1;
+const omitFields=new Set(["label","lastHit","hits","struck","opened","district","offer"]);
+function packWorld(){
+  const seen=new Map();
+  const world={...run,playing:mode==="playing"};
+  for(const e of [run.player,run.partner,...run.enemies,...run.threats,...run.bullets,...run.kit.bullets]){
+    if(!remoteIds.has(e))remoteIds.set(e,nextRemoteId++);
+    e.netId=remoteIds.get(e);
+  }
+  return JSON.stringify(world,(key,v)=>{
+    if(omitFields.has(key))return undefined;
+    if(typeof v==="number")return Math.round(v*1000)/1000;
+    if(v && typeof v==="object"){
+      if(seen.has(v))return {$ref:seen.get(v)};
+      seen.set(v,seen.size);
+    }
+    return v;
+  });
+}
+async function sendWorld(now){
+  const conn=coop.conn;
+  if(!conn?.open||coop.busy||conn.dataChannel?.bufferedAmount>32000||now-(coop.sentAt||0)<32)return;
+  if(mode!=="playing" && coop.sentMode===mode && now-coop.sentAt<600)return;
+  coop.sentAt=now;coop.sentMode=mode;coop.busy=true;
+  try{
+    const stream=new Blob([packWorld()]).stream().pipeThrough(new CompressionStream("gzip"));
+    const frame=await new Response(stream).arrayBuffer();
+    if(conn===coop.conn && conn.open)conn.send({frame,seq:coop.seq=(coop.seq||0)+1});
+  }finally{if(conn===coop.conn)coop.busy=false}
+}
+const remoteLabels=new Map();
+async function receiveWorld(msg,conn){
+  if(!coop.watching || !(msg.seq>(coop.latest||0)))return;
+  const stream=new Blob([msg.frame]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const text=await new Response(stream).text();
+  if(conn!==coop.conn||msg.seq<=(coop.latest||0))return;
+  const refs=[];
+  function restore(obj){
+    if(!obj || typeof obj!=="object")return obj;
+    if(Object.hasOwn(obj,"$ref"))return refs[obj.$ref];
+    refs.push(obj);
+    for(const key of Object.keys(obj))obj[key]=restore(obj[key]);
+    return obj;
+  }
+  const state=restore(JSON.parse(text));
+  for(const n of state.numbers){
+    const key=n.value+"-"+n.tier;
+    if(remoteLabels.size>256)remoteLabels.clear();
+    if(!remoteLabels.has(key))remoteLabels.set(key,damageSprite(n.value,n.tier));
+    n.label=remoteLabels.get(key);
+  }
+  const previous=coop.snapshot?.positions;
+  const positions=new Map(),moving=[];
+  for(const e of [state.player,state.partner,...state.enemies,...state.threats,...state.bullets,...state.kit.bullets]){
+    positions.set(e.netId,{x:e.x,y:e.y});
+    const old=previous?.get(e.netId);
+    if(old && distance(old,e)<100)moving.push({e,old,end:positions.get(e.netId)});
+  }
+  coop.latest=msg.seq;
+  coop.snapshot={state,positions,moving,at:performance.now()};
+}
+function drawRemote(now){
+  const snap=coop.snapshot;
+  if(!snap)return;
+  const {state,moving,at}=snap;
+  const k=clamp((now-at)/32,0,1);
+  for(const {e,old,end} of moving){
+    e.x=old.x+(end.x-old.x)*k;e.y=old.y+(end.y-old.y)*k;
+  }
+  const saved=run;
+  try{
+    run=state;
+    const camera=state.partner.hp>0?state.partner:state.player;
+    drawWorld(now/1000,camera,width,height);
+    drawFrameEdges(camera);
+    drawAllyDirection(camera);
+  }catch(error){
+    console.error("Co-op render",error);
+    coop.snapshot=null;
+    ctx.setTransform(scale,0,0,scale,0,0);
+  }finally{run=saved}
 }

@@ -506,10 +506,10 @@ function resize() {
   const bounds = ui.field.getBoundingClientRect();
   width = bounds.width;
   height = bounds.height;
-  scale = coop.hosting ? Math.min(1,1152/Math.max(width,height),Math.sqrt(640000/(width*height))) : Math.min(window.devicePixelRatio || 1, 2);
+  scale = Math.min(window.devicePixelRatio || 1, 2);
   ui.field.width = Math.round(width * scale);
   ui.field.height = Math.round(height * scale);
-  if(coop.output)sizeCoopViews();
+
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingEnabled = false;
 }
@@ -1041,6 +1041,10 @@ function showDamage(enemy, amount) {
   const value = amount < .1 ? "<0.1" : String(amount < 1 ? Math.round(amount*10)/10 : Math.round(amount));
   const rounded = Math.round(amount);
   const tier = rounded >= 100 ? 3 : rounded >= 50 ? 2 : rounded >= 25 ? 1 : 0;
+  const label=damageSprite(value,tier);
+  placeDamage(enemy,value,tier,label);
+}
+function damageSprite(value,tier){
   const unit = [2, 3, 4, 5][tier];
   const label = document.createElement("canvas");
   label.width = (value.length*4-1)*unit+4;
@@ -1057,6 +1061,9 @@ function showDamage(enemy, amount) {
       });
     }
   }
+  return label;
+}
+function placeDamage(enemy,value,tier,label){
   const lane = (enemy.damageLane || 0) % 3;
   enemy.damageLane = lane+1;
   const x = enemy.x + [0,-16,16][lane];
@@ -1066,7 +1073,7 @@ function showDamage(enemy, amount) {
       Math.abs(n.y-(run.t-n.start)*60-y)<(n.label.height+label.height)/2)) break;
     y -= label.height+3;
   }
-  run.numbers.push({x,y,label,tier,start:run.t,life:.58+tier*.07});
+  run.numbers.push({x,y,value,label,tier,start:run.t,life:.58+tier*.07});
   if (run.numbers.length>90) run.numbers.shift();
 }
 
@@ -2478,12 +2485,10 @@ function drawHeroSkills(){
 }
 function draw(time) {
   const camera=run?leadHero():{x:0,y:0};
-  if(run?.partner && coop.output){
-    drawCoopViews(time,camera);
-    return;
-  }
+
   drawWorld(time,camera,width,height);
   drawFrameEdges(camera);
+  if(run?.partner)drawAllyDirection(camera);
 }
 function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.save();
@@ -2590,19 +2595,16 @@ function drawFrameEdges(camera){
   shade.addColorStop(1, "#080f14b8");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if(run && mode==="playing"){drawEncounter(camera);if(run.duelIntro>0)drawDuelIntro(camera);}
+  if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 
 function frame(now) {
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
   if (mode === "playing") update(dt);
-  if(!coop.watching && (!coop.hosting || !coop.drawAt || now-coop.drawAt>=22)){draw(now/1000);coop.drawAt=now}
-  if(coop.hosting)sendTeamHud(now);
-  else if(coop.output && !coop.watching){
-    // A connecting guest must receive frames before it can acknowledge playback.
-    coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
-  }
+  if(coop.watching)drawRemote(now);
+  else draw(now/1000);
+  if(coop.hosting){sendTeamHud(now);sendWorld(now)}
   requestAnimationFrame(frame);
 }
 

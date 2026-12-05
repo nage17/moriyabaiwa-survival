@@ -395,7 +395,7 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #roomSetup input,#roomSetup select{background:#17151f;color:#ffefbd;border:2px solid #967655}
 #roomKey{display:block;color:#ffdc63;font:bold 30px monospace;letter-spacing:4px;user-select:all}
 #roomStatus{color:#83f2de}
-#guestView{position:fixed;inset:0;z-index:100;background:black}
+#guestView{position:fixed;inset:0;z-index:100;background:transparent}
 #guestScreen, #field.coop-pixels {image-rendering:pixelated}
 #guestScreen{width:100%;height:100%;object-fit:contain;touch-action:none}
 #leaveRoom{position:absolute;top:8px;right:8px}
