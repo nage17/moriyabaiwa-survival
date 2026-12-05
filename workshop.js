@@ -79,6 +79,7 @@ function tickWorkshop(p, dt, moved) {
     run.tools.push({ id, x: p.x, y: p.y, angle, speed, damage, target, hits: new Set(), life: 3 });
   }
   const haste = Math.max(.25, 1 - .15 * g.ball.support);
+  tickArsenal(p,enemies,nearest,ready,haste);
   const reach = 82 + 12 * p.skills[0].attack;
   if (p.sword && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
     const extra = g.ration.support === 5 ? 7 : g.ration.support;
@@ -185,8 +186,8 @@ function tickWorkshop(p, dt, moved) {
     item.x += Math.cos(item.angle) * item.speed * dt;
     item.y += Math.sin(item.angle) * item.speed * dt;
     if (bouncing) {
-      const x = clamp(item.x, p.x - width / 2 + 8, p.x + width / 2 - 8);
-      const y = clamp(item.y, p.y - height / 2 + 8, p.y + height / 2 - 8);
+      const x = clamp(item.x, p.x - width / 2 + 12, p.x + width / 2 - 12);
+      const y = clamp(item.y, p.y - height / 2 + 12, p.y + height / 2 - 12);
       if (x !== item.x || y !== item.y) item.hits.clear();
       if (x !== item.x) item.angle = Math.PI - item.angle;
       if (y !== item.y) item.angle = -item.angle;
@@ -194,7 +195,7 @@ function tickWorkshop(p, dt, moved) {
       item.y = y;
     }
     for (const e of enemies) {
-      if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > 9 + e.type.size) continue;
+      if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > (bouncing ? 12 : 9) + e.type.size) continue;
       item.hits.add(e);
       hitEnemy(e, bouncing ? p.level * g.ball.attack : item.damage);
       if (item.id === "steel") {
@@ -356,6 +357,7 @@ function drawMachine(item) {
     plot(1,0,5,5,white); plot(4,0,3,3,dark);
   } else if(id==="steel"||id==="ball"){
     const hot=id==="steel";
+    if (!hot) ctx.scale(1.33,1.33);
     ctx.rotate(angle);
     for(let i=6;i>0;i--){
       ctx.globalAlpha=(7-i)/8;
@@ -415,6 +417,7 @@ function drawWorkshop() {
   const g=run.player.gear;
   for(const e of run.effects){
     const {x,y,life,color,mark}=e;
+    if(e.move){ drawArsenal(e); continue; }
     if(e.dance){ drawStarDance(e); continue; }
     if(e.angle!==undefined){drawSteelArc(e);continue;}
     ctx.save();

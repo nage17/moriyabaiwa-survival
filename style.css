@@ -325,3 +325,30 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #continue-run:hover { background:#456957; }
 #save-message { margin:0 0 12px; font-size:13px; color:#ffe7ac; }
 #actions .tool { white-space:nowrap; }
+
+#intro { width:min(570px,100%); padding:24px 28px; }
+#intro .sigil { display:none; }
+#intro h1 { font-size:clamp(26px,5vw,44px); margin:8px auto 17px; }
+#intro h1 span { display:inline-block; }
+#starters { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+#starters button { display:grid; place-items:center; gap:6px; padding:9px 0 6px; color:#eadfc6; background:#151a25; border:2px solid #6b5a4f; font:bold 14px var(--mono); }
+#starters button:first-child { font-size:11px; }
+#starters button[aria-pressed=true] { color:#ffde87; border-color:#ffca70; background:#692d29; box-shadow:inset 0 -4px #48202a; }
+#starters button:hover { border-color:#ffe5a6; }
+#starters canvas,#starters span { width:27px; height:27px; font:27px/1 sans-serif; }
+#starter-info { margin:10px 0 14px; min-height:2.8em; font-size:14px; line-height:1.4; color:#ffdb9e; }
+#intro .controls { margin-top:12px; }
+@media(max-width:530px){
+ #intro { padding:20px 10px; }
+ #starters { gap:3px; }
+ #starters button { font-size:12px; }
+ #starters button:first-child { font-size:9px; letter-spacing:-1px; }
+ #starters canvas,#starters span { width:22px; height:22px; font-size:22px; }
+ #starter-info { font-size:12px; }
+}
+@media(max-height:540px) {
+ #intro { padding:12px 18px; }
+ #intro h1 {font-size:24px;margin:0 0 7px}
+ #intro .eyebrow,#intro .controls {display:none}
+ #starter-info { margin:6px 0; min-height:1.4em; }
+}

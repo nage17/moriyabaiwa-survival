@@ -68,6 +68,7 @@ const swordArt = {
 
 // Hand-drawn masks: attack and support for each workshop connection.
 const workshopArt = {
+  ...extraArt,
   steel: ["....a..../..a.ab.../..abbba../.abbbbaa./.baabbbb./.babbbbc./.bbbbbbc./..bbccc../...ccc...", "aa.....aa/abbbbbbba/aa.....aa/........./aaaaaaaaa/........./aa.....aa/abbbbbbba/aa.....aa"],
   cloak: ["...aaa.../..abbba../..accba../.abcccba./.abbbbba./.abbabba./abba.abba/abb...bba/aa.....aa", "........./a.......a/a.......a/.aa...aa./abbaaabba/abba.abba/.aa...aa./........./........."],
   ration: ["......aaa/.....abaa/....abaab/...abaaba/..abaaba./.abaaba../abaaba.../aaaba..../aaa......", "..aaa..../..aba..../..aba..../..aba..../.aabaaa../abbbbbba./aaaaaaaa./...aa..../........."],
@@ -86,10 +87,11 @@ const workshopArt = {
 };
 
 function skillPair(index) {
-  return index === 0 && run.player.sword ? swordPair : skillPairs[index];
+  if (index !== 0) return skillPairs[index];
+  return starterPairs[run.player.weapon] || (run.player.sword ? swordPair : skillPairs[0]);
 }
 
-function skillIcon(index, kind) {
+function skillIcon(index, kind, weapon = run?.player.weapon) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 9;
   canvas.className = "skill-icon " + kind;
@@ -100,16 +102,18 @@ function skillIcon(index, kind) {
     b: kind === "support" ? "#75d9cd" : kind === "evolution" ? "#ffc044" : "#ff7455",
     c: "#a34732"
   };
-  const pair = skillPair(index);
+  const pair = index === 0 ? skillPairs[0] : skillPair(index);
   let pattern;
   if (pair.id) {
     pattern = workshopArt[pair.id][kind === "support" ? 1 : 0];
-  } else if (index === 0 && run.player.sword && kind !== "support") {
+  } else if (index === 0 && starterMasks[weapon]) {
+    pattern = starterMasks[weapon][kind === "support" ? 1 : 0];
+  } else if (index === 0 && weapon === "sword" && kind !== "support") {
     pattern = swordArt[kind];
   } else {
     pattern = skillArt[index][kind];
   }
-  if (index === 0 && !run.player.sword && kind === "attack") {
+  if (index === 0 && weapon === "crystal" && kind === "attack") {
     colors.b = "#5ab9ff";
     colors.c = "#3065ab";
     pattern = "....a..../...aba.../..aabba../.aabbbba./.abbbbca./..abbca../...aca.../....a..../.........";
@@ -208,7 +212,7 @@ function applySkill(p, choice) {
   skill[choice.kind]++;
   p.lastPair = choice.index;
   if (choice.kind === "support") {
-    if (choice.index === 0) p.rate *= .85;
+    if (choice.index === 0 && ["bow","sword","crystal"].includes(p.weapon)) p.rate *= .85;
     if (choice.index === 1) p.magnet += 45;
     if (choice.index === 2) p.speed *= 1.15;
     if (choice.index === 3) {
@@ -265,6 +269,7 @@ const redStar = [
 ];
 
 function drawStarterShot(bullet) {
+  if (bullet.arrow) return drawArrow(bullet);
   const gold = Boolean(bullet.struck);
   const color = gold ? "#ffc13f" : "#64cbff";
   const angle = Math.atan2(bullet.vy, bullet.vx);
@@ -510,7 +515,7 @@ function castSpells(p, dt) {
       const start = lightning.evolved && i > 0 ? origin :
         { x: target.x + 35, y: p.y - height / 2 - 40 };
       run.spells.push(makeBolt(start, target, lightning.evolved));
-      hitEnemy(target, (17 + lightning.attack * 8) * boost);
+      hitEnemy(target, (17 + lightning.attack * 8) * boost * (1+.1*p.gear.coil.support));
       origin = target;
     }
   }
@@ -677,12 +682,12 @@ function xpGoal(level) {
   return level + 4;
 }
 
-function startGame(endless = false) {
+function startGame(endless = false, weapon = resolveStarter()) {
   if (musicUrl) music.currentTime = 0;
   run = {
     mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
-    player: { sword: Math.random() < .5, x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
+    player: { weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
       lastPair: 0, lightning: 0, fire: 0,
@@ -1268,7 +1273,7 @@ function update(dt) {
   castSpells(p, dt);
   p.shot -= dt;
   p.pulse -= dt;
-  if (!p.sword && p.shot <= 0 && run.enemies.length) {
+  if (p.weapon === "crystal" && p.shot <= 0 && run.enemies.length) {
     const extra = p.gear.ration.support === 5 ? 7 : p.gear.ration.support;
     const targets = run.enemies.slice().sort(byDistance).slice(0, (p.skills[0].evolved ? 3 : 1) + extra);
     for (const target of targets) {
@@ -1294,6 +1299,13 @@ function update(dt) {
     }
     const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
     if (enemy.hp <= 0) continue;
+    if (enemy.bleedUntil && enemy.bleedTick <= run.t && enemy.bleedTick <= enemy.bleedUntil) {
+      enemy.bleedTick += .5;
+      enemy.hp -= enemy.bleedPower;
+      showDamage(enemy,enemy.bleedPower);
+      for (let i=0;i<3;i++) run.particles.push({x:enemy.x+i*4,y:enemy.y,vx:i*9-9,vy:42+i*14,life:.28,color:"#ff4865"});
+      if (enemy.hp <= 0) continue;
+    }
     const beforeStatus = enemy.hp;
     if (enemy.burn > 0) {
       enemy.burn -= dt;
@@ -1382,6 +1394,18 @@ function update(dt) {
     bullet.x += bullet.vx * dt;
     bullet.y += bullet.vy * dt;
     bullet.life -= dt;
+    if (bullet.arrow) {
+      for (const e of run.enemies) {
+        if (e.hp <= 0 || bullet.struck.has(e)) continue;
+        const dx=e.x-bullet.x,dy=e.y-bullet.y;
+        const back=clamp(-(dx*bullet.vx+dy*bullet.vy)/(680*680),0,dt);
+        if (Math.hypot(dx+back*bullet.vx,dy+back*bullet.vy)>e.type.size+4) continue;
+        bullet.struck.add(e);
+        hitEnemy(e,bullet.damage);
+        starImpact(bullet);
+      }
+      return bullet.life>0;
+    }
     const enemy = run.enemies.find(e => e.hp > 0 && !bullet.struck?.has(e) && distance(e, bullet) < e.type.size + 5);
     if (enemy) {
       hitEnemy(enemy, bullet.damage);
@@ -1413,7 +1437,7 @@ function update(dt) {
         p.poison = 3.5;
         p.poisonTick = .5;
       }
-      if (shot.kind === "frost") p.frost = 1.9;
+      if (shot.kind === "frost") p.frost = 1.9 * (1 - .12*p.gear.cold.support);
     }
     return false;
   });
@@ -1629,11 +1653,17 @@ async function continueRun() {
   try {
     const saved = await entryStorage("readonly", store => store.get(saveSlot));
     if (mode !== "intro") return;
-    if (!saved?.endless || !(saved.opened instanceof Set) || saved.player.skills.length !== skillPairs.length) {
+    if (!saved?.endless || !(saved.opened instanceof Set) || ![19,skillPairs.length].includes(saved.player.skills.length)) {
       announceSave("再開できる中断データがありません。");
       return;
     }
     run = saved;
+    run.player.weapon ??= run.player.sword ? "sword" : "crystal";
+    while (run.player.skills.length < skillPairs.length) {
+      const entry = {attack:0,support:0,evolved:false};
+      run.player.gear[skillPairs[run.player.skills.length].id] = entry;
+      run.player.skills.push(entry);
+    }
     for (const e of run.enemies) {
       if (e.type.boss) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
@@ -1696,7 +1726,7 @@ function finish(cleared) {
   playTone(cleared ? 910 : 145, .4);
   modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? "生存成功" : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
-  ui.actions.append(button("もう一度", "primary", () => startGame(run.endless)), button("タイトルへ", "tool", intro));
+  ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon)), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
 }
 
@@ -2465,6 +2495,7 @@ ui["forget-entry"].addEventListener("click", async () => {
 });
 
 ui.start.addEventListener("click", () => startGame(false));
+prepareStarters();
 ui["continue-run"].addEventListener("click", continueRun);
 ui.endless.addEventListener("click", () => startGame(true));
 ui.pause.addEventListener("click", pauseGame);
