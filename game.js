@@ -73,17 +73,17 @@ document.addEventListener("pointerdown", event => {
 ui["skill-bar"].addEventListener("scroll", hideSkillTip);
 window.addEventListener("resize", hideSkillTip);
 
-function updateSkillBar() {
+function updateSkillBar(player=run.player) {
   hideSkillTip();
   const bar = ui["skill-bar"];
   bar.replaceChildren();
   for (const kind of ["attack", "support"]) {
-    run.player.skills.forEach((skill, index) => {
+    player.skills.forEach((skill, index) => {
       if (!skill[kind]) return;
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
-      const pair = skillPair(index);
+      const pair = skillPair(index,player);
       const maximum = pair.id ? 5 : kind === "attack" ? 3 : 2;
       const title = pair[iconKind] + "  " + level + "/" + maximum;
       const effect = iconKind === "evolution" ? pair.effect : pair[kind + "Effect"];
@@ -107,7 +107,7 @@ function updateSkillBar() {
       slot.addEventListener("focus", showTip);
       slot.addEventListener("blur", () => { if (inspectedSkill === slot) hideSkillTip(); });
       slot.addEventListener("click", showTip);
-      slot.append(skillIcon(index, iconKind), level);
+      slot.append(skillIcon(index, iconKind,player.weapon), level);
       bar.append(slot);
     });
   }
@@ -1661,10 +1661,7 @@ function hudValue(node, key, value) {
   if (node[key] !== value) node[key] = value;
 }
 
-function updateHud() {
-  const p = run.player;
-  ui.allyLife.hidden=!run.partner;
-  if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
+function renderStats(p,kills,magnet,dogs,evolved){
   hudValue(ui.hp, "max", p.maxHp);
   hudValue(ui.hp, "value", p.hp);
   hudValue(ui["hp-label"], "textContent", Math.ceil(p.hp) + " / " + p.maxHp);
@@ -1672,18 +1669,14 @@ function updateHud() {
   hudValue(ui.xp, "value", p.xp);
   hudValue(ui["xp-label"], "textContent", Math.floor(p.xp) + " / " + p.goal);
   hudValue(ui.level, "textContent", "Lv. " + p.level);
-  hudValue(ui.clock, "textContent", run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-run.t)));
-  hudValue(ui["clock-label"], "textContent", run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
-  hudValue(ui["pet-status"], "hidden", !p.gear.dog.attack);
-  if (p.gear.dog.attack) {
-    const dogs = patrol(p);
-    const name = p.gear.dog.evolved ? "電撃猟犬" : "巡回犬";
+  hudValue(ui["pet-status"], "hidden", !dogs.length);
+  if (dogs.length) {
+    const name = evolved ? "電撃猟犬" : "巡回犬";
     hudValue(ui["pet-name"], "textContent", name+" ×"+dogs.length);
     hudValue(ui["pet-hp"], "value", dogs.reduce((n,d)=>n+d.hp,0)/dogs.length);
     hudValue(ui["pet-life"], "textContent", dogs.map(d=>d.hp>0 ? Math.ceil(d.hp) : "↻"+Math.ceil(d.revive)+"秒").join(" / "));
   }
-  hudValue(ui.kills, "textContent", String(run.kills));
-  const magnet = Math.max(0,Math.ceil(run.magnetUntil-run.t));
+  hudValue(ui.kills, "textContent", String(kills));
   hudValue(ui["status-magnet"], "hidden", !magnet);
   if (magnet) hudValue(ui["status-magnet"], "textContent", "磁石 " + magnet + "秒");
   hudValue(ui.effects, "hidden", !(magnet || p.poison > 0 || p.frost > 0 || p.buff > 0));
@@ -1695,6 +1688,15 @@ function updateHud() {
       if (ui[key+"-time"].textContent !== seconds) ui[key+"-time"].textContent = seconds;
     }
   }
+}
+
+function updateHud() {
+  const p = run.player;
+  ui.allyLife.hidden=!run.partner;
+  if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
+  hudValue(ui.clock, "textContent", run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-run.t)));
+  hudValue(ui["clock-label"], "textContent", run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
   const boss = run.enemies.findLast(e => e.type.boss);
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {

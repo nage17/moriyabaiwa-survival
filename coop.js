@@ -69,16 +69,44 @@ function sendTeamHud(now){
   if(!coop.conn?.open || now-coop.lastHud<170)return;
   coop.lastHud=now;
   const p=run.partner,a=run.player;
-  const status=mode==="playing"?[ui.clock.textContent,ui["boss-hud"].hidden?"":ui["boss-name"].textContent+" "+Math.ceil(ui["boss-hp"].position*100)+"%",ui.notice.hidden?"":ui.notice.textContent].filter(Boolean).join("  "):
+  const status=mode==="playing"?(ui.notice.hidden?"":ui.notice.textContent):
     mode==="pause"?"一時停止中":ui["modal-title"].textContent;
-  const skills=p.skills.flatMap((s,i)=>{
-    const pair=skillPair(i,p);
-    return s.evolved?[pair.evolution+"★"]:[s.attack?pair.attack+s.attack:"",s.support?pair.support+s.support:""].filter(Boolean);
-  }).join(" · ");
-  const text="2P HP "+Math.ceil(p.hp)+"/"+p.maxHp+"   1P HP "+Math.ceil(a.hp)+"/"+a.maxHp+"   Lv."+p.level+"  "+status;
+  const skills=p.skills.map(s=>""+s.attack+s.support+Number(!!s.evolved)).join("");
+  const hud={
+    hp:Math.ceil(p.hp),maxHp:p.maxHp,level:p.level,xp:Math.floor(p.xp),goal:p.goal,
+    ally:Math.ceil(a.hp)+"/"+a.maxHp,weapon:p.weapon,kills:run.kills,
+    poison:Math.ceil(Math.max(0,p.poison)),frost:Math.ceil(Math.max(0,p.frost)),buff:Math.ceil(Math.max(0,p.buff)),
+    magnet:Math.max(0,Math.ceil(run.magnetUntil-run.t)),
+    dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
+    evolved:p.gear.dog.evolved,clock:ui.clock.textContent,label:ui["clock-label"].textContent,
+    boss:ui["boss-hud"].hidden?null:[ui["boss-name"].textContent,ui["boss-hp"].max,Math.ceil(ui["boss-hp"].value)],
+    status
+  };
+  const text=JSON.stringify(hud);
   if(text!==coop.lastText||skills!==coop.lastSkills){
-    coop.conn.send({status:text,skills});
+    coop.conn.send({hud,skills:skills===coop.lastSkills?undefined:skills});
     coop.lastText=text;coop.lastSkills=skills;
+  }
+}
+function showGuestHud({hud:p,skills}){
+  if(!coop.watching||!p||!Array.isArray(p.dogs))return;
+  ui.hud.hidden=false;
+  ui.allyLife.hidden=false;
+  hudValue(ui.allyLife,"textContent","1P  HP "+p.ally);
+  renderStats(p,p.kills,p.magnet,p.dogs,p.evolved);
+  hudValue(ui.clock,"textContent",p.clock);
+  hudValue(ui["clock-label"],"textContent",p.label);
+  ui["boss-hud"].hidden=!p.boss;
+  if(p.boss){
+    hudValue(ui["boss-name"],"textContent",p.boss[0]);
+    hudValue(ui["boss-hp"],"max",p.boss[1]);
+    hudValue(ui["boss-hp"],"value",p.boss[2]);
+  }
+  ui.notice.hidden=!p.status;
+  hudValue(ui.notice,"textContent",p.status);
+  if(typeof skills==="string"&&skills.length===skillPairs.length*3 && /^[0-5]+$/.test(skills) && Object.hasOwn(starterLabels,p.weapon)){
+    const list=skillPairs.map((_,i)=>({attack:+skills[i*3],support:+skills[i*3+1],evolved:skills[i*3+2]==="1"}));
+    updateSkillBar({weapon:p.weapon,sword:p.weapon==="sword",skills:list});
   }
 }
 function closeCoop(reason=""){
@@ -91,7 +119,7 @@ function closeCoop(reason=""){
   ui.overlay.inert=false;ui.sound.closest("header").inert=false;
   ui.guestScreen.srcObject=null;ui.guestView.hidden=true;
   ui.roomSetup.hidden=false;ui.roomKey.textContent="";ui.roomStatus.textContent=reason;
-  ui.guestSkills.textContent="";
+  ui.game.classList.remove("watching");
   coop.lastText=null;coop.lastSkills=null;
   if(host)resize();
   keys.clear();pointer=null;
@@ -111,7 +139,7 @@ async function openRoom(host){
   const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode(code)]);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   if(!ui.lobby.open)return;
-  const room="soviet-v3-"+hash.slice(0,32),proof=hash.slice(32);
+  const room="soviet-v4-"+hash.slice(0,32),proof=hash.slice(32);
   const peer=coop.peer=new Peer(host?room:undefined,{secure:true});
   const live=()=>coop.peer===peer;
   const fail=(msg="接続が切れました。部屋を作り直してください。")=>{if(live())closeCoop(msg)};
@@ -136,10 +164,7 @@ async function openRoom(host){
       }else if(host && Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
         const length=Math.max(1,Math.hypot(msg.x,msg.y));
         coop.move={x:msg.x/length,y:msg.y/length};coop.received=performance.now();
-      }else if(!host && typeof msg.status==="string"){
-        ui.guestHud.textContent=msg.status.slice(0,160);
-        ui.guestSkills.textContent=String(msg.skills||"").slice(0,700);
-      }
+      }else if(!host && msg.hud)showGuestHud(msg);
     });
   };
   peer.on("open",()=>{
@@ -183,7 +208,7 @@ async function openRoom(host){
       try{await ui.guestScreen.play()}catch{return fail("映像を再生できませんでした。")}
       if(!live()||coop.watching)return;
       clearTimeout(coop.timeout);coop.watching=true;
-      ui.lobby.close();ui.overlay.inert=true;ui.sound.closest("header").inert=true;ui.guestView.hidden=false;ui.guestHud.textContent="2P 接続完了";
+      ui.lobby.close();ui.overlay.inert=true;ui.sound.closest("header").inert=true;ui.guestView.hidden=false;ui.game.classList.add("watching");ui.overlay.hidden=true;ui.leaveRoom.focus();
       coop.conn.send({ready:true,weapon:resolveStarter()});
       let last={},sent=0;
       coop.timer=setInterval(()=>{

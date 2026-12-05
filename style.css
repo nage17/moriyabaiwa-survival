@@ -397,7 +397,12 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #roomStatus{color:#83f2de}
 #guestView{position:fixed;inset:0;z-index:100;background:black}
 #guestScreen{width:100%;height:100%;object-fit:contain;touch-action:none}
-#guestHud,#leaveRoom{position:absolute;top:8px;right:8px}
-#guestHud{left:8px;right:auto;max-width:calc(100% - 90px);background:#10151ada;padding:6px;color:#8af6ff;font:bold 14px monospace;pointer-events:none}
-#guestLoadout{position:absolute;bottom:12px;left:8px;background:#10151ae8;color:#abefff;padding:6px;max-width:min(360px,80vw);font-size:13px;max-height:45vh;overflow:auto}
-#guestLoadout summary{cursor:pointer}
+#leaveRoom{position:absolute;top:8px;right:8px}
+#game.watching #hud,#game.watching #notice,#game.watching .topline{z-index:101}
+#game.watching .topline{padding-right:90px}
+#game.watching .tools{display:none}
+#game.watching .brand span:last-child{font-size:0}
+#game.watching .brand span:last-child::after{content:"2P";color:#80eeff;font:700 16px monospace}
+#game.watching .topline .boss-hud{margin-inline:auto}
+#game.watching .hud-player>div:first-child span::before{content:"2P ";color:#80eeff}
+#game.watching .hud-player{border-color:#65c4d0}
