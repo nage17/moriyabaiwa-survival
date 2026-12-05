@@ -417,7 +417,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     const half=axe ? .48 : up ? Math.PI : 1.82;
     const center=hammer?target:p;
     const radius=hammer?48+lv*7+skill.support*12+(up?32:0):reach;
-    run.effects.push({move:id,x:center.x,y:center.y,aim,half,radius,up,life:.34});
+    run.effects.push({move:id,x:center.x,y:center.y,aim,half,radius,up,life:axe&&up?riftLife:.34});
     for(const e of enemies){
       if(hit.has(e)||e.hp<=0) continue;
       const dx=e.x-p.x,dy=e.y-p.y;
@@ -462,7 +462,56 @@ function drawArrow(b) {
   ctx.restore();
 }
 
+const riftLife=.62;
+
+// Draw behind enemies. Each branch opens as the front reaches its root.
+function drawAxeRift(e){
+  const age=riftLife-e.life;
+  const front=Math.min(1,age/.16);
+  const fade=Math.min(1,e.life/.28);
+  const heat=Math.max(0,1-age/.5);
+  const offsets=[0,-3,6,3,-9,0,-3,9,0,6,-6,3,-9,3,0,6,-3,0];
+  const step=(2*e.radius-12)/(offsets.length-1);
+  ctx.save();
+  ctx.translate(Math.round(e.x),Math.round(e.y));
+  ctx.rotate(e.aim);
+  ctx.globalAlpha=fade;
+  const limit=front*(offsets.length-1);
+  for(const [width,color] of [[22,"#211723"],[16,"#692431"],[10,"#e23b19"],[6,"#ff9421"],[3,"#fff1a5"]]){
+    if(width===3&&heat<.35)continue;
+    for(let i=0;i<limit;i++){
+      const x=12+step*i,y=offsets[i],f=Math.min(1,limit-i);
+      const w=Math.max(2,width-2*(i%3)-2*Math.floor((1-heat)*3));
+      pixelLine(x,y,x+step*f,y+(offsets[i+1]-y)*f,color,w);
+      if(i%3===1 && width>=6){
+        const side=i%2?1:-1;
+        const h=side*(13+i%4*4), bend=i%4===0?-1:1;
+        pixelLine(x,y,x+bend*9*f,y+h*f,color,width/2);
+        if(f===1)pixelLine(x+bend*9,y+h,x+bend*(18+i%5*3),y+h+side*5,color,Math.ceil(width/4));
+      }
+    }
+  }
+  for(let i=1;i<limit;i++){
+    const t=(age-.16*i/17)/.41;
+    if(t<0||t>1)continue;
+    const side=i%2?1:-1, x=12+i*step, y=offsets[i];
+    const lift=4*t*(1-t), d=side*(7+lift*(12+i%4*5));
+    const size=4+i%3*2;
+    plot(x+t*10,y+d,size+3,size+3,"#211721");
+    plot(x+t*10,y+d,size,size,"#784044");
+    plot(x+t*10,y+d-side*size/2,size,3,"#ff9030");
+    plot(x-6,y+d*1.45,3,3,"#ffdb65");
+  }
+  if(front<1)impactRays(12+limit*step,0,10,front*.6,"#ff6924",7);
+  ctx.restore();
+}
+
 function drawArsenal(e) {
+  if(e.move==="axe"&&e.up){
+    const life=e.life-(riftLife-.34);
+    if(life<=0)return;
+    e={...e,life};
+  }
   const cold=e.move==="cold",t=1-e.life/(cold ? .44 : .34);
   const r=e.radius;
   ctx.save();
@@ -520,13 +569,7 @@ function drawArsenal(e) {
       drawWeapon("axe",e.up,40);
     }
     ctx.restore();
-    if(axe&&e.up){
-      ctx.rotate(e.aim);
-      for(let i=0;i<9;i++){
-        const x=r+i*r/9;
-        pixelLine(x,i%2*10-5,x+r/9,5-i%2*10,"#ffcc66",6);
-      }
-    }
+
   }
   ctx.restore();
 }
