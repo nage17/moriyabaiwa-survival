@@ -17,7 +17,7 @@ const enemyTypes = [
   { name: "インディカ米みたいな布施", sprite: "indica", hp: 2450, speed: 51, size: 36, ink: "#78edff", skill: "indica", boss: true },
   { name:"深淵神話 イズミャル",sprite:"myth",hp:2850,speed:54,size:48,ink:"#db88ff",skill:"myth",boss:true },
   { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true },
-  {name:"赤星の帝王",sprite:"sovereign",hp:8800,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true}
+  {name:"赤星の帝王",sprite:"sovereign",hp:16000,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
