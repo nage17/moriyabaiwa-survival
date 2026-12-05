@@ -119,7 +119,7 @@ function tickWorkshop(p, dt, moved) {
   }
   if (g.field.attack && ready("field", 1)) {
     const up=g.field.evolved, radius=85*(up?1.25:1);
-    run.effects.push({move:"pressure",x:p.x,y:p.y,radius,up,life:.92});
+
     for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
       hitEnemy(e,p.level*g.field.attack);
       if(up)e.slow=Math.max(e.slow||0,1.2);

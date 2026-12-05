@@ -109,10 +109,10 @@ function drawIndicaBeams(c,p){
     const ends=c.angles.length===4 ? [[lo],[hi],[hi],[lo]][index] : [lo,hi];
     for(const t of ends){
       ctx.save();ctx.translate(t*u,t*v);
-      ctx.rotate(-u*Math.sign(t)*.22);
+      ctx.rotate(a+(t===lo?-1:1)*Math.PI/2);
       const size=active?86:66+14*c.age;
       ctx.drawImage(enemyArt.indicaWide.image,-size/2,-size*.295,size,size*.59);
-      plot(0,13,active?26:8+c.age*10,7,active?"#eaffff":"#ff9950");
+      plot(0,size*.16,active?18:8+c.age*6,6,active?"#eaffff":"#ff9950");
       ctx.restore();
     }
   }

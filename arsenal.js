@@ -431,7 +431,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       const across=Math.abs(dy*Math.cos(aim)-dx*Math.sin(aim));
       const d=distance(center,e);
       const cone=d<=radius+e.type.size && (hammer || along>=Math.cos(half)*d-e.type.size*.5);
-      const fissure=axe&&up&&along>=0&&along<=reach*2&&across<20+e.type.size;
+      const fissure=axe&&up&&along>=0&&along<=reach*riftLength&&across<riftWidth(along)+e.type.size;
       if(!cone&&!fissure) continue;
       hit.add(e);
       hitEnemy(e,power*(axe?2.55*(1+.2*skill.support):hammer?2.15:.83));
@@ -468,7 +468,8 @@ function drawArrow(b) {
   ctx.restore();
 }
 
-const riftLife=.62;
+const riftLife=.62, riftLength=2.45;
+const riftWidth=along=>32+along*.16;
 
 // Draw behind enemies. Each branch opens as the front reaches its root.
 function drawAxeRift(e){
@@ -478,23 +479,30 @@ function drawAxeRift(e){
   const fade=Math.min(1,e.life/.28);
   const heat=Math.max(0,1-age/.5);
   const offsets=[0,-3,6,3,-9,0,-3,9,0,6,-6,3,-9,3,0,6,-3,0];
-  const step=(2*e.radius-12)/(offsets.length-1);
+  const step=(riftLength*e.radius-12)/(offsets.length-1);
   ctx.save();
   ctx.translate(Math.round(e.x),Math.round(e.y));
   ctx.rotate(e.aim);
   ctx.globalAlpha=fade;
   const limit=front*(offsets.length-1);
-  for(const [width,color] of [[22,"#211723"],[16,"#692431"],[10,"#e23b19"],[6,"#ff9421"],[3,"#fff1a5"]]){
+  for(const [width,color] of [[32,"#211723"],[24,"#692431"],[16,"#e23b19"],[9,"#ff9421"],[3,"#fff1a5"]]){
     if(width===3&&heat<.35)continue;
     for(let i=0;i<limit;i++){
       const x=12+step*i,y=offsets[i],f=Math.min(1,limit-i);
       const w=Math.max(2,width-2*(i%3)-2*Math.floor((1-heat)*3));
       pixelLine(x,y,x+step*f,y+(offsets[i+1]-y)*f,color,w);
-      if(i%3===1 && width>=6){
-        const side=i%2?1:-1;
-        const h=side*(13+i%4*4), bend=i%4===0?-1:1;
-        pixelLine(x,y,x+bend*9*f,y+h*f,color,width/2);
-        if(f===1)pixelLine(x+bend*9,y+h,x+bend*(18+i%5*3),y+h+side*5,color,Math.ceil(width/4));
+      if(i%2===0 && width>=6){
+        for(const side of [-1,1]){
+          const h=side*(riftWidth(x)-8-i%3*5),bend=(i+side*3)%5===0?-1:1;
+          let px=x,py=y;
+          for(let k=1;k<=4;k++){
+            const u=Math.min(1,(limit-i)/2)*k/4;
+            const qx=x+bend*(u*36+(k%2?9:-3)),qy=y+(h-y)*u;
+            pixelLine(px,py,qx,qy,color,Math.max(2,Math.round(width*(.76-k*.12))));
+            if(k===3)pixelLine(qx,qy,qx-19*bend,qy+side*11,color,Math.ceil(width*.18));
+            px=qx;py=qy;
+          }
+        }
       }
     }
   }
@@ -502,7 +510,7 @@ function drawAxeRift(e){
     const t=(age-.16*i/17)/.41;
     if(t<0||t>1)continue;
     const side=i%2?1:-1, x=12+i*step, y=offsets[i];
-    const lift=4*t*(1-t), d=side*(7+lift*(12+i%4*5));
+    const lift=4*t*(1-t), d=side*(12+lift*riftWidth(x)*.85);
     const size=4+i%3*2;
     plot(x+t*10,y+d,size+3,size+3,"#211721");
     plot(x+t*10,y+d,size,size,"#784044");
@@ -515,7 +523,7 @@ function drawAxeRift(e){
 
 function drawArsenal(e) {
   if(e.move==="axe" && e.up)return drawChop(e);
-  if(e.move==="cold" || e.move==="pressure")return;
+  if(e.move==="cold" || e.move==="pressure" || e.move==="eruption")return;
   if(e.move==="coil")return drawCircuit(e);
   const t=1-e.life/.34;
   const r=e.radius;
