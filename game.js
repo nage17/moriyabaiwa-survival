@@ -14,7 +14,9 @@ const enemyTypes = [
   { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1770, quickHealth: .75, speed: 52, size: 43, ink: "#ff8b9f", skill: "dragon", boss: true },
   { name: "三面の巨像", sprite: "trinity", hp: 3600, speed: 48, size: 52, ink: "#ffd36b", skill: "trinity", boss: true },
   { name: "左手で描いた布施", sprite: "leftFuse", hp: 60, speed: 92, size: 17, ink: "#99dce9", skill: "claw" },
-  { name: "インディカ米みたいな布施", sprite: "indica", hp: 2450, speed: 51, size: 36, ink: "#78edff", skill: "indica", boss: true }
+  { name: "インディカ米みたいな布施", sprite: "indica", hp: 2450, speed: 51, size: 36, ink: "#78edff", skill: "indica", boss: true },
+  { name:"深淵神話 イズミャル",sprite:"myth",hp:2850,speed:54,size:48,ink:"#db88ff",skill:"myth",boss:true },
+  { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -305,9 +307,9 @@ function drawBolt({ points, x, y, life, evolved }) {
     for(let i=2;i<points.length-1;i+=5) forkFlash(...points[i],i%2?.7:2.44,43,"#bc65ff");
   }
   impactRays(x,y,8+(.32-life)*80,1-life/.32,glow,9);
-  for (const size of [10, 6, 2]) {
+  for (const size of [14, 9, 4]) {
     for (let i = 1; i < points.length; i++) {
-      pixelLine(...points[i - 1], ...points[i], size === 10 ? (evolved?"#802bd483":"#2357ff85") : size===6 ? glow : "#fffef2", size);
+      pixelLine(...points[i - 1], ...points[i], size === 14 ? (evolved?"#802bd483":"#2357ff85") : size===9 ? glow : "#fffef2", size);
     }
   }
   for (let i = 2; i < points.length - 1; i += 4) {
@@ -821,6 +823,8 @@ function drawClaw(e) {
 }
 
 function fireEnemy(e, angle) {
+  if(e.type.skill==="myth")return castMyth(e);
+  if(e.type.skill==="master")return splitMaster(e);
   if(e.type.skill==="indica") return indicaAttack(e);
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
@@ -1040,6 +1044,7 @@ function hitEnemy(enemy, amount) {
 
 function releaseGems() {
   run.enemies = run.enemies.filter(enemy => {
+    if(enemy.split)return enemy.hp>0;
     if (enemy.hp > 0) return true;
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
@@ -1166,7 +1171,7 @@ function spawnWave(p,dt) {
   const minute = run.bossIndex + 1;
   const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime) {
-    const index = minute % 5 === 0 ? 7 : minute % 5 === 3 ? 9 : 5 + run.bossIndex % 2;
+    const index = minute===1 ? 5 : [7,11,6,9,10][minute%5];
     run.bossIndex++;
     spawnEnemy(index, 270);
     announce(enemyTypes[index].name + " 出現", 3);
@@ -1203,7 +1208,8 @@ function update(dt) {
       p.poisonTick = .85;
     }
   }
-  const move = movement();
+  p.bound=Math.max(0,(p.bound||0)-dt);
+  const move = p.bound ? {x:0,y:0} : movement();
   const oldX = p.x;
   const oldY = p.y;
   const speed = p.speed * (p.frost > 0 ? .61 : 1);
@@ -1249,6 +1255,11 @@ function update(dt) {
       enemy.facingRight = p.x > enemy.x;
     }
     const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+    if(enemy.cast?.kind==="doom"){
+      enemy.cast.age+=dt;
+      if(enemy.cast.age>=2.8){masterBurst(enemy,275,42);enemy.detonated=true;enemy.hp=0}
+      continue;
+    }
     if (enemy.hp <= 0) continue;
     if (enemy.bleedUntil && enemy.bleedTick <= run.t && enemy.bleedTick <= enemy.bleedUntil) {
       enemy.bleedTick += .5;
@@ -1273,7 +1284,12 @@ function update(dt) {
     }
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
-    if(enemy.cast){tickIndica(enemy,p,dt);continue;}
+    if(enemy.cast){
+      if(enemy.split)tickPart(enemy,p,dt);
+      else if(enemy.type.skill==="myth")tickMyth(enemy,p,dt);
+      else tickIndica(enemy,p,dt);
+      continue;
+    }
     if (enemy.type.skill === "claw") {
       tickClaw(enemy,p,angle,dt);
       continue;
@@ -1407,6 +1423,7 @@ function update(dt) {
   }
 
   if (run.lab?.type==="dummy") run.enemies[0].hp=run.enemies[0].maxHp;
+  settleMasters();
   releaseGems();
   run.gems = run.gems.filter(gem => {
     const gap = distance(p, gem);
@@ -1481,8 +1498,8 @@ function updateHud() {
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {
     hudValue(ui["boss-name"], "textContent", boss.type.name + (giantFury(boss) ? "【激昂】" : ""));
-    hudValue(ui["boss-hp"], "max", boss.maxHp);
-    hudValue(ui["boss-hp"], "value", boss.hp);
+    hudValue(ui["boss-hp"], "max", boss.split?.max || boss.maxHp);
+    hudValue(ui["boss-hp"], "value", boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
 }
 
@@ -1623,7 +1640,7 @@ async function continueRun() {
       run.player.skills.push(entry);
     }
     for (const e of run.enemies) {
-      if (e.type.boss) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
+      if (e.type.boss && !e.split) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
     refreshChests();
     updateSkillBar();
@@ -1990,6 +2007,8 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.type.skill==="myth")return drawMyth(enemy);
+  if(enemy.type.skill==="master")return drawMaster(enemy);
   if(enemy.dummy) return drawDummy(enemy);
   if(enemy.type.skill==="indica") return drawIndica(enemy);
   const { x, y, type } = enemy;
@@ -2216,6 +2235,8 @@ function draw(time) {
       } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
     }
     for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
+    for(const e of run.enemies)if(e.cast?.kind==="doom")drawDanger(e);
+    drawSkillGround();
     drawSteelEmbers();
     for (const enemy of run.enemies) drawEnemy(enemy, run.t);
     if (run.player.aura) drawAura(run.player);
@@ -2242,6 +2263,7 @@ function draw(time) {
     for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,camera);
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>width/2+60 || Math.abs(shot.y-camera.y)>height/2+60) continue;
+      if(shot.kind==="hair"){drawNeedle(shot);continue;}
       if(shot.kind==="spit"){drawSpit(shot);continue;}
       if (shot.kind === "violet" || shot.kind === "magenta") {
         drawDragonFire(shot);
@@ -2272,7 +2294,13 @@ function draw(time) {
       ctx.fillRect(spark.x, spark.y, 3, 3);
     }
     ctx.globalAlpha = 1;
+    const veil=run.enemies.find(e=>e.cast?.kind==="veil");
+    if(veil)drawVeil(veil.cast,run.player);
     drawPlayer(run.player);
+    if(run.player.bound>0)for(let j=-1;j<=1;j++){
+      pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#351940",6);
+      pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#cb77fb",2);
+    }
     const barX = run.player.x - 15;
     const barY = run.player.y - 32;
     ctx.fillStyle = "#10191bd9";

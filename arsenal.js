@@ -317,7 +317,7 @@ function drawWeapon(id,up,size) {
 const starterPairs = {
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
     attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
-    supportEffect:"斧の威力が20%ずつ上がる",effect:"斬撃に続いて地割れが奥まで走る"},
+    supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、地割れが前方へ走る"},
   bow: {attack:"狩人の弓",support:"弓弦",evolution:"白夜の斉射",
     attackEffect:"敵を貫通する矢を放つ。威力が上がるが連射は遅め",
     supportEffect:"矢を放つ間隔が15%ずつ短くなる",effect:"貫通矢を扇状に5本放つ"},
@@ -331,9 +331,9 @@ const starterPairs = {
 
 workshop.push(
   {id:"cold",attack:"寒波",support:"防寒手袋",evolution:"永久凍土",
-   attackEffect:"最寄りの敵の周囲に氷柱を出して減速",supportEffect:"凍傷の持続時間を12%ずつ短縮",effect:"氷柱の範囲が広がり、減速が3秒続く"},
+   attackEffect:"自分から氷の衝撃波を放ち、敵を減速",supportEffect:"凍傷の持続時間を12%ずつ短縮",effect:"半径210の氷の衝撃波。減速が3秒続く"},
   {id:"coil",attack:"放電コイル",support:"変圧器",evolution:"送電網",
-   attackEffect:"近くの敵から次の敵へ電撃が伝わる",supportEffect:"雷とコイルの威力が10%ずつ上昇",effect:"電撃が最大10体に伝わる"}
+   attackEffect:"磁気パルスが敵から敵へ伝わる",supportEffect:"雷とコイルの威力が10%ずつ上昇",effect:"電流が最大10体をつなぐ送電網を形成"}
 );
 
 let starterChoice = "random";
@@ -367,22 +367,28 @@ function resolveStarter(){
 }
 
 function tickArsenal(p, enemies, nearest, ready, haste) {
-  if (!nearest) return;
   const {cold,coil,ration}=p.gear;
   if(cold.attack && ready("cold",3.2-.2*cold.attack)){
-    const radius=cold.evolved?145:72+cold.attack*6;
-    run.effects.push({move:"cold",up:cold.evolved,x:nearest.x,y:nearest.y,radius,life:.44});
-    for(const e of enemies) if(distance(e,nearest)<=radius+e.type.size){
-      e.slow=Math.max(e.slow||0,cold.evolved?3:1.25);
+    run.effects.push({move:"cold",up:cold.evolved,x:p.x,y:p.y,radius:cold.evolved?210:95+cold.attack*9,life:.65,hits:new Set()});
+  }
+  for(const wave of run.effects) if(wave.move==="cold"){
+    const r=iceRadius(wave);
+    wave.hits ||= new Set();
+    for(const e of enemies){
+      const d=distance(wave,e);
+      if(wave.hits.has(e)||d>r+e.type.size||d<r-e.type.size-28)continue;
+      wave.hits.add(e);
+      e.slow=Math.max(e.slow||0,wave.up?3:1.25);
       hitEnemy(e,9*cold.attack);
     }
   }
+  if (!nearest) return;
   if(coil.attack && ready("coil",2.25)){
     let origin=p,target=nearest;
     const seen=new Set();
     for(let n=0;target && n<(coil.evolved?10:coil.attack+1);n++){
       seen.add(target);
-      run.spells.push(makeBolt(origin,target,coil.evolved));
+      run.effects.push({move:"coil",up:coil.evolved,x:origin.x,y:origin.y,tx:target.x,ty:target.y,life:.5,order:n});
       hitEnemy(target,(9+6*coil.attack)*(1+.1*coil.support));
       origin=target;
       target=null;
@@ -466,7 +472,8 @@ const riftLife=.62;
 
 // Draw behind enemies. Each branch opens as the front reaches its root.
 function drawAxeRift(e){
-  const age=riftLife-e.life;
+  const age=riftLife-e.life-.10;
+  if(age<0)return;
   const front=Math.min(1,age/.16);
   const fade=Math.min(1,e.life/.28);
   const heat=Math.max(0,1-age/.5);
@@ -507,39 +514,29 @@ function drawAxeRift(e){
 }
 
 function drawArsenal(e) {
-  if(e.move==="axe"&&e.up){
-    const life=e.life-(riftLife-.34);
-    if(life<=0)return;
-    e={...e,life};
-  }
-  const cold=e.move==="cold",t=1-e.life/(cold ? .44 : .34);
+  if(e.move==="axe" && e.up)return drawChop(e);
+  if(e.move==="cold" || e.move==="pressure")return;
+  if(e.move==="coil")return drawCircuit(e);
+  const t=1-e.life/.34;
   const r=e.radius;
   ctx.save();
   ctx.translate(Math.round(e.x),Math.round(e.y));
   ctx.globalAlpha=Math.min(1,e.life*6);
-  if(cold||e.move==="hammer"){
-    const edge=cold?"#92eaff":e.up?"#ffcc32":"#c42c31";
+  if(e.move==="hammer"){
+    const edge=e.up?"#ffcc32":"#c42c31";
     const d=r*(1-(1-t)**3);
     impactRays(0,0,d,t,edge,12,.26);
     pixelRing(0,0,d,edge,5);
-    pixelRing(0,0,d*.78,cold?"#fff1ce":"#ffcf42",3);
+    pixelRing(0,0,d*.78,"#ffcf42",3);
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6,x=Math.cos(a)*d,y=Math.sin(a)*d;
-      if(e.up && i%2===0) forkFlash(x*.3,y*.3,a,d*.7,cold?"#79edff":"#ff982f");
-      if(cold){
-        const h=22*(1-t)+7;
-        plot(x,y-h/2,7,h,"#4b9acf");
-        plot(x,y-h*.75,3,h*.85,"#ceffff");
-      }else{
-        pixelLine(x*.24,y*.24,x*.82,y*.82,"#493345",5);
-        pixelLine(x*.44,y*.44,x*.7,y*.7,edge,2);
-      }
+      if(e.up && i%2===0) forkFlash(x*.3,y*.3,a,d*.7,"#ff982f");
+      pixelLine(x*.24,y*.24,x*.82,y*.82,"#493345",5);
+      pixelLine(x*.44,y*.44,x*.7,y*.7,edge,2);
     }
-    if(!cold){
-      ctx.translate(0,-30*Math.max(0,1-6*t));
-      ctx.rotate(-.65*Math.max(0,1-6*t));
-      drawWeapon("hammer",e.up,e.up?60:48);
-    }
+    ctx.translate(0,-30*Math.max(0,1-6*t));
+    ctx.rotate(-.65*Math.max(0,1-6*t));
+    drawWeapon("hammer",e.up,e.up?60:48);
   } else {
     const axe=e.move==="axe";
     const edge=axe?"#ff742f":"#cb202f";

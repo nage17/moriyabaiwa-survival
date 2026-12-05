@@ -7,13 +7,13 @@ const workshop = [
   ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追撃。Lv.3で2匹、Lv.5で3匹", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える"],
   ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "周囲を回る歯車が敵を削る", "0.5秒に1回、ボスの最大HPの0.5%×Lvを追加", "歯車が8個になり威力倍増"],
   ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "初期装備の攻撃間隔を短縮", "鉄球が加速して3個に増える"],
-  ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "敵の足元で爆発し、火傷を与える", "移動速度上昇。走ると衝撃波を放つ", "爆発が大きくなり炎上が長続きする"],
+  ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "火鉢を設置。敵の接触か3秒後に爆発・炎上", "移動速度上昇。走ると衝撃波を放つ", "灼熱炉を2基設置。爆発範囲と炎上時間が増加"],
   ["dice", "真鍮のサイコロ", "幸運の硬貨", "勝負師の勲章", "会心ダメージ＋20%ずつ", "会心率＋4%ずつ", "会心ダメージがさらに倍増"],
   ["drain", "赤い徽章", "蓄電池", "赤星の勲章", "撃破時に最大HPのLv%回復（吸収と合計で毎秒10%まで）", "与ダメージの一部を吸収（撃破回復と合計で毎秒10%まで）", "撃破時の回復量が倍になる"],
   ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
-  ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "圧場内の敵を減速"],
-  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "ランダムに鉛筆を飛ばす。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "鉛筆が敵を追尾して着弾時に爆発"],
+  ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を減速"],
+  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "近くの敵に鉛筆を発射。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "追尾鉛筆を高速連射。着弾時に爆発"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
@@ -118,8 +118,12 @@ function tickWorkshop(p, dt, moved) {
     blast(p, 70, p.hp * .01 * factor, 0, "#ffe19d");
   }
   if (g.field.attack && ready("field", 1)) {
-    blast(p, 85, p.level * g.field.attack, 0, "#96c1da");
-    if (g.field.evolved) for (const e of enemies) if (distance(p, e) < 85) e.slow = 1.2;
+    const up=g.field.evolved, radius=85*(up?1.25:1);
+    run.effects.push({move:"pressure",x:p.x,y:p.y,radius,up,life:.92});
+    for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
+      hitEnemy(e,p.level*g.field.attack);
+      if(up)e.slow=Math.max(e.slow||0,1.2);
+    }
   }
   if (g.coal.support) {
     p.travel += moved;
@@ -129,12 +133,15 @@ function tickWorkshop(p, dt, moved) {
     }
   }
   if (nearest && g.steel.attack && ready("steel", 1.45)) launch("steel", 0, 390, 10 * g.steel.attack, nearest);
-  if (nearest && g.coal.attack && ready("coal", 2.3)) blast(nearest, g.coal.evolved ? 115 : 70, 10 * g.coal.attack, g.coal.evolved ? 10 : 5);
+  tickBraziers(p,enemies,nearest,ready,dt);
   if (g.rail.attack && ready("rail", 1.6)) {
     const directions = g.rail.evolved ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : [0, Math.PI];
     for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 10 * g.rail.attack);
   }
-  if (nearest && g.pen.attack && ready("pen", 6 - g.pen.attack)) launch("pen", Math.random() * 2 * Math.PI, 420, 20 * g.pen.attack, g.pen.evolved ? nearest : null);
+  if(nearest && g.pen.attack && ready("pen",g.pen.evolved ? .115 : 1.32-.17*g.pen.attack)){
+    const aim=Math.atan2(nearest.y-p.y,nearest.x-p.x);
+    launch("pen",aim,g.pen.evolved?650:510,g.pen.evolved?25:22*g.pen.attack,g.pen.evolved?nearest:null);
+  }
   if (nearest && g.beam.attack && ready("beam", 1.2)) {
     const angle = Math.atan2(nearest.y - p.y, nearest.x - p.x) + (Math.random() - .5) * .18;
     const dx = Math.cos(angle), dy = Math.sin(angle);
@@ -219,7 +226,7 @@ function tickWorkshop(p, dt, moved) {
         blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack, 4);
         if (g.steel.evolved) run.embers.push({x:item.x, y:item.y, start:run.t});
       }
-      if (item.id === "pen" && g.pen.evolved) blast(item, 65, item.damage);
+      if (item.id === "pen" && g.pen.evolved) blast(item, 54, item.damage*.6);
       if (!bouncing && item.id !== "rail") return false;
     }
     return bouncing || (item.life -= dt) > 0;
@@ -523,10 +530,10 @@ function drawWorkshop() {
       pixelLine(x,y,e.end.x,e.end.y,"#fffde3",5);
     } else {
       const t=1-life/.3, r=e.radius*(1-(1-t)**2);
-      const bell=color==="#ffe19d", steam=color==="#96c1da", fire=e.burn>0;
+      const bell=color==="#ffe19d", fire=e.burn>0;
       impactRays(x,y,r,t,color,bell?6:9,t*.55);
-      if((bell&&g.bell.evolved)||(steam&&g.field.evolved)||(fire&&e.radius>=100)){
-        const tint=steam?"#c098ff":bell?"#fff597":"#ff671b";
+      if((bell&&g.bell.evolved)||(fire&&e.radius>=100)){
+        const tint=bell?"#fff597":"#ff671b";
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4+t*.45;
           const sx=x+Math.cos(a)*r*.8,sy=y+Math.sin(a)*r*.8;
@@ -535,14 +542,11 @@ function drawWorkshop() {
         }
       }
       if(bell) stamp("bell",x+28,y-16-14*t);
-      if(!steam) pixelRing(x,y,r,color,3);
+      pixelRing(x,y,r,color,3);
       for(let i=0;i<12;i++){
-        const a=i*Math.PI/6+(steam?t*.7:0), u=Math.cos(a),v=Math.sin(a);
+        const a=i*Math.PI/6, u=Math.cos(a),v=Math.sin(a);
         const px=x+r*u,py=y+r*v;
-        if(steam){
-          pixelLine(px,py,x+r*Math.cos(a+.31),y+r*Math.sin(a+.31),g.field.evolved?"#bc98ff":color,4);
-          plot(px,py-12*t,6,6,"#d4f6ff");
-        } else if(fire){
+        if(fire){
           const h=(1-t)*(15+i%3*9);
           plot(px,py-h/2,9,h+3,"#f34124");
           plot(px,py-h/3,5,h*.65+2,"#ffda51");
