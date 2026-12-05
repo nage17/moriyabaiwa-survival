@@ -13,7 +13,7 @@ function bossCue(e,stage){
 }
 
 function checkBossPhase(e){
-  if(e.enraged || e.split || e.hp<=0 || e.hp>e.maxHp*(e.type.skill==="trinity" ? .5 : .4))return;
+  if(e.enraged || e.split || e.hp<=0 || e.hp>e.maxHp*(["trinity","sovereign"].includes(e.type.skill) ? .5 : .4))return;
   e.enraged=true;
   if(run.endless && !run.lab && e.type.skill!=="trinity")e.tuning.tempo*=1.16;
   bossCue(e,"rage");

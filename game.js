@@ -16,7 +16,8 @@ const enemyTypes = [
   { name: "左手で描いた布施", sprite: "leftFuse", hp: 60, speed: 92, size: 17, ink: "#99dce9", skill: "claw" },
   { name: "インディカ米みたいな布施", sprite: "indica", hp: 2450, speed: 51, size: 36, ink: "#78edff", skill: "indica", boss: true },
   { name:"深淵神話 イズミャル",sprite:"myth",hp:2850,speed:54,size:48,ink:"#db88ff",skill:"myth",boss:true },
-  { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true }
+  { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true },
+  {name:"赤星の帝王",sprite:"sovereign",hp:8800,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -839,7 +840,8 @@ const bossBasics={
   trinity:[2.4,188,"#ffb94f"],
   indica:[1.8,235,"#64f6ce"],
   myth:[2,220,"#c99cff"],
-  master:[2.5,185,"#ff805d"]
+  master:[2.5,185,"#ff805d"],
+  sovereign:[1.45,240,"#ffcc45"]
 };
 function tickBossBasic(e,p,dt){
   const [period,speed,color]=bossBasics[e.type.skill];
@@ -861,6 +863,7 @@ function drawBossBasic(s){
 }
 
 function fireEnemy(e, angle) {
+  if(e.type.skill==="sovereign")return castSovereign(e);
   if(e.type.skill==="myth")return castMyth(e);
   if(e.type.skill==="master")return splitMaster(e);
   if(e.type.skill==="indica") return indicaAttack(e);
@@ -1025,6 +1028,7 @@ function drawDamage() {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
+  if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
   return enemy.type.skill === "trinity" ? enemy.maxHp * .35 : enemy.maxHp;
 }
 
@@ -1209,7 +1213,7 @@ function spawnWave(p,dt) {
   const minute = run.bossIndex + 1;
   const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime) {
-    const index = minute===1 ? 5 : [7,11,6,9,10][minute%5];
+    const index = run.endless && minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
     run.bossIndex++;
     spawnEnemy(index, 270);
     bossCue(run.enemies.at(-1),"enter");
@@ -1323,7 +1327,8 @@ function update(dt) {
     if (enemy.dummy) continue;
     if(enemy.type.boss)checkBossPhase(enemy);
     if(enemy.cast){
-      if(enemy.split)tickPart(enemy,p,dt);
+      if(enemy.type.skill==="sovereign")tickSovereign(enemy,p,dt);
+      else if(enemy.split)tickPart(enemy,p,dt);
       else if(enemy.type.skill==="myth")tickMyth(enemy,p,dt);
       else tickIndica(enemy,p,dt);
       continue;
@@ -2046,6 +2051,7 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.type.skill==="sovereign")return drawSovereign(enemy);
   if(enemy.type.skill==="myth")return drawMyth(enemy);
   if(enemy.type.skill==="master")return drawMaster(enemy);
   if(enemy.dummy) return drawDummy(enemy);
