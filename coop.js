@@ -252,7 +252,7 @@ async function openRoom(host){
       coop.output=document.createElement("canvas");
       coop.scene=document.createElement("canvas");
       sizeCoopViews();
-      coop.stream=coop.output.captureStream(30);
+      coop.stream=coop.output.captureStream(24);
       coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
       const track=coop.stream.getVideoTracks()[0];
       track.contentHint="detail";
@@ -276,7 +276,7 @@ async function openRoom(host){
     call.on("stream",async stream=>{
       if(!live()||coop.watching)return;
       const receiver=call.peerConnection?.getReceivers().find(r=>r.track.kind==="video");
-      if(receiver && "jitterBufferTarget" in receiver)receiver.jitterBufferTarget=35;
+      if(receiver && "jitterBufferTarget" in receiver)receiver.jitterBufferTarget=15;
       ui.guestScreen.srcObject=stream;
       try{await ui.guestScreen.play()}catch{return fail("映像を再生できませんでした。")}
       if(!live()||coop.watching)return;
@@ -288,7 +288,7 @@ async function openRoom(host){
         const m=movement(),now=performance.now();
         if(!coop.conn?.open || (m.x===last.x&&m.y===last.y&&now-sent<155))return;
         coop.conn.send(m);last=m;sent=now;
-      },33);
+      },20);
     });
     call.answer();
   });

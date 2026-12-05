@@ -506,7 +506,7 @@ function resize() {
   const bounds = ui.field.getBoundingClientRect();
   width = bounds.width;
   height = bounds.height;
-  scale = coop.hosting ? Math.min(1,1024/Math.max(width,height),Math.sqrt(550000/(width*height))) : Math.min(window.devicePixelRatio || 1, 2);
+  scale = coop.hosting ? Math.min(1,1152/Math.max(width,height),Math.sqrt(640000/(width*height))) : Math.min(window.devicePixelRatio || 1, 2);
   ui.field.width = Math.round(width * scale);
   ui.field.height = Math.round(height * scale);
   if(coop.output)sizeCoopViews();
