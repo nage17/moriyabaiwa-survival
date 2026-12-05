@@ -13,7 +13,8 @@ const enemyTypes = [
   { name: "冬をエンジョイする吉永", sprite: "winter", hp: 1095, quickHealth: .8, speed: 38, size: 35, ink: "#92d7f4", skill: "winter", boss: true },
   { name: "超陰湿悪魔龍 フセゴン", sprite: "dragon", hp: 1770, quickHealth: .75, speed: 52, size: 43, ink: "#ff8b9f", skill: "dragon", boss: true },
   { name: "三面の巨像", sprite: "trinity", hp: 3600, speed: 48, size: 52, ink: "#ffd36b", skill: "trinity", boss: true },
-  { name: "左手で描いた布施", sprite: "leftFuse", hp: 60, speed: 92, size: 17, ink: "#99dce9", skill: "claw" }
+  { name: "左手で描いた布施", sprite: "leftFuse", hp: 60, speed: 92, size: 17, ink: "#99dce9", skill: "claw" },
+  { name: "インディカ米みたいな布施", sprite: "indica", hp: 2450, speed: 51, size: 36, ink: "#78edff", skill: "indica", boss: true }
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -820,6 +821,7 @@ function drawClaw(e) {
 }
 
 function fireEnemy(e, angle) {
+  if(e.type.skill==="indica") return indicaAttack(e);
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
   if (!e.type.boss) addShot(e.x, e.y, angle, 205, 9 * e.tuning.damage, "orb");
@@ -1143,7 +1145,7 @@ function drawChest(box) {
 function recycleDistantEnemies(p) {
   const edge = Math.hypot(width,height)/2 + 120;
   for(const e of run.enemies) {
-    if(e.hp<=0 || e.jump || e.charge>0 || distance(e,p)<edge+550) continue;
+    if(e.hp<=0 || e.cast || e.jump || e.charge>0 || distance(e,p)<edge+550) continue;
     const angle = Math.random()*Math.PI*2;
     e.x=p.x+Math.cos(angle)*edge;
     e.y=p.y+Math.sin(angle)*edge;
@@ -1164,7 +1166,7 @@ function spawnWave(p,dt) {
   const minute = run.bossIndex + 1;
   const bossTime = run.endless ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime) {
-    const index = minute % 5 === 0 ? 7 : 5 + run.bossIndex % 2;
+    const index = minute % 5 === 0 ? 7 : minute % 5 === 3 ? 9 : 5 + run.bossIndex % 2;
     run.bossIndex++;
     spawnEnemy(index, 270);
     announce(enemyTypes[index].name + " 出現", 3);
@@ -1271,6 +1273,7 @@ function update(dt) {
     }
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
+    if(enemy.cast){tickIndica(enemy,p,dt);continue;}
     if (enemy.type.skill === "claw") {
       tickClaw(enemy,p,angle,dt);
       continue;
@@ -1324,6 +1327,7 @@ function update(dt) {
     for (let j = i + 1; j < run.enemies.length; j++) {
       const b = run.enemies[j];
       if (a.claw || b.claw || a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
+      if(a.cast || b.cast) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const spacing = (a.type.size + b.type.size) * .8;
@@ -1987,6 +1991,7 @@ function drawDashArrow(e) {
 
 function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.dummy) return drawDummy(enemy);
+  if(enemy.type.skill==="indica") return drawIndica(enemy);
   const { x, y, type } = enemy;
   const r = type.size;
   const bounce = Math.sin(time * 7 + x * .06) * 2;
@@ -2234,8 +2239,10 @@ function draw(time) {
     }
     for (const enemy of run.enemies) if (enemy.claw) drawClaw(enemy);
     drawDamage();
+    for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,camera);
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>width/2+60 || Math.abs(shot.y-camera.y)>height/2+60) continue;
+      if(shot.kind==="spit"){drawSpit(shot);continue;}
       if (shot.kind === "violet" || shot.kind === "magenta") {
         drawDragonFire(shot);
         continue;
