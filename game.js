@@ -297,7 +297,7 @@ function pixelLine(x, y, endX, endY, color, size) {
 function drawBolt({ points, x, y, life, evolved }) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, life * 6);
-  const glow = evolved ? "#db91ff" : "#ab70ff";
+  const glow = evolved ? "#db91ff" : "#57c4ff";
   if(evolved){
     for(let i=0;i<5;i++) forkFlash(x,y,i*1.257-.3,32+(.32-life)*95,"#aa52ff");
     for(let i=2;i<points.length-1;i+=5) forkFlash(...points[i],i%2?.7:2.44,43,"#bc65ff");
@@ -305,7 +305,7 @@ function drawBolt({ points, x, y, life, evolved }) {
   impactRays(x,y,8+(.32-life)*80,1-life/.32,glow,9);
   for (const size of [10, 6, 2]) {
     for (let i = 1; i < points.length; i++) {
-      pixelLine(...points[i - 1], ...points[i], size === 10 ? (evolved?"#802bd483":"#6639dc85") : size===6 ? glow : "#fffef2", size);
+      pixelLine(...points[i - 1], ...points[i], size === 10 ? (evolved?"#802bd483":"#2357ff85") : size===6 ? glow : "#fffef2", size);
     }
   }
   for (let i = 2; i < points.length - 1; i += 4) {

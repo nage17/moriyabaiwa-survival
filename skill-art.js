@@ -83,7 +83,7 @@ function skillTile(id, support, up) {
       rim(11,13,9,red,5);rect(1,2,21,11,"");
       for(const x of [2,16]){rect(x,3,5,11,red);rect(x,3,5,5,pale);rect(x,3,2,5,white)}
       star(11,8,gold);break;
-    case "thunder":bolt(8,2,up?"#dc9aff":purple);if(up){line(5,10,2,15,purple);line(19,6,16,11,purple);}star(4,6);star(18,17);break;
+    case "thunder":bolt(8,2,up?"#dc9aff":blue);if(up){line(5,10,2,15,purple);line(19,6,16,11,purple);}star(4,6);star(18,17);break;
     case "thunderS":boot(blue);line(1,11,6,11,aqua,2);line(2,15,7,15,white);break;
     case "fire":
       if(up)for(let i=0;i<6;i++){line(1+i,3+i*2,11,12+i,gold,2);line(22-i,3+i*2,12,12+i,gold,2)}
