@@ -2,7 +2,7 @@
 
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 let ctx = ui.field.getContext("2d");
-function modeLabel(limit){return limit===420?"7分モード":limit===900?"15分モード":"クイック";}
+function modeLabel(limit){return limit===300?"5分モード":limit===420?"7分モード":limit===900?"15分モード":"クイック";}
 const arena = { x: 1120, y: 810 };
 const enemyTypes = [
   { name: "よぴなが", sprite: "yopinaga", hp: 16, speed: 64, size: 9, ink: "#c3a0dc" },
@@ -1128,6 +1128,7 @@ function incomingDamage(enemy, amount) {
   return enemy.type.skill === "legend" && enemy.hp <= enemy.maxHp / 2 ? amount * .75 : amount;
 }
 
+let nextHitSound=0;
 function hitEnemy(enemy, amount) {
   if (enemy.hp <= 0) return;
   const p = run.player;
@@ -1145,6 +1146,10 @@ function hitEnemy(enemy, amount) {
     amount += percentBase(enemy) * .005 * g.gear.support;
   }
   amount = incomingDamage(enemy, amount);
+  if(performance.now()>=nextHitSound){
+    nextHitSound=performance.now()+90;
+    playTone(amount>=50?180:280,.065,"triangle");
+  }
   if (g.drain.support) drainHeal(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   showDamage(enemy, amount);
   if(run.partner)enemy.lastHit=p;
@@ -1633,6 +1638,7 @@ function update(dt) {
     const p=collector;
     const gap = distance(collector, gem);
     if (gap < (gem.gift ? 31 : 16)) {
+      if(gem.gift)playTone(980,.2);
       const xp=gem.value*(1+.25*p.gear.pen.support);
       run.player.xp+=xp;
       if(q)q.xp+=xp;
@@ -1815,26 +1821,31 @@ function chooseUpgrade(index) {
   updateHud();
 }
 
-const saveSlot = "endless-v1";
+const saveSlots=[180,300,420,0];
+const slotFor=limit=>limit===0?"endless-v1":"timed-"+limit+"-v1";
+const canSuspend=()=>run && !run.lab && !run.partner && saveSlots.includes(run.endless?0:run.limit);
 let savingRun = false;
 
 async function showSavedRun() {
-  const control = ui["continue-run"];
-  control.hidden = true;
+  const list=ui["continue-run"];
+  list.replaceChildren();
   try {
-    const saved = await entryStorage("readonly", store => store.get(saveSlot));
-    if (mode !== "intro" || !saved?.endless) return;
-    control.textContent = "続きから　" + clock(Math.floor(saved.t)) + "　Lv." + saved.player.level;
-    control.hidden = false;
+    const saves=await Promise.all(saveSlots.map(limit=>entryStorage("readonly",store=>store.get(slotFor(limit)))));
+    if(mode!=="intro")return;
+    saveSlots.forEach((limit,index)=>{
+      const saved=saves[index];
+      if(saved)list.append(button("続きから "+(limit?modeLabel(limit):"エンドレス")+" "+clock(Math.floor(saved.t)), "primary",()=>continueRun(limit)));
+    });
   } catch {
-    entryStatus("このブラウザでは中断データを読み込めません。");
+    announceSave("このブラウザでは中断データを読み込めません。");
   }
 }
 
-async function suspendRun() {
-  if (mode !== "pause" || !run.endless || savingRun) return;
+async function suspendRun(event) {
+  if (mode !== "pause" || !canSuspend() || savingRun) return;
   savingRun = true;
-  const control = ui.actions.lastElementChild;
+  const control = event.currentTarget;
+  const saveSlot=slotFor(run.endless?0:run.limit);
   control.disabled = true;
   try {
     const previous = await entryStorage("readonly", store => store.get(saveSlot));
@@ -1859,14 +1870,15 @@ function announceSave(message) {
   ui["save-message"].hidden = false;
 }
 
-async function continueRun() {
+async function continueRun(limit) {
+  const saveSlot=slotFor(limit);
   if (mode !== "intro") return;
   const control = ui["continue-run"];
   control.disabled = true;
   try {
     const saved = await entryStorage("readonly", store => store.get(saveSlot));
     if (mode !== "intro") return;
-    if (!saved?.endless || !(saved.opened instanceof Set) || ![19,skillPairs.length].includes(saved.player.skills.length)) {
+    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,skillPairs.length].includes(saved.player.skills.length)) {
       announceSave("再開できる中断データがありません。");
       return;
     }
@@ -1896,7 +1908,8 @@ async function continueRun() {
   }
 }
 
-async function clearFinishedRun(id) {
+async function clearFinishedRun(id, limit) {
+  const saveSlot=slotFor(limit);
   if (!id) return;
   try {
     await entryStorage("readwrite", store => {
@@ -1928,12 +1941,17 @@ function pauseGame() {
   }).filter(Boolean).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
   if (run.partner) ui.actions.append(button("協力を終了", "tool", ()=>closeCoop()));
-  if (run.endless && !run.partner) ui.actions.append(button("保存して中断", "tool", suspendRun));
+  if (canSuspend()) ui.actions.append(button("保存して中断", "tool", suspendRun));
+  if(!run.partner)ui.actions.append(button("終了", "tool", async()=>{
+    if(savingRun || !window.confirm("このプレイを終了してホームへ戻りますか？"))return;
+    savingRun=true;
+    try{await clearFinishedRun(run.saveId,run.endless?0:run.limit);intro()}finally{savingRun=false}
+  }));
   ui.actions.firstElementChild.focus();
 }
 
 function finish(cleared) {
-  if (run.saveId) clearFinishedRun(run.saveId);
+  if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);
   const elapsed = run.endless ? Math.floor(run.t) : Math.min(run.limit, run.t);
   const best = record(run.endless,run.limit);
   if (!run.partner && (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills))) {
@@ -1953,7 +1971,7 @@ function intro() {
   setMode("intro");
   ui["save-message"].hidden = true;
   showSavedRun();
-  const records = [180,420,900,0].map(limit => {
+  const records = [180,300,420,900,0].map(limit => {
     const endless=limit===0;
     const best = record(endless,limit);
     return best ? (endless ? "エンドレス " : modeLabel(limit)+" ") + clock(best.elapsed) + " ／ " + best.kills + "撃破" : "";
@@ -2761,7 +2779,7 @@ ui["gate-form"].addEventListener("submit", async event => {
 ui["forget-entry"].addEventListener("click", async () => {
   const forget = ui["forget-entry"];
   forget.disabled = true;
-  ui.start.disabled = ui.seven.disabled = ui.fifteen.disabled = ui.endless.disabled = ui["continue-run"].disabled = true;
+  ui.start.disabled = ui.five.disabled = ui.seven.disabled = ui.fifteen.disabled = ui.endless.disabled = true;
   try {
     await entryStorage("readwrite", store => store.delete("key"));
     clearMusic();
@@ -2776,13 +2794,13 @@ ui["forget-entry"].addEventListener("click", async () => {
     entryStatus("入場の記憶を解除できませんでした。もう一度お試しください。");
   } finally {
     forget.disabled = false;
-    ui.start.disabled = ui.seven.disabled = ui.fifteen.disabled = ui.endless.disabled = ui["continue-run"].disabled = false;
+    ui.start.disabled = ui.five.disabled = ui.seven.disabled = ui.fifteen.disabled = ui.endless.disabled = false;
   }
 });
 
 ui.start.addEventListener("click", () => startGame(false));
 prepareStarters();
-ui["continue-run"].addEventListener("click", continueRun);
+ui.five.addEventListener("click",()=>startGame(false,resolveStarter(),null,300));
 ui.seven.addEventListener("click",()=>startGame(false,resolveStarter(),null,420));
 ui.fifteen.addEventListener("click",()=>startGame(false,resolveStarter(),null,900));
 ui.endless.addEventListener("click", () => startGame(true));

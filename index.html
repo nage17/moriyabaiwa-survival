@@ -20,7 +20,7 @@
 <script src="legend.js?v=8" defer></script>
 <script src="peerjs.js" defer></script>
 <script src="coop-sync.js?v=1" defer></script>
-<script src="game.js?v=86" defer></script>
+<script src="game.js?v=87" defer></script>
 <script src="lab.js?v=7" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
@@ -84,10 +84,11 @@
       <h1><span>ソヴィエト</span><span>サバイバー</span></h1>
       <div id="starters" role="group" aria-label="初期武器"></div>
       <p id="starter-info" aria-live="polite"></p>
-      <button id="continue-run" class="primary" type="button" hidden></button>
+      <div id="continue-run"></div>
       <p id="save-message" role="status" hidden></p>
       <div class="game-modes">
         <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
+        <button class="primary" id="five" type="button">5分モード<small>5分間生存</small></button>
         <button class="primary" id="seven" type="button">7分モード<small>7分間生存</small></button>
         <button class="primary" id="fifteen" type="button">15分モード<small>15分後に最終決戦</small></button>
         <button class="primary" id="endless" type="button">エンドレス<small>時間・移動無制限</small></button>
