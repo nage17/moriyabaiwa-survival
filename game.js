@@ -664,12 +664,43 @@ function crowdProgress(seconds, endless) {
   return Math.min(1, .55 + .45 * ((seconds - 300) / 660));
 }
 
+const enemyCap = 175;
 function crowdLimit(progress) {
-  return 45 + Math.floor(100 * progress);
+  return Math.min(enemyCap,60 + Math.floor(155 * progress));
 }
 
 function spawnInterval(progress) {
-  return 1 / (1.2 + 8.8 * progress);
+  return 1 / (1.6 + 11.4 * progress);
+}
+
+// Only count queued reinforcements. They acquire positions and stats on arrival.
+function fillCrowd(limit) {
+  while (run.enemies.length < limit && (run.summons || run.waiting)) {
+    if (run.summons) {
+      run.summons--;
+      spawnEnemy(2,130);
+    } else {
+      run.waiting--;
+      const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
+      spawnEnemy(medium ? [3,4,8][Math.floor(Math.random()*3)] : Math.floor(Math.random()*3));
+    }
+  }
+}
+
+// Give scheduled bosses priority over distant regular enemies.
+function reserveEnemySlots(count) {
+  while(run.enemies.length+count>enemyCap){
+    let slot=-1, far=-1;
+    run.enemies.forEach((e,i)=>{
+      if(e.type.boss)return;
+      const d=distance(e,run.player);
+      if(d>far){slot=i;far=d}
+    });
+    if(slot<0)return false;
+    run.enemies.splice(slot,1);
+    run.waiting=(run.waiting||0)+1;
+  }
+  return true;
 }
 
 // Ease in after the second boss, then cap the extra pressure at eight minutes.
@@ -881,7 +912,7 @@ function fireEnemy(e, angle) {
   if(e.type.skill==="legend")return castLegend(e);
   if(e.type.skill==="sovereign")return castSovereign(e);
   if(e.type.skill==="myth")return castMyth(e);
-  if(e.type.skill==="master")return splitMaster(e);
+  if(e.type.skill==="master"){e.pendingSplit=true;return;}
   if(e.type.skill==="indica") return indicaAttack(e);
   e.fire = e.type.boss ? 1.2 : 2.7;
   e.phase++;
@@ -944,8 +975,11 @@ function fireEnemy(e, angle) {
       } else {
         for (let i=0; i<10; i++) addShot(e.x,e.y,angle+i*Math.PI/5,158,14,"magenta",14);
       }
-      if (!run.lab && e.phase % 3 === 0 && run.enemies.length + 4 <= crowdLimit(crowdProgress(run.t, run.endless))) {
-        for (let i = 0; i < 4; i++) spawnEnemy(2, 130, angle + i * 1.57);
+      if (!run.lab && e.phase % 3 === 0) {
+        for (let i = 0; i < 4; i++) {
+          if(run.enemies.length<enemyCap)spawnEnemy(2,130,angle+i*1.57);
+          else run.summons=(run.summons||0)+1;
+        }
       }
       break;
   }
@@ -1249,13 +1283,14 @@ function spawnWave(p,dt) {
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
   if(run.limit===900 && run.t>=900){
-    if(!run.finalBattle){run.finalBattle=true;spawnEnemy(14,270);updateHud();}
+    if(!run.finalBattle){run.waiting=run.summons=0;run.enemies=[];run.finalBattle=true;spawnEnemy(14,270);updateHud();}
     return;
   }
   const minute = run.bossIndex + 1;
   const bossTime = run.endless || run.limit>180 ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime && (run.endless || bossTime<run.limit)) {
     const index = minute%10===7 ? 13 : minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
+    if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
     spawnEnemy(index, 270);
 
@@ -1263,13 +1298,12 @@ function spawnWave(p,dt) {
   }
   const density = crowdProgress(run.t, run.endless);
   const limit = crowdLimit(density);
-  // Keep fractional timing across frames without banking spawns at the cap.
-  run.spawn = run.enemies.length >= limit ? 0 : run.spawn - dt;
-  if (run.spawn <= 0 && run.enemies.length < limit) {
+  run.spawn -= dt;
+  while(run.spawn<=0){
     run.spawn += spawnInterval(density) / (1 + .30 * endlessPressure());
-    const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
-    spawnEnemy(medium ? [3,4,8][Math.floor(Math.random() * 3)] : Math.floor(Math.random() * 3));
+    run.waiting=(run.waiting||0)+1;
   }
+  fillCrowd(limit);
 }
 
 function update(dt) {
@@ -1526,8 +1560,17 @@ function update(dt) {
 
   if (run.lab?.type==="dummy") run.enemies[0].hp=run.enemies[0].maxHp;
   for(const e of run.enemies)if(e.type.skill==="legend")unmaskLegend(e);
+  for(const e of run.enemies.filter(e=>e.pendingSplit && e.hp>0)){
+    if(reserveEnemySlots(3)){
+      delete e.pendingSplit;
+      splitMaster(e);
+    }
+  }
   settleMasters();
   releaseGems();
+  if(!run.lab && !run.finalBattle && !legendActive() && (run.waiting || run.summons)){
+    fillCrowd(crowdLimit(crowdProgress(run.t,run.endless)));
+  }
   run.gems = run.gems.filter(gem => {
     const gap = distance(p, gem);
     if (gap < (gem.gift ? 31 : 16)) {
