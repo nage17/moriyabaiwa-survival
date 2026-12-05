@@ -53,7 +53,7 @@ function drawPartner(){
     if(h.hp<=0){
       pixelRing(h.x,h.y,74,"#75ecd78c",3);
       plot(h.x,h.y,26,8,color);plot(h.x,h.y,8,26,color);
-      const cam=leadHero(),x=cam.x+clamp(h.x-cam.x,62-width/2,width/2-62),y=cam.y+clamp(h.y-cam.y-27,84-height/2,height/2-36);
+      const x=h.x,y=h.y-27;
       plot(x,y,118,23,"#101823ef");ctx.fillStyle=color;
       ctx.fillText(id+" 救助 "+(Math.ceil((rescueSeconds-(h.rescue||0))*10)/10).toFixed(1)+"秒",x,y+4);
       const progress=108*(h.rescue||0)/rescueSeconds;
@@ -68,7 +68,24 @@ function drawPartner(){
   }
   ctx.restore();
 }
-// Render the shared scene once, then crop one camera per player.
+function drawAllyDirection(camera){
+  const ally=camera===run.player?run.partner:run.player;
+  const dx=ally.x-camera.x,dy=ally.y-camera.y;
+  const ratio=Math.max(Math.abs(dx)/Math.max(1,width/2-42),Math.abs(dy)/Math.max(1,height/2-76));
+  if(ratio<=1 || Math.hypot(dx,dy)<=74)return;
+  const color=ally.hp<=0?"#82ffb8":ally===run.partner?"#62eeff":"#ffda68";
+  ctx.save();
+  ctx.translate(width/2+dx/ratio,height/2+dy/ratio);
+  ctx.rotate(Math.atan2(dy,dx));
+  for(let i=0;i<6;i++)plot(32-i*2,0,3,3+i*3,color);
+  ctx.rotate(-Math.atan2(dy,dx));
+  plot(0,0,42,21,"#101823ef");
+  ctx.textAlign="center";ctx.font="bold 12px monospace";ctx.fillStyle=color;
+  ctx.fillText(ally.hp<=0?"救助":ally===run.partner?"2P":"1P",0,4);
+  ctx.restore();
+}
+// Nearby players share one scene. Distant views render directly to fixed-size canvases.
+
 function sizeCoopViews(){
   const w=ui.field.width,h=ui.field.height;
   coop.output.width=w;coop.output.height=h;
@@ -85,6 +102,17 @@ function drawCoopViews(time,first){
   const {scene,output}=coop,host=ctx;
   const w=output.width,h=output.height;
   try{
+    if(Math.abs(first.x-second.x)*scale>scene.width-w-2 ||
+       Math.abs(first.y-second.y)*scale>scene.height-h-2){
+      drawWorld(time,first,width,height);
+      drawFrameEdges(first);
+      drawAllyDirection(first);
+      ctx=output.getContext("2d");
+      drawWorld(time,second,width,height);
+      drawFrameEdges(second);
+      drawAllyDirection(second);
+      return;
+    }
     ctx=scene.getContext("2d");
     drawWorld(time,center,scene.width/scale,scene.height/scale);
     function crop(brush,hero){
@@ -93,6 +121,7 @@ function drawCoopViews(time,first){
       const y=Math.round((scene.height-h)/2+(hero.y-center.y)*scale);
       ctx.drawImage(scene,x,y,w,h,0,0,w/scale,h/scale);
       drawFrameEdges(hero);
+      drawAllyDirection(hero);
     }
     crop(host,first);
     crop(output.getContext("2d"),second);

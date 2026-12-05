@@ -731,7 +731,9 @@ function enemyDifficulty(p, seconds, endless, boss) {
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if (legendActive()) return;
   const type = enemyTypes[index];
-  const p = leadHero();
+  const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
+    distance(run.player,run.partner)>Math.min(width,height)*.5;
+  const p = splitSpawn && Math.random()<.5 ? run.partner : leadHero();
   const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
   const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
   const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
@@ -744,7 +746,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     tuning.health *= 1 + .35 * tuning.duel;
     tuning.damage = 1;
   }
-  if(run.partner)tuning.health*=type.boss?1.75:1.45;
+  if(run.partner)tuning.health*=type.boss?1.4:1.2;
   const pressure = endlessPressure();
   tuning.health *= 1 + pressure * (type.boss ? .45 : .30);
   tuning.speed *= 1 + pressure * (type.boss ? .06 : .12);
@@ -1020,7 +1022,7 @@ function hurt(damage, duel, p=leadHero()) {
   const loss = duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss*(run.partner?1.1:1));
+  p.hp = Math.max(0, p.hp - loss*(run.partner ? .95 : 1));
   p.hurt = .58;
   p.flash = .19;
   p.toxicHit = false;
@@ -1309,7 +1311,7 @@ function spawnWave(p,dt) {
   const limit = crowdLimit(density);
   run.spawn -= dt;
   while(run.spawn<=0){
-    run.spawn += spawnInterval(density) / (run.partner?1.25:1) / (1 + .30 * endlessPressure());
+    run.spawn += spawnInterval(density) / (run.partner?1.08:1) / (1 + .30 * endlessPressure());
     run.waiting=(run.waiting||0)+1;
   }
   fillCrowd(limit);
@@ -1413,10 +1415,7 @@ function update(dt) {
   let moved=0;
   if(q){
     moved=moveHero(q,dt,performance.now()-coop.received<400?coop.move:{x:0,y:0});
-    if(p.hp>0 && q.hp>0){
-      const dx=Math.max(30,width/2-34),dy=Math.max(30,height/2-68);
-      q.x=clamp(q.x,p.x-dx,p.x+dx);q.y=clamp(q.y,p.y-dy,p.y+dy);
-    }
+
   }
   if (run.lab) tickLab(dt);
   else spawnWave(leadHero(),dt);
