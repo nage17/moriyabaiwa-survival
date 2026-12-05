@@ -822,6 +822,34 @@ function drawClaw(e) {
   ctx.restore();
 }
 
+// Cadence, speed and color for the single aimed shot between special moves.
+const bossBasics={
+  winter:[1.95,216,"#7beaff"],
+  dragon:[2.15,202,"#eb84ff"],
+  trinity:[2.4,188,"#ffb94f"],
+  indica:[1.8,235,"#64f6ce"],
+  myth:[2,220,"#c99cff"],
+  master:[2.5,185,"#ff805d"]
+};
+function tickBossBasic(e,p,dt){
+  const [period,speed,color]=bossBasics[e.type.skill];
+  e.basicTimer=(e.basicTimer??.72)-dt;
+  if(e.basicTimer>0 || e.fire<.34 || e.charge>0 || p.bound>0)return;
+  const range=distance(e,p);
+  if(range>475 || range<e.type.size+28)return;
+  const a=Math.atan2(p.y-e.y,p.x-e.x);
+  addShot(e.x,e.y,a,speed,8*e.tuning.damage,"basic",6);
+  run.threats.at(-1).tint=color;
+  e.basicTimer=period;
+}
+function drawBossBasic(s){
+  const x=Math.round(s.x),y=Math.round(s.y);
+  for(let i=3;i>0;i--)plot(x-s.vx*i*.022,y-s.vy*i*.022,7-i,7-i,s.tint);
+  plot(x,y,16,10,"#24192c");plot(x,y,10,16,"#24192c");
+  plot(x,y,12,8,s.tint);plot(x,y,8,12,s.tint);
+  plot(x,y,5,5,"#fffbed");
+}
+
 function fireEnemy(e, angle) {
   if(e.type.skill==="myth")return castMyth(e);
   if(e.type.skill==="master")return splitMaster(e);
@@ -1310,6 +1338,7 @@ function update(dt) {
       }
       continue;
     }
+    if(enemy.type.boss)tickBossBasic(enemy,p,dt);
     const range = distance(p, enemy);
     let speed = enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));
     let dx = Math.cos(angle);
@@ -2263,6 +2292,7 @@ function draw(time) {
     for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,camera);
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>width/2+60 || Math.abs(shot.y-camera.y)>height/2+60) continue;
+      if(shot.kind==="basic"){drawBossBasic(shot);continue;}
       if(shot.kind==="hair"){drawNeedle(shot);continue;}
       if(shot.kind==="spit"){drawSpit(shot);continue;}
       if (shot.kind === "violet" || shot.kind === "magenta") {

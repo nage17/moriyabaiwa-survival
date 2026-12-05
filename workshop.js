@@ -69,6 +69,36 @@ function patrol(p) {
   return [p.pet,...pack.slice(0,count-1)];
 }
 
+// Keep assignments across distance-order changes without retaining defeated enemies.
+const patrolLocks=new WeakMap();
+function assignPatrol(pack,targets,p){
+  const active=pack.filter(d=>d.hp>0);
+  const used=new Set();
+  const assigned=new Map();
+  for(const dog of active){
+    const old=patrolLocks.get(dog);
+    if(old && targets.includes(old) && !used.has(old) && distance(old,p)<420){
+      assigned.set(dog,old);
+      used.add(old);
+    }
+  }
+  for(const dog of active){
+    if(assigned.has(dog))continue;
+    let best,score=Infinity;
+    for(const e of targets){
+      if(used.has(e) && used.size<targets.length)continue;
+      const cost=distance(dog,e)+distance(p,e)*.65;
+      if(cost<score){best=e;score=cost}
+    }
+    if(best){
+      used.add(best);
+      assigned.set(dog,best);
+    }
+  }
+  for(const dog of pack)patrolLocks.set(dog,assigned.get(dog));
+  return assigned;
+}
+
 function tickWorkshop(p, dt, moved) {
   const g = p.gear;
   const enemies = run.enemies.filter(e => e.hp > 0);
@@ -171,7 +201,7 @@ function tickWorkshop(p, dt, moved) {
     const targets = ordered.filter(e=>e.hp>0);
     for (const [i,dog] of pack.entries()) {
       const timer = "dog"+i;
-      const nearest = targets[i] || targets.find(e=>e.hp>0);
+
       if (dog.hp <= 0) {
         dog.revive = Math.max(0, dog.revive - dt);
         if (dog.revive === 0) {
@@ -179,7 +209,12 @@ function tickWorkshop(p, dt, moved) {
           p.timers[timer] = .35;
         }
       } else if (g.dog.support === 5) dog.hp = Math.min(100, dog.hp + dt * 2);
-      if (dog.hp > 0) {
+    }
+    const assigned=assignPatrol(pack,targets,p);
+    for(const [i,dog] of pack.entries()){
+      if(dog.hp>0){
+        const timer="dog"+i;
+        const nearest=assigned.get(dog);
         const anchor = nearest || p;
         const angle = i*2*Math.PI/pack.length + .35;
         const range = nearest ? 17 : 36;
