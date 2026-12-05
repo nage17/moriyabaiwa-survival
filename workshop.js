@@ -214,7 +214,7 @@ function tickWorkshop(p, dt, moved) {
       p.timers.pen=up ? .115 : 1.32-.17*g.pen.attack;
       for(let i=0;i<count;i++){
         const spread=((i+Math.random())/count-.5)*Math.PI/4;
-        launch("pen",aim+spread,up?650:510,up?25:22*g.pen.attack);
+        launch("pen",aim+spread,up?650:510,up?14:16*g.pen.attack);
         const pencil=run.tools.at(-1);
         pencil.jitter=spread;
       }
@@ -310,7 +310,7 @@ function tickWorkshop(p, dt, moved) {
         blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack, 4);
         if (g.steel.evolved) run.embers.push({x:item.x, y:item.y, start:run.t});
       }
-      if (item.id === "pen" && g.pen.evolved) blast(item, 54, item.damage*.6);
+      if (item.id === "pen" && g.pen.evolved) blast(item, 54, item.damage*.35);
       if (!bouncing && item.id !== "rail") return false;
     }
     return bouncing || (item.life -= dt) > 0;
