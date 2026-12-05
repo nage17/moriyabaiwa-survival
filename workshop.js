@@ -13,7 +13,7 @@ const workshop = [
   ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
   ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を押し返して減速"],
-  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "近くの敵に鉛筆を発射。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "直進する鉛筆を高速連射。着弾時に爆発"],
+  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "向いている方向の90度内に発射。Lvで連射速度上昇", "獲得経験値＋25%ずつ", "直進する鉛筆を高速連射。着弾時に爆発"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
@@ -183,9 +183,9 @@ function tickWorkshop(p, dt, moved) {
     const directions = g.rail.evolved ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : [0, Math.PI];
     for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 10 * g.rail.attack);
   }
-  if(nearest && g.pen.attack && ready("pen",g.pen.evolved ? .115 : 1.32-.17*g.pen.attack)){
-    const aim=Math.atan2(nearest.y-p.y,nearest.x-p.x);
-    const spread=(Math.random()*2-1)*(g.pen.evolved ? .19:.075);
+  if(g.pen.attack && ready("pen",g.pen.evolved ? .115 : 1.32-.17*g.pen.attack)){
+    const aim=p.facingAngle ?? {front:Math.PI/2,back:-Math.PI/2,left:Math.PI,right:0}[p.face];
+    const spread=(Math.random()-.5)*Math.PI/2;
     launch("pen",aim+spread,g.pen.evolved?650:510,g.pen.evolved?25:22*g.pen.attack);
     const pencil=run.tools.at(-1);
     pencil.jitter=spread;
