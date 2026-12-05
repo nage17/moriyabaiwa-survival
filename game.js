@@ -2136,7 +2136,6 @@ function drawAfflictions(p) {
 
 function drawPlayer(p) {
   drawAfflictions(p);
-  if (p.buff > 0) ring(p.x, p.y, 24, "#eaf6a1", 2);
   const [left, frameWidth] = playerFrames[p.face];
   const art = enemyArt.player;
   const image = p.flash > .045 ? (p.toxicHit ? art.toxic : art.hit) || art.image : art.image;
