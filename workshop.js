@@ -287,6 +287,12 @@ function drawStarDance(e) {
     cut(angle, (i%2 ? -1 : 1)*(.28+.08*(i%3)), (elapsed-i*.018)/.119, false);
   }
   const t = (elapsed-.286)/.174;
+  if(t>0){
+    for(const side of [-1,1]){
+      cut(e.aim+side*.88,side*.32,(t-.19)/.81,false);
+    }
+    impactRays(0,0,r*t,t,"#ffcd54",12,e.aim);
+  }
   cut(e.aim-.66,.16,t,true);
   cut(e.aim+.66,-.16,(t-.1)/.9,true);
   if (t>0 && t<1) {
@@ -352,6 +358,10 @@ function drawMachine(item) {
   ctx.translate(Math.round(x),Math.round(y));
   if(id==="dog"){
     ctx.scale(item.face,1);
+    if(gold){
+      forkFlash(-6,-4,3.4+Math.sin(spin)*.3,21,"#4488ff");
+      plot(0,-16,8,2,"#93ffff");
+    }
     const stride=Math.sin(run.t*22)*3;
     const fur=gold?"#587197":"#a65a36";
     for(const i of [-1,1]){
@@ -388,6 +398,7 @@ function drawMachine(item) {
     plot(0,0,14,10,hot?"#ff5122":"#50679b");
     plot(0,0,10,14,hot?"#ff9825":"#819bc8");
     plot(1,-1,8,8,hot?"#ffe564":light); plot(3,-3,4,4,white);
+    if(gold) impactRays(0,0,12,.65,hot?"#ff641f":"#ffc441",5,spin);
     if(gold) pixelRing(0,0,10,"#ffcb53",2);
   } else {
     const gear=id==="gear";
@@ -446,6 +457,17 @@ function impactRays(x,y,r,t,color,count=8,phase=0) {
   }
 }
 
+function forkFlash(x,y,a,r,c){
+  const u=Math.cos(a),v=Math.sin(a);
+  let px=x,py=y;
+  for(const [f,w] of [[.36,.12],[.49,-.09],[.74,.05],[1,-.14]]){
+    const qx=x+r*(u*f-v*w),qy=y+r*(v*f+u*w);
+    pixelLine(px,py,qx,qy,c,5);
+    pixelLine(px,py,qx,qy,"#fffaff",2);
+    px=qx;py=qy;
+  }
+}
+
 function drawBite(e){
   const t=1-e.life/.2, tint=e.up?"#44caff":"#ff7846";
   ctx.save();
@@ -460,6 +482,7 @@ function drawBite(e){
       pixelLine(x-2,y+side*5,x,y,"#fffadc",2);
     }
   }
+  if(e.up) for(let i=0;i<3;i++) forkFlash(0,0,2.094*i+t,20+t*18,tint);
   if(t>.25)impactRays(0,0,t*24,t,tint,5);
   ctx.restore();
 }
@@ -483,6 +506,11 @@ function drawWorkshop() {
     } else if(e.end){
       const tint=g.beam.evolved?"#91ffbe":color;
       const dx=e.end.x-x,dy=e.end.y-y;
+      if(g.beam.evolved) for(let j=0;j<10;j++){
+        const u=j/10,v=(j+1)/10;
+        const wave=k=>.026*Math.sin(13*k-run.t*18);
+        pixelLine(x+dx*u-dy*wave(u),y+dy*u+dx*wave(u),x+dx*v-dy*wave(v),y+dy*v+dx*wave(v),"#52efaa",3);
+      }
       for(let i=0;i<6;i++){
         const u=(i/6+run.t*2)%1;
         plot(x+dx*u,y+dy*u,5,12,tint);
@@ -497,6 +525,15 @@ function drawWorkshop() {
       const t=1-life/.3, r=e.radius*(1-(1-t)**2);
       const bell=color==="#ffe19d", steam=color==="#96c1da", fire=e.burn>0;
       impactRays(x,y,r,t,color,bell?6:9,t*.55);
+      if((bell&&g.bell.evolved)||(steam&&g.field.evolved)||(fire&&e.radius>=100)){
+        const tint=steam?"#c098ff":bell?"#fff597":"#ff671b";
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4+t*.45;
+          const sx=x+Math.cos(a)*r*.8,sy=y+Math.sin(a)*r*.8;
+          pixelLine(sx,sy,sx,sy-26*(1-t),tint,5);
+          plot(sx,sy-26*(1-t),9,3,"#fffadb");
+        }
+      }
       if(bell) stamp("bell",x+28,y-16-14*t);
       if(!steam) pixelRing(x,y,r,color,3);
       for(let i=0;i<12;i++){

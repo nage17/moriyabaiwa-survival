@@ -371,7 +371,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
   const {cold,coil,ration}=p.gear;
   if(cold.attack && ready("cold",3.2-.2*cold.attack)){
     const radius=cold.evolved?145:72+cold.attack*6;
-    run.effects.push({move:"cold",x:nearest.x,y:nearest.y,radius,life:.44});
+    run.effects.push({move:"cold",up:cold.evolved,x:nearest.x,y:nearest.y,radius,life:.44});
     for(const e of enemies) if(distance(e,nearest)<=radius+e.type.size){
       e.slow=Math.max(e.slow||0,cold.evolved?3:1.25);
       hitEnemy(e,9*cold.attack);
@@ -449,6 +449,10 @@ function drawArrow(b) {
     pixelLine(-8,side*5,-35,side*9,edge,2);
     plot(-42,side*9,6,2,"#fffdd5");
   }
+  if(b.gold) for(const side of [-1,1]){
+    pixelLine(4,0,-19,side*14,"#ff943d",4);
+    pixelLine(4,0,-15,side*10,"#fff8af",2);
+  }
   plot(-15,0,34,5,"#242138");
   plot(-14,0,31,2,"#fff1bc");
   for(let i=0;i<4;i++){
@@ -472,6 +476,7 @@ function drawArsenal(e) {
     pixelRing(0,0,d*.78,cold?"#fff1ce":"#ffcf42",3);
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6,x=Math.cos(a)*d,y=Math.sin(a)*d;
+      if(e.up && i%2===0) forkFlash(x*.3,y*.3,a,d*.7,cold?"#79edff":"#ff982f");
       if(cold){
         const h=22*(1-t)+7;
         plot(x,y-h/2,7,h,"#4b9acf");
@@ -497,6 +502,10 @@ function drawArsenal(e) {
       const thick=(axe?32:13)*Math.sin(u*Math.PI);
       pixelLine((r-thick)*dx,(r-thick)*dy,r*dx,r*dy,edge,5);
       plot(dx*r,dy*r,5,5,!axe||e.up?"#ffda64":"#fffbe3");
+      if(e.up){
+        plot(dx*(r-thick-9),dy*(r-thick-9),4,4,axe?"#ffd05c":"#ff598b");
+        if(i%7===0) pixelLine(dx*(r+4),dy*(r+4),dx*(r+18),dy*(r+18),"#ffbd45",3);
+      }
       if(i%4===0) plot(dx*(r+8+u*6),dy*(r+8+u*6),4,4,axe?"#ffb839":"#ff4757");
     }
     const swing = e.aim+(end*2-1)*e.half;

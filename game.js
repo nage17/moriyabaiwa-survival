@@ -200,6 +200,7 @@ function drawStarterShot(bullet) {
   if (bullet.arrow) return drawArrow(bullet);
   const gold = Boolean(bullet.struck);
   const color = gold ? "#ffc13f" : "#64cbff";
+  if(gold) impactRays(bullet.x,bullet.y,9,.6,color,5,run.t*6);
   const angle = Math.atan2(bullet.vy, bullet.vx);
   ctx.save();
   ctx.translate(Math.round(bullet.x), Math.round(bullet.y));
@@ -296,11 +297,15 @@ function pixelLine(x, y, endX, endY, color, size) {
 function drawBolt({ points, x, y, life, evolved }) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, life * 6);
-  const glow = evolved ? "#d284ff" : "#57c4ff";
+  const glow = evolved ? "#db91ff" : "#ab70ff";
+  if(evolved){
+    for(let i=0;i<5;i++) forkFlash(x,y,i*1.257-.3,32+(.32-life)*95,"#aa52ff");
+    for(let i=2;i<points.length-1;i+=5) forkFlash(...points[i],i%2?.7:2.44,43,"#bc65ff");
+  }
   impactRays(x,y,8+(.32-life)*80,1-life/.32,glow,9);
   for (const size of [10, 6, 2]) {
     for (let i = 1; i < points.length; i++) {
-      pixelLine(...points[i - 1], ...points[i], size === 10 ? (evolved?"#802bd483":"#2357ff85") : size===6 ? glow : "#fffef2", size);
+      pixelLine(...points[i - 1], ...points[i], size === 10 ? (evolved?"#802bd483":"#6639dc85") : size===6 ? glow : "#fffef2", size);
     }
   }
   for (let i = 2; i < points.length - 1; i += 4) {
@@ -388,6 +393,11 @@ function drawFireDive(dive) {
       ctx.save();
       ctx.scale(direction, 1);
       ctx.rotate(.22 * Math.sin(progress * Math.PI * 4) - .22 * progress);
+      for(let j=0;j<5;j++){
+        const px=-15-j*8,py=-17-j*3;
+        pixelLine(px,py,px-9,py-18-7*Math.sin(j+progress*10),"#ff5426",5);
+        plot(px-9,py-22-7*Math.sin(j+progress*10),4,6,"#ffdd56");
+      }
       flamePixels(phoenixWing, -48, -28, 3);
       ctx.restore();
     }
@@ -2077,6 +2087,11 @@ function drawAura(p) {
   for (let i = 0; i < count; i++) {
     const angle = run.t * .32 + i * 2 * Math.PI / count;
     const orbit = radius - 3;
+    if(evolved){
+      const u=Math.cos(angle),v=Math.sin(angle);
+      plot(u*orbit,v*orbit,17,3,"#fff894");
+      plot(u*orbit,v*orbit,3,17,"#fff894");
+    }
     const inner=orbit-12;
     const sx=Math.cos(-angle)*inner,sy=Math.sin(-angle)*inner;
     plot(sx,sy,3,9,edge);plot(sx,sy,9,3,edge);plot(sx,sy,3,3,"#fffdd8");
