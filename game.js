@@ -1238,7 +1238,6 @@ function update(dt) {
   }
   p.bound=Math.max(0,(p.bound||0)-dt);
   const move = p.bound ? {x:0,y:0} : movement();
-  if(move.x || move.y) p.facingAngle=Math.atan2(move.y,move.x);
   const oldX = p.x;
   const oldY = p.y;
   const speed = p.speed * (p.frost > 0 ? .61 : 1);

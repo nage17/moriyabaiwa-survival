@@ -5,7 +5,7 @@ const workshop = [
   ["cloak", "雪中迷彩", "工兵の眼鏡", "白夜の幻影", "回避率＋6%ずつ", "雑魚に追加ダメージ", "回避すると周囲を攻撃"],
   ["ration", "配給チョコ", "工場の汽笛", "冬季配給箱", "最大HPの10%×Lvを回復。Lv.5で自動回復", "初期装備の攻撃本数を増やす", "自動回復が倍になる"],
   ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追撃。Lv.3で2匹、Lv.5で3匹", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える"],
-  ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "周囲を回る歯車が敵を削る", "0.5秒に1回、ボスの最大HPの0.5%×Lvを追加", "歯車が8個になり威力倍増"],
+  ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "旋回する歯車で攻撃。接触した敵弾を45%で相殺", "0.5秒に1回、ボスの最大HPの0.5%×Lvを追加", "歯車が8個になり威力倍増。敵弾を45%で相殺"],
   ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "初期装備の攻撃間隔を短縮", "鉄球が加速して3個に増える"],
   ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "火鉢を設置。敵の接触か3秒後に爆発・炎上", "移動速度上昇。走ると衝撃波を放つ", "灼熱炉を2基設置。爆発範囲と炎上時間が増加"],
   ["dice", "真鍮のサイコロ", "幸運の硬貨", "勝負師の勲章", "会心ダメージ＋20%ずつ", "会心率＋4%ずつ", "会心ダメージがさらに倍増"],
@@ -13,7 +13,7 @@ const workshop = [
   ["rail", "鉄道車輪", "絶縁線", "電動車輪", "左右に貫通する車輪を飛ばす", "命中時に敵を減速し、減速中の敵に追加ダメージ", "車輪が上下にも飛ぶ"],
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
   ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を押し返して減速"],
-  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "前方90度・距離320以内に3〜5本発射。敵弾と45%で相殺", "獲得経験値＋25%ずつ", "7本ずつ高速連射。敵弾と45%で相殺、敵に着弾すると爆発"],
+  ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "距離320以内の最寄りの敵へ45度の範囲に3〜5本発射", "獲得経験値＋25%ずつ", "最寄りの敵へ7本ずつ高速連射。着弾時に爆発"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの一部を回復して小爆発", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発の威力が倍になる"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
@@ -100,25 +100,24 @@ function assignPatrol(pack,targets,p){
 }
 
 // Closest point along the relative path catches crossings between frames.
-function cancelWithPencil(item,dt){
-  const vx=Math.cos(item.angle)*item.speed,vy=Math.sin(item.angle)*item.speed;
+function cancelWithGear(item,wheel,index,dt){
+  const vx=(wheel.x-item.x)/(dt||1),vy=(wheel.y-item.y)/(dt||1);
+  const bit=1<<index;
   for(let i=run.threats.length-1;i>=0;i--){
     const shot=run.threats[i];
-    if(shot.delay>0 || shot.life<=0 || item.hits.has(shot))continue;
+    if(shot.delay>0 || shot.life<=0 || (shot.gearChecks & bit))continue;
     const x=shot.x-item.x,y=shot.y-item.y;
     const dx=shot.vx-vx,dy=shot.vy-vy;
     const t=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,dt);
-    if((x+t*dx)**2+(y+t*dy)**2>(shot.radius+6)**2)continue;
-    item.hits.add(shot);
+    if((x+t*dx)**2+(y+t*dy)**2>(shot.radius+12)**2)continue;
+    shot.gearChecks=(shot.gearChecks||0)|bit;
     if(Math.random()>=.45)continue;
     run.threats.splice(i,1);
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3;
       run.particles.push({x:item.x+vx*t,y:item.y+vy*t,vx:95*Math.cos(a),vy:95*Math.sin(a),life:.16,color:j%2?"#ffcf56":"#fffbe4"});
     }
-    return true;
   }
-  return false;
 }
 
 function tickWorkshop(p, dt, moved) {
@@ -126,6 +125,7 @@ function tickWorkshop(p, dt, moved) {
   const enemies = run.enemies.filter(e => e.hp > 0);
   const ordered = enemies.slice().sort(byDistance);
   const nearest = ordered[0];
+  const oldWheels=g.gear.attack ? run.decals.filter(d=>d.id==="gear") : [];
   run.decals = [];
   run.embers = run.embers.filter(patch => run.t - patch.start < 1.6);
   run.effects = run.effects.filter(effect => (effect.life -= dt) > 0);
@@ -206,18 +206,14 @@ function tickWorkshop(p, dt, moved) {
     for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 10 * g.rail.attack);
   }
   if(g.pen.attack && !(p.timers.pen>0)){
-    const aim=p.facingAngle ?? {front:Math.PI/2,back:-Math.PI/2,left:Math.PI,right:0}[p.face];
-    const u=Math.cos(aim),v=Math.sin(aim);
-    const inRange=enemies.some(e=>{
-      const dx=e.x-p.x,dy=e.y-p.y;
-      return e.hp>0 && dx*dx+dy*dy<=320*320 && dx*u+dy*v>=Math.abs(dx*v-dy*u)-1e-6;
-    });
-    if(inRange){
+    const target=ordered.find(e=>e.hp>0);
+    if(target && distance(p,target)<=320){
+      const aim=Math.atan2(target.y-p.y,target.x-p.x);
       const up=g.pen.evolved;
       const count=up?7:3+Math.floor((g.pen.attack-1)/2);
       p.timers.pen=up ? .115 : 1.32-.17*g.pen.attack;
       for(let i=0;i<count;i++){
-        const spread=((i+Math.random())/count-.5)*Math.PI/2;
+        const spread=((i+Math.random())/count-.5)*Math.PI/4;
         launch("pen",aim+spread,up?650:510,up?25:22*g.pen.attack);
         const pencil=run.tools.at(-1);
         pencil.jitter=spread;
@@ -240,6 +236,7 @@ function tickWorkshop(p, dt, moved) {
   for (let i = 0; i < gears; i++) {
     const angle = 3 * run.t + 2 * Math.PI * i / gears;
     const wheel = { x: p.x + Math.cos(angle) * 60, y: p.y + Math.sin(angle) * 60, id: "gear" };
+    cancelWithGear(oldWheels.length===gears ? oldWheels[i] : wheel,wheel,i,dt);
     run.decals.push(wheel);
     for (const e of enemies) {
       if (distance(wheel, e) < 9 + e.type.size && !(e.gearUntil > run.t)) {
@@ -294,7 +291,6 @@ function tickWorkshop(p, dt, moved) {
   run.tools = run.tools.filter(item => {
     const bouncing = item.id === "ball";
     if (item.id !== "pen" && item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
-    if(item.id==="pen" && cancelWithPencil(item,dt))return false;
     item.x += Math.cos(item.angle) * item.speed * dt;
     item.y += Math.sin(item.angle) * item.speed * dt;
     if (bouncing) {
