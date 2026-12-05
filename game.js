@@ -648,6 +648,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null) {
   updateSkillBar();
   announce(lab ? "デバッグ　停止ボタンで再設定" : "初期装備　" + skillPair(0).attack, 2);
   setMode("playing");
+  if(lab && run.enemies[0]?.type.boss)bossCue(run.enemies[0],"enter");
   updateHud();
 }
 
@@ -665,6 +666,11 @@ function crowdLimit(progress) {
 
 function spawnInterval(progress) {
   return 1 / (1.2 + 8.8 * progress);
+}
+
+// Ease in after the second boss, then cap the extra pressure at eight minutes.
+function endlessPressure() {
+  return run.endless && !run.lab ? clamp((run.t - 120) / 360, 0, 1) : 0;
 }
 
 // Snapshot the build once. Upgrades during a fight keep their full benefit.
@@ -692,6 +698,10 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   // Stop stacking a second time multiplier on ordinary enemies after minute five.
   const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, run.t) / 40) * 5);
   const tuning = enemyDifficulty(p, run.t, run.endless, type.boss);
+  const pressure = endlessPressure();
+  tuning.health *= 1 + pressure * (type.boss ? .45 : .30);
+  tuning.speed *= 1 + pressure * (type.boss ? .06 : .12);
+  tuning.tempo *= 1 + pressure * .10;
   const age = type.boss ? run.wave : run.endless ? run.t / 60 : 0;
   const growth = type.boss ? 1 + .45*age + .035*age**2
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
@@ -1086,7 +1096,7 @@ function releaseGems() {
       const speed = 24 + Math.random() * 95;
       run.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: .42, color: type.ink });
     }
-    if (!run.lab && type.boss) announce(type.name + " 撃破 · ギフト出現", 3);
+    if(type.boss)bossCue(enemy,"clear");
     return false;
   });
 }
@@ -1202,15 +1212,14 @@ function spawnWave(p,dt) {
     const index = minute===1 ? 5 : [7,11,6,9,10][minute%5];
     run.bossIndex++;
     spawnEnemy(index, 270);
-    announce(enemyTypes[index].name + " 出現", 3);
-    playTone(175, .5);
+    bossCue(run.enemies.at(-1),"enter");
   }
   const density = crowdProgress(run.t, run.endless);
   const limit = crowdLimit(density);
   // Keep fractional timing across frames without banking spawns at the cap.
   run.spawn = run.enemies.length >= limit ? 0 : run.spawn - dt;
   if (run.spawn <= 0 && run.enemies.length < limit) {
-    run.spawn += spawnInterval(density);
+    run.spawn += spawnInterval(density) / (1 + .30 * endlessPressure());
     const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
     spawnEnemy(medium ? [3,4,8][Math.floor(Math.random() * 3)] : Math.floor(Math.random() * 3));
   }
@@ -1312,6 +1321,7 @@ function update(dt) {
     }
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
+    if(enemy.type.boss)checkBossPhase(enemy);
     if(enemy.cast){
       if(enemy.split)tickPart(enemy,p,dt);
       else if(enemy.type.skill==="myth")tickMyth(enemy,p,dt);
@@ -1526,7 +1536,7 @@ function updateHud() {
   const boss = run.enemies.findLast(e => e.type.boss);
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {
-    hudValue(ui["boss-name"], "textContent", boss.type.name + (giantFury(boss) ? "【激昂】" : ""));
+    hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.split?.max || boss.maxHp);
     hudValue(ui["boss-hp"], "value", boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
@@ -2344,6 +2354,7 @@ function draw(time) {
   shade.addColorStop(1, "#080f14b8");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
+  if(run && mode==="playing")drawEncounter();
 }
 
 function frame(now) {
