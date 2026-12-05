@@ -3,6 +3,7 @@
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 let ctx = ui.field.getContext("2d");
 function modeLabel(limit){return limit===300?"5分モード":limit===420?"7分モード":limit===900?"15分モード":"クイック";}
+const timedFinalBoss = new Map([[300,7],[420,13],[900,14]]);
 const arena = { x: 1120, y: 810 };
 const enemyTypes = [
   { name: "よぴなが", sprite: "yopinaga", hp: 16, speed: 64, size: 9, ink: "#c3a0dc" },
@@ -1305,8 +1306,18 @@ function spawnWave(p,dt) {
     }
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
-  if(run.limit===900 && run.t>=900){
-    if(!run.finalBattle){run.waiting=run.summons=0;run.enemies=[];run.finalBattle=true;spawnEnemy(14,270);updateHud();}
+  const finalBoss = timedFinalBoss.get(run.limit);
+  if(finalBoss !== undefined && run.t >= run.limit){
+    if(!run.finalBattle){
+      run.waiting=run.summons=0;
+      run.enemies=[];
+      run.threats=[];
+      run.waves=[];
+      run.finalBattle=true;
+      spawnEnemy(finalBoss,270);
+      if(finalBoss!==14)bossCue(run.enemies.at(-1),"enter");
+      updateHud();
+    }
     return;
   }
   const minute = run.bossIndex + 1;
@@ -1666,7 +1677,7 @@ function update(dt) {
     spark.life -= dt;
     return spark.life > 0;
   });
-  if (!run.endless && run.t >= run.limit && (run.limit!==900 || (run.finalBattle && !legendActive()))) finish(true);
+  if (!run.endless && run.t >= run.limit && (!timedFinalBoss.has(run.limit) || (run.finalBattle && !run.enemies.some(e=>e.type.boss && e.hp>0)))) finish(true);
   else nextUpgrade();
   updateHud();
 }
@@ -1931,7 +1942,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? "15分モード　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-run.t)));
+  modal("pause", "PAUSED", "一時停止", run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-run.t)));
   ui["modal-copy"].textContent += "\n" + skillPairs.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
@@ -1959,7 +1970,7 @@ function finish(cleared) {
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
   playTone(cleared ? 910 : 145, .4);
-  modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?"伝説の戦士 撃破":"生存成功") : "生存失敗",
+  modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?enemyTypes[timedFinalBoss.get(run.limit)].name+" 撃破":"生存成功") : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
