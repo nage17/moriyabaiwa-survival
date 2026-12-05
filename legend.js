@@ -43,7 +43,8 @@ function tickLegend(e,p,dt){
     if(c.up && c.age>=1.45 && !c.count){
       c.count=1;c.x=e.x;c.y=e.y;c.aim=Math.atan2(p.y-e.y,p.x-e.x);c.hit=false;c.length=null;
     }
-    const t=clamp((c.age-c.count*1.45-.8)/.45,0,1);
+    const progress=clamp((c.age-c.count*1.45-.8)/.45,0,1);
+    const t=progress*progress*(3-2*progress);
     c.length??=clamp(distance(p,e)+160,320,620);
     e.x=c.x+Math.cos(c.aim)*c.length*t;e.y=c.y+Math.sin(c.aim)*c.length*t;
     if(t>0&&t<1&&!c.hit&&distance(e,p)<88)c.hit=hurt(24*e.tuning.damage);
@@ -83,25 +84,69 @@ function ironVisor(side,t){
   for(let i=0;i<10;i++)row(32+i*4,-73-i*5,8,25-i*2,"#f2b350");
   ctx.restore();
 }
+// Smooth joint targets in simulation time, including the recovery between casts.
+function legendPose(e){
+  const c=e.cast,time=run.t;
+  const pose=e.pose ||= {time,stride:0,left:.16,right:.16,lean:0,lift:0,flare:0};
+  const dt=Math.max(0,time-pose.time);
+  pose.time=time;
+  const target={stride:Math.sin(time*6)*.72,left:.15,right:.15,lean:0,lift:Math.sin(time*3)*.95,flare:0};
+  if(c){
+    const t=c.age;
+    target.stride=0;
+    if(c.kind==="cross"){
+      const f=t%.86,side=Math.floor(t/.86)%2?"left":"right";
+      const chop=clamp((f-.48)/.19,0,1);
+      target[side]=2.55-2.68*chop*chop*(3-2*chop);
+      target.lean=(side==="left"?1:-1)*(.14-.29*chop);
+      target.lift=chop*3-1;
+      target.flare=Math.sin(chop*Math.PI);
+    }else if(c.kind==="stars"){
+      target.left=1.6+.45*Math.sin(t*8);
+      target.right=1.6-.45*Math.sin(t*8);
+      target.lean=.11*Math.cos(t*8);
+      target.lift=-3-Math.sin(t*4);
+      target.flare=.55;
+    }else if(c.kind==="rush"){
+      const f=t-c.count*1.45,dir=Math.cos(c.aim)<0?-1:1;
+      const dash=clamp((f-.72)/.15,0,1)*clamp((1.37-f)/.18,0,1);
+      target.stride=dir*(.6+dash);
+      target.lean=dir*(.11-.48*dash);
+      target.lift=5-6*dash;
+      target[dir>0?"right":"left"]=.5+dash*1.35;
+      target[dir>0?"left":"right"]=.8+dash*.55;
+      target.flare=dash;
+    }else{
+      const k=c.kind==="break"?Math.min(1,t*3):.5+.5*Math.cos(t*9.38);
+      target.left=target.right=1.28+k*1.14;
+      target.lift=-4*k;
+      target.flare=k;
+    }
+  }
+  const blend=1-Math.exp(-dt*17);
+  for(const key in target)pose[key]+=(target[key]-pose[key])*blend;
+  return pose;
+}
+
 function drawLegendArmor(e){
   const up=e.enraged,ink="#11101e",steel="#38394e",shine="#777893",gold="#f6bf51",brass="#ae6231";
-  const cape=up?"#f02d44":"#bb2037",glow=up?"#ff5340":gold;
-  const stride=e.cast?.kind==="rush"?1:e.cast?0:Math.sin(run.t*6)*.65;
-  const lift=Math.round(Math.sin(run.t*3)*1.5);
+  const cape=up?"#f02d44":"#bb2037";
+  const pose=legendPose(e),{stride,lift,lean,flare}=pose;
   ctx.save();ctx.scale(3,3);
   function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
   for(const side of [-1,1]){
     ctx.save();ctx.scale(side,1);
-    for(let y=-17;y<30;y++){
-      const n=y+17,w=17+Math.floor(n*.25+Math.sin(n*.14-run.t*4)*2);
+    for(let y=-17;y<34;y++){
+      const n=y+17,w=17+n*(.36+.19*flare)+Math.sin(n*.145-run.t*4+side)*n*.088+side*lean*n*.53;
       box(0,y,w,1,ink);
       box(0,y,w-1,1,"#531429");
       box(w-7,y,5,1,cape);
       box(w-3,y,1,1,"#ff6251");
-      if(y>25)box(w-10,y,9,1,brass);
+      box(w-11,y,3,1,"#861832");
+      if(y>28)box(w-13,y,11,1,y===30?gold:brass);
     }
-    const foot=Math.round(stride*side*3);
-    ctx.save();ctx.translate(foot,Math.min(0,foot));
+    const foot=2+stride*side*3;
+    ctx.save();ctx.translate(foot,Math.min(0,foot-2));
     box(3,7,12,28,ink);box(5,9,8,22,steel);
     box(5,18,11,7,ink);box(6,18,9,5,brass);box(7,18,6,3,gold);
     box(6,25,8,7,steel);box(7,25,2,7,shine);
@@ -109,14 +154,56 @@ function drawLegendArmor(e){
     ctx.restore();
     ctx.restore();
   }
-  ctx.translate(0,lift);
+  ctx.translate(0,lift);ctx.rotate(lean);
+  // Twin silk streamers and gilt wing plates.
   for(const side of [-1,1]){
     ctx.save();ctx.scale(side,1);
-    const swing=Math.round(-side*stride*3);
-    ctx.save();ctx.translate(0,swing);
+    for(let i=0;i<42;i++){
+      const y=-17-i*(.16+flare*.32)+Math.sin(i*.17-run.t*4+side)*i*.11;
+      box(9+i,y,1,7-i*.115,"#721329");
+      box(9+i,y,1,4-i*.06,cape);
+      box(9+i,y,1,1,"#ff8357");
+    }
+    for(let j=0;j<3;j++){
+      for(let i=0;i<16-j*3;i++){
+        const y=-16+j*4-Math.floor(i*(.55+flare*.2));
+        box(19+i,y,1,7-i*.31,ink);
+        box(19+i,y+1,1,4-i*.19,j===0?gold:brass);
+        box(19+i,y+1,1,1,"#fff0a2");
+      }
+    }
+    ctx.restore();
+  }
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    if(e.cast?.kind==="cross" && (Math.floor(e.cast.age/.86)%2?-1:1)===side){
+      const f=clamp((e.cast.age%.86-.49)/.34,0,1);
+      ctx.save();ctx.globalAlpha=Math.sin(f*Math.PI)*.88;
+      for(let i=0;i<33;i++){
+        const a=2.4-f*2.65+i*.035;
+        const x=19+Math.sin(a)*31,y=-12+Math.cos(a)*31;
+        box(x,y,3,3,up?"#fb433a":"#ffb531");
+        if(i<20)box(x,y,2,2,"#fff6bb");
+      }
+      ctx.restore();
+    }
+    const swing=-side*stride*2;
+    ctx.save();ctx.translate(19,-12+swing);
+    ctx.rotate(-(side>0?pose.right:pose.left));
+    ctx.translate(-19,12);
     box(14,-11,11,23,ink);box(16,-8,7,17,steel);
+    ctx.translate(20,1);ctx.rotate(.32+.22*flare);ctx.translate(-20,-1);
     box(16,1,11,12,ink);box(17,2,9,9,steel);box(17,2,9,2,gold);
     box(23,5,2,6,shine);box(17,11,9,2,brass);
+    box(18,4,4,6,"#545878");box(18,5,4,1,gold);
+    if(flare>.1){
+      ctx.save();ctx.globalAlpha=flare;
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4+run.t*3;
+        box(20+Math.cos(a)*7,17+Math.sin(a)*7,2,2,up?"#ff663d":"#ffd65d");
+      }
+      ctx.restore();
+    }
     box(17,13,9,8,ink);box(18,14,7,5,steel);box(16,14,3,4,shine);
     for(let x=19;x<26;x+=2)box(x,16,1,3,brass);
     ctx.restore();
@@ -149,7 +236,7 @@ function drawLegendArmor(e){
   const star=["......x......",".....xxx.....",".....xxx.....","xxxxxxxxxxxxx",".xxxxxxxxxxx.","...xxxxxxx...","...xxxxxxx...","...xxx.xxx...","..xx.....xx.."];
   star.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="x")box(x-6,y-10,1,1,y<4?"#ff6851":"#fa2136")}));
   ctx.restore();
-  ctx.translate(0,-76+lift*3);
+  ctx.translate(0,lift*3);ctx.rotate(lean);ctx.translate(0,-76);ctx.rotate(-lean*.4);
   ctx.scale(.36,.36);
 }
 
@@ -165,7 +252,7 @@ function drawLegend(e){
     }
     ctx.restore();
   }
-  ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));
+  ctx.save();ctx.translate(e.x,e.y);
   if(c?.kind==="rush"){
     ctx.save();ctx.rotate(c.aim);
     const lead=c.age-c.count*1.45<.8;
