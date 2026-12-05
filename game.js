@@ -674,7 +674,13 @@ function crowdLimit(progress) {
   return Math.min(enemyCap,60 + Math.floor(155 * progress));
 }
 
+const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[900,10000]]);
 function spawnInterval(progress) {
+  const total=timedSpawnTotals.get(run.limit);
+  if(total){
+    const elapsedFraction=clamp(run.t/run.limit,0,1);
+    return run.limit/(total*(.55+.9*elapsedFraction));
+  }
   return 1 / (1.6 + 11.4 * progress);
 }
 
@@ -755,6 +761,12 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const age = type.boss ? run.wave : run.endless ? run.t / 60 : 0;
   const growth = type.boss ? 1 + .45*age + .035*age**2
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
+  if(!type.boss && timedSpawnTotals.has(run.limit)){
+    const late=clamp(run.t/run.limit,0,1)**1.4;
+    tuning.health*=1+.85*late;
+    tuning.speed*=1+.25*late;
+    tuning.damage*=1+.30*late;
+  }
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(type.skill==="legend") beginDuel(run.enemies.at(-1));
@@ -1181,7 +1193,7 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
-    if (!run.lab) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
+    if (!run.lab && (type.boss || Math.random() < .6)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 24 + Math.random() * 95;
