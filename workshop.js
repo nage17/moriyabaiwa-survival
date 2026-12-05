@@ -113,7 +113,7 @@ function cancelWithGear(item,wheel,index,dt){
     const t=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,dt);
     if((x+t*dx)**2+(y+t*dy)**2>(shot.radius+12)**2)continue;
     shot.gearChecks=(shot.gearChecks||0)|bit;
-    if(Math.random()>=.45)continue;
+    if(Math.random()>=.5)continue;
     run.threats.splice(i,1);
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3;
@@ -186,6 +186,7 @@ function tickWorkshop(p, dt, moved) {
   }
   if (g.field.attack && ready("field", 1)) {
     const up=g.field.evolved, radius=85*(up?1.25:1);
+    cancelSmallShots({},shot=>distance(p,shot)<=radius+shot.radius);
 
     for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
       hitEnemy(e,p.level*g.field.attack);
@@ -238,6 +239,7 @@ function tickWorkshop(p, dt, moved) {
   if (nearest && g.beam.attack && ready("beam", 1.2)) {
     const angle = Math.atan2(nearest.y - p.y, nearest.x - p.x) + (Math.random() - .5) * .18;
     const dx = Math.cos(angle), dy = Math.sin(angle);
+    cancelAlong({x:p.x+dx*950,y:p.y+dy*950},p.x,p.y,12);
     run.effects.push({ x: p.x, y: p.y, end: { x: p.x + dx * 950, y: p.y + dy * 950 }, color: "#81f7ff", life: .22 });
     for (const e of enemies) {
       const x = e.x - p.x, y = e.y - p.y;
@@ -291,6 +293,7 @@ function tickWorkshop(p, dt, moved) {
           run.effects.push({bite:true,x:nearest.x,y:nearest.y,life:.2,angle,up:g.dog.evolved});
           dog.hp = Math.max(0, dog.hp - 2);
           if (!dog.hp) dog.revive = 10;
+          cancelSmallShots({},shot=>distance(dog,shot)<=20+shot.radius);
           hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1));
           if (g.dog.evolved) {
             nearest.slow = 2;

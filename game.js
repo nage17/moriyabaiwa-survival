@@ -428,6 +428,7 @@ function updateFireDive(p, dt) {
   run.dive = null;
   const { x, y, radius } = dive;
   run.spells.push({ x, y, radius, life: .32 });
+  cancelSmallShots(dive,shot=>distance(dive,shot)<=radius+shot.radius);
   let hit = false;
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(dive, enemy) > radius + enemy.type.size) continue;
@@ -789,13 +790,13 @@ function cancelSmallShots(attack, overlaps){
   for(const shot of run.threats){
     if(shot.life<=0 || shot.delay>0 || !["orb","poison","water"].includes(shot.kind) || tried.has(shot) || !overlaps(shot))continue;
     tried.add(shot);
-    if(Math.random()>=.4)continue;
+    if(Math.random()>=.5)continue;
     shot.life=0;
     run.particles.push({x:shot.x,y:shot.y,vx:0,vy:-24,life:.22,color:"#ffe47d"});
   }
 }
-function cancelAlong(attack,x,y,radius){
-  const dx=attack.x-x,dy=attack.y-y;
+function cancelAlong(attack,x,y,radius,endX=attack.x,endY=attack.y){
+  const dx=endX-x,dy=endY-y;
   cancelSmallShots(attack,shot=>{
     const t=clamp(((shot.x-x)*dx+(shot.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
     return Math.hypot(shot.x-x-t*dx,shot.y-y-t*dy)<=radius+shot.radius;

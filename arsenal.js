@@ -373,6 +373,10 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
   }
   for(const wave of run.effects) if(wave.move==="cold"){
     const r=iceRadius(wave);
+    cancelSmallShots(wave,shot=>{
+      const d=distance(wave,shot);
+      return d<=r+shot.radius && d>=r-shot.radius-28;
+    });
     wave.hits ||= new Set();
     for(const e of enemies){
       const d=distance(wave,e);
@@ -387,7 +391,9 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
   if(coil.attack && distance(p,nearest)<=range && ready("coil",2.25)){
     const targets=enemies.filter(e=>e.hp>0 && distance(e,p)<=range)
       .sort(byDistance).slice(0,coil.evolved?10:coil.attack+1);
+    const discharge={};
     targets.forEach((target,order)=>{
+      cancelAlong(discharge,p.x,p.y,8,target.x,target.y);
       run.effects.push({move:"coil",up:coil.evolved,endpoint:target,range,order,life:.85});
       hitEnemy(target,(9+6*coil.attack)*(1+.1*coil.support));
     });
@@ -396,8 +402,10 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       targets.sort((a,b)=>angle(a)-angle(b));
       targets.forEach((source,order)=>{
         const endpoint=targets[(order+1)%targets.length];
-        if(source!==endpoint && (targets.length>2||order===0) && distance(source,endpoint)<155)
+        if(source!==endpoint && (targets.length>2||order===0) && distance(source,endpoint)<155){
+          cancelAlong(discharge,source.x,source.y,8,endpoint.x,endpoint.y);
           run.effects.push({move:"coil",up:true,source,endpoint,range,order,life:.85});
+        }
       });
     }
   }
