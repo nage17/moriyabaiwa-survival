@@ -317,7 +317,7 @@ function drawWeapon(id,up,size) {
 const starterPairs = {
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
     attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
-    supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、地割れが前方へ走る"},
+    supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、地割れが扇状に広がる"},
   bow: {attack:"狩人の弓",support:"弓弦",evolution:"白夜の斉射",
     attackEffect:"敵を貫通する矢を放つ。威力が上がるが連射は遅め",
     supportEffect:"矢を放つ間隔が15%ずつ短くなる",effect:"貫通矢を扇状に5本放つ"},
@@ -431,7 +431,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       const across=Math.abs(dy*Math.cos(aim)-dx*Math.sin(aim));
       const d=distance(center,e);
       const cone=d<=radius+e.type.size && (hammer || along>=Math.cos(half)*d-e.type.size*.5);
-      const fissure=axe&&up&&along>=0&&along<=reach*riftLength&&across<riftWidth(along)+e.type.size;
+      const fissure=axe&&up&&d<=reach*riftLength+e.type.size&&along>=0&&across*Math.cos(riftHalf)-along*Math.sin(riftHalf)<=e.type.size;
       if(!cone&&!fissure) continue;
       hit.add(e);
       hitEnemy(e,power*(axe?2.55*(1+.2*skill.support):hammer?2.15:.83));
@@ -469,55 +469,47 @@ function drawArrow(b) {
 }
 
 const riftLife=.62, riftLength=2.45;
-const riftWidth=along=>32+along*.16;
+const riftHalf=Math.PI/4;
 
-// Draw behind enemies. Each branch opens as the front reaches its root.
 function drawAxeRift(e){
   const age=riftLife-e.life-.10;
-  if(age<0)return;
-  const front=Math.min(1,age/.16);
-  const fade=Math.min(1,e.life/.28);
-  const heat=Math.max(0,1-age/.5);
-  const offsets=[0,-3,6,3,-9,0,-3,9,0,6,-6,3,-9,3,0,6,-3,0];
-  const step=(riftLength*e.radius-12)/(offsets.length-1);
+  if(age<=0)return;
+  const front=Math.min(1,age/.21),reach=riftLength*e.radius;
   ctx.save();
   ctx.translate(Math.round(e.x),Math.round(e.y));
-  ctx.rotate(e.aim);
-  ctx.globalAlpha=fade;
-  const limit=front*(offsets.length-1);
-  for(const [width,color] of [[32,"#211723"],[24,"#692431"],[16,"#e23b19"],[9,"#ff9421"],[3,"#fff1a5"]]){
-    if(width===3&&heat<.35)continue;
-    for(let i=0;i<limit;i++){
-      const x=12+step*i,y=offsets[i],f=Math.min(1,limit-i);
-      const w=Math.max(2,width-2*(i%3)-2*Math.floor((1-heat)*3));
-      pixelLine(x,y,x+step*f,y+(offsets[i+1]-y)*f,color,w);
-      if(i%2===0 && width>=6){
-        for(const side of [-1,1]){
-          const h=side*(riftWidth(x)-8-i%3*5),bend=(i+side*3)%5===0?-1:1;
-          let px=x,py=y;
-          for(let k=1;k<=4;k++){
-            const u=Math.min(1,(limit-i)/2)*k/4;
-            const qx=x+bend*(u*36+(k%2?9:-3)),qy=y+(h-y)*u;
-            pixelLine(px,py,qx,qy,color,Math.max(2,Math.round(width*(.76-k*.12))));
-            if(k===3)pixelLine(qx,qy,qx-19*bend,qy+side*11,color,Math.ceil(width*.18));
-            px=qx;py=qy;
-          }
-        }
+  const segments=[];
+  // Seven radial faults, with staggered forks between adjacent rays.
+  for(let j=-3;j<=3;j++){
+    const a=e.aim+j*riftHalf/3, u=Math.cos(a),v=Math.sin(a);
+    const point=(d,w)=>[d*u-w*v,d*v+w*u];
+    let last=point(12,0);
+    for(let k=1;k<=Math.ceil(front*14);k++){
+      const d=12+(reach-12)*Math.min(k/14,front);
+      const shift=Math.sin(k*19.4+j*8.2)*Math.min(11,d*.068);
+      const next=point(d,shift);
+      const thick=(j===0?20:14)-Math.floor(k*.4);
+      segments.push([last,next,thick]);
+      if(k>3 && (k+j)%2===0){
+        const side=j===3?-1:j===-3?1:k%4<2?1:-1;
+        const fork=point(d-6,shift+side*d*.075);
+        segments.push([next,fork,8],[fork,point(d+6,shift+side*d*.12),5]);
       }
+      last=next;
     }
+    if(front<1)impactRays(...last,6,front*.6,"#ff8925",4,a);
   }
-  for(let i=1;i<limit;i++){
-    const t=(age-.16*i/17)/.41;
-    if(t<0||t>1)continue;
-    const side=i%2?1:-1, x=12+i*step, y=offsets[i];
-    const lift=4*t*(1-t), d=side*(12+lift*riftWidth(x)*.85);
-    const size=4+i%3*2;
-    plot(x+t*10,y+d,size+3,size+3,"#211721");
-    plot(x+t*10,y+d,size,size,"#784044");
-    plot(x+t*10,y+d-side*size/2,size,3,"#ff9030");
-    plot(x-6,y+d*1.45,3,3,"#ffdb65");
+  ctx.globalAlpha=Math.min(1,e.life/.22);
+  for(const [scale,color] of [[1.4,"#201622"],[1,"#812536"],[.66,"#ed4919"],[.35,"#ffa52f"],[.17,"#fff0a5"]]){
+    if(scale<.2&&age>.32)continue;
+    for(const [a,b,w] of segments)pixelLine(...a,...b,color,Math.max(2,Math.round(w*scale)));
   }
-  if(front<1)impactRays(12+limit*step,0,10,front*.6,"#ff6924",7);
+  for(let i=0;i<38;i++){
+    const f=.22+.76*((i*.618)%1),t=(age-.21*f)/.32;
+    if(t<=0||t>=1)continue;
+    const a=e.aim+riftHalf*Math.sin(i*22.7),d=reach*f+12*t;
+    const x=Math.cos(a)*d,y=Math.sin(a)*d-96*t*(1-t);
+    plot(x,y,7,7,"#312133");plot(x,y-2,5,3,"#ec732b");
+  }
   ctx.restore();
 }
 

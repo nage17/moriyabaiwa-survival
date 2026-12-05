@@ -21,33 +21,28 @@ function drawChop(e){
 }
 
 function drawCircuit(e){
-  const t=1-e.life/.5,dx=e.tx-e.x,dy=e.ty-e.y,d=Math.hypot(dx,dy);
-  const tint=e.up?"#ffb33f":"#41dfdc",core=e.up?"#fff5b0":"#d0ffff";
+  const t=1-e.life/.5,dx=e.tx-e.x,dy=e.ty-e.y,d=Math.max(1,Math.hypot(dx,dy));
+  const u=dx/d,v=dy/d,up=e.up;
+  const tint=up?"#55faac":"#2bd9e7",core=up?"#edff9c":"#d2ffff";
+  const phase=t*15-e.order*.75,steps=Math.ceil(Math.min(d,1600)/3);
   ctx.save();
-  ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(dy,dx));
   ctx.globalAlpha=Math.min(1,e.life*6);
-  const span=Math.min(d,Math.hypot(width,height)*1.6);
-  // Copper windings with a pulse travelling down the conduit.
-  plot(span/2,0,span,9,"#232238");
-  plot(span/2,0,span,5,tint);plot(span/2,0,span,2,core);
-  for(let x=8;x<span-5;x+=18){
-    const wave=Math.max(0,1-Math.abs(x/span-t*1.45)*5);
-    const h=4+wave*10;
-    pixelLine(x-3,-h,x+3,h,"#72394b",5);
-    pixelLine(x-3,-h,x+3,h,wave>.4?core:"#d58146",3);
-    plot(x-3,-h,4,3,core);
+  for(let i=0;i<=steps;i++){
+    const f=i/steps,x=e.x+dx*f,y=e.y+dy*f;
+    const wave=Math.sin(f*d*.105-phase)*Math.min(1,d/65)*Math.sin(Math.PI*f);
+    const pulse=(f*3-t*4+e.order*.18+6)%1;
+    for(const side of [-1,1]){
+      const w=wave*side*(up?12:7);
+      const px=Math.round((x-v*w)/3)*3,py=Math.round((y+u*w)/3)*3;
+      plot(px,py,6,6,up?"#00886588":"#1375a488");
+      plot(px,py,3,3,pulse<.25?core:tint);
+      if(pulse<.06){plot(px,py,9,3,core);plot(px,py,3,9,core)}
+    }
   }
-  const q=span*Math.min(1,t*1.45);
-  for(const side of [-1,1]){
-    pixelLine(q-11,side*9,q,0,core,4);
-    if(e.up)pixelLine(q-19,side*12,q-7,0,tint,3);
-  }
-  ctx.translate(d,0);
-  for(let i=0;i<(e.up?6:4);i++){
-    ctx.rotate(Math.PI*2/(e.up?6:4));
-    const r=12+Math.sin(t*Math.PI)*8;
-    plot(0,r,13,6,"#312234");plot(0,r,10,4,tint);plot(0,r-2,6,2,core);
-    if(e.up)plot(0,r+7,4,6,"#fc723c");
+  for(let i=0;i<(up?6:3);i++){
+    const a=i*Math.PI*2/(up?6:3)+phase*.36;
+    const x=e.tx+Math.cos(a)*16,y=e.ty+Math.sin(a)*16;
+    plot(x,y,6,6,tint);plot(x,y,3,3,core);
   }
   ctx.restore();
 }
@@ -75,33 +70,49 @@ function drawIce(e){
 
 function drawPressure(p){
   const up=p.gear.field.evolved,r=85*(up?1.25:1),time=run.t;
+  const unit=3,snap=x=>Math.round(x/unit)*unit;
   ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));
-  const tint=up?"#9470c5":"#789fae";
+  const mid=up?"#624783":"#466778",light=up?"#9974b6":"#729da7";
   ctx.fillStyle=up?"#23173352":"#15333d3a";
-  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
-  ctx.globalAlpha=.45;
-  pixelRing(0,0,r,tint,2);
+  for(let y=0;y<=r;y+=unit){
+    const w=snap(Math.sqrt(r*r-y*y));
+    ctx.fillRect(-w,y,2*w,unit);
+    if(y)ctx.fillRect(-w,-y,2*w,unit);
+  }
+  // Opaque pixels inside a single translucent layer avoid bright overlaps.
+  const tile=pressureLayer,brush=tile.getContext("2d");
+  brush.clearRect(0,0,80,80);
+  function cell(x,y,color,size=1){
+    brush.fillStyle=color;
+    brush.fillRect(40+Math.round(x/unit),40+Math.round(y/unit),size,size);
+  }
+  for(let i=0;i<300;i++){
+    const a=i*Math.PI/150;
+    cell(Math.cos(a)*r,Math.sin(a)*r,mid);
+  }
   for(let j=0;j<3;j++){
-    ctx.save();ctx.rotate(time*.33+j*2.094);
-    ctx.beginPath();
-    for(let i=0;i<=40;i++){
-      const a=i*.054,d=r*(.95-i*.017);
-      ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d);
+    for(let i=0;i<200;i++){
+      const f=i/200,a=time*.26+j*2.094+f*3.5,d=r*(.96-.79*f);
+      const x=Math.cos(a)*d,y=Math.sin(a)*d;
+      cell(x,y,mid,2);
+      if(i>24)cell(x-3,y,light);
     }
-    ctx.lineWidth=up?5:3;ctx.strokeStyle=tint;ctx.stroke();ctx.restore();
   }
-  for(let i=0;i<18;i++){
-    const u=(time*.32+i*.618)%1,a=i*2.4+u*2.5;
-    const d=r*(1-.79*u);
-    ctx.globalAlpha=.64*Math.sin(u*Math.PI);
-    plot(Math.cos(a)*d,Math.sin(a)*d,5,4,up?"#c39eda":"#9abbc0");
+  for(let i=0;i<15;i++){
+    const f=(time*.14+i*.618)%1,a=i*2.4+f*3.2;
+    const d=r*(.93-.74*f);
+    cell(Math.cos(a)*d,Math.sin(a)*d,light,2);
   }
-  if(up){
-    ctx.globalAlpha=.7;ctx.rotate(-.28);ctx.scale(1,.36);
-    pixelRing(0,0,44,"#231832",13);pixelRing(0,0,50,"#ae85cd",3);
+  if(up)for(let i=0;i<160;i++){
+    const a=i*Math.PI/80,x=46*Math.cos(a),y=15*Math.sin(a)-x*.25;
+    cell(x,y,"#271931",3);cell(x,y-3,"#b492ce");
   }
+  ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.62;
+  ctx.drawImage(tile,-121,-121,240,240);
   ctx.restore();
 }
+const pressureLayer=document.createElement("canvas");
+pressureLayer.width=pressureLayer.height=80;
 
 function tickBraziers(p,enemies,nearest,ready,dt){
   const g=p.gear.coal;
