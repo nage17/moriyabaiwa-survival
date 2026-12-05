@@ -333,7 +333,7 @@ workshop.push(
   {id:"cold",attack:"寒波",support:"防寒手袋",evolution:"永久凍土",
    attackEffect:"自分から氷の衝撃波を放ち、敵を減速",supportEffect:"凍傷の持続時間を12%ずつ短縮",effect:"半径210の氷の衝撃波。減速が3秒続く"},
   {id:"coil",attack:"放電コイル",support:"変圧器",evolution:"送電網",
-   attackEffect:"磁気パルスが敵から敵へ伝わる",supportEffect:"雷とコイルの威力が10%ずつ上昇",effect:"電流が最大10体をつなぐ送電網を形成"}
+   attackEffect:"自分から近くの敵へ同時に放電。Lvで対象数が増加",supportEffect:"雷とコイルの威力が10%ずつ上昇",effect:"周囲の最大10体に直接放電し、敵同士も電流でつなぐ"}
 );
 
 let starterChoice = "random";
@@ -383,20 +383,22 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     }
   }
   if (!nearest) return;
-  if(coil.attack && ready("coil",2.25)){
-    let origin=p,target=nearest;
-    const seen=new Set();
-    for(let n=0;target && n<(coil.evolved?10:coil.attack+1);n++){
-      seen.add(target);
-      run.effects.push({move:"coil",up:coil.evolved,x:origin.x,y:origin.y,tx:target.x,ty:target.y,life:.5,order:n});
+  const range=coil.evolved?260:165+coil.attack*9;
+  if(coil.attack && distance(p,nearest)<=range && ready("coil",2.25)){
+    const targets=enemies.filter(e=>e.hp>0 && distance(e,p)<=range)
+      .sort(byDistance).slice(0,coil.evolved?10:coil.attack+1);
+    targets.forEach((target,order)=>{
+      run.effects.push({move:"coil",up:coil.evolved,endpoint:target,range,order,life:.85});
       hitEnemy(target,(9+6*coil.attack)*(1+.1*coil.support));
-      origin=target;
-      target=null;
-      let best=coil.evolved?260:155;
-      for(const e of enemies) if(!seen.has(e)&&e.hp>0){
-        const d=distance(e,origin);
-        if(d<best){best=d;target=e}
-      }
+    });
+    if(coil.evolved){
+      const angle=e=>Math.atan2(e.y-p.y,e.x-p.x);
+      targets.sort((a,b)=>angle(a)-angle(b));
+      targets.forEach((source,order)=>{
+        const endpoint=targets[(order+1)%targets.length];
+        if(source!==endpoint && (targets.length>2||order===0) && distance(source,endpoint)<155)
+          run.effects.push({move:"coil",up:true,source,endpoint,range,order,life:.85});
+      });
     }
   }
   const id=p.weapon;

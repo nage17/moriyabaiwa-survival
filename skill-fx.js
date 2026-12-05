@@ -21,28 +21,33 @@ function drawChop(e){
 }
 
 function drawCircuit(e){
-  const t=1-e.life/.5,dx=e.tx-e.x,dy=e.ty-e.y,d=Math.max(1,Math.hypot(dx,dy));
-  const u=dx/d,v=dy/d,up=e.up;
-  const tint=up?"#55faac":"#2bd9e7",core=up?"#edff9c":"#d2ffff";
-  const phase=t*15-e.order*.75,steps=Math.ceil(Math.min(d,1600)/3);
+  const p=run.player,from=e.source||p,to=e.endpoint;
+  if(!to||distance(p,to)>e.range+24||distance(p,from)>e.range+24)return;
+  const age=.85-e.life,dead=to.hp<=0||from.hp<=0;
+  if(dead)e.cutAt??=age;
+  const fade=dead?1-(age-e.cutAt)/.15:1;
+  if(fade<=0)return;
+  const dx=to.x-from.x,dy=to.y-from.y,d=Math.max(1,Math.hypot(dx,dy));
+  const u=dx/d,v=dy/d,steps=Math.max(3,Math.ceil(d/13));
+  const tint=e.up?"#59ffae":"#46e5ff",core=e.up?"#d6ffac":"#d8fbff";
+  const phase=age*21+e.order*5;
   ctx.save();
-  ctx.globalAlpha=Math.min(1,e.life*6);
-  for(let i=0;i<=steps;i++){
-    const f=i/steps,x=e.x+dx*f,y=e.y+dy*f;
-    const wave=Math.sin(f*d*.105-phase)*Math.min(1,d/65)*Math.sin(Math.PI*f);
-    const pulse=(f*3-t*4+e.order*.18+6)%1;
-    for(const side of [-1,1]){
-      const w=wave*side*(up?12:7);
-      const px=Math.round((x-v*w)/3)*3,py=Math.round((y+u*w)/3)*3;
-      plot(px,py,6,6,up?"#00886588":"#1375a488");
-      plot(px,py,3,3,pulse<.25?core:tint);
-      if(pulse<.06){plot(px,py,9,3,core);plot(px,py,3,9,core)}
+  ctx.globalAlpha=Math.min(1,e.life*5,fade)*(e.source ? .58:.92);
+  let x=from.x,y=from.y;
+  for(let i=1;i<=steps;i++){
+    const f=i/steps;
+    const offset=Math.sin(Math.PI*f)*(Math.sin(i*8.3+phase)*6+Math.sin(i*3.12-phase*.5)*4);
+    const nx=from.x+dx*f-v*offset,ny=from.y+dy*f+u*offset;
+    pixelLine(x,y,nx,ny,e.up?"#00796288":"#1262a388",7);
+    pixelLine(x,y,nx,ny,tint,e.source?2:4);
+    if(!e.source){
+      pixelLine(x,y,nx,ny,core,2);
+      if(i%4===2)pixelLine(x,y,nx-v*offset*1.6,ny+u*offset*1.6,tint,2);
+      if(Math.abs(f-(age*3%1))<.55/steps){
+        plot(nx,ny,10,3,core);plot(nx,ny,3,10,core);
+      }
     }
-  }
-  for(let i=0;i<(up?6:3);i++){
-    const a=i*Math.PI*2/(up?6:3)+phase*.36;
-    const x=e.tx+Math.cos(a)*16,y=e.ty+Math.sin(a)*16;
-    plot(x,y,6,6,tint);plot(x,y,3,3,core);
+    x=nx;y=ny;
   }
   ctx.restore();
 }
