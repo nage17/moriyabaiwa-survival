@@ -19,13 +19,13 @@ function checkBossPhase(e){
   bossCue(e,"rage");
 }
 
-function drawEncounter(){
+function drawEncounter(camera){
   const boss=run.enemies.findLast(e=>e.type.boss);
   const cue=run.cue,age=cue?run.t-cue.start:10;
   if(!boss&&age>2)return;
   ctx.save();
   if(boss){
-    const x=boss.x-run.player.x,y=boss.y-run.player.y;
+    const x=boss.x-camera.x,y=boss.y-camera.y;
     const scale=Math.max(Math.abs(x)/(width/2-24),Math.abs(y)/(height/2-24));
     if(scale>1){
       ctx.save();ctx.translate(width/2+x/scale,height/2+y/scale);ctx.rotate(Math.atan2(y,x));

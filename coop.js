@@ -26,6 +26,7 @@ function asPartner(fn){
   }
 }
 function initPartner(){
+  coop.round=(coop.round||0)+1;
   run.partner=structuredClone(run.player);
   Object.assign(run.partner,{x:48,weapon:coop.weapon||"crystal",sword:coop.weapon==="sword"});
   run.kit={bullets:[],spells:[]};
@@ -65,6 +66,36 @@ function drawPartner(){
   }
   ctx.restore();
 }
+// Render the shared scene once, then crop one camera per player.
+function sizeCoopViews(){
+  const w=ui.field.width,h=ui.field.height;
+  coop.output.width=w;coop.output.height=h;
+  coop.scene.width=Math.ceil(w*1.5)+4;coop.scene.height=Math.ceil(h*1.5)+4;
+  for(const surface of [coop.output,coop.scene]){
+    const brush=surface.getContext("2d");
+    brush.setTransform(scale,0,0,scale,0,0);
+    brush.imageSmoothingEnabled=false;
+  }
+}
+function drawCoopViews(time,first){
+  const second=run.partner.hp>0?run.partner:first;
+  const center={x:(first.x+second.x)/2,y:(first.y+second.y)/2};
+  const {scene,output}=coop,host=ctx;
+  const w=output.width,h=output.height;
+  try{
+    ctx=scene.getContext("2d");
+    drawWorld(time,center,scene.width/scale,scene.height/scale);
+    function crop(brush,hero){
+      ctx=brush;
+      const x=Math.round((scene.width-w)/2+(hero.x-center.x)*scale);
+      const y=Math.round((scene.height-h)/2+(hero.y-center.y)*scale);
+      ctx.drawImage(scene,x,y,w,h,0,0,w/scale,h/scale);
+      drawFrameEdges(hero);
+    }
+    crop(host,first);
+    crop(output.getContext("2d"),second);
+  }finally{ctx=host}
+}
 function sendTeamHud(now){
   if(!coop.conn?.open || now-coop.lastHud<170)return;
   coop.lastHud=now;
@@ -80,7 +111,7 @@ function sendTeamHud(now){
     dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
     evolved:p.gear.dog.evolved,clock:ui.clock.textContent,label:ui["clock-label"].textContent,
     boss:ui["boss-hud"].hidden?null:[ui["boss-name"].textContent,ui["boss-hp"].max,Math.ceil(ui["boss-hp"].value)],
-    status
+    status,playing:mode==="playing",round:coop.round
   };
   const text=JSON.stringify(hud);
   if(text!==coop.lastText||skills!==coop.lastSkills){
@@ -90,6 +121,12 @@ function sendTeamHud(now){
 }
 function showGuestHud({hud:p,skills}){
   if(!coop.watching||!p||!Array.isArray(p.dogs))return;
+  if(coop.musicPlaying!==p.playing || coop.musicRound!==p.round){
+    if(coop.musicRound!==p.round && musicUrl)music.currentTime=0;
+    coop.musicRound=p.round;
+    coop.musicPlaying=!!p.playing;
+    syncMusic();
+  }
   ui.hud.hidden=false;
   ui.allyLife.hidden=false;
   hudValue(ui.allyLife,"textContent","1P  HP "+p.ally);
@@ -120,6 +157,7 @@ function closeCoop(reason=""){
   ui.guestScreen.srcObject=null;ui.guestView.hidden=true;
   ui.roomSetup.hidden=false;ui.roomKey.textContent="";ui.roomStatus.textContent=reason;
   ui.game.classList.remove("watching");
+  coop.output=coop.scene=null;coop.musicPlaying=false;coop.musicRound=null;
   coop.lastText=null;coop.lastSkills=null;
   if(host)resize();
   keys.clear();pointer=null;
@@ -139,7 +177,7 @@ async function openRoom(host){
   const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode(code)]);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   if(!ui.lobby.open)return;
-  const room="soviet-v4-"+hash.slice(0,32),proof=hash.slice(32);
+  const room="soviet-v5-"+hash.slice(0,32),proof=hash.slice(32);
   const peer=coop.peer=new Peer(host?room:undefined,{secure:true});
   const live=()=>coop.peer===peer;
   const fail=(msg="接続が切れました。部屋を作り直してください。")=>{if(live())closeCoop(msg)};
@@ -180,7 +218,11 @@ async function openRoom(host){
     conn.on("open",()=>{
       if(!live())return;
       ui.roomKey.textContent="";ui.roomStatus.textContent="2Pの映像接続を待っています…";
-      coop.stream=ui.field.captureStream(24);
+      coop.output=document.createElement("canvas");
+      coop.scene=document.createElement("canvas");
+      sizeCoopViews();
+      coop.stream=coop.output.captureStream(24);
+      coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
       const track=coop.stream.getVideoTracks()[0];
       track.contentHint="motion";
       const call=peer.call(conn.peer,coop.stream);
@@ -208,7 +250,7 @@ async function openRoom(host){
       try{await ui.guestScreen.play()}catch{return fail("映像を再生できませんでした。")}
       if(!live()||coop.watching)return;
       clearTimeout(coop.timeout);coop.watching=true;
-      ui.lobby.close();ui.overlay.inert=true;ui.sound.closest("header").inert=true;ui.guestView.hidden=false;ui.game.classList.add("watching");ui.overlay.hidden=true;ui.leaveRoom.focus();
+      ui.lobby.close();ui.overlay.inert=true;ui.guestView.hidden=false;ui.game.classList.add("watching");ui.overlay.hidden=true;ui.leaveRoom.focus();
       coop.conn.send({ready:true,weapon:resolveStarter()});
       let last={},sent=0;
       coop.timer=setInterval(()=>{
@@ -223,7 +265,11 @@ async function openRoom(host){
 function setupCoop(){
   ui.online.onclick=()=>{ui.roomStatus.textContent="";ui.lobby.showModal()};
   ui.hostRoom.onclick=()=>openRoom(true).catch(()=>closeCoop("部屋を作成できませんでした。"));
-  ui.joinRoom.onclick=()=>openRoom(false).catch(()=>closeCoop("接続できませんでした。"));
+  ui.joinRoom.onclick=()=>{
+    // Unlock playback on mobile while the join tap is still active.
+    if(musicUrl && musicEnabled){music.play().then(()=>{if(!shouldPlayMusic())music.pause()}).catch(()=>{})}
+    openRoom(false).catch(()=>closeCoop("接続できませんでした。"));
+  };
   ui.closeRoom.onclick=()=>{closeCoop();ui.lobby.close()};
   ui.lobby.oncancel=()=>closeCoop();
   ui.leaveRoom.onclick=()=>closeCoop();

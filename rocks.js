@@ -97,7 +97,7 @@ function drawOre(x,y,color,k){
 function drawOreField(){
   for(const g of rockGroups()){
     for(const m of g.ores){
-      if(Math.abs(m.x-run.player.x)>width/2+50||Math.abs(m.y-run.player.y)>height/2+50)continue;
+      if(!run.partner && (Math.abs(m.x-run.player.x)>width/2+50||Math.abs(m.y-run.player.y)>height/2+50))continue;
       if(g.warning){
         pixelRing(m.x,m.y,44,"#ff483d",3);
         pixelRing(m.x,m.y,34*g.warning,"#ffba51",2);

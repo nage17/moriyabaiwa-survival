@@ -349,29 +349,29 @@ function beginDuel(e){
   playTone(74,.85,"sawtooth");
   playTone(148,1.3,"triangle");
 }
-function drawDuelIntro(){
+function drawDuelIntro(camera){
   const t=2.4-run.duelIntro,k=Math.min(1,t*5,run.duelIntro*3);
-  const x=width/2,y=height/2-Math.min(175,height*.24);
+  const x=width/2+run.enemies[0].x-camera.x,y=height/2+run.enemies[0].y-camera.y;
   ctx.save();
   ctx.globalAlpha=k;
   const shade=ctx.createRadialGradient(x,y,38,x,y,Math.max(width,height)*.65);
   shade.addColorStop(0,"#190b2000");shade.addColorStop(.45,"#210819bb");shade.addColorStop(1,"#070410fa");
   ctx.fillStyle=shade;ctx.fillRect(0,0,width,height);
-  plot(x,0,width,height*.16,"#090712");plot(x,height,width,height*.16,"#090712");
+  plot(width/2,0,width,height*.16,"#090712");plot(width/2,height,width,height*.16,"#090712");
   for(let i=0;i<60;i++){
     const a=i*Math.PI/30+t*.36,r=73+(i%5)*4+160*Math.max(0,1-t)**3;
     const d=r+(i%5===0?32:6);
     pixelLine(x+r*Math.cos(a),y+r*Math.sin(a),x+d*Math.cos(a),y+d*Math.sin(a),i%5?"#d44646":"#ffdd86",3);
   }
-  const h=height*.68,w=Math.min(width-26,480)*Math.min(1,t*2);
-  plot(x,h,w,80,"#140d19ee");
-  for(const side of [-1,1])plot(x,h+side*40,w,3,"#ffc36c");
+  const center=width/2,h=height*.68,w=Math.min(width-26,480)*Math.min(1,t*2);
+  plot(center,h,w,80,"#140d19ee");
+  for(const side of [-1,1])plot(center,h+side*40,w,3,"#ffc36c");
   ctx.textAlign="center";ctx.textBaseline="middle";
   ctx.globalAlpha=k*Math.min(1,Math.max(0,t-.25)*4);
   ctx.font="bold 27px sans-serif";ctx.fillStyle="#ffe1a2";
-  ctx.fillText(run.enemies[0].type.name,x,h-10,w);
+  ctx.fillText(run.enemies[0].type.name,center,h-10,w);
   ctx.font="bold 14px sans-serif";ctx.fillStyle="#ff767b";
-  ctx.fillText("一騎打ち　◆　再生阻害",x,h+19,w);
+  ctx.fillText("一騎打ち　◆　再生阻害",center,h+19,w);
   ctx.restore();
 }
 

@@ -1,7 +1,7 @@
 "use strict";
 
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
-const ctx = ui.field.getContext("2d");
+let ctx = ui.field.getContext("2d");
 function modeLabel(limit){return limit===420?"7分モード":limit===900?"15分モード":"クイック";}
 const arena = { x: 1120, y: 810 };
 const enemyTypes = [
@@ -508,6 +508,7 @@ function resize() {
   scale = coop.hosting ? Math.min(1,1024/Math.max(width,height),Math.sqrt(550000/(width*height))) : Math.min(window.devicePixelRatio || 1, 2);
   ui.field.width = Math.round(width * scale);
   ui.field.height = Math.round(height * scale);
+  if(coop.output)sizeCoopViews();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingEnabled = false;
 }
@@ -539,7 +540,7 @@ music.loop = true;
 music.volume = .35;
 
 function shouldPlayMusic() {
-  return musicEnabled && musicUrl && (mode === "playing" || mode === "upgrade");
+  return musicEnabled && musicUrl && (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade");
 }
 
 function syncMusic() {
@@ -555,7 +556,7 @@ function syncMusic() {
     if (error.name === "AbortError" || !shouldPlayMusic()) return;
     musicEnabled = false;
     syncMusic();
-    announce("BGMを再生するには「BGM OFF」を押してください");
+    if(!coop.watching)announce("BGMを再生するには「BGM OFF」を押してください");
   });
 }
 
@@ -1243,7 +1244,7 @@ function openChest(box) {
 
 function drawChest(box) {
   const {x,y}=box;
-  if(Math.abs(x-run.player.x)>width/2+30 || Math.abs(y-run.player.y)>height/2+40) return;
+  if(!run.partner && (Math.abs(x-run.player.x)>width/2+30 || Math.abs(y-run.player.y)>height/2+40)) return;
   plot(x,y+10,38,8,"#141627aa");
   plot(x,y,34,24,"#211727");
   plot(x,y-12,28,4,"#211727");
@@ -2187,7 +2188,8 @@ function pixelScene(w, h, title, seamless = false) {
 
 let skyline;
 let yard, endlessYard;
-function drawGround(x, y, art, time) {
+function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
+  const width=viewWidth,height=viewHeight;
   const left = x - width / 2;
   const top = y - height / 2;
   ctx.save();
@@ -2473,14 +2475,22 @@ function drawHeroSkills(){
     }
 }
 function draw(time) {
-  const camera = run ? leadHero() : {x:0,y:0};
+  const camera=run?leadHero():{x:0,y:0};
+  if(run?.partner && coop.output){
+    drawCoopViews(time,camera);
+    return;
+  }
+  drawWorld(time,camera,width,height);
+  drawFrameEdges(camera);
+}
+function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.save();
-  ctx.translate(width / 2 - camera.x, height / 2 - camera.y);
-  drawGround(camera.x, camera.y, !run, time);
+  ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
+  drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if (run) {
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
-      if (Math.abs(gem.x-camera.x)>width/2+24 || Math.abs(gem.y-camera.y)>height/2+24) continue;
+      if (Math.abs(gem.x-camera.x)>viewWidth/2+24 || Math.abs(gem.y-camera.y)>viewHeight/2+24) continue;
       if (gem.gift) {
         ring(gem.x, gem.y, 17 + Math.sin(time * 5) * 3, "#ffe69d");
         diamond(gem.x, gem.y, 11, "#ffe69d");
@@ -2518,9 +2528,9 @@ function draw(time) {
       if (wave.r>12) pixelRing(wave.x,wave.y,wave.r-12,"#ff9262",3);
     }
     for (const enemy of run.enemies) if (enemy.claw) drawClaw(enemy);
-    for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,camera);
+    for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,leadHero());
     for (const shot of run.threats) {
-      if (shot.delay > 0 || Math.abs(shot.x-camera.x)>width/2+60 || Math.abs(shot.y-camera.y)>height/2+60) continue;
+      if (shot.delay > 0 || Math.abs(shot.x-camera.x)>viewWidth/2+60 || Math.abs(shot.y-camera.y)>viewHeight/2+60) continue;
       if(shot.kind==="basic"){drawBossBasic(shot);continue;}
       if(shot.kind==="ore"){drawOre(shot.x,shot.y,"#9ffaff",5);continue;}
       if(shot.kind==="hair"){drawNeedle(shot);continue;}
@@ -2558,8 +2568,8 @@ function draw(time) {
     if(veil)drawVeil(veil.cast,leadHero());
     if(run.partner)drawPartner();else drawPlayer(run.player);
     if(run.player.bound>0)for(let j=-1;j<=1;j++){
-      pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#351940",6);
-      pixelLine(camera.x-16,camera.y+j*8-4,camera.x+16,camera.y+j*8+3,"#cb77fb",2);
+      pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#351940",6);
+      pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#cb77fb",2);
     }
     if(!run.partner){
     const barX = run.player.x - 15;
@@ -2571,12 +2581,14 @@ function draw(time) {
     }
   }
   ctx.restore();
+}
+function drawFrameEdges(camera){
   const shade = ctx.createRadialGradient(width / 2, height / 2, Math.min(width,height) * .22, width / 2, height / 2, Math.max(width,height) * .71);
   shade.addColorStop(0, "#0a141600");
   shade.addColorStop(1, "#080f14b8");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if(run && mode==="playing"){drawEncounter();if(run.duelIntro>0)drawDuelIntro();}
+  if(run && mode==="playing"){drawEncounter(camera);if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 
 function frame(now) {
@@ -2585,6 +2597,10 @@ function frame(now) {
   if (mode === "playing") update(dt);
   if(!coop.watching && (!coop.hosting || !coop.drawAt || now-coop.drawAt>=22)){draw(now/1000);coop.drawAt=now}
   if(coop.hosting)sendTeamHud(now);
+  else if(coop.output && !coop.watching){
+    // A connecting guest must receive frames before it can acknowledge playback.
+    coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
+  }
   requestAnimationFrame(frame);
 }
 
