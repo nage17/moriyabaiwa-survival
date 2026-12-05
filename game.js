@@ -31,60 +31,12 @@ const skillPairs = [
   ...workshop
 ];
 
-// Each row of the pixel art uses a highlight, a main color and a shadow.
-const skillArt = [
-  {
-    attack: "....a..../...aba.../...aba.../aaabbbaaa/.abbaaba./..abbba../..ababa../.aba.aba./.a.....a.",
-    support: "........./.aa..aa../..ab..ab./...ab..ab/....ab..b/...ab..ab/..ab..ab./.aa..aa../.........",
-    evolution: "....a..../.a.aba.a./...aba.../aaabbbaaa/.abbabba./..abbba../..ababa../.aba.aba./a...a...a"
-  },
-  {
-    attack: "...aaa.../.aabbbaa./.ab...ba./ab.....ba/ab..a..ba/ab.....ba/.ab...ba./.aabbbaa./...aaa...",
-    support: "........./aa.....aa/aa.....aa/bb.....bb/bb.....bb/bb.....bb/.bb...bb./..bbbbb../...ccc...",
-    evolution: "....a..../...aba.../aaabbbaaa/.bbbbbbb./..ababa../..bbbbb../.bb...bb./.a.....a./........."
-  },
-  {
-    attack: "....aaaa./...abba../..abba.../.abaaaa../.bbbbba../....ba.../...ba..../..ba...../.a.......",
-    support: "..aaaa.../..abba.../..abba.../..abbb.../..abbba../..abbbba./.abbbbbba/.aaaaaaa./.........",
-    evolution: "..aa...aa/.ab...ab./ab...ab../abbb.abbb/..b...b../.b...b.../b...b..../...b...../..a......"
-  },
-  {
-    attack: "....a..../...ab..../...abb.a./.a.abbbb./.bbbbbbb./.bbbabbb./.bbaaabb./..baaab../...bbb...",
-    support: ".aaaaaaa./.abbbbba./.abbabba./.abaaaba./.abbabba./.abbbbba./..abbba../...aba.../....a....",
-    evolution: "a...a...a/ba.aba.ab/bba.a.abb/.bbbabbb./..bbabb../...bab.../..ababa../.ab.a.ba./....a...."
-  }
-];
-
 const swordPair = {
   attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
   attackEffect: "斬撃の範囲と威力が上がる", supportEffect: "斬撃の間隔が15%短くなる",
   effect: "周囲を赤と金の連続斬撃で薙ぎ払う"
 };
 
-const swordArt = {
-  attack: ".......aa/......aba/.....aba./....aba../a..aba.../.aaba..../..aa...../.a..a..../a........",
-  evolution: "a.......a/aa.....aa/.aa...aa./..aa.aa../...aaa.../.a.aaa.a./..aa.aa../.a..a..a./a.......a"
-};
-
-// Hand-drawn masks: attack and support for each workshop connection.
-const workshopArt = {
-  ...extraArt,
-  steel: ["....a..../..a.ab.../..abbba../.abbbbaa./.baabbbb./.babbbbc./.bbbbbbc./..bbccc../...ccc...", "aa.....aa/abbbbbbba/aa.....aa/........./aaaaaaaaa/........./aa.....aa/abbbbbbba/aa.....aa"],
-  cloak: ["...aaa.../..abbba../..accba../.abcccba./.abbbbba./.abbabba./abba.abba/abb...bba/aa.....aa", "........./a.......a/a.......a/.aa...aa./abbaaabba/abba.abba/.aa...aa./........./........."],
-  ration: ["......aaa/.....abaa/....abaab/...abaaba/..abaaba./.abaaba../abaaba.../aaaba..../aaa......", "..aaa..../..aba..../..aba..../..aba..../.aabaaa../abbbbbba./aaaaaaaa./...aa..../........."],
-  dog: ["aa.....aa/aba...aba/abba.abba/abbbbbbba/ababbbaba/.abaaaba./..aacaa../...aca.../....a....", "....a..../...aba.../..abbba../.abbbbba./aaaaaaaaa/.abbbbba./.abaaaba./.aba.aba./.aba.aba."],
-  gear: ["...aaa.../.aabbbaa./.bbbbbbb./abbbabbba/abba.abba/abbbabbba/.bbbbbbb./.aabbbaa./...aaa...", "..a.a.a../.a.a.a.../..a.a.a../........./aaaaaaaaa/.abbbbba./.abbbbba./..abbba../...aaa..."],
-  ball: ["...aaa.../.aabbbaa./.aabbbba./abbbbbbba/abbbbbbba/abbbbbbba/.abbbbba./.aabbbaa./...aaa...", "......aa./......a../....aa.../....a..../..aa...../..a....../aa......./a......../........."],
-  coal: ["...a.a.../..ab.ba../...aba.../.a..a..a./abbbbbbba/.abbbbba./..aaaaa../..a...a../.aa...aa.", "...aaa.../...aba.../...aba.../...aba.../...abba../..abbbba./.abbbbbba/.aaaaaaaa/........."],
-  dice: [".aaaaaaa./abbbbbbba/ababbbaba/abbbbbbba/abbbabbba/abbbbbbba/ababbbaba/abbbbbbba/.aaaaaaa.", "...aaa.../..abbba../.abaaaba./ababbbaba/ababababa/ababbbaba/.abaaaba./..abbba../...aaa..."],
-  drain: [".aa...aa./.aba.aba./..ababa../...aba.../..aaaaa../.abbabba./.abaaaba./..abbba../...aaa...", "...aaa.../.aaaaaaa./.abbbbba./.abbabba./.abaaaba./.abbabba./.abbbbba./.aaaaaaa./........."],
-  rail: ["...aaa.../.aaabaaa./.abbabba./ababbbaba/aaaaaaaaa/ababbbaba/.abbabba./.aaabaaa./...aaa...", "..aaa..../.abbba.../.ababa.../..aaa..../....a..../....aaaa./.......a./......aa./........."],
-  beam: [".......aa/.....aabb/...aabbbb/.aabbbbbb/.aabbbbbb/...aabbbb/....a..aa/...aaa.../..a...a..", "..aa.aa../.abbabba./abbbabbba/abbbabbba/ababaabba/aabababaa/..bbabb../..bbabb../..aa.aa.."],
-  field: [".a..a..a./..a..a..a/.a..a..a./a..a..a../.a..a..a./........./.aaaaaaa./..abbba../...aaa...", "....a..../..aabaa../aabbbbbaa/abbbabbba/abbbabbba/.abbabba./..ababa../...aba.../....a...."],
-  pen: ["......aaa/.....abba/....abba./...abba../..abba.../.abba..../.aba...../.aa....../a........", "........./aaa...aaa/abbaaabba/abbbabbba/abbbabbba/abbbabbba/abbbabbba/aaaabaaaa/....a...."],
-  bell: ["....a..../...aaa.../..abbba../..abbba../.abbbbba./.abbbbba./aaaaaaaaa/...aba.../....a....", "...aaa.../..abbba../.abababa./.abaaaba./.abbabba./.abbabba./.abbabba./.aaaaaaa./........."],
-  union: ["....a..../...aba.../....a..../..aa.aa../.a.....a./aaa...aaa/aba...aba/aaaaaaaaa/.........", "........./..aaaaa../..abbba../aaabbbaaa/abbbbbbba/aaabbbaaa/..abbba../..aaaaa../........."]
-};
 
 function skillPair(index) {
   if (index !== 0) return skillPairs[index];
@@ -93,43 +45,14 @@ function skillPair(index) {
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 9;
+  canvas.width = canvas.height = 24;
   canvas.className = "skill-icon " + kind;
-  canvas.setAttribute("aria-hidden", "true");
-  const brush = canvas.getContext("2d");
-  if (index === 0 && kind !== "support" && (weapon === "scythe" || weapon === "hammer")) {
-    canvas.width = canvas.height = 12;
-    brush.drawImage(insignia(weapon, kind === "evolution"),0,0);
-    return canvas;
-  }
-  const colors = {
-    a: "#fff2c4",
-    b: kind === "support" ? "#75d9cd" : kind === "evolution" ? "#ffc044" : "#ff7455",
-    c: "#a34732"
-  };
-  const pair = index === 0 ? skillPairs[0] : skillPair(index);
-  let pattern;
-  if (pair.id) {
-    pattern = workshopArt[pair.id][kind === "support" ? 1 : 0];
-  } else if (index === 0 && starterMasks[weapon]) {
-    pattern = starterMasks[weapon][kind === "support" ? 1 : 0];
-  } else if (index === 0 && weapon === "sword" && kind !== "support") {
-    pattern = swordArt[kind];
-  } else {
-    pattern = skillArt[index][kind];
-  }
-  if (index === 0 && weapon === "crystal" && kind === "attack") {
-    colors.b = "#5ab9ff";
-    colors.c = "#3065ab";
-    pattern = "....a..../...aba.../..aabba../.aabbbba./.abbbbca./..abbca../...aca.../....a..../.........";
-  }
-  pattern.split("/").forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] === ".") continue;
-      brush.fillStyle = colors[row[x]];
-      brush.fillRect(x, y, 1, 1);
-    }
-  });
+  canvas.setAttribute("aria-hidden","true");
+  const support = kind === "support", up = kind === "evolution";
+  const id = index === 0 ? (["sword","crystal"].includes(weapon) ? "starter" : weapon)
+    : ["starter","halo","thunder","fire"][index] || skillPairs[index].id;
+  const tile = index === 0 && !support ? weaponTile(weapon,up) : skillTile(id,support,up);
+  canvas.getContext("2d").drawImage(tile,0,0);
   return canvas;
 }
 

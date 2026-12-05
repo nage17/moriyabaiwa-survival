@@ -1,60 +1,317 @@
 "use strict";
 
-// Hand-pixelled gold tools. Dots stay transparent in the HUD and in combat.
-const goldTools = {
+// Transparent 24px starter sprites. One character represents one pixel.
+const weaponPixels = {
+  sword: [
+    ".....................kk.",
+    "..................kkkwwk",
+    ".................kwwwwsk",
+    "................kwwwbssk",
+    "...............kwwwbssk.",
+    "..............kwwwbassk.",
+    ".............kwwwbasssk.",
+    "............kwwwbasssk..",
+    "...........kwwwbasssk...",
+    "...kkk....kwwwbasssk....",
+    "..klllk..kwwwbasssk.....",
+    "..kylyk.kwwwbasssk......",
+    "..kdylykwwwbasssk.......",
+    "...kdylywwbasssk........",
+    "....kdywRdasssk.........",
+    ".....kdRRRdssk..........",
+    "....kRrdRRdskk..........",
+    "...kRrrrdddyklk.........",
+    ".kkRrrrrkdylylk.........",
+    "kyyrrrrk.kdyylk.........",
+    "kywyrrk...kdyyk.........",
+    ".kyyyk.....kddk.........",
+    "..kyyk......kk..........",
+    "...kk..................."
+  ],
+  crystal: [
+    "............k...........",
+    "...........ksk..........",
+    "..........kwask.....k...",
+    ".........kwaassk...kyk..",
+    "........kwwaaassk..kyk..",
+    ".......kwwwaaassskkywyk.",
+    "......kwwwaaaaassskkyk..",
+    ".....kwwwwaaaaasssskyk..",
+    "....kwwwccwwwaaassssk...",
+    "....kccccwaaawwwbbbbk...",
+    "....kccccwaaaaaabbbbk...",
+    "...kbccccwaaaaabbbbk....",
+    "...kccccwaaaaaabbbbk....",
+    "...kccccwaaaaaabbbbk....",
+    "...kccccaaaaaabbbbk.....",
+    "...kkcccsssaaabbaak.....",
+    "..kykkcccsssssaabbk.....",
+    "..kyk.kccssssbbbbk......",
+    ".kywyk.kcssssbbbk.......",
+    "..kyk..kccsssbbk........",
+    "..kyk...kcssbbk.........",
+    "...k.....kssbk..........",
+    "..........kbk...........",
+    "...........k............"
+  ],
+  axe: [
+    "......k.................",
+    ".....kwkkk..............",
+    "....kwwwsskk......kkk...",
+    "...kwwwwwbssk....kyddk..",
+    "..kwwwwwbbbssk..kydddk..",
+    "..kwwwwbbbbbbskkyddddk..",
+    "...kwwbbbbbbbbssddddk...",
+    "....kbbbbbbbbbbsssdk....",
+    ".....ksbbbyRRbbbbsssk...",
+    "......kkkbyRwRbbbbbbsk..",
+    ".........kkyRRRbbbbbbsk.",
+    ".........kydyRRbbbbbswk.",
+    ".......kkydddyyybbbsawk.",
+    "......kyRrrddkyybbaaawk.",
+    "......kRyrrdkkbbbaaaawk.",
+    ".....kRrryrk.kbbaaaaawk.",
+    "....kRrrrryk.ksaaaaawak.",
+    "...kRrrrrkk...kaaaawak..",
+    ".kkRrrrrk.....kaawwak...",
+    "klRrrrrk......kwwkkk....",
+    ".klrrrk........kk.......",
+    ".krlrk..................",
+    "..kklk..................",
+    "....k..................."
+  ],
+  bow: [
+    "....kkkkk............kk.",
+    "..kklllllkk.......kkkwwk",
+    ".kyyyyyyyllkk...kkwwwcck",
+    ".kddddddddyllkkkwwcccck.",
+    "..kkkakkkkddyllkkkcccck.",
+    ".....kak..kkddRRlykccck.",
+    "......kak...kkRRydwkck..",
+    ".......kak....kyRwdkk...",
+    "........kak..kykwRRdk...",
+    ".........kakkykwkRRRk...",
+    "..........kaykwk.kRRlk..",
+    "..........kyawk...kylk..",
+    ".........kykwak...kdylk.",
+    ".....k..kykwkkak...kylk.",
+    "....kRkkykwk..kak..kydlk",
+    "..kkRRkyywk....kak.kdylk",
+    ".kRRRRyywk......kak.kylk",
+    "kRRRRRyrk........kakkylk",
+    "kRRRRyrrrk........kakylk",
+    "kRRRyrrrrk.........kaylk",
+    "kRRyrrrrk...........kydk",
+    "kRyrrrrk............kydk",
+    ".kkkrrk.............kddk",
+    "....kk...............kk."
+  ],
   scythe: [
-    ".....a......",
-    "......aa....",
-    ".......ab...",
-    "........ab..",
-    ".........ab.",
-    ".........abc",
-    "..a......bbc",
-    "..ab....abbc",
-    "...abbaaabc.",
-    "..abbbbbbcc.",
-    ".abc..ccc...",
-    ".bc........."
+    ".........kk.............",
+    "........kllkkk..........",
+    ".........kkllykk........",
+    "...........kkllyk.......",
+    ".............kklyk......",
+    "...............kllk.....",
+    "................kylk....",
+    ".................kylk...",
+    ".................kyldk..",
+    ".................kdylk..",
+    "..................kyydk.",
+    ".....k............kyydk.",
+    "....kyk...........kyydk.",
+    "...klyyk.........kdyydk.",
+    "..kdylyykkk....kkdyyydk.",
+    "...kdylydddkkkkddyyyydk.",
+    "....klyydyyyydddyylyddk.",
+    "...klyydylllyyyyllyddk..",
+    "..klyyddyyyyllllyyddk...",
+    ".klyydkkdddyyyyyyddk....",
+    "klyydk..kkkdddddddk.....",
+    "kyydk......kkkkkkk......",
+    ".kdk....................",
+    "..k....................."
   ],
   hammer: [
-    ".....a......",
-    "....aab.....",
-    "...aabbc....",
-    "..aabbc.....",
-    ".aabbc......",
-    "aabbbab.....",
-    ".bbccbab....",
-    "..cc..bab...",
-    ".......bab..",
-    "........bab.",
-    ".........bab",
-    "..........bc"
+    "..........k.............",
+    ".........klk............",
+    "........klylkk..........",
+    ".......klywyllk.........",
+    "......klyyyyyylk........",
+    ".....klyyyyyyyddk.......",
+    "....klwyyyyyyddk........",
+    "...klwyyyyyyddk.........",
+    "..klwyyyyyyddk..........",
+    ".klwyyyyyyddk...........",
+    "kllyyyyyyddlk...........",
+    ".kdlyyyyddyylk..........",
+    "..kdlyyddkdyylk.........",
+    "...kdlddk.kdyylk........",
+    "....kddk...kdyylk.......",
+    ".....kk.....kdyylk......",
+    ".............kdyylkk....",
+    "..............kdyyldk...",
+    "...............kdydllk..",
+    "................kdyllk..",
+    ".................klyylk.",
+    "..................kdyyyk",
+    "...................kdyyk",
+    "....................kkk."
+  ],
+  cross: [
+    ".........kk.............",
+    "........kllkkk..........",
+    "........klyllykk........",
+    ".......klywylllyk.......",
+    "......klyyyyyyllyk......",
+    ".....klyyyyyyyddllk.....",
+    "....klwyyyyyyddkkylk....",
+    "...klwyyyyyyddk..kylk...",
+    "..klwyyyyyyddk...kyldk..",
+    ".klwyyyyyyddk....kdylk..",
+    "kllyyyyyyddlk.....kyydk.",
+    ".kdlyyyyddyylk....kyydk.",
+    "..kdlyyddkdyylk...kyydk.",
+    "...kdlddk.kdyylk.kdyydk.",
+    "..kdyddykkkkdyylkdyyydk.",
+    "...kdylydddkkdyylyyyydk.",
+    "....klyydyyyyddyyllyddk.",
+    "...klyydylllyyydyylddk..",
+    "..klyyddyyyylllldydllk..",
+    ".klyydkkdddyyyyyydyllk..",
+    "klyydk..kkkdddddddlyylk.",
+    "kyydk......kkkkkkkkdyyyk",
+    ".kdk...............kdyyk",
+    "..k.................kkk."
+  ],
+  swordGold: [
+    ".....................kk.",
+    "..................kkkwwk",
+    "....k............kwwwwyk",
+    "...kyk..........kwwwdyyk",
+    "...kyk.........kwwwdyyk.",
+    "..kywyk.......kwwwdlyyk.",
+    "...kyk.......kwwwdlyyyk.",
+    "...kyk......kwwwdlyyyk..",
+    "....k......kwwwdlyyyk...",
+    "...kkk....kwwwdlyyyk....",
+    "..klllk..kwwwdlyyyk.....",
+    "..kylyk.kwwwdlyyyk......",
+    "..kdylykwwwdlyyyk.......",
+    "...kdylywwdlyyyk........",
+    "....kdywRdlyyyk.........",
+    ".....kdRRRdyyk.....k....",
+    "....kRrdRRdykk....kyk...",
+    "...kRrrrdddyklk...kyk...",
+    ".kkRrrrrkdylylk..kywyk..",
+    "kyyrrrrk.kdyylk...kyk...",
+    "kywyrrk...kdyyk...kyk...",
+    ".kyyyk.....kddk....k....",
+    "..kyyk......kk..........",
+    "...kk..................."
+  ],
+  crystalGold: [
+    "............k...........",
+    "...........kyk..........",
+    "....k.....kwlyk.....k...",
+    "...kyk...kwllyyk...kyk..",
+    "...kyk..kwwlllyyk..kyk..",
+    "..kywykkwwwlllyyykkywyk.",
+    "...kykkwwwlllllyyykkyk..",
+    "...kykwwwwlllllyyyykyk..",
+    "....kwwwRRwwwlllyyyyk...",
+    "....kRRRRwlllwwwddddk...",
+    "....kRRRRwllllllddddk...",
+    "...kdRRRRwlllllddddk....",
+    "...kRRRRwllllllddddk....",
+    "...kRRRRwllllllddddk....",
+    "...kRRRRllllllddddk.....",
+    "...kkRRRyyylllddllkk....",
+    "..kykkRRRyyyyyllddkyk...",
+    "..kyk.kRRyyyyddddkkyk...",
+    ".kywyk.kRyyyydddkkywyk..",
+    "..kyk..kRRyyyddk..kyk...",
+    "..kyk...kRyyddk...kyk...",
+    "...k.....kyydk.....k....",
+    "..........kdk...........",
+    "...........k............"
+  ],
+  axeGold: [
+    "......k.................",
+    ".....kwkkk..............",
+    "....kwwwyykk......kkk...",
+    "...kywwwwdyyk....kyddk..",
+    "..kwywwwdddyyk..kydddk..",
+    "..kywywddddddykkyddddk..",
+    "...kywddddddddyyddddk...",
+    "...kyddddddddddyyydk....",
+    "....kkydddyRRddddyyyk...",
+    "......kkkdyRwRddddddyk..",
+    ".........kkyRRRddddddyk.",
+    ".........kydyRRdddddywk.",
+    ".......kkydddyyydddylwk.",
+    "......kyRrrddkyyddlllwk.",
+    "......kRyrrdkkdddllllwk.",
+    ".....kRrryrk.kddlllllwk.",
+    "....kRrrrryk.kyllllywlk.",
+    "...kRrrrrkk...kllllylk..",
+    ".kkRrrrrk.....kllwywyk..",
+    "klRrrrrk......kwwkkyk...",
+    ".klrrrk........kk.kyk...",
+    ".krlrk.............k....",
+    "..kklk..................",
+    "....k..................."
+  ],
+  bowGold: [
+    "....kkkkk............kk.",
+    "..kklllllkk.......kkkwwk",
+    ".kyyyyyyyllkk...kkwwwRRk",
+    ".kddydddddyllkkkwwRRRRk.",
+    "..kkylkkkkddyllkkkRRRRk.",
+    "..kywylk..kkddRRlykRRRk.",
+    "...kykklk...kkRRydwkRk..",
+    "...kyk.klk....kyRwdkk...",
+    "....k...klk..kykwRRdk...",
+    ".........klkkykwkRRRk...",
+    "..........klykwk.kRRlk..",
+    "..........kylwk...kylk..",
+    ".........kykwlk...kdylk.",
+    ".....k..kykwkklk...kylk.",
+    "....kRkkykwk..klk..kydlk",
+    "..kkRRkyywk....klk.kdylk",
+    ".kRRRRyywk......klkykylk",
+    "kRRRRRyrk........klykylk",
+    "kRRRRyrrrk.......kywyylk",
+    "kRRRyrrrrk........kylylk",
+    "kRRyrrrrk.........kykydk",
+    "kRyrrrrk...........kkydk",
+    ".kkkrrk.............kddk",
+    "....kk...............kk."
   ]
 };
-const insigniaCache = new Map();
-function insignia(weapon, evolved) {
-  const key = evolved ? "crossed" : weapon;
-  if (insigniaCache.has(key)) return insigniaCache.get(key);
-  const tile = document.createElement("canvas");
-  tile.width = tile.height = 12;
-  const pen = tile.getContext("2d");
-  const colors = {a:"#fff2a3", b:"#ffcd36", c:"#c77719"};
-  for (const id of evolved ? ["scythe","hammer"] : [weapon]) {
-    goldTools[id].forEach((row,y)=>{
-      for(let x=0; x<row.length; x++) {
-        if(row[x]===".") continue;
-        pen.fillStyle = colors[row[x]];
-        pen.fillRect(x,y,1,1);
-      }
-    });
-  }
-  insigniaCache.set(key,tile);
+const weaponTiles = new Map();
+function weaponTile(id, evolved) {
+  const key = !evolved ? id : ["scythe","hammer"].includes(id) ? "cross" : id+"Gold";
+  if (weaponTiles.has(key)) return weaponTiles.get(key);
+  const colors = {k:"#140f20", w:"#fffef4", a:"#a3efff", s:"#679dcb", b:"#34528e",
+    c:"#44bdfb", y:"#ffc230", l:"#fff09a", d:"#b96920", R:"#ff5741", r:"#a82139"};
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=24;
+  const pen=tile.getContext("2d");
+  weaponPixels[key].forEach((row,y)=>{
+    for(let x=0;x<24;x++){
+      if(row[x]===".") continue;
+      pen.fillStyle=colors[row[x]];
+      pen.fillRect(x,y,1,1);
+    }
+  });
+  weaponTiles.set(key,tile);
   return tile;
 }
 
-function drawInsignia(id,up,size) {
+function drawWeapon(id,up,size) {
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(insignia(id,up),-size/2,-size/2,size,size);
+  ctx.drawImage(weaponTile(id,up),-size/2,-size/2,size,size);
 }
 
 const starterPairs = {
@@ -72,22 +329,6 @@ const starterPairs = {
     supportEffect:"槌の打撃半径が12ずつ広がる",effect:"広範囲に衝撃波を放ち敵を減速させる"}
 };
 
-const starterMasks = {
-  axe:["..aa...../.abba..a./.abbbaa../..abaa.../..aabaa../...aabba./..a..aba./.a....a../a........",
-       "........./........./...aaaaa./..abbbba./.abbbba../aaaaaaa../accccca../aaaaaaa../........."],
-  bow:["..aaaa..a/....baa.a/.....baa./....a.aa./...a..ba./..a..ba../.a..ba.../a..aa..../..aa.....",
-       ".......aa/......aa./.....aa../....aa.../...aa..b./..aa..b../.aa..b.../aa..b..../...b....."],
-  scythe:["..aaaa.../.abbbbaa./a.....aba/.....a..a/....a...a/...a...../..a....../.a......./a........",
-          ".a..a..a./.ab.ab.a./..a.a.a../..babaa../...aaa.../..bbbbb../....a..../...aaa.../..a.a.a.."],
-  hammer:["...aa..../..abba.../.abbbaa../..abbbba./...abbbaa/..a.abba./.a...aa../a......../.........",
-          "......aaa/.....aba./....aba../...aba.../..aba..../.aba...../aba....../aa......./........."]
-};
-const extraArt = {
-  cold:["a...a...a/.a..a..a./..a.a.a../...aaa.../aaaaaaaaa/...aaa.../..a.a.a../.a..a..a./a...a...a",
-        "..aaaaa../.abbbbba./abbaaabba/aba...aba/aba...aba/aba...aba/aba...aba/aaa...aaa/........."],
-  coil:["...aaa.../....a..../..bbbbb../....a..../.bbbbbbb./....a..../..bbbbb../....a..../..aaaaa..",
-        "..aaaaa../.abbbbba./ab.aaa.ba/ab.a.a.ba/ab.aaa.ba/ab.....ba/.abbbbba./..aaaaa../........."]
-};
 workshop.push(
   {id:"cold",attack:"寒波",support:"防寒手袋",evolution:"永久凍土",
    attackEffect:"最寄りの敵の周囲に氷柱を出して減速",supportEffect:"凍傷の持続時間を12%ずつ短縮",effect:"氷柱の範囲が広がり、減速が3秒続く"},
@@ -238,7 +479,7 @@ function drawArsenal(e) {
     if(!cold){
       ctx.translate(0,-30*Math.max(0,1-6*t));
       ctx.rotate(-.65*Math.max(0,1-6*t));
-      drawInsignia("hammer",e.up,e.up?60:48);
+      drawWeapon("hammer",e.up,e.up?60:48);
     }
   } else {
     const axe=e.move==="axe";
@@ -257,14 +498,10 @@ function drawArsenal(e) {
     ctx.translate(Math.cos(swing)*(r-12),Math.sin(swing)*(r-12));
     if (!axe) {
       ctx.rotate(.35*Math.sin(swing));
-      drawInsignia("scythe",e.up,e.up?60:48);
+      drawWeapon("scythe",e.up,e.up?60:48);
     } else {
       ctx.rotate(swing+.72);
-      const mask=starterMasks[e.move][0].split("/");
-      mask.forEach((row,j)=>{
-        for(let i=0;i<row.length;i++) if(row[i]!==".")
-          plot((i-4)*3,(j-4)*3,3,3,row[i]==="a"?"#fff7cd":e.up?"#ffc642":edge);
-      });
+      drawWeapon("axe",e.up,40);
     }
     ctx.restore();
     if(axe&&e.up){

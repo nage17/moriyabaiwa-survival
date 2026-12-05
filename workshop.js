@@ -305,7 +305,7 @@ function drawSteelArc(effect) {
   ctx.restore();
 }
 
-const workshopMarks = {};
+
 function workshopMark(id, x, y, target) {
   if (run.effects.length >= 60 || 0 < (run.player.timers["mark"+id] || 0)) return;
   run.player.timers["mark"+id] = .14;
@@ -317,12 +317,11 @@ function plot(x,y,w,h,color) {
   ctx.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h);
 }
 
-function stamp(id,x,y,colors) {
-  const rows = workshopMarks[id] ||= workshopArt[id][0].split("/");
-  rows.forEach((row,j)=>{
-    for(let i=0;i<row.length;i++) if(row[i]!==".")
-      plot(x+2*(i-4),y+2*(j-4),2,2,colors[row[i]]);
-  });
+function stamp(id,x,y) {
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(skillTile(id,false,run.player.gear[id].evolved),Math.round(x)-12,Math.round(y)-12);
+  ctx.restore();
 }
 
 function drawMachine(item) {
@@ -427,7 +426,7 @@ function drawWorkshop() {
       const tx=e.target?x+(e.target.x-x)*t:x;
       const ty=e.target?y+(e.target.y-y)*t-18*Math.sin(t*Math.PI):y-15-20*t;
       if(mark==="union") pixelLine(x,y,e.target.x,e.target.y,"#ff9060",3);
-      else stamp(mark,tx,ty,{a:"#fff5cc",b:g[mark].evolved?"#ffcf42":"#fd7051",c:"#81374a"});
+      else stamp(mark,tx,ty);
     } else if(e.end){
       const tint=g.beam.evolved?"#91ffbe":color;
       const dx=e.end.x-x,dy=e.end.y-y;
@@ -440,7 +439,7 @@ function drawWorkshop() {
     } else {
       const t=1-life/.3, r=e.radius*(1-(1-t)**2);
       const bell=color==="#ffe19d", steam=color==="#96c1da", fire=e.burn>0;
-      if(bell) stamp("bell",x+28,y-16-14*t,{a:"#ffffc5",b:"#ffc749",c:"#b45d2d"});
+      if(bell) stamp("bell",x+28,y-16-14*t);
       if(!steam) pixelRing(x,y,r,color,3);
       for(let i=0;i<12;i++){
         const a=i*Math.PI/6+(steam?t*.7:0), u=Math.cos(a),v=Math.sin(a);
