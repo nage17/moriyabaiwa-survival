@@ -113,7 +113,7 @@ function cancelWithGear(item,wheel,index,dt){
     const t=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,dt);
     if((x+t*dx)**2+(y+t*dy)**2>(shot.radius+12)**2)continue;
     shot.gearChecks=(shot.gearChecks||0)|bit;
-    if(Math.random()>=.5)continue;
+    if(Math.random()>=.65)continue;
     run.threats.splice(i,1);
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3;

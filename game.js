@@ -790,7 +790,7 @@ function cancelSmallShots(attack, overlaps){
   for(const shot of run.threats){
     if(shot.life<=0 || shot.delay>0 || !["orb","poison","water"].includes(shot.kind) || tried.has(shot) || !overlaps(shot))continue;
     tried.add(shot);
-    if(Math.random()>=.5)continue;
+    if(Math.random()>=.65)continue;
     shot.life=0;
     run.particles.push({x:shot.x,y:shot.y,vx:0,vy:-24,life:.22,color:"#ffe47d"});
   }
@@ -1216,7 +1216,7 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
-    if (!run.lab && (type.boss || Math.random() < .6)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
+    if (!run.lab && (type.boss || Math.random() < .9)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 24 + Math.random() * 95;
