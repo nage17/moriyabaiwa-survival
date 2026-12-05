@@ -445,6 +445,10 @@ function drawArrow(b) {
   ctx.translate(Math.round(b.x),Math.round(b.y));
   ctx.rotate(Math.atan2(b.vy,b.vx));
   const edge=b.gold?"#ffc348":"#79d9ff";
+  for(const side of [-1,1]){
+    pixelLine(-8,side*5,-35,side*9,edge,2);
+    plot(-42,side*9,6,2,"#fffdd5");
+  }
   plot(-15,0,34,5,"#242138");
   plot(-14,0,31,2,"#fff1bc");
   for(let i=0;i<4;i++){
@@ -463,6 +467,7 @@ function drawArsenal(e) {
   if(cold||e.move==="hammer"){
     const edge=cold?"#92eaff":e.up?"#ffcc32":"#c42c31";
     const d=r*(1-(1-t)**3);
+    impactRays(0,0,d,t,edge,12,.26);
     pixelRing(0,0,d,edge,5);
     pixelRing(0,0,d*.78,cold?"#fff1ce":"#ffcf42",3);
     for(let i=0;i<12;i++){
@@ -492,8 +497,10 @@ function drawArsenal(e) {
       const thick=(axe?32:13)*Math.sin(u*Math.PI);
       pixelLine((r-thick)*dx,(r-thick)*dy,r*dx,r*dy,edge,5);
       plot(dx*r,dy*r,5,5,!axe||e.up?"#ffda64":"#fffbe3");
+      if(i%4===0) plot(dx*(r+8+u*6),dy*(r+8+u*6),4,4,axe?"#ffb839":"#ff4757");
     }
     const swing = e.aim+(end*2-1)*e.half;
+    impactRays(Math.cos(swing)*r,Math.sin(swing)*r,t*20,t,edge,6,swing);
     ctx.save();
     ctx.translate(Math.cos(swing)*(r-12),Math.sin(swing)*(r-12));
     if (!axe) {

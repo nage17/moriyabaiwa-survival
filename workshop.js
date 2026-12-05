@@ -4,7 +4,7 @@ const workshop = [
   ["steel", "焼けた鋼球", "圧延機", "赤熱鋼塊", "最寄りの敵に鋼球を飛ばし、炎上させる", "全ダメージ＋2%ずつ", "着弾時の爆発が広がる"],
   ["cloak", "雪中迷彩", "工兵の眼鏡", "白夜の幻影", "回避率＋6%ずつ", "雑魚に追加ダメージ", "回避すると周囲を攻撃"],
   ["ration", "配給チョコ", "工場の汽笛", "冬季配給箱", "最大HPの10%×Lvを回復。Lv.5で自動回復", "初期装備の攻撃本数を増やす", "自動回復が倍になる"],
-  ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追って攻撃する相棒", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える"],
+  ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追撃。Lv.3で2匹、Lv.5で3匹", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える"],
   ["gear", "旋回歯車", "炊き出し", "回転圧砕機", "周囲を回る歯車が敵を削る", "0.5秒に1回、ボスの最大HPの0.5%×Lvを追加", "歯車が8個になり威力倍増"],
   ["ball", "反跳鉄球", "作業の律動", "暴走フライホイール", "画面の端で跳ね返る鉄球", "初期装備の攻撃間隔を短縮", "鉄球が加速して3個に増える"],
   ["coal", "石炭火鉢", "鉄道員の靴", "灼熱炉", "敵の足元で爆発し、火傷を与える", "移動速度上昇。走ると衝撃波を放つ", "爆発が大きくなり炎上が長続きする"],
@@ -45,7 +45,7 @@ function upgradeWorkshop(p, pair, kind) {
   const gear = p.gear[pair.id];
   if (kind === "attack" && pair.id === "ration") rationHeal(p, p.maxHp * gear.attack / 10);
   if (kind !== "support") return;
-  if (pair.id === "dog" && p.pet.hp > 0) p.pet.hp = 100;
+  if (pair.id === "dog") for (const dog of patrol(p)) if (dog.hp > 0) dog.hp = 100;
   if (pair.id === "coal") p.speed += 12;
   if (pair.id === "beam") {
     p.maxHp += 100;
@@ -62,10 +62,18 @@ function blast(center, radius, damage, burn = 0, color = "#ff9b50") {
   }
 }
 
+function patrol(p) {
+  const count = Math.min(3, 1 + Math.floor(((p.gear.dog.attack || 1)-1) / 2));
+  const pack = p.pet.companions ||= [];
+  while (pack.length < count-1) pack.push({x:p.x,y:p.y,hp:100,revive:0});
+  return [p.pet,...pack.slice(0,count-1)];
+}
+
 function tickWorkshop(p, dt, moved) {
   const g = p.gear;
   const enemies = run.enemies.filter(e => e.hp > 0);
-  const nearest = enemies.slice().sort(byDistance)[0];
+  const ordered = enemies.slice().sort(byDistance);
+  const nearest = ordered[0];
   run.decals = [];
   run.embers = run.embers.filter(patch => run.t - patch.start < 1.6);
   run.effects = run.effects.filter(effect => (effect.life -= dt) > 0);
@@ -152,28 +160,37 @@ function tickWorkshop(p, dt, moved) {
     }
   }
   if (g.dog.attack) {
-    const dog = p.pet;
-    if (dog.hp <= 0) {
-      dog.revive = Math.max(0, dog.revive - dt);
-      if (dog.revive === 0) {
-        Object.assign(dog, {hp:100, x:p.x, y:p.y});
-        p.timers.dog = .35;
-      }
-    } else if (g.dog.support === 5) dog.hp = Math.min(100, dog.hp + dt * 2);
-    if (dog.hp > 0) {
-      const target = nearest || p;
-      const step = Math.min(1, dt * 250 / Math.max(1, distance(dog, target)));
-      dog.x += (target.x - dog.x) * step;
-      dog.y += (target.y - dog.y) * step;
-      run.decals.push({ x: dog.x, y: dog.y, id: "dog", face: target.x < dog.x ? -1 : 1 });
-      if (nearest && distance(dog, nearest) < 20 && ready("dog", .55)) {
-        dog.hp = Math.max(0, dog.hp - 2);
-        if (!dog.hp) dog.revive = 10;
-        hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1));
-        if (g.dog.evolved) {
-          nearest.slow = 2;
-          nearest.poisonUntil = run.t + 1;
-          run.spells.push(makeBolt({x: dog.x, y: dog.y - 90}, nearest, true));
+    const pack = patrol(p);
+    const targets = ordered.filter(e=>e.hp>0);
+    for (const [i,dog] of pack.entries()) {
+      const timer = "dog"+i;
+      const nearest = targets[i] || targets.find(e=>e.hp>0);
+      if (dog.hp <= 0) {
+        dog.revive = Math.max(0, dog.revive - dt);
+        if (dog.revive === 0) {
+          Object.assign(dog, {hp:100, x:p.x, y:p.y});
+          p.timers[timer] = .35;
+        }
+      } else if (g.dog.support === 5) dog.hp = Math.min(100, dog.hp + dt * 2);
+      if (dog.hp > 0) {
+        const anchor = nearest || p;
+        const angle = i*2*Math.PI/pack.length + .35;
+        const range = nearest ? 17 : 36;
+        const target = {x:anchor.x+Math.cos(angle)*range,y:anchor.y+Math.sin(angle)*range};
+        const step = Math.min(1, dt * 250 / Math.max(1, distance(dog, target)));
+        dog.x += (target.x - dog.x) * step;
+        dog.y += (target.y - dog.y) * step;
+        run.decals.push({ x: dog.x, y: dog.y, id: "dog", face: anchor.x < dog.x ? -1 : 1 });
+        if (nearest && distance(dog, nearest) < 20 && nearest.hp>0 && ready(timer, .55)) {
+          run.effects.push({bite:true,x:nearest.x,y:nearest.y,life:.2,angle,up:g.dog.evolved});
+          dog.hp = Math.max(0, dog.hp - 2);
+          if (!dog.hp) dog.revive = 10;
+          hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1));
+          if (g.dog.evolved) {
+            nearest.slow = 2;
+            nearest.poisonUntil = run.t + 1;
+            run.spells.push(makeBolt({x: dog.x, y: dog.y - 90}, nearest, true));
+          }
         }
       }
     }
@@ -215,6 +232,7 @@ function drawStarDance(e) {
   const r = e.reach;
   ctx.save();
   ctx.translate(Math.round(e.x), Math.round(e.y));
+  impactRays(0,0,r*.8,elapsed/danceDuration,"#ff5a36",10,elapsed*3);
   function flare(x, y, s) {
     plot(x,y,3*s,15*s,"#ff5425");
     plot(x,y,15*s,3*s,"#ffac33");
@@ -287,6 +305,7 @@ function drawStarDance(e) {
 function drawSteelArc(effect) {
   const progress = 1 - effect.life / .24;
   const sweep = effect.angle + (progress - .5) * .85;
+  impactRays(effect.x+Math.cos(sweep)*effect.reach,effect.y+Math.sin(sweep)*effect.reach,progress*16,progress,"#ff9242",5,sweep);
   ctx.save();
   ctx.globalAlpha = Math.min(1, effect.life * 9);
   for (let i = -16; i <= 16; i++) {
@@ -350,12 +369,14 @@ function drawMachine(item) {
     if(gold) pixelLine(-11,-6,-6,-10+stride,"#85ffff",2);
   } else if(id==="pen"){
     ctx.rotate(angle);
+    for(let i=0;i<5;i++) plot(-22-i*6,Math.sin(spin+i)*3,4,3,gold?light:"#ff9779");
     plot(-9,0,22,7,dark); plot(-9,0,19,5,"#e99a35");
     plot(-9,-2,18,2,white); plot(-18,0,4,6,"#e54d45");
     if(gold) for(let i=0;i<4;i++) plot(-12+i*4,0,3,12-i*2,i%2?white:light);
     plot(1,0,5,5,white); plot(4,0,3,3,dark);
   } else if(id==="steel"||id==="ball"){
     const hot=id==="steel";
+    for(let i=0;i<3;i++){const a=spin*2+i*2.094;plot(Math.cos(a)*16,Math.sin(a)*16,4,4,hot?"#ffba34":light)}
     if (!hot) ctx.scale(1.33,1.33);
     ctx.rotate(angle);
     for(let i=6;i>0;i--){
@@ -371,6 +392,7 @@ function drawMachine(item) {
   } else {
     const gear=id==="gear";
     ctx.rotate(spin*(gear?1:-1));
+    for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);pixelLine(14,0,11,-8,gear?"#ffb643":light,2)}
     pixelRing(0,0,9,dark,4);
     pixelRing(0,0,8,gear?"#e78b38":light,3);
     for(let i=0;i<8;i++){
@@ -412,10 +434,41 @@ function drawSteelEmbers() {
   ctx.restore();
 }
 
+// Short, deterministic rays keep the silhouette stable between frames.
+function impactRays(x,y,r,t,color,count=8,phase=0) {
+  const length = Math.max(2,Math.round(13*(1-t)));
+  for(let i=0;i<count;i++){
+    const a=phase+i*2*Math.PI/count;
+    const u=Math.cos(a),v=Math.sin(a),d=r+(i%3)*3;
+    const px=x+d*u,py=y+d*v;
+    pixelLine(px,py,px+u*length,py+v*length,color,3);
+    plot(px,py,3,3,"#fff9da");
+  }
+}
+
+function drawBite(e){
+  const t=1-e.life/.2, tint=e.up?"#44caff":"#ff7846";
+  ctx.save();
+  ctx.translate(e.x,e.y);
+  ctx.rotate(e.angle);
+  ctx.globalAlpha=Math.min(1,e.life*12);
+  for(const side of [-1,1]){
+    const gap=3+16*Math.max(0,1-t*3);
+    for(let i=-1;i<=1;i++){
+      const x=i*9,y=side*(gap+Math.abs(i)*3);
+      pixelLine(x-3,y+side*7,x,y,tint,5);
+      pixelLine(x-2,y+side*5,x,y,"#fffadc",2);
+    }
+  }
+  if(t>.25)impactRays(0,0,t*24,t,tint,5);
+  ctx.restore();
+}
+
 function drawWorkshop() {
   const g=run.player.gear;
   for(const e of run.effects){
     const {x,y,life,color,mark}=e;
+    if(e.bite){drawBite(e);continue;}
     if(e.move){ drawArsenal(e); continue; }
     if(e.dance){ drawStarDance(e); continue; }
     if(e.angle!==undefined){drawSteelArc(e);continue;}
@@ -430,6 +483,10 @@ function drawWorkshop() {
     } else if(e.end){
       const tint=g.beam.evolved?"#91ffbe":color;
       const dx=e.end.x-x,dy=e.end.y-y;
+      for(let i=0;i<6;i++){
+        const u=(i/6+run.t*2)%1;
+        plot(x+dx*u,y+dy*u,5,12,tint);
+      }
       for(const side of [-1,1])
         pixelLine(x,y,e.end.x-side*dy*.014,e.end.y+side*dx*.014,tint,3);
       ctx.globalAlpha*=.24;
@@ -439,6 +496,7 @@ function drawWorkshop() {
     } else {
       const t=1-life/.3, r=e.radius*(1-(1-t)**2);
       const bell=color==="#ffe19d", steam=color==="#96c1da", fire=e.burn>0;
+      impactRays(x,y,r,t,color,bell?6:9,t*.55);
       if(bell) stamp("bell",x+28,y-16-14*t);
       if(!steam) pixelRing(x,y,r,color,3);
       for(let i=0;i<12;i++){

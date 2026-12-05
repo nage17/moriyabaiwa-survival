@@ -204,6 +204,7 @@ function drawStarterShot(bullet) {
   ctx.save();
   ctx.translate(Math.round(bullet.x), Math.round(bullet.y));
   ctx.rotate(angle);
+  for(const side of [-1,1]) for(let i=0;i<4;i++) plot(-10-i*9,side*(8+Math.sin(run.t*15-i)*3),5-i,3,color);
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = i < 2 ? "#fff5ba" : color;
     ctx.globalAlpha = 1 - i * .14;
@@ -296,9 +297,10 @@ function drawBolt({ points, x, y, life, evolved }) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, life * 6);
   const glow = evolved ? "#d284ff" : "#57c4ff";
-  for (const size of [7, 3]) {
+  impactRays(x,y,8+(.32-life)*80,1-life/.32,glow,9);
+  for (const size of [10, 6, 2]) {
     for (let i = 1; i < points.length; i++) {
-      pixelLine(...points[i - 1], ...points[i], size === 7 ? glow : "#fffef2", size);
+      pixelLine(...points[i - 1], ...points[i], size === 10 ? (evolved?"#802bd483":"#2357ff85") : size===6 ? glow : "#fffef2", size);
     }
   }
   for (let i = 2; i < points.length - 1; i += 4) {
@@ -316,6 +318,7 @@ function drawExplosion({ x, y, radius, life }) {
   const edge = radius * Math.sqrt(progress);
   ctx.save();
   ctx.globalAlpha = Math.min(1, life * 7);
+  impactRays(x,y,edge,progress,"#ff9327",12,.15);
   pixelRing(x, y, edge, "#f75a26", 5);
   pixelRing(x, y, edge * .83, "#ffcf60", 3);
   for (let i = 0; i < 16; i++) {
@@ -369,6 +372,7 @@ function drawFireDive(dive) {
   const x = dive.x + lift * dive.drift;
   const y = dive.y - lift * dive.altitude;
   const size = dive.evolved ? 3 : 2;
+  for(const side of [-1,1]) for(let j=0;j<6;j++) plot(x+side*(10+j*3),y-8*j,5-j*.5,6,j<3?"#fff492":"#ff702b");
   pixelRing(dive.x, dive.y, 10 + 12 * progress, "#ffc65ab0", 2);
   for (let i = 1; i <= 18; i++) {
     const offset = Math.sin(i * 4 + dive.elapsed * 17) * size * 2;
@@ -1133,7 +1137,7 @@ function recycleDistantEnemies(p) {
     e.y=p.y+Math.sin(angle)*edge;
     e.fire=Math.max(1,e.fire);
   }
-  if(distance(p.pet,p)>edge+400) { p.pet.x=p.x; p.pet.y=p.y; }
+  for(const dog of patrol(p)) if(distance(dog,p)>edge+400) { dog.x=p.x; dog.y=p.y; }
 }
 
 function update(dt) {
@@ -1430,9 +1434,11 @@ function updateHud() {
   hudValue(ui["clock-label"], "textContent", run.endless ? "経過時間" : "残り時間");
   hudValue(ui["pet-status"], "hidden", !p.gear.dog.attack);
   if (p.gear.dog.attack) {
-    hudValue(ui["pet-name"], "textContent", p.gear.dog.evolved ? "電撃猟犬" : "巡回犬");
-    hudValue(ui["pet-hp"], "value", p.pet.hp);
-    hudValue(ui["pet-life"], "textContent", p.pet.hp > 0 ? Math.ceil(p.pet.hp) + "/100" : "復活 " + Math.ceil(p.pet.revive) + "秒");
+    const dogs = patrol(p);
+    const name = p.gear.dog.evolved ? "電撃猟犬" : "巡回犬";
+    hudValue(ui["pet-name"], "textContent", name+" ×"+dogs.length);
+    hudValue(ui["pet-hp"], "value", dogs.reduce((n,d)=>n+d.hp,0)/dogs.length);
+    hudValue(ui["pet-life"], "textContent", dogs.map(d=>d.hp>0 ? Math.ceil(d.hp) : "↻"+Math.ceil(d.revive)+"秒").join(" / "));
   }
   hudValue(ui.kills, "textContent", String(run.kills));
   const magnet = Math.max(0,Math.ceil(run.magnetUntil-run.t));
@@ -2071,6 +2077,9 @@ function drawAura(p) {
   for (let i = 0; i < count; i++) {
     const angle = run.t * .32 + i * 2 * Math.PI / count;
     const orbit = radius - 3;
+    const inner=orbit-12;
+    const sx=Math.cos(-angle)*inner,sy=Math.sin(-angle)*inner;
+    plot(sx,sy,3,9,edge);plot(sx,sy,9,3,edge);plot(sx,sy,3,3,"#fffdd8");
     for (let j = 1; j <= 4; j++) {
       const a = angle - (7 + 5*j) / orbit;
       plot(Math.cos(a)*orbit, Math.sin(a)*orbit, 4, 4, edge + ["", "ff", "bf", "88", "55"][j]);

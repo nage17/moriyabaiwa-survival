@@ -83,7 +83,7 @@ function skillTile(id, support, up) {
       rim(11,13,9,red,5);rect(1,2,21,11,"");
       for(const x of [2,16]){rect(x,3,5,11,red);rect(x,3,5,5,pale);rect(x,3,2,5,white)}
       star(11,8,gold);break;
-    case "thunder":bolt(8,2,up?gold:purple);star(4,6);star(18,17);break;
+    case "thunder":bolt(8,2,up?gold:blue);star(4,6);star(18,17);break;
     case "thunderS":boot(blue);line(1,11,6,11,aqua,2);line(2,15,7,15,white);break;
     case "fire":
       if(up)for(let i=0;i<6;i++){line(1+i,3+i*2,11,12+i,gold,2);line(22-i,3+i*2,12,12+i,gold,2)}
@@ -110,11 +110,26 @@ function skillTile(id, support, up) {
       rect(3,14,17,8,red);rect(3,13,17,2,pale);star(11,18,gold);break;
     case "rationS":
       rect(8,3,7,14,copper);rect(6,3,11,4,gold);rect(10,8,3,5,dark);rect(2,15,20,5,metal);rect(3,15,18,2,pale);break;
-    case "dog":
-      for(const x of [3,15])for(let i=0;i<8;i++)rect(x,2+i,Math.min(6,i+1),1,copper);
-      disc(11,12,8,copper);rect(7,7,10,4,up?gold:"#d58c4d");disc(11,16,5,"#ffda9e");
-      for(const x of [7,15]){dot(x,11,dark,3);dot(x,10,white)}
-      rect(9,14,5,3,dark);rect(10,18,3,3,pink);rect(6,21,11,1,up?gold:red);break;
+    case "dog": {
+      const fur=up?"#374677":"#9c4828", trim=up?aqua:"#ffae43";
+      for(const side of [-1,1]){
+        const x=11+side*7;
+        for(let i=0;i<9;i++)rect(x-(side>0?i:0),2+i,i+1,1,fur);
+        line(x,5,x-side*2,9,trim,2);
+      }
+      disc(11,11,8,fur);
+      for(const side of [-1,1]){
+        const x=11+side*5;
+        line(x+side*2,9,x-side*2,11,trim,2);
+        rect(x-1,11,3,2,dark);dot(x,11,up?aqua:white);
+        line(x+side*3,13,x,17,white,3);
+      }
+      disc(11,15,4,white);rect(9,13,5,2,dark);rect(10,15,3,1,dark);
+      rect(10,17,3,2,red);rect(5,19,13,2,up?blue:red);
+      dot(11,20,gold,3);dot(11,20,white);
+      if(up){line(14,1,10,6,gold,2);line(10,6,14,6,gold);line(14,6,11,9,gold)}
+      break;
+    }
     case "dogS":
       rect(4,10,16,11,copper);for(let i=0;i<10;i++)rect(11-i,2+i,2*i+2,1,red);
       rect(9,13,6,8,dark);rect(6,12,2,7,gold);line(2,10,11,2,white);break;
