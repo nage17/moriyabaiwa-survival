@@ -1,9 +1,17 @@
 "use strict";
 
 function castSovereign(e){
-  const p=run.player,stage=e.phase++%3;
+  const p=run.player,stage=[0,3,1,4,2][e.phase++%5];
   e.cast={stage,age:0,count:0,aim:Math.atan2(p.y-e.y,p.x-e.x),
-    fury:e.hp<=e.maxHp*.5,marks:[],duration:[2.15,3.45,2.1][stage]};
+    fury:e.hp<=e.maxHp*.5,marks:[],duration:[2.15,3.45,2.1,1.55,3.6][stage]};
+  if(stage===3)prepareRush(e,p);
+  if(stage===4){
+    const c=e.cast;
+    c.pulses=Array.from({length:c.fury?3:2},(_,i)=>({
+      delay:.64+i*.76,gap:c.aim+(i%2?-.52:.52),r:0,hit:false
+    }));
+    c.duration=c.pulses.at(-1).delay+1.65;
+  }
 }
 
 function tickSovereign(e,p,dt){
@@ -30,6 +38,26 @@ function tickSovereign(e,p,dt){
       if(distance(m,p)<m.r+8)hurt(21*e.tuning.damage);
       return false;
     });
+  }else if(c.stage===3){
+    const t=clamp((c.age-.82)/.48,0,1);
+    e.x=c.x+Math.cos(c.aim)*c.length*t;
+    e.y=c.y+Math.sin(c.aim)*c.length*t;
+    if(t>0 && t<1 && !c.hit && distance(e,p)<83)c.hit=hurt(24*e.tuning.damage);
+    if(t===1&&!c.landed){
+      c.landed=true;playTone(91,.24,"sawtooth");
+      run.spells.push({x:e.x,y:e.y,radius:94,life:.32});
+      if(c.fury && !c.count){c.count++;c.age=0;prepareRush(e,p)}
+    }
+  }else if(c.stage===4){
+    for(const wave of c.pulses){
+      if(c.age<wave.delay)continue;
+      if(!wave.r)playTone(114,.24);
+      wave.r=90+(c.age-wave.delay)*250;
+      const a=Math.atan2(p.y-e.y,p.x-e.x);
+      if(!wave.hit && Math.abs(distance(e,p)-wave.r)<17 && !safeArc(a,wave.gap)){
+        wave.hit=hurt(17*e.tuning.damage);
+      }
+    }
   }else{
     const active=c.age>=1.05;
     const angle=c.aim+Math.max(0,c.age-1.05)*(c.fury?1.12:.68);
@@ -42,6 +70,45 @@ function tickSovereign(e,p,dt){
   if(c.age>=c.duration){e.cast=null;e.fire=c.fury ? .88:1.35}
 }
 
+function prepareRush(e,p){
+  const c=e.cast;
+  c.x=e.x;c.y=e.y;c.hit=false;c.landed=false;
+  c.aim=Math.atan2(p.y-e.y,p.x-e.x);
+  c.length=clamp(distance(e,p)+145,310,650);
+}
+
+// Two opposite gaps remain clear throughout each pulse.
+function safeArc(a,gap){return Math.abs(Math.sin(a-gap))<.36}
+
+function drawRoyalMoves(c){
+  if(c?.stage===3){
+    ctx.save();ctx.rotate(c.aim);
+    if(c.age<.82){
+      plot(c.length/2,0,c.length,144,"#e833302a");
+      for(const side of [-1,1]){
+        plot(c.length/2,side*72,c.length,3,"#ff7050");
+        for(let x=80+(c.age*130)%54;x<c.length;x+=54)
+          pixelLine(x-20,side*17,x,0,"#ffcf64",5);
+      }
+    }else if(!c.landed){
+      for(let i=-3;i<=3;i++)plot(-116,i*19,125-15*Math.abs(i),6,i%2?"#ff6232":"#ffda71");
+    }
+    ctx.restore();
+  }
+  if(c?.stage===4)for(const w of c.pulses){
+    if(c.age<w.delay-.5 || w.r>500)continue;
+    const r=w.r||106,warning=!w.r;
+    const steps=Math.ceil(r*1.2);
+    for(let i=0;i<steps;i++){
+      const a=i*Math.PI*2/steps;
+      if(safeArc(a,w.gap))continue;
+      const x=Math.cos(a)*r,y=Math.sin(a)*r;
+      plot(x,y,warning?6:12,warning?6:12,warning?"#ff9450":"#d82c32");
+      if(!warning)plot(x,y,6,6,"#ffdf72");
+    }
+  }
+}
+
 function drawSovereign(e){
   const c=e.cast,red=e.enraged?"#ff364b":"#de4540";
   if(c?.stage===1)for(const m of c.marks){
@@ -51,6 +118,7 @@ function drawSovereign(e){
     plot(m.x,m.y,18,4,red);plot(m.x,m.y,4,18,red);
   }
   ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));
+  drawRoyalMoves(c);
   if(c?.stage===2)for(const a of c.rays||[]){
     ctx.save();ctx.rotate(a);
     const span=Math.hypot(width,height)+500;
