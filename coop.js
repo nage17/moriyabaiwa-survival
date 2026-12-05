@@ -223,7 +223,7 @@ async function openRoom(host){
       coop.output=document.createElement("canvas");
       coop.scene=document.createElement("canvas");
       sizeCoopViews();
-      coop.stream=coop.output.captureStream(24);
+      coop.stream=coop.output.captureStream(30);
       coop.output.getContext("2d").drawImage(ui.field,0,0,width,height);
       const track=coop.stream.getVideoTracks()[0];
       track.contentHint="detail";
@@ -234,7 +234,7 @@ async function openRoom(host){
         const sender=pc.getSenders().find(s=>s.track?.kind==="video");
         const params=sender?.getParameters();
         if(params?.encodings?.length){
-          params.encodings[0].maxBitrate=1500000;
+          params.encodings[0].maxBitrate=3000000;
           sender.setParameters(params).catch(()=>{});
         }
       });
