@@ -1337,11 +1337,15 @@ function update(dt) {
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
-    if(enemy.type.skill==="legend")unmaskLegend(enemy);
+    if(enemy.type.skill==="legend"){
+      unmaskLegend(enemy);
+      if(enemy.cast)tickLegend(enemy,p,dt);
+      else stalkLegend(enemy,p,dt);
+      continue;
+    }
     else if(enemy.type.boss)checkBossPhase(enemy);
     if(enemy.cast){
-      if(enemy.type.skill==="legend")tickLegend(enemy,p,dt);
-      else if(enemy.type.skill==="sovereign")tickSovereign(enemy,p,dt);
+      if(enemy.type.skill==="sovereign")tickSovereign(enemy,p,dt);
       else if(enemy.split)tickPart(enemy,p,dt);
       else if(enemy.type.skill==="myth")tickMyth(enemy,p,dt);
       else tickIndica(enemy,p,dt);
@@ -1401,7 +1405,7 @@ function update(dt) {
     for (let j = i + 1; j < run.enemies.length; j++) {
       const b = run.enemies[j];
       if (a.claw || b.claw || a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
-      if(a.cast || b.cast || a.group || b.group) continue;
+      if(a.cast || b.cast || a.group || b.group || a.type.skill==="legend" || b.type.skill==="legend") continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const spacing = (a.type.size + b.type.size) * .8;

@@ -3,65 +3,12 @@
 function unmaskLegend(e){
   if(e.enraged||e.hp>e.maxHp/2)return;
   e.enraged=true;
-  e.phase=0;
+  e.phase=0;e.artPool=[];
   e.cast={kind:"break",age:0,duration:1.55};
   e.hp=Math.max(1,e.hp);
   bossCue(e,"rage");
   playTone(64,.8,"sawtooth");
 }
-function castLegend(e){
-  const p=run.player,up=e.enraged;
-  const kind=(up?["eclipse","cross","rush","stars"]:["cross","stars","rush"])[e.phase++%(up?4:3)];
-  e.cast={kind,age:0,count:0,up,x:e.x,y:e.y,tx:p.x,ty:p.y,
-    aim:Math.atan2(p.y-e.y,p.x-e.x),duration:{cross:2.6,stars:2.15,rush:up?2.9:1.5,eclipse:3.45}[kind]};
-}
-function legendFan(e,a,n,speed){
-  for(let i=0;i<n;i++){
-    addShot(e.x,e.y,a+i*2*Math.PI/n,speed,13*e.tuning.damage,"basic",6);
-    run.threats.at(-1).tint=i%2?"#ffd969":"#ff3753";
-  }
-}
-function tickLegend(e,p,dt){
-  const c=e.cast;
-  c.age+=dt;e.hit-=dt;
-  if(c.kind==="stars" && c.count<(c.up?7:5) && c.age>.27+c.count*(c.up ? .25 :.37)){
-    legendFan(e,c.aim+c.count*.23,c.up?16:12,172+c.count*9);
-    c.count++;
-  }
-  if(c.kind==="cross"){
-    const step=Math.floor(c.age/.86);
-    if(step<3 && c.age% .86>.61 && c.count===step){
-      const a=c.aim+step*.63,dx=p.x-c.tx,dy=p.y-c.ty;
-      if(Math.min(Math.abs(dx*Math.cos(a)+dy*Math.sin(a)),Math.abs(dx*Math.sin(a)-dy*Math.cos(a)))<(c.up?34:26))
-        hurt(23*e.tuning.damage);
-      if(c.up)legendFan(e,a,7,150);
-      c.count++;
-      playTone(98,.18);
-    }
-  }
-  if(c.kind==="rush"){
-    if(c.up && c.age>=1.45 && !c.count){
-      c.count=1;c.x=e.x;c.y=e.y;c.aim=Math.atan2(p.y-e.y,p.x-e.x);c.hit=false;c.length=null;
-    }
-    const progress=clamp((c.age-c.count*1.45-.8)/.45,0,1);
-    const t=progress*progress*(3-2*progress);
-    c.length??=clamp(distance(p,e)+160,320,620);
-    e.x=c.x+Math.cos(c.aim)*c.length*t;e.y=c.y+Math.sin(c.aim)*c.length*t;
-    if(t>0&&t<1&&!c.hit&&distance(e,p)<50)c.hit=hurt(24*e.tuning.damage);
-  }
-  if(c.kind==="eclipse"){
-    for(let i=0;i<3;i++){
-      const age=c.age-.72-i*.67,r=age*255;
-      if(age<0||r>500)continue;
-      const a=Math.atan2(p.y-e.y,p.x-e.x);
-      if(Math.abs(distance(e,p)-r)<16 && !safeArc(a,c.aim+.52*(i%2?1:-1)))hurt(19*e.tuning.damage);
-      if(c.count===i){legendFan(e,c.aim+i*.22,9,135);c.count++}
-    }
-  }
-  if(c.age>=c.duration){e.cast=null;e.fire=e.enraged ? .65 :1.12}
-}
-
-// One half of the stepped iron visor, mirrored at the central ridge.
 function ironVisor(side,t){
   ctx.save();ctx.scale(side,1);ctx.translate(t*146,100*t*t-46*t);ctx.rotate(t*1.4);
   ctx.globalAlpha=1-t;
@@ -94,33 +41,28 @@ function legendPose(e){
   if(c){
     const t=c.age;
     target.stride=0;
-    if(c.kind==="cross"){
-      const f=t%.86,side=Math.floor(t/.86)%2?"left":"right";
-      const chop=clamp((f-.48)/.19,0,1);
-      target[side]=2.55-2.68*chop*chop*(3-2*chop);
-      target.lean=(side==="left"?1:-1)*(.14-.29*chop);
-      target.lift=chop*3-1;
-      target.flare=Math.sin(chop*Math.PI);
-    }else if(c.kind==="stars"){
-      target.left=1.6+.45*Math.sin(t*8);
-      target.right=1.6-.45*Math.sin(t*8);
-      target.lean=.11*Math.cos(t*8);
-      target.lift=-3-Math.sin(t*4);
-      target.flare=.55;
-    }else if(c.kind==="rush"){
-      const f=t-c.count*1.45,dir=Math.cos(c.aim)<0?-1:1;
-      const dash=clamp((f-.72)/.15,0,1)*clamp((1.37-f)/.18,0,1);
-      target.stride=dir*(.6+dash);
-      target.lean=dir*(.11-.48*dash);
-      target.lift=5-6*dash;
-      target[dir>0?"right":"left"]=.5+dash*1.35;
-      target[dir>0?"left":"right"]=.8+dash*.55;
-      target.flare=dash;
+    const f=t-c.wind;
+    const dir=Math.cos(c.aim)<0?-1:1;
+    const raised=c.kind==="rift"||c.kind==="finale";
+    if(c.kind==="break"){
+      target.left=target.right=2.4;target.flare=1;
+    }else if(f>=c.action){
+      const u=(f-c.action)/.8;
+      target.right=.16+1.7*Math.sin(Math.PI*u)**3;
+      target.left=.1+.45*u;target.lean=.1*(1-u);
+      target.lift=1-u;target.flare=.35*(1-u);
+    }else if(f<0){
+      const k=clamp(t/c.wind*2,0,1);
+      target.lift=k*(raised?-3:5);target.lean=dir*(raised?0:-.19);
+      target.stride=dir*.7;
+      target.right=raised?2.65:c.kind==="crescent"?2.1:c.kind==="spiral" ? .05:-.35;
+      target.left=raised?1.85:-.36;target.flare=k*.65;
     }else{
-      const k=c.kind==="break"?Math.min(1,t*3):.5+.5*Math.cos(t*9.38);
-      target.left=target.right=1.28+k*1.14;
-      target.lift=-4*k;
-      target.flare=k;
+      const slash=c.kind==="finale"?f%.42/.42:c.kind==="crescent"?Math.min(f,.6)%.3/.3:Math.min(1,f/.24);
+      target.right=2.5*(1-slash)+.27;target.left=1.18;target.flare=.9;
+      target.lean=-dir*.29;target.stride=dir*1.25;
+      if(c.kind==="spiral"){target.right=.1;target.left=.25;target.lift=4}
+      if(c.kind==="rift"){target.right=f<.7?2.65:.1;target.lean=0}
     }
   }
   const blend=1-Math.exp(-dt*17);
@@ -176,17 +118,6 @@ function drawLegendArmor(e){
   }
   for(const side of [-1,1]){
     ctx.save();ctx.scale(side,1);
-    if(e.cast?.kind==="cross" && (Math.floor(e.cast.age/.86)%2?-1:1)===side){
-      const f=clamp((e.cast.age%.86-.49)/.34,0,1);
-      ctx.save();ctx.globalAlpha=Math.sin(f*Math.PI)*.88;
-      for(let i=0;i<33;i++){
-        const a=2.4-f*2.65+i*.035;
-        const x=19+Math.sin(a)*31,y=-12+Math.cos(a)*31;
-        box(x,y,3,3,up?"#fb433a":"#ffb531");
-        if(i<20)box(x,y,2,2,"#fff6bb");
-      }
-      ctx.restore();
-    }
     const swing=-side*stride*2;
     ctx.save();ctx.translate(19,-12+swing);
     ctx.rotate(-(side>0?pose.right:pose.left));
@@ -205,7 +136,7 @@ function drawLegendArmor(e){
       ctx.restore();
     }
     if(side===1){
-      ctx.save();ctx.translate(21,17);ctx.rotate(.43);legendBlade(up);ctx.restore();
+      ctx.save();ctx.translate(21,17);poseBlade(e,.43);ctx.restore();
     }
     box(17,13,9,8,ink);box(18,14,7,5,steel);box(16,14,3,4,shine);
     for(let x=19;x<26;x+=2)box(x,16,1,3,brass);
@@ -245,37 +176,13 @@ function drawLegendArmor(e){
 
 function drawLegend(e){
   const c=e.cast,up=e.enraged;
-  if(c?.kind==="cross"&&c.age<2.58){
-    ctx.save();ctx.translate(c.tx,c.ty);ctx.rotate(c.aim+Math.floor(c.age/.86)*.63);
-    const active=c.age%.86>.61,span=2*Math.hypot(width,height)+1200;
-    for(let i=0;i<2;i++){
-      ctx.rotate(Math.PI/2);
-      plot(0,0,span,up?52:36,active?"#ff3349":"#e3384145");
-      plot(0,0,span,active?12:2,active?"#fff3b2":"#ff9860");
-    }
-    ctx.restore();
-  }
-  ctx.save();ctx.translate(e.x,e.y);
-  if(c?.kind==="rush"){
-    ctx.save();ctx.rotate(c.aim);
-    const lead=c.age-c.count*1.45<.8;
-    if(lead){
-      plot(230,0,460,80,"#f73b4738");
-      for(let i=110;i<460;i+=48)for(const side of [-1,1])pixelLine(i,side*17,i+21,0,"#ffca49",5);
-    }else for(let i=-3;i<=3;i++)plot(-115,i*18,105,7,"#ffba45");
-    ctx.restore();
-  }
-  if(c?.kind==="eclipse")for(let j=0;j<3;j++){
-    const r=(c.age-.72-j*.67)*255;
-    if(r<0||r>500)continue;
-    for(let i=0;i<300;i++){
-      const a=i*Math.PI/150;
-      if(safeArc(a,c.aim+.52*(j%2?1:-1)))continue;
-      const x=r*Math.cos(a),y=r*Math.sin(a);
-      plot(x,y,13,13,"#c3224d");plot(x,y,7,7,"#ffdf72");
-    }
-  }
+  if(c && c.kind!=="break")drawDuel(e,c);
   const face=legendDirection(e);
+  ctx.save();ctx.translate(e.x,e.y);
+  if(c && c.age<c.wind && face!=="back"){
+    const x=face==="front"?0:face==="left"?-16:16;
+    plot(x,-38,38,4,"#ff452d");plot(x,-38,25,2,"#fff7ab");
+  }
   ctx.scale(.49,.49);
   drawMantleWings(e,face);
   if(face!=="front"){
@@ -314,12 +221,31 @@ function drawLegend(e){
 
 function legendDirection(e){
   if(e.cast?.kind==="break")return "front";
-  const rush=e.cast?.kind==="rush";
+  const rush=e.cast?.kind==="flash";
   const x=rush?Math.cos(e.cast.aim):run.player.x-e.x;
   const y=rush?Math.sin(e.cast.aim):run.player.y-e.y;
   const horizontal=Math.abs(x)>Math.abs(y);
   if(!rush && e.direction && Math.abs(Math.abs(x)-Math.abs(y))<9)return e.direction;
   return e.direction=horizontal?(x<0?"left":"right"):(y<0?"back":"front");
+}
+
+function poseBlade(e,rest){
+  const c=e.cast;
+  let angle=rest;
+  if(c && c.kind!=="break"){
+    const f=c.age-c.wind;
+    const m=ctx.getTransform();
+    const sign=m.a*m.d-m.b*m.c<0?-1:1;
+    const upright=(world)=>sign*(world-Math.atan2(m.b,m.a));
+    if(f>=c.action){
+      const u=(f-c.action)/.8;
+      angle=rest+.86*Math.sin(u*Math.PI*2)*(1-u);
+    }else if(c.kind==="spiral")angle=upright(Math.PI/2+.08);
+    else if(c.kind==="rift" && f<.7)angle=upright(-Math.PI/2+.09);
+    else if(c.kind==="flash" && f<0)angle=upright(sign>0?2.87:.27);
+    else if(c.kind==="crescent" && f<0)angle=upright(sign>0?-2.55:-.59);
+  }
+  ctx.rotate(angle);legendBlade(e.enraged);
 }
 
 function legendBlade(up){
@@ -390,7 +316,7 @@ function drawLegendProfile(e,face){
     plate(steel,-5,0,5,2,3,12,-3,13);
     box(-4,2,2,8,silver);box(-6,0,12,2,gold);box(-5,11,10,2,bronze);
     if((back&&sign===1)||!back){
-      ctx.save();ctx.translate(1,16);ctx.rotate(back ? .5:.49);legendBlade(up);ctx.restore();
+      ctx.save();ctx.translate(1,16);poseBlade(e,back ? .5:.49);ctx.restore();
     }
     box(-5,13,10,8,ink);box(-4,14,8,4,steel);
     for(let i=-3;i<4;i+=2)box(i,15,1,4,bronze);
