@@ -1578,7 +1578,7 @@ function update(dt) {
     if (shot.delay > 0) { shot.delay -= dt; return true; }
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
-    if (shot.kind === "antler") bounceAntler(shot, p, dt);
+    if (shot.kind === "antler") bounceAntler(shot, leadHero(), dt);
     shot.life -= dt;
     const p=closestHero(shot);
     if(shot.kind==="ore"){
