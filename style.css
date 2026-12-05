@@ -352,3 +352,5 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
  #intro .eyebrow,#intro .controls {display:none}
  #starter-info { margin:6px 0; min-height:1.4em; }
 }
+
+#starters button:is([value="scythe"],[value="hammer"])[aria-pressed="true"] { background:#151a25; box-shadow:none; }

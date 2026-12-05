@@ -98,9 +98,7 @@ function skillIcon(index, kind, weapon = run?.player.weapon) {
   canvas.setAttribute("aria-hidden", "true");
   const brush = canvas.getContext("2d");
   if (index === 0 && kind !== "support" && (weapon === "scythe" || weapon === "hammer")) {
-    canvas.width = canvas.height = 24;
-    brush.fillStyle = "#aa1625";
-    brush.fillRect(0,0,24,24);
+    canvas.width = canvas.height = 12;
     brush.drawImage(insignia(weapon, kind === "evolution"),0,0);
     return canvas;
   }

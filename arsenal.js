@@ -1,39 +1,52 @@
 "use strict";
 
-// Gold silhouettes on a shared grid so the two tools cross when evolved.
+// Hand-pixelled gold tools. Dots stay transparent in the HUD and in combat.
+const goldTools = {
+  scythe: [
+    ".....a......",
+    "......aa....",
+    ".......ab...",
+    "........ab..",
+    ".........ab.",
+    ".........abc",
+    "..a......bbc",
+    "..ab....abbc",
+    "...abbaaabc.",
+    "..abbbbbbcc.",
+    ".abc..ccc...",
+    ".bc........."
+  ],
+  hammer: [
+    ".....a......",
+    "....aab.....",
+    "...aabbc....",
+    "..aabbc.....",
+    ".aabbc......",
+    "aabbbab.....",
+    ".bbccbab....",
+    "..cc..bab...",
+    ".......bab..",
+    "........bab.",
+    ".........bab",
+    "..........bc"
+  ]
+};
 const insigniaCache = new Map();
 function insignia(weapon, evolved) {
-  const key = weapon + (evolved ? "-star" : "");
+  const key = evolved ? "crossed" : weapon;
   if (insigniaCache.has(key)) return insigniaCache.get(key);
   const tile = document.createElement("canvas");
-  tile.width = tile.height = 24;
+  tile.width = tile.height = 12;
   const pen = tile.getContext("2d");
-  const pixels = new Set();
-  function shape(points) {
-    for (let y=0;y<24;y++) {
-      const cuts=[];
-      points.forEach(([x1,y1],i)=>{
-        const [x2,y2]=points[(i+1)%points.length];
-        if ((y1>y+.5)!==(y2>y+.5)) cuts.push(x1+(y+.5-y1)*(x2-x1)/(y2-y1));
-      });
-      cuts.sort((a,b)=>a-b);
-      for(let k=0;k<cuts.length;k+=2)
-        for(let x=Math.round(cuts[k]);x<Math.round(cuts[k+1]);x++) pixels.add(y*24+x);
-    }
-  }
-  if (weapon==="scythe" || evolved) {
-    shape([[10,1],[15,3],[19,6],[22,11],[22,15],[20,19],[17,21],[12,21],[8,19],[5,16],[4,13],[7,12],[9,15],[12,17],[16,17],[19,14],[19,10],[16,5]]);
-    shape([[7,14],[10,17],[4,23],[1,21]]);
-  }
-  if (weapon==="hammer" || evolved) {
-    shape([[2,9],[10,1],[15,5],[6,14]]);
-    shape([[7,10],[10,7],[23,20],[20,23]]);
-  }
-  pen.fillStyle="#700f24";
-  for(const i of pixels) pen.fillRect(i%24-1,Math.floor(i/24)-1,3,3);
-  for(const i of pixels) {
-    pen.fillStyle=!pixels.has(i-24)?"#fff0a0":!pixels.has(i+24)?"#ec9019":"#ffce32";
-    pen.fillRect(i%24,Math.floor(i/24),1,1);
+  const colors = {a:"#fff2a3", b:"#ffcd36", c:"#c77719"};
+  for (const id of evolved ? ["scythe","hammer"] : [weapon]) {
+    goldTools[id].forEach((row,y)=>{
+      for(let x=0; x<row.length; x++) {
+        if(row[x]===".") continue;
+        pen.fillStyle = colors[row[x]];
+        pen.fillRect(x,y,1,1);
+      }
+    });
   }
   insigniaCache.set(key,tile);
   return tile;
@@ -244,7 +257,7 @@ function drawArsenal(e) {
     ctx.translate(Math.cos(swing)*(r-12),Math.sin(swing)*(r-12));
     if (!axe) {
       ctx.rotate(.35*Math.sin(swing));
-      drawInsignia("scythe",e.up,e.up?54:44);
+      drawInsignia("scythe",e.up,e.up?60:48);
     } else {
       ctx.rotate(swing+.72);
       const mask=starterMasks[e.move][0].split("/");
