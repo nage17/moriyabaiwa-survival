@@ -64,11 +64,11 @@ function tickNaito(e,p,dt){
   const was=e.enraged;
   checkBossPhase(e);
   if(!was&&e.enraged){
-    e.echoes=[];e.action=null;e.phase=0;e.fire=1.45;e.awake=run.t;
+    e.action=null;e.phase=0;e.fire=1.45;e.awake=run.t;
     playTone(52,.9,"sawtooth");
     announce(naitoPhase,1.4);
   }
-  tickEchoes(e,dt);
+
   const rage=!!e.enraged,last=e.hp<=e.maxHp*.15;
   const d=distance(e,p),a=Math.atan2(p.y-e.y,p.x-e.x);
   if(!e.action){
@@ -76,6 +76,8 @@ function tickNaito(e,p,dt){
     if(d>150)frontMove(e,a,Math.min(d-150,dt*(d>380?540:165)));
     e.fire-=dt;
     if(e.fire>0)return;
+    if(last && e.lastStand===false)e.phase=4;
+    e.lastStand=last;
     const order=rage?["storm","hand","phoenix","stomp","tundra","eyes","kiln"]:["stomp","hand","eyes"];
     const kind=order[e.phase++%order.length];
     const delay=kind==="eyes"?(rage?.48:.57):kind==="hand"?(rage?.76:.88):(rage?.65:.76);
@@ -95,19 +97,6 @@ function tickNaito(e,p,dt){
   if(t<0)return;
   if(!c.hit){
     c.hit=true;naitoBeat(e,c,c.kind,1+c.count*.09);
-    // Echoes are fixed in world space, including across the change of attack.
-    if(c.kind==="stomp" && (!c.rage||c.count%2===0)){
-      const aim=Math.atan2(p.y-c.y,p.x-c.x);
-      e.echoes.push({x:c.x,y:c.y,aim,delay:.77,span:415});
-    }
-    if(c.kind==="eyes" && (c.rage||c.count%2===0)){
-      const ray=c.rays[0];
-      e.echoes.push({x:c.x,y:c.y,aim:ray.aim+Math.PI/2,delay:c.last?.49:.64,span:318});
-    }
-    if(c.kind==="hand"&&c.rage){
-      const b=ruptureBeat(c,0);
-      e.echoes.push({x:c.x,y:c.y,aim:b.gap,delay:.66,span:350});
-    }
   }
   if(c.kind==="stomp"){
     if(t<.16)areaHurt(35,h=>distance(h,c)<128);
@@ -275,33 +264,6 @@ function shatteredFloor(t,r,hue){
     ctx.restore();
   }
 }
-function tickEchoes(e,dt){
-  e.echoes=(e.echoes||[]).filter(q=>{
-    q.delay-=dt;
-    if(q.delay<=0){
-      areaHurt(23,h=>{
-        const x=h.x-q.x,y=h.y-q.y,u=Math.cos(q.aim),v=Math.sin(q.aim);
-        return Math.abs(x*v-y*u)<17 && Math.abs(x*u+y*v)<q.span;
-      });
-    }
-    return q.delay>-.14;
-  });
-}
-function drawEchoes(e){
-  for(const q of e.echoes||[]){
-    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.aim);
-    if(q.delay>0){
-      ctx.globalAlpha=clamp(1-q.delay,.32,.9);
-      const shift=(q.delay*120)%32;
-      for(let x=0;x<q.span-32;x+=32)for(const side of [-1,1])
-        plot((x+shift)*side,0,13,2,"#ff8f86");
-    }else{
-      plot(0,0,q.span*2,24,"#14192ebe");
-      plot(0,0,q.span*2,10,e.enraged?"#c77bff":"#54ebff");plot(0,0,q.span*2,3,"#fff7df");
-    }
-    ctx.restore();
-  }
-}
 function rimMarks(r,color,active=false){
   ctx.save();ctx.strokeStyle=color;ctx.lineWidth=active?4:2;
   for(let i=0;i<12;i++){
@@ -446,7 +408,6 @@ function drawNaito(e){
     }
   }
   ctx.restore();
-  drawEchoes(e);
   drawNaitoBeats(e);
   if(c==null)return;
   if(c.mimic)return drawImitation(c,false);
@@ -488,8 +449,9 @@ const stolenSkills={
 function beginImitation(c,e,p){
   c.mimic=true;c.aim=Math.atan2(p.y-e.y,p.x-e.x);
   c.marks=[];c.delay=0;
-  c.total=c.kind==="storm"?4:({phoenix:2,tundra:2,kiln:3})[c.kind]+Number(c.last);
-  announce(stolenSkills[c.kind],1.05);
+  if(c.kind==="storm")c.total=4;
+  if(c.kind==="phoenix")c.total=c.last?3:2;
+  announce(c.last&&c.kind==="kiln"?"\u7d2b\u96fb\u7740\u706b  I / II":stolenSkills[c.kind],1.05);
   naitoNote(148,({storm:1380,phoenix:740,tundra:980,kiln:55})[c.kind],.44);
 }
 function tickImitation(c,e,p){
@@ -529,30 +491,9 @@ function tickImitation(c,e,p){
     }
     end=(c.total-1)*interval+1.77;
   }else if(c.kind==="tundra"){
-    end=.36+(c.total-1)*1.06+.94+.04;
-    for(let i=0;i<c.total;i++){
-      const wave=iceFront(c,i);
-      if(wave.r>0&&c.count===i){c.count++;naitoBeat(e,c,"ice")}
-      if(wave.r>0)areaHurt(27,h=>Math.abs(distance(h,c)-wave.r)<19&&iceSolid(Math.atan2(h.y-c.y,h.x-c.x),wave));
-    }
-    if(t>.7&&t<end)areaHurt(18,h=>distance(h,c)<67);
+    end=tickIce(c,e,p);
   }else{
-    if(!c.marks.length){
-      for(let i=0;i<c.total;i++){
-        const a=c.aim+i*Math.PI/3;
-        for(let j=-2;j<=2;j++){
-          const x=139*j,y=(i-1)*135;
-          c.marks.push({x:c.x+x*Math.cos(a)-y*Math.sin(a),y:c.y+x*Math.sin(a)+y*Math.cos(a),at:.84+i*.64+Math.abs(j)*.11});
-        }
-      }
-    }
-    for(const m of c.marks){
-      const age=t-m.at;
-      if(age>=0&&!m.burn){m.burn=true;naitoBeat(e,m,"kiln",1+Math.round(m.at*9)%3*.23)}
-      if(age>=0&&age<.21)areaHurt(31,h=>distance(h,m)<91);
-      else if(age>=.21&&age<1.27)areaHurt(16,h=>distance(h,m)<49);
-    }
-    end=.84+(c.total-1)*.64+1.5;
+    end=tickFurnace(c,e);
   }
   if(t>end){resolveNaito(e,c);e.action=null;e.fire=c.last?.1:.18}
 }
@@ -560,41 +501,14 @@ function birdPosition(m,t){
   const s=(t-.34)*1040;
   return {x:m.x+s*Math.cos(m.a),y:m.y+s*Math.sin(m.a)};
 }
-function iceFront(c,i){
-  const f=(c.t-.36-i*1.06)/.94;
-  return {r:f<0||f>1?0:68+365*(i%2?f:1-f),angle:c.aim+i*Math.PI/3,half:c.last?.33:.44};
-}
-function iceSolid(a,w){return Math.abs(Math.sin(a-w.angle))>Math.sin(w.half)}
 function shadeDisk(x,y,r){
   ctx.fillStyle="#ff263423";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
 }
 function drawImitation(c,floor){
   if(c.kind==="storm")return drawStorm(c,floor);
   const t=c.t,violet="#b264ff",core="#fff3ff";
-  if(c.kind==="tundra"){
-    if(floor){shadeDisk(c.x,c.y,67);return}
-    ctx.save();ctx.translate(c.x,c.y);
-    rimMarks(67,t<.7?"#ff756c":violet,true);
-    for(let i=0;i<c.total;i++){
-      const w=iceFront(c,i),pre=t-.36-i*1.06;
-      if(!w.r&&(pre<-.5||pre>=0))continue;
-      const r=w.r||(i%2?68:433);
-      for(let j=0;j<96;j++){
-        const a=j*Math.PI/48;
-        if(!iceSolid(a,w))continue;
-        const x=r*Math.cos(a),y=r*Math.sin(a);
-        if(!w.r){plot(x,y,5,5,"#ff767d");continue}
-        const k=(i%2?1:-1)*(j%3?10:23);
-        pixelLine(x,y,x+Math.cos(a)*k,y+Math.sin(a)*k,violet,8);
-        if(j%3===0){
-          const tip=r+k*1.6;
-          for(const s of [-1,1])pixelLine(r*Math.cos(a+s*.025),r*Math.sin(a+s*.025),tip*Math.cos(a),tip*Math.sin(a),"#bdefff",4);
-        }
-        plot(x,y,6,6,j%3?"#ccb6ff":core);
-      }
-    }
-    ctx.restore();return;
-  }
+  if(c.kind==="tundra")return drawIce(c,floor);
+  if(c.kind==="kiln")return drawMines(c,floor);
   for(const m of c.marks){
     const age=t-m.at;
     if(c.kind==="phoenix"){
@@ -638,24 +552,6 @@ function drawImitation(c,floor){
           }
           feathers(phoenixBody,-12,-26);ctx.restore();
           ctx.restore();
-        }
-      }
-      ctx.restore();
-    }else{
-      if(age<-.84||age>1.27)continue;
-      if(floor){if(age<0)shadeDisk(m.x,m.y,91);continue}
-      ctx.save();ctx.translate(m.x,m.y);
-      if(age<0){
-        rimMarks(91,"#ff766f");
-        plot(0,0,36,26,"#201430");plot(0,0,26,34,"#312044");
-        for(let j=-1;j<=1;j++)plot(j*7,0,4,12+9*(1+age),violet);
-        plot(0,-14,24,4,core);
-      }else{
-        const r=age<.21?91:49;
-        pixelRing(0,0,r,violet,5);
-        for(let j=0;j<7;j++){
-          const a=j*2.4,dist=r*(j+1)/9;
-          fissureJet(Math.cos(a)*dist,Math.sin(a)*dist,j,(age+j*.048)%.34,true);
         }
       }
       ctx.restore();
@@ -823,6 +719,141 @@ function drawBurns(e){
       plot(x,y-12*f,8,8+16*f,"#f057ca");
       plot(x,y-6,5,9,"#ffe2a4");
       plot(x+4,y-34*f,4,4,"#ffbb6b");
+    }
+    ctx.restore();
+  }
+}
+
+// Ice and furnace patterns share world coordinates and impact times.
+function iceLane(m,x,y){
+  return Math.abs(Math.sin(2*(Math.atan2(y-m.y,x-m.x)-m.angle)))<.52;
+}
+function tickIce(c,e,p){
+  const t=c.t;
+  if(t>=(c.nextDrop||0)&&!c.finish){
+    const i=c.marks.length,big=i===8;
+    const a=Math.random()*Math.PI*2,r=36+Math.random()*164;
+    const m={x:big?e.x:p.x+r*Math.cos(a),y:big?e.y:p.y+r*Math.sin(a),
+      big,angle:big?Math.atan2(p.y-e.y,p.x-e.x)+Math.PI/6:Math.random()*quarterTurn,at:t+(big?1.05:.54),
+      speed:big?670:410,limit:big?1080:178};
+    c.marks.push(m);
+    c.nextDrop=t+.78-i*.075;
+    if(big){
+      c.finish=m.at+1.72;
+      if(c.last){
+        announce("氷結連鎖　凍った炉を抜けろ",1);
+        c.mines=[];
+        for(let j=1;j<=5;j++)for(let k=0;k<20;k++){
+          const b=m.angle+k*Math.PI/10,d=135*j;
+          const q={x:m.x+d*Math.cos(b),y:m.y+d*Math.sin(b),at:m.at+d/m.speed};
+          q.frozen=iceLane(m,q.x,q.y);
+          c.mines.push(q);
+        }
+      }
+    }
+  }
+  for(const m of c.marks){
+    const age=t-m.at;
+    if(age<0)continue;
+    if(!m.hit){m.hit=true;naitoBeat(e,m,"ice");if(m.big)naitoBeat(e,m,"flare")}
+    m.r=age*m.speed;
+    if(age<.13)areaHurt(27,h=>distance(h,m)<(m.big?85:42));
+    if(m.r<m.limit)areaHurt(m.big?32:22,h=>Math.abs(distance(h,m)-m.r)<(m.big?21:14)&&!iceLane(m,h.x,h.y));
+  }
+  if(c.mines)tickMines(c,e);
+  return c.finish??Infinity;
+}
+function drawIce(c,floor){
+  for(const m of c.marks){
+    const age=c.t-m.at;
+    if(age<0){
+      if(floor){shadeDisk(m.x,m.y,m.big?85:42);continue}
+      ctx.save();ctx.translate(m.x,m.y);
+      rimMarks(m.big?85:42,"#ff786b");
+      if(m.big)for(let j=0;j<4;j++){
+        const a=m.angle+j*quarterTurn;
+        for(let d=105;d<630;d+=33)plot(d*Math.cos(a),d*Math.sin(a),6,6,"#77fff1");
+      }
+      const f=-age/(m.big?1.05:.54);
+      ctx.translate(0,-f*f*(m.big?430:254));
+      if(m.big)ctx.scale(2.2,2.2);
+      for(let j=0;j<16;j++){
+        const w=2+Math.min(j,2*(16-j))*2;
+        plot(0,-j*6,w*2+4,7,"#512294");
+        plot(0,-j*6,w*2,6,"#a878ff");
+        plot(-w*.4,-j*6,w*.75,6,"#affaff");
+        plot(0,-j*6,3,6,"#ffffff");
+      }
+      ctx.restore();
+    }else if(!floor&&m.r<m.limit){
+      const n=Math.max(32,Math.ceil(m.r*.62));
+      for(let j=0;j<n;j++){
+        const a=j*2*Math.PI/n;
+        if(Math.abs(Math.sin(2*(a-m.angle)))<.52)continue;
+        const u=Math.cos(a),v=Math.sin(a);
+        plot(u*m.r+m.x,v*m.r+m.y,m.big?19:12,m.big?19:12,"#8440df");
+        plot(u*m.r+m.x,v*m.r+m.y,8,8,"#c4ffff");
+        if(j%4===0)plot(u*(m.r-15)+m.x,v*(m.r-15)+m.y,5,5,"#bd78ff");
+      }
+    }
+  }
+  if(c.mines)drawMines(c,floor);
+}
+function tickFurnace(c,e){
+  if(!c.mines){
+    c.mines=[];
+    for(let j=-4;j<=4;j++)for(let k=-4;k<=4;k++){
+      const x=j*106,y=k*106;
+      const group=c.last?(j+k+8)%2:Math.max(Math.abs(j),Math.abs(k));
+      c.mines.push({x:c.x+x*Math.cos(c.aim)-y*Math.sin(c.aim),
+        y:c.y+x*Math.sin(c.aim)+y*Math.cos(c.aim),at:1.25+group*(c.last?.83:.34)});
+    }
+  }
+  tickMines(c,e);
+  return c.last?2.65:3.18;
+}
+function tickMines(c,e){
+  for(const m of c.mines){
+    const age=c.t-m.at;
+    if(m.frozen||age<0)continue;
+    if(!m.fired){
+      m.fired=true;
+      if(c.thump!==m.at){
+        c.thump=m.at;
+        naitoBeat(e,m,c.last&&c.kind==="kiln"?"echo":"kiln",m.at*.65);
+      }
+    }
+    if(age<.21)areaHurt(31,h=>distance(h,m)<68);
+  }
+}
+function drawMines(c,floor){
+  for(const m of c.mines){
+    const age=c.t-m.at;
+    if(age>.4||age< -1.25&&c.kind!=="kiln")continue;
+    const charged=c.last&&c.kind==="kiln";
+    if(floor){if(!m.frozen&&age<0&&age>-.6)shadeDisk(m.x,m.y,68);continue}
+    ctx.save();ctx.translate(m.x,m.y);
+    if(m.frozen){
+      plot(0,0,26,20,"#303771");plot(0,0,19,15,"#62efe8");
+      plot(0,0,4,26,"#ddffff");plot(0,0,26,4,"#ddffff");
+    }else if(age<0){
+      const hot=age>-.6;
+      plot(0,0,30,24,"#211534");plot(0,0,24,30,"#482559");
+      for(let k=-1;k<=1;k++)plot(k*7,0,4,hot?19:9,hot?"#ff942d":"#ac68cd");
+      if(hot){
+        rimMarks(68,"#ff766f");
+        plot(0,-14,22,5,"#fff1af");
+        if(charged)plot(0,-24,5,12,"#d68aff");
+      }
+    }else{
+      ctx.globalAlpha=Math.min(1,(.4-age)*5);
+      pixelRing(0,0,Math.min(68,24+age*520),"#ff9a42",6);
+      for(let i=-2;i<=2;i++){
+        const h=(1-age/.4)*(88-23*Math.abs(i));
+        plot(i*15,-h/2,16,h,"#ad36ea");plot(i*15,-h*.34,10,h*.68,"#ff7031");
+        plot(i*15,-h*.22,6,h*.44,"#fff9a2");
+      }
+      if(charged&&age<.15)for(let j=0;j<5;j++)pixelLine(j%2*14,-j*32,(1-j%2)*14,-(j+1)*32,"#f1caff",5);
     }
     ctx.restore();
   }
