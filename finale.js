@@ -46,6 +46,8 @@ function ruptureBeat(c,t){
   return {age:t-first-period*i,gap,previous:c.gap+pattern[Math.max(0,i-1)]*Math.PI/8,
     inner:outer?164:88,outer:outer?249:c.rage?166:255,period,i};
 }
+const stompSafe=190,stompReturn=1.05;
+const stormEcho=1.28,stormReset=1.82;
 function tickNaito(e,p,dt){
   if(e.burns){
     e.burns=e.burns.filter(b=>(b.life-=dt)>0);
@@ -79,7 +81,7 @@ function tickNaito(e,p,dt){
     e.lastStand=last;
     const order=rage?["storm","hand","phoenix","stomp","tundra","eyes","kiln"]:["stomp","hand","eyes"];
     const kind=order[e.phase++%order.length];
-    const delay=kind==="eyes"?(rage?.68:.57):kind==="hand"?(rage?.76:.88):(rage?.65:.76);
+    const delay=kind==="eyes"?(rage?.68:.57):kind==="hand"?(rage?.76:.88):(rage?.88:.76);
     const c=e.action={kind,started:run.t,t:0,delay,x:p.x,y:p.y,rage,last,count:0};
     if(stolenSkills[kind])beginImitation(c,e,p);
     if(kind==="hand"){
@@ -100,11 +102,11 @@ function tickNaito(e,p,dt){
   if(c.kind==="stomp"){
     if(t<.16)areaHurt(35,h=>distance(h,c)<128);
     const reverse=c.rage&&c.count%2===1;
-    if(reverse && t>=.52&&t<.67)areaHurt(32,h=>distance(h,c)>107&&distance(h,c)<520);
-    if(t<(reverse?.73:.2))return;
+    if(reverse && t>=stompReturn&&t<stompReturn+.15)areaHurt(32,h=>distance(h,c)>stompSafe&&distance(h,c)<520);
+    if(t<(reverse?stompReturn+.21:.2))return;
     if(c.count<(c.last?5:c.rage?3:2)){
       c.count++;c.x=p.x;c.y=p.y;c.t=0;c.hit=false;
-      c.delay=c.last?.55:c.rage?.6:.7;
+      c.delay=c.last?.82:c.rage?.88:.7;
       return;
     }
   }else if(c.kind==="hand"){
@@ -282,7 +284,7 @@ function drawNaitoFloor(c){
   if(t<0)ctx.arc(0,0,c.kind==="stomp"?128:120,0,Math.PI*2);
   else if(c.kind==="stomp"&&c.rage&&c.count%2===1){
     ctx.arc(0,0,520,0,Math.PI*2);
-    ctx.moveTo(107,0);ctx.arc(0,0,107,0,Math.PI*2);
+    ctx.moveTo(stompSafe,0);ctx.arc(0,0,stompSafe,0,Math.PI*2);
   }else if(c.kind==="hand"){
     const b=ruptureBeat(c,t),half=Math.asin(c.rage?.53:.67)/2;
     if(b.age<=.17){
@@ -431,8 +433,9 @@ function drawNaito(e){
   }else if(t<.17)impactRays(0,0,116+170*t,t,hue,22);
   giantLimb(c,t,hue);
   if(foot&&c.rage&&c.count%2===1&&t>=0){
-    rimMarks(107,t>=.52?hue:"#ff6468",t>=.52);
-    rimMarks(107+Math.max(0,.52-t)*300,t>=.52?hue:"#ff7373");
+    const live=t>=stompReturn;
+    rimMarks(stompSafe,t<.16?"#ff9666":"#68ffde",live);
+    rimMarks(stompSafe+Math.max(0,stompReturn-t)*310,live?hue:"#ff7373");
   }
   ctx.restore();
 }
@@ -457,19 +460,19 @@ function tickImitation(c,e,p){
   const t=c.t;
   let end;
   if(c.kind==="storm"){
-    if(!c.count||c.count<c.total&&t>=c.at+1.18)stormWave(c,p);
+    if(!c.count||c.count<c.total&&t>=c.at+stormReset)stormWave(c,p);
     if(t>=c.at&&!c.fired){
       c.fired=true;
       naitoBeat(e,c.marks[0],c.count===1?"storm":"echo",.8+c.count*.15);
     }
     if(t>=c.at&&t<c.at+.14)areaHurt(c.count===1?26:28,h=>c.marks.some(m=>distance(h,m)<m.r));
-    const echo=t-c.at-.86;
+    const echo=t-c.at-stormEcho;
     if(echo>=0&&!c.repeated){
       c.repeated=true;
       naitoBeat(e,c.marks[0],"echo",1.6);
     }
     if(echo>=0&&echo<.14)areaHurt(28,h=>c.marks.some(m=>distance(h,m)<m.r));
-    end=c.at+1.18;
+    end=c.at+stormReset;
   }else if(c.kind==="phoenix"){
     const interval=c.last?.66:.78;
     if(c.marks.length<c.total && t>=c.marks.length*interval){
@@ -670,19 +673,22 @@ function drawNaitoBeats(e){
 function stormWave(c,p){
   const first=c.count===0;
   c.marks=[];
-  const rotation=Math.random()*Math.PI*2;
-  for(let i=0;i<(first?1:60);i++){
-    const band=Math.floor(i/12);
-    const a=rotation+(i+Math.random()*.8+band*.5)*Math.PI/6;
-    const r=first?0:band*88+Math.sqrt(900+Math.random()*8316);
-    c.marks.push({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a),r:first?63:32,seed:Math.random()*6});
+  const scale=Math.sqrt(3),offset=Math.random()*Math.PI*2;
+  if(first)c.marks.push({x:p.x,y:p.y,r:63*scale,seed:Math.random()*6});
+  else for(let band=1;band<=4;band++){
+    const rotation=Math.random()*Math.PI*2,n=6*band;
+    for(let i=0;i<n;i++){
+      const a=rotation+(i+.16*(Math.random()-.5))*Math.PI*2/n;
+      const d=184*band+34*(Math.random()-.5);
+      c.marks.push({x:p.x+150*Math.cos(offset)+d*Math.cos(a),y:p.y+150*Math.sin(offset)+d*Math.sin(a),r:32*scale,seed:Math.random()*6});
+    }
   }
-  c.at=c.t+(first?.56:c.last?.48:.56);
+  c.at=c.t+(first?.94:c.last?.72:.8);
   c.count++;c.fired=false;c.repeated=false;
 }
 function drawStorm(c,floor){
   const elapsed=c.t-c.at;
-  const age=elapsed>.24?elapsed-.86:elapsed;
+  const age=elapsed>.24?elapsed-stormEcho:elapsed;
   if(age>.24)return;
   for(const m of c.marks){
     const {x,y,r}=m;
