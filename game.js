@@ -2595,6 +2595,10 @@ function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.save();
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
+  if(run?.finale&&run.enemies.some(e=>e.type.skill==="naito"&&e.enraged)){
+    ctx.fillStyle="#36052080";
+    ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
+  }
   if (run) {
     if(run.enemies.some(e=>e.action?.kind==="aura")){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
