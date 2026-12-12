@@ -2667,7 +2667,10 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
     }
     effectsPass(()=>{
-    if(run.finale)drawNaitoFloor(run.enemies.find(e=>e.type.skill==="naito")?.action);
+    if(run.finale){
+      const boss=run.enemies.find(e=>e.type.skill==="naito");
+      if(boss){drawBurns(boss);drawNaitoFloor(boss.action)}
+    }
     for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
     for(const e of run.enemies)if(e.cast?.kind==="doom")drawDanger(e);
     if(run.player.hp>0){drawSkillGround();drawSteelEmbers()}

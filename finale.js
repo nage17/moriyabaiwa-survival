@@ -48,6 +48,10 @@ function ruptureBeat(c,t){
     inner:outer?164:88,outer:outer?249:c.rage?166:255,period,i};
 }
 function tickNaito(e,p,dt){
+  if(e.burns){
+    e.burns=e.burns.filter(b=>(b.life-=dt)>0);
+    if(e.burns.length)areaHurt(14,h=>e.burns.some(b=>distance(h,b)<b.r));
+  }
   if(e.sparks)e.sparks=e.sparks.filter(b=>run.t-b.at<.38);
   e.hit-=dt;
   // Once emitted a wave is independent of the next cast or phase.
@@ -484,7 +488,7 @@ const stolenSkills={
 function beginImitation(c,e,p){
   c.mimic=true;c.aim=Math.atan2(p.y-e.y,p.x-e.x);
   c.marks=[];c.delay=0;
-  c.total=({storm:4,phoenix:2,tundra:2,kiln:3})[c.kind]+Number(c.last);
+  c.total=c.kind==="storm"?4:({phoenix:2,tundra:2,kiln:3})[c.kind]+Number(c.last);
   announce(stolenSkills[c.kind],1.05);
   naitoNote(148,({storm:1380,phoenix:740,tundra:980,kiln:55})[c.kind],.44);
 }
@@ -492,19 +496,13 @@ function tickImitation(c,e,p){
   const t=c.t;
   let end;
   if(c.kind==="storm"){
-    const interval=c.last?.34:.42;
-    if(c.marks.length<c.total && t>=c.marks.length*interval){
-      const at=t+.54;
-      c.marks.push({x:p.x,y:p.y,at,bolt:makeBolt({x:p.x+38,y:p.y-330},p,true)});
+    if(!c.count||c.count<c.total&&t>=c.at+.26)stormWave(c,p);
+    if(t>=c.at&&!c.fired){
+      c.fired=true;
+      naitoBeat(e,c.marks[0],c.count===1?"storm":"echo",.8+c.count*.15);
     }
-    end=(c.total-1)*interval+1.23;
-    for(const m of c.marks){
-      if(t>=m.at&&!m.struck){m.struck=true;naitoBeat(e,m,"storm",1+c.marks.indexOf(m)*.16)}
-      if(t>=end&&!m.echoed){m.echoed=true;naitoBeat(e,m,"echo")}
-      if(t>=m.at&&t<m.at+.14)areaHurt(26,h=>distance(h,m)<63);
-      if(t>=end&&t<end+.2)areaHurt(28,h=>distance(h,m)<83);
-    }
-    end+=.33;
+    if(t>=c.at&&t<c.at+.14)areaHurt(c.count===1?26:28,h=>c.marks.some(m=>distance(h,m)<m.r));
+    end=c.at+.26;
   }else if(c.kind==="phoenix"){
     const interval=c.last?.84:1.04;
     if(c.marks.length<c.total && t>=c.marks.length*interval){
@@ -514,12 +512,20 @@ function tickImitation(c,e,p){
     for(const m of c.marks){
       const age=t-m.at;
       if(age>=0&&!m.flown){m.flown=true;naitoBeat(e,birdPosition(m,0),"wing")}
-      if(age>=.82&&!m.broken){m.broken=true;naitoBeat(e,m,"flare")}
+      if(age>=.34&&!m.split){m.split=true;naitoBeat(e,m,"wing")}
       if(age>=0&&age<.68){
-        const bird=birdPosition(m,age);
-        areaHurt(30,h=>distance(h,bird)<49);
+        const birds=age<.34?[birdPosition(m,age)]:forks.map(a=>forkPoint(m,a,age));
+        areaHurt(30,h=>birds.some(b=>distance(h,b)<49));
       }
-      if(age>=.82&&age<1.04)areaHurt(24,h=>featherHit(h,m));
+      if(age>=.68&&!m.landed){
+        m.landed=true;
+        for(const a of forks){
+          const b={...forkPoint(m,a,.68),r:136,life:3};
+          (e.burns??=[]).push(b);
+          naitoBeat(e,b,"flare");
+          areaHurt(24,h=>distance(h,b)<b.r);
+        }
+      }
     }
     end=(c.total-1)*interval+1.77;
   }else if(c.kind==="tundra"){
@@ -554,10 +560,6 @@ function birdPosition(m,t){
   const s=(t-.34)*1040;
   return {x:m.x+s*Math.cos(m.a),y:m.y+s*Math.sin(m.a)};
 }
-function featherHit(h,m){
-  const dx=h.x-m.x,dy=h.y-m.y,u=Math.cos(m.a),v=Math.sin(m.a);
-  return Math.abs(dx*v-dy*u)<29 && Math.abs(dx*u+dy*v)<360;
-}
 function iceFront(c,i){
   const f=(c.t-.36-i*1.06)/.94;
   return {r:f<0||f>1?0:68+365*(i%2?f:1-f),angle:c.aim+i*Math.PI/3,half:c.last?.33:.44};
@@ -567,6 +569,7 @@ function shadeDisk(x,y,r){
   ctx.fillStyle="#ff263423";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
 }
 function drawImitation(c,floor){
+  if(c.kind==="storm")return drawStorm(c,floor);
   const t=c.t,violet="#b264ff",core="#fff3ff";
   if(c.kind==="tundra"){
     if(floor){shadeDisk(c.x,c.y,67);return}
@@ -594,28 +597,31 @@ function drawImitation(c,floor){
   }
   for(const m of c.marks){
     const age=t-m.at;
-    if(c.kind==="storm"){
-      const echo=t-((c.total-1)*(c.last?.34:.42)+1.23);
-      const radius=age<.2?63:83;
-      if(floor){if(age<0||echo<0&&echo>-.56)shadeDisk(m.x,m.y,radius);continue}
-      const z=age<.27?age:echo;
-      if(z>=0&&z<.27){
-        drawBolt({...m.bolt,life:.28-z});pixelRing(m.x,m.y,radius,violet,5);
-      }else if(z<0){
-        ctx.save();ctx.translate(m.x,m.y);
-        rimMarks(radius,age<0||echo>-.56?"#ff7a86":"#ae74cc");
-        for(let k=0;k<4;k++){ctx.rotate(quarterTurn);plot(0,13,3,14,violet)}
+    if(c.kind==="phoenix"){
+      if(age>=.68)continue;
+      if(floor){
+        for(const a of forks){
+          const b=forkPoint(m,a,.68);
+          shadeDisk(b.x,b.y,136);
+        }
+      }
+      ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);
+      for(const angle of [0,...forks]){
+        const incoming=angle===0;
+        if(incoming&&age>=.34)continue;
+        ctx.save();ctx.rotate(angle);
+        const start=incoming?-354:0;
+        if(floor){
+          ctx.fillStyle="#ff243324";ctx.fillRect(start,-49,354,98);
+        }else{
+          for(const side of [-1,1])for(let j=0;j<11;j++)plot(start+j*32,side*47,17,3,"#ff7576");
+          if(!incoming)for(let k=0;k<28;k++)plot(354+136*Math.cos(k*Math.PI/14),136*Math.sin(k*Math.PI/14),6,6,"#ff9178");
+        }
         ctx.restore();
       }
-    }else if(c.kind==="phoenix"){
-      ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);
-      if(floor){
-        ctx.fillStyle="#ff243324";
-        if(age<0)ctx.fillRect(-360,-49,720,98);
-        if(age>.34&&age<.82)ctx.fillRect(-360,-29,720,58);
-      }else{
-        if(age<0)for(const side of [-1,1])for(let j=-11;j<=11;j++)plot(j*31,side*47,17,3,"#ff7576");
-        if(age>=0&&age<.68){
+      if(!floor&&age>=0){
+        for(const angle of age<.34?[0]:forks){
+          ctx.save();ctx.rotate(angle);
           const x=(age-.34)*1040;
           for(const side of [-1,1])for(let k=1;k<=10;k++){
             const u=x-16*k,v=side*(26+11*Math.sin(age*19-k*.6));
@@ -631,12 +637,8 @@ function drawImitation(c,floor){
             feathers(phoenixWing,-64,-36);ctx.restore();
           }
           feathers(phoenixBody,-12,-26);ctx.restore();
+          ctx.restore();
         }
-        if(age>.02&&age<.82)for(let j=-10;j<=10;j++){
-          if(j*34>(age-.34)*1040)break;
-          pixelLine(j*34,6,j*34+8,-7,violet,5);plot(j*34,5,4,4,core);
-        }
-        if(age>=.82&&age<1.04)for(let j=-10;j<=10;j++)fissureJet(j*34,0,j+12,age-.82,true);
       }
       ctx.restore();
     }else{
@@ -760,6 +762,67 @@ function drawNaitoBeats(e){
     if(electric)for(let j=-1;j<=1;j++){
       const x=j*31;
       pixelLine(x,0,x*1.6,-1*(1-f)**2*(j?108:215),j?color:"#ffffff",j?4:8);
+    }
+    ctx.restore();
+  }
+}
+function stormWave(c,p){
+  const first=c.count===0;
+  c.marks=[];
+  const rotation=Math.random()*Math.PI*2;
+  for(let i=0;i<(first?1:60);i++){
+    const band=Math.floor(i/12);
+    const a=rotation+(i+Math.random()*.8+band*.5)*Math.PI/6;
+    const r=first?0:band*88+Math.sqrt(900+Math.random()*8316);
+    c.marks.push({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a),r:first?63:32,seed:Math.random()*6});
+  }
+  c.at=c.t+(first?.56:c.last?.48:.56);
+  c.count++;c.fired=false;
+}
+function drawStorm(c,floor){
+  const age=c.t-c.at;
+  if(age>.24)return;
+  for(const m of c.marks){
+    const {x,y,r}=m;
+    if(floor){if(age<0)shadeDisk(x,y,r);continue}
+    if(age<0){
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        plot(x+r*Math.cos(a),y+r*Math.sin(a),5,5,"#ff8173");
+      }
+      plot(x,y,4,6-24*age,"#ffe1bd");
+      continue;
+    }
+    ctx.save();ctx.globalAlpha=1-age/.24;
+    pixelRing(x,y,r,"#d08aff",5);
+    let u=x,v=y;
+    for(let i=1;i<=6;i++){
+      const X=x+i*4+16*Math.sin(i*4+m.seed),Y=y-i*(c.count===1?55:25);
+      pixelLine(u,v,X,Y,"#982cff",8);
+      pixelLine(u,v,X,Y,"#fffaff",3);
+      u=X;v=Y;
+    }
+    ctx.restore();
+  }
+}
+const forks=[-Math.PI/4,Math.PI/4];
+function forkPoint(m,angle,age){
+  const s=(age-.34)*1040;
+  return {x:m.x+s*Math.cos(m.a+angle),y:m.y+s*Math.sin(m.a+angle)};
+}
+function drawBurns(e){
+  for(const b of e.burns||[]){
+    ctx.save();ctx.translate(b.x,b.y);
+    ctx.globalAlpha=Math.min(1,b.life*3);
+    ctx.fillStyle="#9122bf55";ctx.beginPath();ctx.arc(0,0,b.r,0,Math.PI*2);ctx.fill();
+    pixelRing(0,0,b.r,"#ea88ff",6);
+    for(let j=0;j<52;j++){
+      const a=j*2.4,d=b.r*Math.sqrt(j/52),x=d*Math.cos(a),y=d*Math.sin(a);
+      const f=(run.t*2+j*.37)%1;
+      plot(x,y-7,14,14,"#8427c8");
+      plot(x,y-12*f,8,8+16*f,"#f057ca");
+      plot(x,y-6,5,9,"#ffe2a4");
+      plot(x+4,y-34*f,4,4,"#ffbb6b");
     }
     ctx.restore();
   }
