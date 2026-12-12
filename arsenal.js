@@ -316,7 +316,7 @@ function drawWeapon(id,up,size) {
 
 const starterPairs = {
   spear:{attack:"赤軍槍",support:"延長柄",evolution:"暁の槍衾",attackEffect:"前方を広く貫く連続刺突。Lvで威力と射程が上昇",supportEffect:"刺突の射程＋14ずつ",effect:"五連突きになり、左右にも槍を展開"},
-  fist:{attack:"メリケンサック",support:"拳帯",evolution:"鋼鉄の連拳",attackEffect:"命中時にHPを消費する強打。Lvで連打が加速",supportEffect:"自傷を15%ずつ軽減",effect:"命中時に衝撃波が広がる"},
+  fist:{attack:"メリケンサック",support:"拳帯",evolution:"鋼鉄の連拳",attackEffect:"命中時にHP消費。Lvで加速。1撃破ごとに威力＋0.001％（最大3倍）",supportEffect:"自傷を15%ずつ軽減",effect:"命中時に衝撃波。1撃破ごとに威力＋0.001％（最大3倍）"},
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
     attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
     supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、地割れが扇状に広がる"},
@@ -596,6 +596,7 @@ function drawArsenal(e) {
   ctx.restore();
 }
 
+function fistMultiplier(kills){return Math.min(3,1+kills/100000)}
 function tickExtras(p,enemies,target,ready,haste){
   const {flare,siren,ration}=p.gear;
   if(flare.attack&&ready("flare",2.75)){
@@ -624,7 +625,7 @@ function tickExtras(p,enemies,target,ready,haste){
   const aim=Math.atan2(target.y-p.y,target.x-p.x);
   const width=(spear?(up?55:30):26)+ration.support*3;
   const ray={x:p.x,y:p.y,aim,length};
-  const power=(p.power+p.level*1.4)*(p.buff>0?1.5:1);
+  const power=(p.power+p.level*1.4)*(p.buff>0?1.5:1)*(spear?1:fistMultiplier(run.kills));
   p.strikeHand=-(p.strikeHand||1);
   const strike={...ray,move:p.weapon,up,life:.21,width,hand:p.strikeHand,
     contact:clamp(distance(p,target)-target.type.size*.6,22,length),finish:spear&&p.combo===0};

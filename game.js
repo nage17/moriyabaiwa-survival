@@ -97,7 +97,7 @@ function updateSkillBar(player=run.player) {
         inspectedSkill = slot;
         const tip = ui["skill-tip"];
         ui["tip-name"].textContent = title;
-        ui["tip-effect"].textContent = effect;
+        ui["tip-effect"].textContent = effect+(index===0&&kind==="attack"&&player.weapon==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
         const panel = bar.parentElement.getBoundingClientRect();
@@ -1987,7 +1987,7 @@ function chooseUpgrade(index) {
   updateHud();
 }
 
-const saveSlots=[180,300,420,0];
+const saveSlots=[180,300,420,900,0];
 const slotFor=limit=>limit===0?"endless-v1":"timed-"+limit+"-v1";
 const canSuspend=()=>run && !run.lab && !run.partner && saveSlots.includes(run.endless?0:run.limit);
 let savingRun = false;
@@ -2000,14 +2000,14 @@ async function showSavedRun() {
     if(mode!=="intro")return;
     saveSlots.forEach((limit,index)=>{
       const saved=saves[index];
-      if(saved)list.append(button("続きから "+(limit?modeLabel(limit):"エンドレス")+" "+clock(Math.floor(saved.t)), "primary",()=>continueRun(limit)));
+      if(saved)list.append(button("続きから "+(limit===180?"3分モード":limit?modeLabel(limit):"エンドレス")+" "+clock(Math.floor(saved.t)), "primary",()=>continueRun(limit)));
     });
   } catch {
     announceSave("このブラウザでは中断データを読み込めません。");
   }
 }
 
-async function suspendRun(event) {
+async function suspendRun(event, stay=false) {
   if (mode !== "pause" || !canSuspend() || savingRun) return;
   savingRun = true;
   const control = event.currentTarget;
@@ -2016,11 +2016,14 @@ async function suspendRun(event) {
   try {
     const previous = await entryStorage("readonly", store => store.get(saveSlot));
     if (previous && previous.saveId !== run.saveId &&
-        !window.confirm("前の中断データ（" + clock(Math.floor(previous.t)) + "）を上書きしますか？")) return;
+        !window.confirm("前の保存データ（" + clock(Math.floor(previous.t)) + "）を上書きしますか？")) return;
     // IndexedDB preserves enemy references, hit sets and shared skill objects.
     // Exclude transient canvas labels and rebuild visible districts on resume.
-    const snapshot = {...run, saveId:crypto.randomUUID(), numbers:[], chests:[], district:null, offer:[]};
+    const snapshot = {...run, saveId:crypto.randomUUID(), checkpoint:stay, numbers:[], chests:[], district:null, offer:[]};
     await entryStorage("readwrite", store => store.put(snapshot, saveSlot));
+    run.saveId=snapshot.saveId;
+    run.checkpoint=stay;
+    if(stay){control.textContent="保存済み "+clock(Math.floor(run.t));return}
     intro();
     announceSave("中断しました。同じブラウザで「続きから」を選べます。");
   } catch {
@@ -2090,7 +2093,7 @@ async function clearFinishedRun(id, limit) {
     await entryStorage("readwrite", store => {
       const request = store.get(saveSlot);
       request.onsuccess = () => {
-        if (request.result?.saveId === id) store.delete(saveSlot);
+        if (request.result?.saveId === id && !request.result.checkpoint) store.delete(saveSlot);
       };
       return request;
     });
@@ -2116,7 +2119,10 @@ function pauseGame() {
   }).filter(Boolean).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
   if (run.partner) ui.actions.append(button("協力を終了", "tool", ()=>closeCoop()));
-  if (canSuspend()) ui.actions.append(button("保存して中断", "tool", suspendRun));
+  if (canSuspend()){
+    ui.actions.append(button("セーブ", "tool", event=>suspendRun(event,true)));
+    ui.actions.append(button("保存して中断", "tool", event=>suspendRun(event,false)));
+  }
   if(!run.partner)ui.actions.append(button("終了", "tool", async()=>{
     if(savingRun || !window.confirm("このプレイを終了してホームへ戻りますか？"))return;
     savingRun=true;
