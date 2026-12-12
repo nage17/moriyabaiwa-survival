@@ -495,7 +495,7 @@ const vectors = { KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1], 
 const railCenters = [-430,225,825];
 const factories = [
   [-625,-430],[510,-395],[-680,380],[620,430],[-110,-360],
-  [20,395],[-865,-40],[996,10],[-40,720],[-20,-600]
+  [20,395],[-865,-40],[972,10],[-40,720],[-20,-600]
 ];
 let enemyArt = {};
 const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885dae7";
@@ -2198,6 +2198,7 @@ function pixelScene(w, h, title, seamless = false) {
     }
     for(let i=0;i<6500;i++) box(random(w),random(h),1+random(4),1,i%4?"#20314742":"#a8cde155");
     if(district!=="normal")districtStreets(district,w,h,cx,cy,box,random);
+    if(district!=="hard"){
     // Central cast-iron roundel.
     for(const [r,c] of [[49,"#1d3046"],[47,"#75818a"],[46,"#354456"],[42,"#8e7763"],[41,"#24384c"],[38,"#34495b"]]) disk(cx,cy,r,c);
     for(let i=0;i<32;i++) {
@@ -2209,6 +2210,7 @@ function pixelScene(w, h, title, seamless = false) {
     star(cx,cy,30,"#873f47");
     star(cx,cy,23,"#773845");
     for(let i=0;i<180;i++) box(cx+random(96)-48,cy+random(96)-48,random(4)+1,1,"#7797aa35");
+    }
     for(const track of district==="hard"?[-430]:railCenters) {
       const x=Math.round((track+arena.x)/3);
       box(x-13,0,27,h,"#243449");
@@ -2227,7 +2229,7 @@ function pixelScene(w, h, title, seamless = false) {
         box(rail,0,1,h,"#aec0cb");
         for(let y=5;y<h;y+=32) box(rail-1,y,4,2,"#354459");
       }
-      for(const y of [cy-20,cy+147,cy-174]) {
+      for(const y of crossingRows(district,x,w,cy)) {
         for(let i=0;i<7;i++) {
           box(x-12,y+i*5,25,4,"#645459");
           box(x-12,y+i*5,25,1,"#927869");
@@ -2236,7 +2238,7 @@ function pixelScene(w, h, title, seamless = false) {
       }
     }
     // Snow-capped brick workshops, furnaces and banners.
-    for(const [px,py] of factories) {
+    for(const [px,py] of districtLots(district)) {
       const x=Math.round((px+arena.x)/3), y=Math.round((py+arena.y)/3);
       if(district!=="normal"){
         districtBuilding(district,x,y,box,random,star,halo);
@@ -2283,7 +2285,7 @@ function pixelScene(w, h, title, seamless = false) {
       }
       star(x+24,y-37,4,"#ffcb66");
     }
-    for(const [dx,dy] of [[-54,-49],[54,60],[-169,78],[144,-62],[-245,-95],[247,118],[53,-158],[-65,180],[-311,123],[308,-162]]) {
+    for(const [dx,dy] of districtLights[district]) {
       const x=cx+dx,y=cy+dy;
       halo(x,y,42,"#ffa14a45");
       box(x-4,y-1,10,4,"#162439");
@@ -2315,7 +2317,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
   if (art) {
     skyline ??= pixelScene(Math.ceil(width / 4), Math.ceil(height / 4), true);
     ctx.drawImage(skyline, left, top, width, height);
-  } else if (run.endless) {
+  } else if (run.endless || run.finalBattle) {
     const tw=arena.x*2, th=arena.y*2;
     endlessYard ??= pixelScene(Math.ceil(tw/3),Math.ceil(th/3),false,true);
     const startX=Math.floor((left+arena.x)/tw)*tw-arena.x;
@@ -2324,11 +2326,19 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
       for(let ty=startY;ty<top+height;ty+=th) ctx.drawImage(endlessYard,tx,ty,tw,th);
   } else {
     yard ??= pixelScene(Math.ceil(arena.x * 2 / 3), Math.ceil(arena.y * 2 / 3), false);
-    ctx.fillStyle = "#19232e";
-    ctx.fillRect(left, top, width, height);
+    // Carry the scenery past the playable boundary without obscuring its frame.
+    if(left< -arena.x||top< -arena.y||left+width>arena.x||top+height>arena.y){
+      const tw=arena.x*2,th=arena.y*2;
+      endlessYard??=pixelScene(Math.ceil(tw/3),Math.ceil(th/3),false,true);
+      for(let i=Math.floor((left+arena.x)/tw);i*tw-arena.x<left+width;i++){
+        for(let j=Math.floor((top+arena.y)/th);j*th-arena.y<top+height;j++){
+          if(i||j)ctx.drawImage(endlessYard,i*tw-arena.x,j*th-arena.y,tw,th);
+        }
+      }
+    }
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
-  if(run?.difficulty==="hard" && Math.abs(x)<width/2+200 && Math.abs(y)<height/2+330)drawLaboratory(time);
+  if(run?.difficulty==="hard" && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405)drawLaboratory(time);
   ctx.fillStyle = "#f9f6df99";
   // Fewer moving snow pixels leave more of the same video budget for sprites.
   const flakes=coop.hosting?36:130;
