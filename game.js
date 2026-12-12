@@ -1060,7 +1060,7 @@ function duelDamage(p, power, duel) {
 }
 
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
-  if (p.hurt > 0 || p.hp <= 0) return false;
+  if (run.release || p.hurt > 0 || p.hp <= 0) return false;
   if (Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
     workshopMark("cloak",p.x+22,p.y);
@@ -1175,12 +1175,17 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
-  if(enemy.type.skill==="naito" && enemy.hp<=enemy.maxHp*.4)return amount*.7;
+  if(enemy.type.skill==="naito"){
+    if(run.release)return 0;
+    if(!enemy.enraged)return Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
+    return amount*.7;
+  }
   return enemy.type.skill === "legend" && enemy.hp <= enemy.maxHp / 2 ? amount * .75 : amount;
 }
 
 let nextHitSound=0;
 function hitEnemy(enemy, amount) {
+  if(run.release)return;
   if (enemy.hp <= 0) return;
   const p = run.player;
   const g = p.gear;
@@ -1492,6 +1497,8 @@ function update(dt) {
     if(!run.labIntro){bossCue(run.enemies[0],"enter");updateHud()}
     return;
   }
+  if(run.release)return advanceRelease(dt);
+  if(run.finale&&enterRelease(run.enemies.find(e=>e.type.skill==="naito")))return;
   if (run.duelIntro > 0) { run.duelIntro=Math.max(0,run.duelIntro-dt); return; }
   run.t += dt;
   run.numbers = run.numbers.filter(n => run.t-n.start < n.life);
@@ -1546,6 +1553,7 @@ function update(dt) {
       enemy.hp -= incomingDamage(enemy, percentBase(enemy) * .03 * dt);
     }
     if (enemy.poisonUntil > run.t) enemy.hp -= incomingDamage(enemy, percentBase(enemy) * .1 * dt);
+    if(enemy.type.skill==="naito"&&enterRelease(enemy))return;
     if (beforeStatus > enemy.hp) {
       enemy.pendingDamage = (enemy.pendingDamage || 0) + beforeStatus - enemy.hp;
       enemy.damageTime = (enemy.damageTime || 0) + dt;
@@ -2646,12 +2654,14 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.restore();
     return;
   }
+  if(run?.release){drawRelease(camera,viewWidth,viewHeight);ctx.restore();return}
   if(run?.finale&&run.t-run.kickAt<.16&&!stillCamera.matches){
     const t=run.t-run.kickAt;
     ctx.translate(0,Math.round(5*(1-t/.16)*Math.cos(t*93)));
   }
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
+  if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
   if(run){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
     const effectsPass=paint=>pixelPass(camera,viewWidth,viewHeight,paint);
@@ -2769,7 +2779,7 @@ function drawFrameEdges(camera){
   shade.addColorStop(1, "#080f1426");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if(run?.labIntro>0)return;
+  if(run?.labIntro>0||run?.release)return;
   if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 

@@ -62,14 +62,6 @@ function tickNaito(e,p,dt){
     areaHurt(29,h=>Math.abs(distance(h,w)-w.r)<20&&!brokenLane(h.x-w.x,h.y-w.y,w.gap,w.rage));
     return true;
   });
-  const was=e.enraged;
-  checkBossPhase(e);
-  if(!was&&e.enraged){
-    e.action=null;e.phase=0;e.fire=1.45;e.awake=run.t;
-    playTone(52,.9,"sawtooth");
-    announce(naitoPhase,1.4);
-  }
-
   const rage=!!e.enraged,last=e.hp<=e.maxHp*.15;
   const d=distance(e,p),a=Math.atan2(p.y-e.y,p.x-e.x);
   if(!e.action){
@@ -876,5 +868,138 @@ function drawMines(c,floor){
       if(charged&&age<.15)for(let j=0;j<5;j++)pixelLine(j%2*14,-j*32,(1-j%2)*14,-(j+1)*32,"#f1caff",5);
     }
     ctx.restore();
+  }
+}
+
+function enterRelease(e){
+  if(!e||e.enraged||e.hp>e.maxHp*.4||run.release)return false;
+  e.hp=Math.max(1,e.hp);
+  Object.assign(e,{action:null,cast:null,hit:0,pressure:[],burns:[],sparks:[],
+    bleedUntil:0,burn:0,poisonUntil:0,pendingDamage:0,phase:0,fire:1.45});
+  for(const kit of [run,run.kit]){
+    if(!kit)continue;
+    for(const key of personalKeys)kit[key]=key==="dive"?null:[];
+  }
+  for(const key of ["waves","threats","numbers","particles"])run[key]=[];
+  run.cue=null;run.noticeTime=0;ui.notice.hidden=true;
+  run.release={t:0,x:e.x,y:e.y,right:e.right};
+  naitoNote(260,38,.96,"sawtooth");
+  updateHud();
+  return true;
+}
+function advanceRelease(dt){
+  const s=run.release,t=s.t,now=s.t=Math.min(3.8,t+dt);
+  for(const [at,f] of [[1,460],[1.4,590],[1.8,820]]){
+    if(t<at&&now>=at)naitoNote(f,f*1.4,.15,"square",0,.04);
+  }
+  if(t<1&&now>=1)naitoNote(90,1550,1.24);
+  if(t<2.2&&now>=2.2){
+    naitoNote(215,32,.94,"sine",0,.19);
+    naitoNote(1260,68,.56,"sawtooth");
+  }
+  const push=u=>awakenEase((u-2.2)/.38);
+  const step=38*(push(now)-push(t));
+  if(step>0)for(const h of [run.player,run.partner]){
+    if(!h||h.hp<=0)continue;
+    const a=Math.atan2(h.y-s.y,h.x-s.x);
+    h.x+=step*Math.cos(a);h.y+=step*Math.sin(a);
+  }
+  if(now<3.8-1e-7)return;
+  const e=run.enemies.find(q=>q.type.skill==="naito");
+  run.release=null;
+  run.rift={x:s.x,y:s.y};
+  if(e){
+    e.enraged=true;e.awake=run.t-1.4;
+    bossCue(e,"rage");updateHud();
+  }
+}
+function releaseFloor(s,x,y,w,h,amount){
+  ctx.save();ctx.globalAlpha=amount;
+  ctx.fillStyle="#8826cf18";ctx.fillRect(x-w/2,y-h/2,w,h);
+  ctx.translate(s.x,s.y);
+  for(let i=0;i<11;i++){
+    let u=0,v=0;
+    for(let j=1;j<=8;j++){
+      const a=i*2.4+.17*debrisSeed(i*50+j);
+      const X=Math.cos(a)*j*51,Y=Math.sin(a)*j*51;
+      pixelLine(u,v,X,Y,"#30144675",6);
+      pixelLine(u,v,X,Y,"#c16aff75",3);
+      u=X;v=Y;
+    }
+  }
+  ctx.restore();
+}
+function drawRelease(camera,w,h){
+  const s=run.release,t=s.t,burst=t-2.2;
+  const back=awakenEase((t-3.2)/.6);
+  const focus=awakenEase(t/.52)*(1-back);
+  const shake=stillCamera.matches?0:burst>=0?21*Math.exp(-6*burst):t<1?3:1;
+  const x=camera.x+(s.x-camera.x)*focus+shake*Math.sin(107*t);
+  const y=camera.y+(s.y-camera.y)*focus+shake*Math.cos(91*t);
+  const zoom=1+focus*(Math.min(1.4,w/360,h/440)-1);
+  const W=w/zoom,H=h/zoom,D=Math.hypot(W,H);
+  ctx.save();ctx.translate(w/2,h/2);ctx.scale(zoom,zoom);ctx.translate(-x,-y);
+  ctx.imageSmoothingEnabled=false;
+  drawGround(x,y,false,run.t,W,H);
+  if(back)releaseFloor(s,x,y,W,H,back);
+  ctx.save();ctx.translate(s.x,s.y);
+  if(t>=1&&burst<0){
+    for(let i=0;i<185;i++){
+      const f=((t-1)*1.72+debrisSeed(i))%1,a=i*2.4+.22*f;
+      const r=D*.65*(1-f*f),u=Math.cos(a),v=Math.sin(a);
+      const l=6+f*28;
+      pixelLine(r*u,r*v,(r+l)*u,(r+l)*v,i%4?"#b954fc":"#f0caff",i%3?4:6);
+    }
+  }
+  if(burst>=0){
+    purpleStorm(t,0,0,1-.38*back);
+    const r=D*(1-(1-Math.min(1,burst))**3);
+    if(r>0&&r<D*.62)for(const [size,color] of [[24,"#6915be"],[14,"#cb6bff"],[5,"#fffaff"]])
+      pixelRing(0,0,r,color,size);
+  }
+  ctx.scale(s.right?1:-1,1);
+  const art=enemyArt.naito;
+  art.releaseWhite??=flashSprite(art.image,"#ffffff");
+  ctx.drawImage(art.image,-96,-140,192,256);
+  if(t<1){
+    ctx.globalAlpha=(stillCamera.matches?.22:.36+.32*Math.cos(t*17))*(1-awakenEase((t-.82)/.18));
+    ctx.drawImage(art.releaseWhite,-96,-140,192,256);ctx.globalAlpha=1;
+  }
+  if(burst<0){
+    for(let i=0;i<9;i++){
+      let u=8,v=0;
+      for(let j=1;j<=Math.min(9,Math.floor(t*13));j++){
+        const a=i*2.4+debrisSeed(53*i+j)*.38;
+        const X=Math.cos(a)*j*7,Y=Math.sin(a)*j*10;
+        pixelLine(u,v,X,Y,"#9220ed",7);pixelLine(u,v,X,Y,"#f4ceff",2);
+        u=X;v=Y;
+      }
+    }
+  }else for(const [u,v] of [[31,6],[48,18]]){
+    plot(u,v,56-30*back,6,"#b755ff");plot(u,v,5,26,"#e899ff");
+    plot(u,v,23-11*back,5,"#fff");plot(u,v,3,15,"#fff");
+  }
+  ctx.restore();
+  if(run.partner)drawPartner();else drawPlayer(run.player);
+  ctx.restore();
+  if(t>=1&&burst<0){
+    const size=Math.min(20,Math.floor(w/23)),tick=Math.floor(t*25);
+    ctx.font="bold "+size+"px monospace";ctx.textAlign="center";
+    const labels=["CRITICAL: SAFE MODE RELEASED","SYSTEM: TARGET SKILL COPY COMPLETE","EXECUTING: 『排除』"];
+    labels.forEach((label,i)=>{
+      const age=t-1-i*.4;if(age<0)return;
+      const Y=h*.72+i*size*1.55;
+      const jitter=stillCamera.matches?0:Math.round((debrisSeed(tick+i)-.5)*(age<.12?12:2));
+      const span=Math.min(w-12,ctx.measureText(label).width+26);
+      ctx.fillStyle="#140e26ec";ctx.fillRect((w-span)/2,Y-size,span,size*1.38);
+      ctx.fillStyle="#b85aff";ctx.fillRect((w-span)/2,Y-size,4,size*1.38);
+      ctx.fillStyle=i===2?"#ffb6f8":"#e7eeff";
+      ctx.fillText(label,w/2+jitter,Y,w-30);
+      ctx.fillStyle="#ba72ff90";ctx.fillRect(w/2-span/2+debrisSeed(tick+7*i)*span*.6,Y-size*.6,span*.34,2);
+    });
+  }
+  if(burst>=0&&burst<.32){
+    ctx.fillStyle="rgba(245,225,255,"+(stillCamera.matches?.18:.95)*(1-burst/.32)**2+")";
+    ctx.fillRect(0,0,w,h);
   }
 }
