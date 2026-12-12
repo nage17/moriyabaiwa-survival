@@ -306,7 +306,7 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 }
 
 #effects { display:flex; flex-wrap:wrap; gap:4px; }
-#effects span { display:inline-flex; align-items:center; gap:4px; padding:3px 5px; font:bold 13px/1.2 var(--mono); border:1px solid currentColor; }
+#effects > span { display:inline-flex; align-items:center; gap:4px; padding:3px 5px; font:bold 13px/1.2 var(--mono); border:1px solid currentColor; }
 #effects b { font-size:11px; color:#fff; }
 #status-poison { color:#c0ff58; background:#304319; }
 #status-frost { color:#9ceaff; background:#163956; }
@@ -318,7 +318,7 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #status-buff i { clip-path:polygon(50% 0,100% 55%,68% 55%,68% 100%,32% 100%,32% 55%,0 55%); }
 @media (max-width:849px), (max-height:539px) {
   #effects { gap:2px; margin-top:3px; }
-  #effects span { font-size:11px; padding:2px 3px; }
+  #effects > span { font-size:11px; padding:2px 3px; }
 }
 
 #continue-run { width:100%; margin-bottom:14px; background:#395345; border-color:#aadf9d; box-shadow:4px 4px #162e29; color:#ebffd5; }
@@ -330,7 +330,7 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #intro .sigil { display:none; }
 #intro h1 { font-size:clamp(26px,5vw,44px); margin:8px auto 17px; }
 #intro h1 span { display:inline-block; }
-#starters { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+#starters { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:5px; }
 #starters button { display:grid; place-items:center; gap:6px; padding:9px 0 6px; color:#eadfc6; background:#151a25; border:2px solid #6b5a4f; font:bold 14px var(--mono); }
 #starters button:first-child { font-size:11px; }
 #starters button[aria-pressed=true] { color:#ffde87; border-color:#ffca70; background:#692d29; box-shadow:inset 0 -4px #48202a; }
@@ -340,7 +340,7 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #intro .controls { margin-top:12px; }
 @media(max-width:530px){
  #intro { padding:20px 10px; }
- #starters { gap:3px; }
+ #starters { grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; }
  #starters button { font-size:12px; }
  #starters button:first-child { font-size:9px; letter-spacing:-1px; }
  #starters canvas,#starters span { width:24px; height:24px; font-size:24px; }

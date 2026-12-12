@@ -7,7 +7,7 @@ function closestHero(obj){
 function areaHurt(damage,inside){
   let landed=false;
   for(const h of [run.player,run.partner]){
-    if(h?.hp>0 && inside(h))landed=hurt(damage,undefined,h)||landed;
+    if(h?.hp>0 && inside(h))landed=hurt(damage,undefined,h,true)||landed;
   }
   return landed;
 }
@@ -94,7 +94,7 @@ function sendTeamHud(now){
   const hud={
     hp:Math.ceil(p.hp),maxHp:p.maxHp,level:p.level,xp:Math.floor(p.xp),goal:p.goal,
     ally:Math.ceil(a.hp)+"/"+a.maxHp,weapon:p.weapon,kills:run.kills,
-    poison:Math.ceil(Math.max(0,p.poison)),frost:Math.ceil(Math.max(0,p.frost)),buff:Math.ceil(Math.max(0,p.buff)),
+    venom:!!p.venom,poison:Math.ceil(Math.max(0,p.poison)),frost:Math.ceil(Math.max(0,p.frost)),buff:Math.ceil(Math.max(0,p.buff)),
     magnet:Math.max(0,Math.ceil(run.magnetUntil-run.t)),
     dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
     evolved:p.gear.dog.evolved,clock:ui.clock.textContent,label:ui["clock-label"].textContent,

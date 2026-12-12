@@ -62,6 +62,22 @@ function skillTile(id, support, up) {
   }
   const name=support?id+"S":id;
   switch(name){
+    case "spear":case "spearS":
+      line(3,21,17,7,copper,3);line(3,20,16,7,gold);
+      line(10,10,15,15,red,2);line(10,10,4,11,red,2);
+      if(!support)for(let i=0;i<9;i++)line(22-i,2+i,22-i*.5,2+i,up?gold:pale,2);
+      line(13,11,22,2,white);break;
+    case "fist":case "fistS":
+      rect(4,10,16,10,support?pale:copper);rect(7,13,10,4,dark);
+      for(let j=0;j<4;j++){disc(4+j*5,8,3,up?red:gold);disc(4+j*5,8,1,dark);dot(4+j*5,5,white)}
+      rect(5,18,14,2,up?red:gold);break;
+    case "flare":case "flareS":
+      line(5,20,14,10,metal,6);line(4,19,13,10,pale,2);line(9,9,15,15,red,3);
+      if(!support){disc(17,6,5,up?gold:red);star(17,6)}break;
+    case "siren":case "sirenS":
+      for(let j=0;j<12;j++)rect(3+j,10-j*.5,1,5+j,up?gold:support?aqua:red);
+      rect(14,4,2,17,pale);rect(4,14,4,7,metal);
+      for(let j=-1;j<=1;j++)line(18,12+j*4,22,12+j*7,gold,2);break;
     case "starterS":
       for(const x of [3,12]){line(x,4,x+6,11,aqua,3);line(x+6,11,x,19,blue,3);line(x,3,x+6,10,white)}break;
     case "axeS":

@@ -17,6 +17,7 @@ function tickRock(e,p,dt){
   const g=e.group;
   e.hit-=dt;
   e.slow=Math.max(0,(e.slow||0)-dt);
+  if(e.special)return stoneMove(e,dt);
   e.turn-=dt;
   if(e.turn<=0){
     const a=Math.atan2(p.y-e.y,p.x-e.x)+(Math.random()-.5)*.52;
@@ -35,7 +36,7 @@ function tickRock(e,p,dt){
   tickBossBasic(e,p,dt);
   e.fire-=dt*e.tuning.tempo;
   if(e.fire>0)return;
-  const phase=e.phase++%3;
+  const phase=e.phase++%4;
   e.fire=e.enraged?2.65:3.35;
   if(phase===0){
     for(let i=0;i<5;i++){
@@ -46,6 +47,9 @@ function tickRock(e,p,dt){
     const a=Math.atan2(p.y-e.y,p.x-e.x);
     addShot(e.x,e.y,a,275,16*e.tuning.damage,"ore",15);
     Object.assign(run.threats.at(-1),{group:g,life:Math.max(.18,distance(p,e)/275)});
+  }else if(phase===3){
+    announce(e.brother?"鉱石泉　上空落下":"鉱石吉永　突進",.85);
+    startStoneMove(e,p);
   }else if(!g.warning){
     g.warning=1.25;
     announce("鉱石爆発　赤い範囲から離れろ",1.1);
@@ -112,7 +116,11 @@ function drawOreField(){
   }
 }
 function drawRock(e){
-  ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.roll);
+  if(e.special)drawStoneMove(e);
+  ctx.save();
+  if(e.special&&e.brother)ctx.translate(e.special.x,e.special.y-480*(1-e.special.t**3));
+  else ctx.translate(e.x,e.y);
+  ctx.rotate(e.roll);
   const img=enemyArt["rock"+e.brother].image;
   ctx.globalAlpha=e.hit>0?.68:1;
   ctx.drawImage(img,-53,-58,106,116);

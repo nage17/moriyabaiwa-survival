@@ -20,7 +20,9 @@ const enemyTypes = [
   { name:"マスター吉永んにゅ",sprite:"master",hp:4300,speed:42,size:87,ink:"#ff8249",skill:"master",boss:true },
   {name:"赤星の帝王",sprite:"sovereign",hp:16000,speed:66,size:85,ink:"#ffd05e",skill:"sovereign",boss:true},
   {name:"まじきも石ころ兄弟",sprite:"rock0",hp:2400,speed:60,size:44,ink:"#6ceaff",skill:"rocks",boss:true},
-  {name:"伝説の戦士",sprite:"legend",hp:520000,speed:78,size:41,ink:"#ffcb56",skill:"legend",boss:true}
+  {name:"伝説の戦士",sprite:"legend",hp:520000,speed:78,size:41,ink:"#ffcb56",skill:"legend",boss:true},
+  {name:"セカイヲスバルヒュドラ",sprite:"hydra",hp:6800,speed:62,size:70,ink:"#a3ff64",skill:"hydra",boss:true},
+  {name:"悪魔的コンビ：ながTSUKA＆タイ-T",sprite:"tank",hp:8200,speed:74,size:62,ink:"#ff993e",skill:"tank",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -58,7 +60,7 @@ function skillIcon(index, kind, weapon = run?.player.weapon) {
   const support = kind === "support", up = kind === "evolution";
   const id = index === 0 ? (["sword","crystal"].includes(weapon) ? "starter" : weapon)
     : ["starter","halo","thunder","fire"][index] || skillPairs[index].id;
-  const tile = index === 0 && !support ? weaponTile(weapon,up) : skillTile(id,support,up);
+  const tile = index === 0 && !support ? ["spear","fist"].includes(weapon)?skillTile(weapon,false,up):weaponTile(weapon,up) : skillTile(id,support,up);
   canvas.getContext("2d").drawImage(tile,0,0);
   return canvas;
 }
@@ -85,7 +87,7 @@ function updateSkillBar(player=run.player) {
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
       const pair = skillPair(index,player);
-      const maximum = pair.id ? 5 : kind === "attack" ? 3 : 2;
+      const maximum = 5;
       const title = pair[iconKind] + "  " + level + "/" + maximum;
       const effect = iconKind === "evolution" ? pair.effect : pair[kind + "Effect"];
       slot.tabIndex = 0;
@@ -119,11 +121,11 @@ function skillOptions(p) {
   p.skills.forEach((skill, index) => {
     const pair = skillPair(index);
     for (const kind of ["attack", "support"]) {
-      const maximum = pair.id ? 5 : kind === "attack" ? 3 : 2;
+      const maximum = 5;
       if (skill[kind] >= maximum) continue;
       const next = skill[kind] + 1;
       const other = kind === "attack" ? "support" : "attack";
-      const otherMax = pair.id ? 5 : other === "attack" ? 3 : 2;
+      const otherMax = 5;
       const evolves = next === maximum && skill[other] === otherMax;
       const label = kind === "attack" ? "攻撃" : "サポート";
       choices.push({
@@ -728,7 +730,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
   const first = endless ? 8 : 10;
   const target = minutes < 1 ? 1 + (first - 1) * minutes
     : first + (endless ? 9 : 13) * (minutes - 1);
-  const expected = Math.min(4 * 6.7 + workshop.length * 10.5, target);
+  const expected = Math.min(4 * 10.5 + workshop.length * 10.5, target);
   const strength = p.skills.reduce((sum, skill) =>
     sum + skill.attack + .6 * skill.support + (skill.evolved ? 2.5 : 0), 0);
   const delta = clamp(strength / expected - 1, -1, 1);
@@ -927,6 +929,7 @@ const bossBasics={
   indica:[1.8,235,"#64f6ce"],
   myth:[2,220,"#c99cff"],
   master:[2.5,185,"#ff805d"],
+  hydra:[2.4,195,"#aaff64"],tank:[2.1,225,"#ff9743"],
   rocks:[2.9,195,"#67eaff"],
   legend:[1.18,250,"#ff4659"],
   sovereign:[1.45,240,"#ffcc45"]
@@ -1044,10 +1047,10 @@ function movement() {
 function duelPower(e){ return 1+.15*(e.tuning.duel??0); }
 function duelDamage(p, power, duel) {
   const fraction = .145 + .002 * power;
-  return p.maxHp * fraction * duel * (1 - .04 * p.gear.field.support);
+  return p.maxHp * fraction * duel;
 }
 
-function hurt(damage, duel, p=leadHero()) {
+function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   if (p.hurt > 0 || p.hp <= 0) return false;
   if (Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
@@ -1055,10 +1058,10 @@ function hurt(damage, duel, p=leadHero()) {
     if (p.gear.cloak.evolved) blast(p, 90, 30);
     return false;
   }
-  const loss = duel === undefined
+  const loss = boss && duel===undefined ? p.maxHp*damage/100 : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss*(run.partner ? .95 : 1));
+  p.hp = Math.max(0, p.hp - loss*(!boss && run.partner ? .95 : 1));
   p.hurt = .58;
   p.flash = .19;
   p.toxicHit = false;
@@ -1318,7 +1321,7 @@ function drawChest(box) {
 function recycleDistantEnemies(p) {
   const edge = Math.hypot(width,height)/2 + 120;
   for(const e of run.enemies) {
-    if(e.hp<=0 || e.cast || e.jump || e.charge>0 || distance(e,p)<edge+550) continue;
+    if(e.hp<=0 || e.action || e.special || e.cast || e.jump || e.charge>0 || distance(e,p)<edge+550) continue;
     const angle = Math.random()*Math.PI*2;
     e.x=p.x+Math.cos(angle)*edge;
     e.y=p.y+Math.sin(angle)*edge;
@@ -1358,7 +1361,7 @@ function spawnWave(p,dt) {
   const minute = run.bossIndex + 1;
   const bossTime = run.endless || run.limit>180 ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
   if (run.t >= bossTime && (run.endless || bossTime<run.limit)) {
-    const index = minute%10===7 ? 13 : minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
+    const index = minute%10===8 ? 15 : minute%10===9 ? 16 : minute%10===7 ? 13 : minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
     if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
     spawnEnemy(index, 270);
@@ -1381,6 +1384,7 @@ function moveHero(p,dt,input){
   p.flash = Math.max(0, p.flash - dt);
   p.buff -= dt;
   p.frost -= dt;
+  tickVenom(p,dt);
   p.poison -= dt;
   if (p.poison > 0) {
     p.poisonTick -= dt;
@@ -1530,6 +1534,7 @@ function update(dt) {
     }
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
+    if(["hydra","tank"].includes(enemy.type.skill)){checkBossPhase(enemy);tickFront(enemy,closestHero(enemy),dt);continue;}
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
     if(enemy.type.skill==="legend"){
       unmaskLegend(enemy);
@@ -1592,7 +1597,7 @@ function update(dt) {
     if (!enemy.charge) enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
     if (!enemy.charge && enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
     const victim=closestHero(enemy);
-    if (distance(victim, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage,undefined,victim);
+    if (distance(victim, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage,undefined,victim,enemy.type.boss);
   }
 
   // Sweep along X to skip pairs that cannot overlap.
@@ -1605,7 +1610,7 @@ function update(dt) {
       const b = bodies[j];
       if(b.x-a.x>(a.type.size+largest)*.8+5)break;
       if (a.claw || b.claw || a.jump || b.jump || a.charge > 0 || b.charge > 0) continue;
-      if(a.cast || b.cast || a.group || b.group || a.type.skill==="legend" || b.type.skill==="legend") continue;
+      if(a.action || b.action || a.cast || b.cast || a.group || b.group || a.type.skill==="legend" || b.type.skill==="legend") continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const spacing = (a.type.size + b.type.size) * .8;
@@ -1629,7 +1634,7 @@ function update(dt) {
     wave.r += dt*245;
     const victim=[p,q].find(h=>h?.hp>0 && Math.abs(distance(h,wave)-wave.r)<18);
     if (!wave.hit && victim) {
-      hurt(17,undefined,victim);
+      hurt(17,undefined,victim,true);
       wave.hit = true;
     }
     return wave.r < (wave.limit || 235);
@@ -1649,7 +1654,7 @@ function update(dt) {
       burstOre(shot,p);return false;
     }
     if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
-    if (hurt(shot.damage,shot.duel,p)) {
+    if (hurt(shot.damage,shot.duel,p,!["orb","poison","water"].includes(shot.kind))) {
       if (shot.kind === "poison") {
         p.poison = 3.5;
         p.poisonTick = .5;
@@ -1689,7 +1694,7 @@ function update(dt) {
     const gap = distance(collector, gem);
     if (gap < (gem.gift ? 31 : 16)) {
       if(gem.gift)playTone(980,.2);
-      const xp=gem.value*(1+.25*p.gear.pen.support);
+      const xp=gem.value*(1+.05*p.gear.pen.support);
       run.player.xp+=xp;
       if(q)q.xp+=xp;
       if (gem.gift) {
@@ -1743,12 +1748,14 @@ function renderStats(p,kills,magnet,dogs,evolved){
   hudValue(ui.kills, "textContent", String(kills));
   hudValue(ui["status-magnet"], "hidden", !magnet);
   if (magnet) hudValue(ui["status-magnet"], "textContent", "磁石 " + magnet + "秒");
-  hudValue(ui.effects, "hidden", !(magnet || p.poison > 0 || p.frost > 0 || p.buff > 0));
+  hudValue(ui.effects, "hidden", !(magnet || p.venom || p.poison > 0 || p.frost > 0 || p.buff > 0));
   for (const key of ["poison","frost","buff"]) {
     const badge = ui["status-" + key];
-    hudValue(badge, "hidden", p[key] <= 0);
+    const venom=key==="poison" && p.venom;
+    hudValue(badge, "hidden", !venom && p[key] <= 0);
     if (!badge.hidden) {
-      const seconds = Math.ceil(p[key]) + "秒";
+      if(key==="poison")hudValue(ui["poison-label"],"textContent",venom?"猛毒 ":"毒 ");
+      const seconds = venom?"討伐まで":Math.ceil(p[key]) + "秒";
       if (ui[key+"-time"].textContent !== seconds) ui[key+"-time"].textContent = seconds;
     }
   }
@@ -1928,11 +1935,17 @@ async function continueRun(limit) {
   try {
     const saved = await entryStorage("readonly", store => store.get(saveSlot));
     if (mode !== "intro") return;
-    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,skillPairs.length].includes(saved.player.skills.length)) {
+    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,21,skillPairs.length].includes(saved.player.skills.length)) {
       announceSave("再開できる中断データがありません。");
       return;
     }
     run = saved;
+    // Preserve earned evolutions and grant the missing stat increments from the old 3/2 caps.
+    run.player.skills.slice(0,4).forEach((s,index)=>{
+      if(s.evolved)for(const kind of ["attack","support"]){
+        while(s[kind]<5)applySkill(run.player,{index,kind});
+      }
+    });
     run.player.goal=xpGoal(run.player.level);
     run.player.weapon ??= run.player.sword ? "sword" : "crystal";
     while (run.player.skills.length < skillPairs.length) {
@@ -2321,6 +2334,7 @@ function drawDashArrow(e) {
 
 function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.type.skill==="legend")return drawLegend(enemy);
+  if(["hydra","tank"].includes(enemy.type.skill))return drawFront(enemy);
   if(enemy.group)return drawRock(enemy);
   if(enemy.type.skill==="sovereign")return drawSovereign(enemy);
   if(enemy.type.skill==="myth")return drawMyth(enemy);
@@ -2466,7 +2480,7 @@ function drawAura(p) {
 }
 
 function drawAfflictions(p) {
-  if (p.poison > 0) {
+  if (p.venom || p.poison > 0) {
     for (let i=0; i<5; i++) {
       const t = (run.t*1.22+i*.2)%1;
       const x = p.x + (i%2 ? -1 : 1)*(13+3*Math.sin(t*5+i));
@@ -2563,6 +2577,9 @@ function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if (run) {
+    if(run.enemies.some(e=>e.action?.kind==="aura")){
+      ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
+    }
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
       if (Math.abs(gem.x-camera.x)>viewWidth/2+24 || Math.abs(gem.y-camera.y)>viewHeight/2+24) continue;
@@ -2708,7 +2725,7 @@ async function readEnemyArt(key, pack) {
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
   const entries = await Promise.all(Object.entries(artwork).map(async ([id, { crop, png }]) => {
     const image = new Image();
-    const url = URL.createObjectURL(new Blob([fromBase64(png)], { type: "image/png" }));
+    const url = URL.createObjectURL(new Blob([fromBase64(png)], { type: ["hydra","tank"].includes(id)?"image/webp":"image/png" }));
     try {
       image.src = url;
       await image.decode();

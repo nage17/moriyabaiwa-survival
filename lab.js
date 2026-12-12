@@ -22,7 +22,7 @@ function labRows(levels=[]){
       const label=document.createElement("label");
       label.title=pair[kind+"Effect"];
       const select=document.createElement("select");
-      const max=pair.id?5:kind==="attack"?3:2;
+      const max=5;
       for(let j=0;j<=max;j++) select.add(new Option(j?"Lv."+j:"なし",String(j)));
       select.value=String(levelsHere[kind]);
       select.setAttribute("aria-label",pair[kind]+"のレベル");
@@ -59,12 +59,13 @@ if(localLab)ui["lab-help"].before(awaken);
 function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   awaken.hidden=!warrior;
-  const dummy=warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
+  const front=["15","16"].includes(labEnemy.value);
+  const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
   }
-  ui["lab-help"].textContent=warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
+  ui["lab-help"].textContent=front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
 function openLab(){
   const current=run?.lab;
@@ -103,7 +104,7 @@ ui["lab-start"].onclick=()=>{
   }
   const type=labEnemy.value, weapon=labWeapon.value;
   const config={weapon,type,awaken:enemyTypes[+type]?.skill==="legend"&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
-    count:type==="dummy"||type==="13"||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:type==="dummy"||type==="13"||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+    count:["dummy","13","15","16"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
 };

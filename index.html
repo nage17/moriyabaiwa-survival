@@ -5,23 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=28">
-<script src="enemy-art.js?v=10" defer></script>
-<script src="workshop.js?v=34" defer></script>
-<script src="arsenal.js?v=14" defer></script>
-<script src="skill-art.js?v=5" defer></script>
+<link rel="stylesheet" href="style.css?v=29">
+<script src="enemy-art.js?v=11" defer></script>
+<script src="workshop.js?v=35" defer></script>
+<script src="arsenal.js?v=15" defer></script>
+<script src="skill-art.js?v=6" defer></script>
 <script src="indica.js?v=4" defer></script>
 <script src="skill-fx.js?v=7" defer></script>
 <script src="abyss.js?v=3" defer></script>
 <script src="encounter.js?v=3" defer></script>
 <script src="sovereign.js?v=3" defer></script>
-<script src="rocks.js?v=3" defer></script>
+<script src="rocks.js?v=4" defer></script>
 <script src="duel.js?v=14" defer></script>
 <script src="legend.js?v=8" defer></script>
 <script src="peerjs.js" defer></script>
-<script src="coop-sync.js?v=1" defer></script>
-<script src="game.js?v=94" defer></script>
-<script src="lab.js?v=7" defer></script>
+<script src="coop-sync.js?v=2" defer></script>
+<script src="front.js?v=1" defer></script>
+<script src="game.js?v=95" defer></script>
+<script src="lab.js?v=8" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -51,7 +52,7 @@
       </section>
       <p id="effects" hidden>
         <span id="status-magnet" hidden></span>
-        <span id="status-poison" title="継続ダメージ"><i></i>毒 <b id="poison-time"></b></span>
+        <span id="status-poison" title="継続ダメージ"><i></i><span id="poison-label">毒 </span><b id="poison-time"></b></span>
         <span id="status-frost" title="移動速度低下"><i></i>凍傷 <b id="frost-time"></b></span>
         <span id="status-buff" title="与ダメージ1.5倍"><i></i>強化 <b id="buff-time"></b></span>
       </p>

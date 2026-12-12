@@ -315,6 +315,8 @@ function drawWeapon(id,up,size) {
 }
 
 const starterPairs = {
+  spear:{attack:"赤軍槍",support:"延長柄",evolution:"暁の槍衾",attackEffect:"前方を広く貫く連続刺突。Lvで威力と射程が上昇",supportEffect:"刺突の射程＋14ずつ",effect:"五連突きになり、左右にも槍を展開"},
+  fist:{attack:"メリケンサック",support:"拳帯",evolution:"鋼鉄の連拳",attackEffect:"命中時にHPを消費する強打。Lvで連打が加速",supportEffect:"自傷を15%ずつ軽減",effect:"命中時に衝撃波が広がる"},
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
     attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
     supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、地割れが扇状に広がる"},
@@ -336,14 +338,18 @@ workshop.push(
    attackEffect:"自分から近くの敵へ同時に放電。Lvで対象数が増加",supportEffect:"雷とコイルの威力が10%ずつ上昇",effect:"周囲の最大10体に直接放電し、敵同士も電流でつなぐ"}
 );
 
+workshop.push(
+  {id:"flare",attack:"信号弾",support:"照明筒",evolution:"極夜の号砲",attackEffect:"敵の頭上で炸裂し周囲を攻撃",supportEffect:"信号弾の半径＋12ずつ",effect:"離れた敵を含め3か所で炸裂"},
+  {id:"siren",attack:"空襲警報",support:"拡声器",evolution:"赤都の大警鐘",attackEffect:"音波で周囲の敵を減速させる",supportEffect:"音波の間隔を0.3秒ずつ短縮",effect:"音波の射程が倍になり、減速が長く続く"}
+);
 let starterChoice = "random";
-const starterLabels = {random:"おまかせ",sword:"剣",crystal:"結晶",axe:"斧",bow:"弓",scythe:"鎌",hammer:"槌"};
+const starterLabels = {random:"おまかせ",sword:"剣",crystal:"結晶",axe:"斧",bow:"弓",scythe:"鎌",hammer:"槌",spear:"槍",fist:"拳"};
 function prepareStarters() {
   const list=ui.starters;
   function select(id) {
     starterChoice=id;
     for(const node of list.children) node.setAttribute("aria-pressed",String(node.value===id));
-    ui["starter-info"].textContent = id==="random" ? "6種類からランダムに選択" :
+    ui["starter-info"].textContent = id==="random" ? "8種類からランダムに選択" :
       id==="sword" ? "近くの敵を素早く薙ぎ払う" : id==="crystal" ? "近くの敵を狙って結晶弾を連射" : starterPairs[id].attackEffect;
   }
   for(const [id,label] of Object.entries(starterLabels)){
@@ -387,6 +393,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     }
   }
   if (!nearest) return;
+  tickExtras(p,enemies,nearest,ready,haste);
   const range=coil.evolved?260:165+coil.attack*9;
   if(coil.attack && distance(p,nearest)<=range && ready("coil",2.25)){
     const targets=enemies.filter(e=>e.hp>0 && distance(e,p)<=range)
@@ -531,6 +538,7 @@ function drawAxeRift(e){
 }
 
 function drawArsenal(e) {
+  if(["spear","fist","flare","siren"].includes(e.move))return drawExtras(e);
   if(e.move==="axe" && e.up)return drawChop(e);
   if(e.move==="cold" || e.move==="pressure" || e.move==="eruption")return;
   if(e.move==="coil")return drawCircuit(e);
@@ -584,6 +592,74 @@ function drawArsenal(e) {
     }
     ctx.restore();
 
+  }
+  ctx.restore();
+}
+
+function tickExtras(p,enemies,target,ready,haste){
+  const {flare,siren,ration}=p.gear;
+  if(flare.attack&&ready("flare",2.75)){
+    const list=enemies.slice().sort(byDistance);
+    for(const aim of flare.evolved?[list[0],list[Math.floor(list.length/2)],list.at(-1)].filter((v,i,a)=>a.indexOf(v)===i):[target]){
+      const radius=55+12*flare.support;
+      run.effects.push({move:"flare",x:aim.x,y:aim.y,radius,life:.36});
+      blast(aim,radius,18*flare.attack);
+    }
+  }
+  if(siren.attack&&ready("siren",4-.3*siren.support)){
+    const radius=siren.evolved?300:150;
+    run.effects.push({move:"siren",x:p.x,y:p.y,radius,life:.36});
+    for(const e of enemies)if(distance(e,p)<=radius+e.type.size)e.slow=Math.max(e.slow||0,siren.evolved?2:1);
+    blast(p,radius,10*siren.attack,0,"#92efff");
+  }
+  const skill=p.skills[0],lv=skill.attack,up=skill.evolved,spear=p.weapon==="spear";
+  if(!lv||(!spear&&p.weapon!=="fist"))return;
+  const length=spear?159+10*lv+14*skill.support:65+4*lv;
+  if(distance(p,target)>length+target.type.size)return;
+  if(spear){
+    if(!p.combo&&ready("thrust",Math.max(.68,1.05*haste)))p.combo=up?5:3;
+    if(!p.combo||!ready("stab",.12))return;
+    p.combo--;
+  }else if(!ready("punch",Math.max(.075,(.56-.087*lv)*haste)))return;
+  const aim=Math.atan2(target.y-p.y,target.x-p.x);
+  const width=(spear?(up?55:30):26)+ration.support*3;
+  const ray={x:p.x,y:p.y,aim,length};
+  const power=(p.power+p.level*1.4)*(p.buff>0?1.5:1);
+  run.effects.push({...ray,move:p.weapon,up,life:.16,width});
+  cancelAlong({},p.x,p.y,width,p.x+length*Math.cos(aim),p.y+length*Math.sin(aim));
+  let landed=false;
+  for(const e of enemies){
+    if(e.hp<=0||lineGap(e,ray)>width+e.type.size||(e.x-p.x)*Math.cos(aim)+(e.y-p.y)*Math.sin(aim)<0)continue;
+    hitEnemy(e,power*(spear?.72:1.65));landed=true;
+  }
+  if(!spear&&landed){
+    p.hp=Math.max(Math.min(1,p.hp),p.hp-1*(1-.15*skill.support));
+    if(up)blast(target,78,power*.5,0,"#ffc253");
+  }
+}
+function drawExtras(e){
+  const t=1-e.life/(e.move==="flare"||e.move==="siren"?.36:.16);
+  ctx.save();ctx.translate(e.x,e.y);
+  if(e.move==="flare"||e.move==="siren"){
+    ctx.globalAlpha=1-t;
+    if(e.move==="flare"){
+      pixelLine(0,-135,0,0,"#ff5c39",7);pixelLine(0,-108,0,0,"#fff4a0",3);
+    }else for(let i=0;i<3;i++)pixelRing(0,0,e.radius*(1-(1-t)**3)*(1-i*.18),"#9ef6ff",4);
+  }else{
+    ctx.rotate(e.aim);
+    const x=e.length*(.5+.5*Math.sin(Math.PI*t)),color=e.up?"#ffcc44":"#a3efff";
+    for(const j of [-1,1])plot(x*.6,j*e.width,x*.74,3,color);
+    if(e.move==="spear"){
+      for(const y of e.up?[-36,0,36]:[0]){
+        plot(x/2,y,x,6,"#632a35");plot(x/2,y-2,x,2,"#ffc658");
+        for(let i=0;i<10;i++)plot(x-3*i,y,4,2+Math.min(i,10-i)*3,color);
+        plot(x-16,y,29,3,"#fffbe0");plot(x-30,y,5,20,"#ff473f");
+      }
+    }else{
+      plot(x/2,0,x,16,"#b33e2c");
+      ctx.translate(x,0);ctx.rotate(Math.PI/2);
+      ctx.drawImage(skillTile("fist",false,e.up),-25,-25,50,50);
+    }
   }
   ctx.restore();
 }
