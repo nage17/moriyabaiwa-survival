@@ -2,7 +2,7 @@
 
 function bossCue(e,stage){
   run.cue={stage,start:run.t,name:e.type.skill==='naito'&&stage==='rage'?naitoPhase:e.type.name,ink:e.type.ink,x:e.x,y:e.y};
-  playTone(stage==="clear"?440:128,.48,"sawtooth");
+  if(!sample(stage==="clear"?"win":"boom",.2,.32,stage==="rage"?1.26:.87))playTone(stage==="clear"?440:128,.48,"sawtooth");
   playTone(stage==="clear"?660:192,.65);
   if(stage==="clear"){
     for(let i=0;i<42;i++){

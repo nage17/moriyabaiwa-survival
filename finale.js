@@ -594,6 +594,10 @@ function naitoBeat(e,pos,kind,pitch=1){
   // Simultaneous mines and thunder share one voice.
   if(e.beatTime===run.t&&e.beatKind===kind)return;
   e.beatTime=run.t;e.beatKind=kind;
+  if(heavy)sample("boom",.155,.36,kind==="echo"?1.24:.83);
+  else if(kind==="wing")sample("cut",.12,.28,.78);
+  else if(kind==="kiln"||kind==="storm")sample("shock",.13,.24,1.14);
+  else if(kind==="eyes")sample("beam",.14,.2,.72);
   if(heavy&&!stillCamera.matches)run.kickAt=run.t;
   if(kind==="ice"){
     for(let j=0;j<3;j++)naitoNote(780+j*310,1700+j*350,.38,"sine",j*.052,.04);

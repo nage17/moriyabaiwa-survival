@@ -285,8 +285,28 @@ function pixelShot(shot, kind, size) {
   ctx.restore();
 }
 
+// Cache only reusable integer radii. Preserve all original pixel positions.
+const ringOffsets=new Map();
 function pixelRing(x, y, radius, color, size) {
   const count = Math.ceil(2 * Math.PI * radius / size);
+  if(Number.isInteger(radius)&&radius>0&&radius<=512&&Number.isInteger(size)&&size>0&&size<=32){
+    const key=radius*33+size;
+    let offsets=ringOffsets.get(key);
+    if(!offsets){
+      offsets=new Int16Array(2*count);
+      for(let i=0;i<count;i++){
+        const angle=i*2*Math.PI/count;
+        offsets[i*2]=Math.round(Math.cos(angle)*radius/size)*size;
+        offsets[i*2+1]=Math.round(Math.sin(angle)*radius/size)*size;
+      }
+      if(ringOffsets.size>=128)ringOffsets.delete(ringOffsets.keys().next().value);
+      ringOffsets.set(key,offsets);
+    }
+    ctx.fillStyle=color;
+    const cx=Math.round(x),cy=Math.round(y);
+    for(let i=0;i<offsets.length;i+=2)ctx.fillRect(cx+offsets[i],cy+offsets[i+1],size,size);
+    return;
+  }
   ctx.fillStyle = color;
   for (let i = 0; i < count; i++) {
     const angle = i * 2 * Math.PI / count;
@@ -457,6 +477,7 @@ function castSpells(p, dt) {
   p.fire -= dt;
   updateFireDive(p, dt);
   if (lightning.attack && p.lightning <= 0 && run.enemies.length) {
+    sample("shock",.105,.25,1.4);
     p.lightning = 1.5 - .2 * lightning.attack;
     let origin = p;
     const struck = new Set();
@@ -502,10 +523,62 @@ const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885da
 let width, height, scale, run, pointer, audio;
 let mode = "gate";
 let sound = false;
+
+// Lazy, local sample bank. Keep synthesised cues as a fallback.
+let sampleLoad,fxBus,activeSamples=0;
+const fxBuffers=new Map(),fxNext=new Map();
+function enableSamples(){
+  if(!fxBus){
+    fxBus=audio.createGain();
+    fxBus.connect(audio.destination);
+  }
+  fxBus.gain.setTargetAtTime(sound?1:0,audio.currentTime,.008);
+  if(!sound||sampleLoad)return;
+  const script=document.createElement("script");
+  sampleLoad=script;
+  script.src="sound-bank.js?v=1";
+  script.onerror=()=>{sampleLoad=null;script.remove()};
+  script.onload=()=>{
+    for(const [id,data] of Object.entries(combatSamples)){
+      const pcm=new Int16Array(fromBase64(data).buffer);
+      const b=audio.createBuffer(1,pcm.length,22050),out=b.getChannelData(0);
+      for(let i=0;i<pcm.length;i++)out[i]=pcm[i]/32768;
+      fxBuffers.set(id,b);
+      delete combatSamples[id];
+    }
+  };
+  document.head.append(script);
+}
+function sample(id,volume=.13,interval=.12,rate=1){
+  if(!sound||!audio||audio.state!=="running"||!fxBuffers.has(id))return false;
+  const now=audio.currentTime;
+  if(now<(fxNext.get(id)||0)||activeSamples>=10||activeSamples>=7&&volume<.14)return true;
+  fxNext.set(id,now+interval);
+  const voice=audio.createBufferSource(),gain=audio.createGain();
+  voice.buffer=fxBuffers.get(id);
+  voice.playbackRate.value=rate;
+  gain.gain.value=volume;
+  voice.connect(gain).connect(fxBus);
+  activeSamples++;
+  voice.onended=()=>{activeSamples--;voice.disconnect();gain.disconnect()};
+  voice.start();
+  return true;
+}
+const attackSounds={sword:"cut",axe:"chop",scythe:"rush",bow:"rush",hammer:"punch",
+  punch:"punch",stab:"rush",coil:"beam",steel:"chop",cold:"open",beam:"beam"};
+function attackSound(id){
+  if(!sound||!attackSounds[id])return;
+  sample(attackSounds[id],.095,.135,id==="hammer"?.62:id==="stab"?1.3:1);
+}
+document.addEventListener("click",event=>{
+  if(event.target.closest("button"))sample("click",.15,.055);
+},true);
+
 let lastTime = performance.now();
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const byDistance = (a, b) => distance(a,run.player) - distance(b,run.player);
+const squaredGap=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+const byDistance = (a, b) => squaredGap(a,run.player) - squaredGap(b,run.player);
 
 function resize() {
   skyline = undefined;
@@ -1075,7 +1148,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
   p.flash = .19;
   p.toxicHit = false;
-  playTone(126, .14, "sawtooth");
+  if(!sample("hit",.23,.16,.78))playTone(126, .14, "sawtooth");
   return true;
 }
 
@@ -1234,6 +1307,8 @@ function releaseGems() {
     run.kills++;
     run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
     run.chainUntil=run.t+1.4;
+    sample("kill",.095,.105,.87+Math.min(12,run.chain)*.045);
+    if(run.chain%25===0)sample("gem",.115,.55,1.16);
     const p = enemy.lastHit || leadHero();
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
@@ -1295,7 +1370,7 @@ function refreshChests() {
 function openChest(box) {
   const p = run.player;
   run.opened.add(box.id);
-  playTone(880,.22);
+  if(!sample("loot",.19))playTone(880,.22);
   if (box.loot === "book") {
     const pool = skillOptions(p);
     if (pool.length) {
@@ -1445,6 +1520,7 @@ function heroAttacks(p,dt,distanceMoved){
       run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle) * 515, vy: Math.sin(angle) * 515,
         struck: p.skills[0].evolved ? new Set() : null, damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
     }
+    sample("beam",.065,.18,1.3);
     p.shot = p.rate * Math.max(.25, 1 - .15 * p.gear.ball.support);
   }
   if (p.aura && p.pulse <= 0) {
@@ -1722,9 +1798,9 @@ function update(dt) {
   run.gems = run.gems.filter(gem => {
     const collector=closestHero(gem);
     const p=collector;
-    const gap = distance(collector, gem);
-    if (gap < (gem.gift ? 31 : 16)) {
-      if(gem.gift)playTone(980,.2);
+    const gap2=squaredGap(collector,gem);
+    if (gap2 < (gem.gift ? 961 : 256)) {
+      if(gem.gift)sample("loot",.2);else sample("gem",.042,.22,1.42);
       const xp=gem.value*(1+.05*p.gear.pen.support);
       run.player.xp+=xp;
       if(q)q.xp+=xp;
@@ -1738,7 +1814,8 @@ function update(dt) {
       return false;
     }
     if (!gem.gift && run.t < run.magnetUntil) gem.magnetized = true;
-    if (gap < p.magnet || gem.pulling || gem.magnetized) {
+    if (gap2 < p.magnet*p.magnet || gem.pulling || gem.magnetized) {
+      const gap=Math.sqrt(gap2);
       gem.pulling = true;
       const step = Math.min(gap, dt * (gem.magnetized ? Math.max(650,gap*3) : 345));
       gem.x += (collector.x - gem.x) / gap * step;
@@ -1848,7 +1925,7 @@ function nextUpgrade(){
     }
     if(b.hp>0 && b.xp>=b.goal)gains.push("2P "+asPartner(randomTeamUpgrade));
     if(gains.length){
-      playTone(790,.23);
+      if(!sample("level",.17,.32))playTone(790,.23);
       announce(gains.join(" ／ "),2.4);
     }
     return;
@@ -1861,7 +1938,7 @@ function offerUpgrade() {
   p.xp -= p.goal;
   p.level++;
   p.goal = xpGoal(p.level);
-  playTone(790, .23);
+  if(!sample("level",.17,.32))playTone(790,.23);
   modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "組み合わせた2つの技を上限まで育てると進化");
   const pool = skillOptions(p);
   run.offer = [];
@@ -2056,7 +2133,7 @@ function finish(cleared) {
     try { localStorage.setItem(recordKey(run.endless,run.limit), JSON.stringify({ elapsed, kills: run.kills })); }
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
-  playTone(cleared ? 910 : 145, .4);
+  if(!sample(cleared?"win":"fail",.21))playTone(cleared ? 910 : 145, .4);
   modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?enemyTypes[run.finale?17:timedFinalBoss.get(run.limit)].name+" 撃破":"生存成功") : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
@@ -2794,7 +2871,10 @@ function frame(now) {
 }
 
 function fromBase64(text) {
-  return Uint8Array.from(atob(text), character => character.charCodeAt(0));
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
+  const raw=atob(text),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
 }
 
 async function unlockEnemyArt(password) {
@@ -2986,6 +3066,7 @@ ui.sound.addEventListener("click", async () => {
     catch { return; }
   }
   sound = !sound;
+  enableSamples();
   ui.sound.textContent = sound ? "音 ON" : "音 OFF";
   ui.sound.setAttribute("aria-pressed", String(sound));
   ui.sound.setAttribute("aria-label", sound ? "効果音をオフにする" : "効果音をオンにする");

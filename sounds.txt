@@ -1,0 +1,22 @@
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Trimmed, normalized, mono 22050 Hz
+Kenney - https://opengameart.org/content/50-rpg-sound-effects (OGG/)
+Kenney - https://opengameart.org/content/interface-sounds (Audio/)
+Juhani Junkala - https://opengameart.org/content/512-sound-effects-8-bit-style (sfx_)
+
+cut OGG/knifeSlice.ogg
+chop OGG/chop.ogg
+loot OGG/handleCoins.ogg
+click Audio/click_002.ogg
+open Audio/open_002.ogg
+hit sfx_damage_hit2.wav
+kill sfx_exp_shortest_soft1.wav
+punch sfx_wpn_punch1.wav
+boom sfx_exp_medium3.wav
+shock sfx_exp_short_hard2.wav
+level sfx_sounds_powerup2.wav
+win sfx_sounds_fanfare1.wav
+gem sfx_coin_single1.wav
+beam sfx_wpn_laser2.wav
+rush sfx_wpn_sword2.wav
+fail sfx_sounds_negative1.wav

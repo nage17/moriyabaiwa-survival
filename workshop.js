@@ -143,6 +143,7 @@ function tickWorkshop(p, dt, moved) {
   function ready(id, seconds) {
     if (p.timers[id] > 0) return false;
     p.timers[id] = seconds;
+    attackSound(id==="starter"?p.weapon:id);
     return true;
   }
   function launch(id, angle, speed, damage, target = null) {
