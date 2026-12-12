@@ -37,6 +37,12 @@ function tickFront(e,p,dt){
   e.bombs??=[];
   e.bombs=e.bombs.filter(b=>{
     b.t+=dt;
+    if(b.t>.09 && b.t<.94){
+      for(const side of [-1,1]){
+        const piece=paperFlight(b,side);
+        areaHurt(6,h=>distance(h,piece)<19);
+      }
+    }
     if(b.t>=1){
       if(!b.burst){b.burst=true;run.spells.push({x:b.x,y:b.y,radius:55,life:.32})}
       areaHurt(b.t<1.25?18:5,h=>distance(b,h)<(b.t<1.25?61:47));
@@ -110,7 +116,19 @@ function drawFront(e){
       pixelRing(b.x,b.y,55,"#ff5433",3);
       pixelRing(b.x,b.y,55*(1-Math.max(0,b.t)),"#ffcd58",3);
       const f=Math.max(0,-b.t/.55),x=b.x+(b.sx-b.x)*f,y=b.y+(b.sy-b.y)*f-98*Math.sin(Math.PI*f);
-      plot(x,y,16,16,"#241931");plot(x,y,10,10,"#bc4036");plot(x+5,y-10,5,6,"#ffdb58");
+      const sheets=paperSprites();
+      if(b.t<0){
+        ctx.save();ctx.translate(x,y);ctx.rotate(-f*6.28+.22*Math.sin(f*12));
+        ctx.drawImage(sheets.whole,-20,-24,40,48);ctx.restore();
+      }else{
+        for(const side of [-1,1]){
+          const piece=paperFlight(b,side);
+          ctx.save();ctx.translate(piece.x,piece.y);ctx.rotate(side*b.t*8);
+          ctx.globalAlpha=Math.min(1,(1-b.t)*8);
+          ctx.drawImage(side<0?sheets.left:sheets.right,-20-side*10,-24,40,48);
+          ctx.restore();
+        }
+      }
     }else{
       pixelRing(b.x,b.y,38,"#eb431e",4);
       for(let i=-3;i<=3;i++){
@@ -162,4 +180,32 @@ function drawStoneMove(e){
   }
   pixelRing(c.x,c.y,112,"#ff513f",4);
   pixelRing(c.x,c.y,112*(1-c.t),"#ffe978",3);
+}
+
+// The same path drives the paper fragments and their hit tests on both clients.
+function paperFlight(b,side){
+  const angle=Math.atan2(b.y-b.sy,b.x-b.sx)+side*.73;
+  const reach=172*b.t;
+  return {x:b.x+side*10+Math.cos(angle)*reach,
+          y:b.y+Math.sin(angle)*reach-54*Math.sin(Math.PI*b.t)};
+}
+function paperSprites(){
+  const art=enemyArt.paper;
+  if(art.sheets)return art.sheets;
+  const sheets={};
+  for(const key of ["whole","left","right"]){
+    const tile=document.createElement("canvas");
+    tile.width=160;tile.height=192;
+    const pen=tile.getContext("2d");
+    if(key!=="whole"){
+      const edge=key==="left"?0:160;
+      pen.beginPath();pen.moveTo(edge,0);
+      [80,72,86,78,87,70,84,74,80].forEach((x,i)=>pen.lineTo(x,i*24));
+      pen.lineTo(edge,192);pen.closePath();pen.clip();
+    }
+    pen.imageSmoothingQuality="high";
+    pen.drawImage(art.image,...art.crop,0,0,160,192);
+    sheets[key]=tile;
+  }
+  return art.sheets=sheets;
 }
