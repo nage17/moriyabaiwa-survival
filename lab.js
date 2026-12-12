@@ -60,7 +60,7 @@ function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   const naito=labEnemy.value==="17";
   awaken.hidden=!warrior&&!naito;
-  awaken.textContent=naito?"HP40％・激昂から開始":"HP50％から開始";
+  awaken.textContent=naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17"].includes(labEnemy.value);
   const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){

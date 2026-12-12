@@ -17,8 +17,8 @@ function beginFinale(){
   run.threats=[];run.waves=[];
   spawnEnemy(17,175,-Math.PI/2);
   const e=run.enemies.at(-1);
-  e.fire=2.5;
-  bossCue(e,"enter");
+  e.fire=1.35;
+  openLaboratory(e);
   syncMusic();
 }
 // All times below are measured from the impact, including the warning (negative).
@@ -49,12 +49,19 @@ function ruptureBeat(c,t){
 }
 function tickNaito(e,p,dt){
   e.hit-=dt;
+  // Once emitted a wave is independent of the next cast or phase.
+  e.pressure=(e.pressure||[]).filter(w=>{
+    w.r+=570*dt;
+    if(w.r>630)return false;
+    areaHurt(29,h=>Math.abs(distance(h,w)-w.r)<20&&!brokenLane(h.x-w.x,h.y-w.y,w.gap,w.rage));
+    return true;
+  });
   const was=e.enraged;
   checkBossPhase(e);
   if(!was&&e.enraged){
     e.echoes=[];e.action=null;e.phase=0;e.fire=1.45;e.awake=run.t;
     playTone(52,.9,"sawtooth");
-    announce("領域崩壊　第二形態",1.4);
+    announce(naitoPhase,1.4);
   }
   tickEchoes(e,dt);
   const rage=!!e.enraged,last=e.hp<=e.maxHp*.15;
@@ -112,16 +119,16 @@ function tickNaito(e,p,dt){
     const b=ruptureBeat(c,t);
     if(b.i<c.beats){
       if(b.age>=0&&b.age<.17){
-        if(c.burst!==b.i){c.burst=b.i;playTone(94,.17,"square")}
+        if(c.burst!==b.i){
+          c.burst=b.i;playTone(94,.17,"square");
+          e.pressure.push({x:c.x,y:c.y,r:b.age*570,gap:b.gap,rage:c.rage});
+        }
         areaHurt(32,h=>{
           const r=distance(h,c);
           return r<b.inner || (r>b.outer&&r<630) || (r<630&&!brokenLane(h.x-c.x,h.y-c.y,b.gap,c.rage));
         });
       }
-      for(let j=0;j<=Math.min(b.i,1);j++){
-        const r=(b.age+j*b.period)*570;
-        if(r>0&&r<630)areaHurt(29,h=>Math.abs(distance(h,c)-r)<20&&!brokenLane(h.x-c.x,h.y-c.y,j?b.previous:b.gap,c.rage));
-      }
+
       if(b.i<c.beats-1||b.age<.52)return;
     }
   }else{
@@ -362,7 +369,6 @@ function drawRupture(c,t,hue){
   if(b.i>=c.beats)return;
   ctx.save();
   const hot=b.age>=0&&b.age<.17;
-  const half=Math.asin(c.rage?.53:.67)/2;
   if(b.age>.17)ctx.globalAlpha=.32;
   if(t>=0){
     rimMarks(b.inner,hot?hue:"#ff6468",hot);
@@ -385,7 +391,7 @@ function drawRupture(c,t,hue){
     ctx.restore();
   }
   ctx.restore();
-  drawPressureArcs(b,half,hue);
+
 }
 function drawJets(c,t){
   const b=ruptureBeat(c,t);
@@ -401,19 +407,20 @@ function drawJets(c,t){
   }
 
 }
-function drawPressureArcs(b,half,hue){
-  // The trailing arc can still be visible when the next lane is telegraphed.
-  for(const age of [b.age,b.age+b.period]){
-    if(age<=0||age*570>630||age>b.age&&!b.i)continue;
-    const gap=age>b.age?b.previous:b.gap;
-    ctx.strokeStyle=hue;ctx.lineWidth=7;
-    for(let i=0;i<4;i++){
-      const a=gap+i*quarterTurn;
-      ctx.beginPath();ctx.arc(0,0,age*570,a+half,a+quarterTurn-half);ctx.stroke();
-    }
-  }
-}
 function drawNaito(e){
+  if(run.labIntro>0)return drawEmergence(e);
+  for(const w of e.pressure||[]){
+    const half=Math.asin(w.rage?.53:.67)/2;
+    ctx.save();ctx.translate(w.x,w.y);
+    ctx.globalAlpha=clamp((630-w.r)/65,0,1);
+    for(let i=0;i<4;i++){
+      const a=w.gap+i*quarterTurn;
+      ctx.beginPath();ctx.arc(0,0,w.r,a+half,a+quarterTurn-half);
+      ctx.strokeStyle=w.rage?"#bc64ff":"#36dfff";ctx.lineWidth=9;ctx.stroke();
+      ctx.strokeStyle="#fffaff";ctx.lineWidth=3;ctx.stroke();
+    }
+    ctx.restore();
+  }
   const c=e.action,t=c?c.t-c.delay:0;
   const hue=e.enraged?"#c77bff":"#54ebff";
   if(c?.kind==="hand"){ctx.save();ctx.translate(c.x,c.y);shatteredFloor(t,240,hue);drawRupture(c,t,hue);drawJets(c,t);ctx.restore()}
@@ -511,7 +518,7 @@ function tickImitation(c,e,p){
     }
     end=(c.total-1)*interval+1.77;
   }else if(c.kind==="tundra"){
-    end=c.total*1.23;
+    end=.36+(c.total-1)*1.06+.94+.04;
     for(let i=0;i<c.total;i++){
       const wave=iceFront(c,i);
       if(wave.r>0)areaHurt(27,h=>Math.abs(distance(h,c)-wave.r)<19&&iceSolid(Math.atan2(h.y-c.y,h.x-c.x),wave));

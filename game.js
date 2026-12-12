@@ -1483,6 +1483,11 @@ function tickBullets(dt){
 }
 function update(dt) {
   const p = run.player;
+  if(run.labIntro>0){
+    run.labIntro=Math.max(0,run.labIntro-dt);
+    if(!run.labIntro){bossCue(run.enemies[0],"enter");updateHud()}
+    return;
+  }
   if (run.duelIntro > 0) { run.duelIntro=Math.max(0,run.duelIntro-dt); return; }
   run.t += dt;
   run.numbers = run.numbers.filter(n => run.t-n.start < n.life);
@@ -1786,7 +1791,7 @@ function updateHud() {
   const boss = run.enemies.findLast(e => e.type.boss);
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {
-    hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.type.skill==="naito" ? (boss.enraged?"【激昂】":"")+"【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
+    hudValue(ui["boss-name"], "textContent", boss.type.skill==="naito"&&boss.enraged?naitoPhase:boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.type.skill==="naito" ? "【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
     hudValue(ui["boss-hp"], "value", boss.group ? run.enemies.reduce((n,e)=>n+(e.group===boss.group?e.hp:0),0) : boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
@@ -2174,6 +2179,7 @@ function pixelScene(w, h, title, seamless = false) {
         for(let i=0;i<cuts.length;i+=2) box(x+cuts[i],y+row,cuts[i+1]-cuts[i]+1,1,color);
       }
     }
+    const district=run.difficulty||"normal";
     // Frosted paving, with irregular patches of windblown snow.
     box(0,0,w,h,"#263850");
     const stones=["#324960","#334b64","#354e66","#30465e"];
@@ -2191,6 +2197,7 @@ function pixelScene(w, h, title, seamless = false) {
       }
     }
     for(let i=0;i<6500;i++) box(random(w),random(h),1+random(4),1,i%4?"#20314742":"#a8cde155");
+    if(district!=="normal")districtStreets(district,w,h,cx,cy,box,random);
     // Central cast-iron roundel.
     for(const [r,c] of [[49,"#1d3046"],[47,"#75818a"],[46,"#354456"],[42,"#8e7763"],[41,"#24384c"],[38,"#34495b"]]) disk(cx,cy,r,c);
     for(let i=0;i<32;i++) {
@@ -2202,7 +2209,7 @@ function pixelScene(w, h, title, seamless = false) {
     star(cx,cy,30,"#873f47");
     star(cx,cy,23,"#773845");
     for(let i=0;i<180;i++) box(cx+random(96)-48,cy+random(96)-48,random(4)+1,1,"#7797aa35");
-    for(const track of railCenters) {
+    for(const track of district==="hard"?[-430]:railCenters) {
       const x=Math.round((track+arena.x)/3);
       box(x-13,0,27,h,"#243449");
       for(let y=0;y<h;y+=7) {
@@ -2231,6 +2238,10 @@ function pixelScene(w, h, title, seamless = false) {
     // Snow-capped brick workshops, furnaces and banners.
     for(const [px,py] of factories) {
       const x=Math.round((px+arena.x)/3), y=Math.round((py+arena.y)/3);
+      if(district!=="normal"){
+        districtBuilding(district,x,y,box,random,star,halo);
+        continue;
+      }
       box(x-23,y-11,56,30,"#19293c88");
       for(const off of [-19,-9]) {
         box(x+off-1,y-45,8,32,"#212337");
@@ -2293,13 +2304,14 @@ function pixelScene(w, h, title, seamless = false) {
 }
 
 let skyline;
-let yard, endlessYard;
+let yard, endlessYard, yardTier;
 function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
   const width=viewWidth,height=viewHeight;
   const left = x - width / 2;
   const top = y - height / 2;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  if(run&&yardTier!==run.difficulty){yard=endlessYard=undefined;yardTier=run.difficulty}
   if (art) {
     skyline ??= pixelScene(Math.ceil(width / 4), Math.ceil(height / 4), true);
     ctx.drawImage(skyline, left, top, width, height);
@@ -2316,6 +2328,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
     ctx.fillRect(left, top, width, height);
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
+  if(run?.difficulty==="hard" && Math.abs(x)<width/2+200 && Math.abs(y)<height/2+330)drawLaboratory(time);
   ctx.fillStyle = "#f9f6df99";
   // Fewer moving snow pixels leave more of the same video budget for sprites.
   const flakes=coop.hosting?36:130;
@@ -2612,6 +2625,10 @@ function pixelPass(camera,w,h,paint){
 }
 function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.save();
+  if(run?.labIntro>0){
+    const f=clamp(1-run.labIntro/.65,0,1);
+    camera={x:camera.x*f,y:camera.y*f-36*(1-f)};
+  }
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
@@ -2641,6 +2658,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     });
     for (const enemy of run.enemies) if(!enemy.type.boss) drawEnemy(enemy, run.t);
     effectsPass(()=>{
+    if(run.labIntro>0)return;
     if(run.player.hp>0)drawHeroSkills();
     else for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
     if(run.partner?.hp>0)asPartner(drawHeroSkills);
