@@ -6,7 +6,7 @@ labEnemy.add(new Option("固定ダミー 1体","dummy"));
 labEnemy.add(new Option("雑魚ランダム","mix"));
 const localLab=location.protocol==="file:" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
 enemyTypes.forEach((type,i)=>{
-  if(type.skill!=="naito" && (localLab || type.skill!=="legend"))labEnemy.add(new Option(type.skill==="legend" ? type.name+"（15分ラスボス）" : type.name,String(i)));
+  if(localLab || type.skill!=="legend")labEnemy.add(new Option(type.skill==="legend" ? type.name+"（15分ラスボス）" : type.name,String(i)));
 });
 
 function labRows(levels=[]){
@@ -55,17 +55,19 @@ const awaken=button("HP50％から開始","tool",()=>{
   awaken.setAttribute("aria-pressed",String(awaken.getAttribute("aria-pressed")!=="true"));
 });
 awaken.id="lab-awaken";
-if(localLab)ui["lab-help"].before(awaken);
+ui["lab-help"].before(awaken);
 function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
-  awaken.hidden=!warrior;
-  const front=["15","16"].includes(labEnemy.value);
+  const naito=labEnemy.value==="17";
+  awaken.hidden=!warrior&&!naito;
+  awaken.textContent=naito?"HP40％・激昂から開始":"HP50％から開始";
+  const front=["15","16","17"].includes(labEnemy.value);
   const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
   }
-  ui["lab-help"].textContent=front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
+  ui["lab-help"].textContent=naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
 function openLab(){
   const current=run?.lab;
@@ -103,13 +105,14 @@ ui["lab-start"].onclick=()=>{
     if(!input.reportValidity())return;
   }
   const type=labEnemy.value, weapon=labWeapon.value;
-  const config={weapon,type,awaken:enemyTypes[+type]?.skill==="legend"&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
-    count:["dummy","13","15","16"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+  const config={weapon,type,awaken:(type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+    count:["dummy","13","15","16","17"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
 };
 
 function initLab(config){
+  if(config.type==="17"){run.finale=true;run.difficulty="hard"}
   const p=run.player;
   run.chests=[];
   p.level=config.level;
@@ -138,7 +141,9 @@ function initLab(config){
 function labSpawn(angle,radius){
   const type=run.lab.type;
   spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
-  if(run.lab.awaken){const e=run.enemies.at(-1);e.hp=e.maxHp/2;}
+  const e=run.enemies.at(-1);
+  if(type==="17")e.fire=2.5;
+  if(run.lab.awaken)e.hp=e.maxHp*(type==="17"?.4:.5);
 }
 function tickLab(dt){
   if(run.lab.type==="dummy")return;

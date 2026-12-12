@@ -745,7 +745,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
 }
 
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
-  if (legendActive() || (index===17 && !(run.finale && run.difficulty==="hard" && run.limit===900 && run.finalBattle))) return;
+  if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && run.limit===900 && run.finalBattle))) return;
   const type = enemyTypes[index];
   const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
     distance(run.player,run.partner)>Math.min(width,height)*.5;
