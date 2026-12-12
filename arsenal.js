@@ -625,20 +625,24 @@ function tickExtras(p,enemies,target,ready,haste){
   const width=(spear?(up?55:30):26)+ration.support*3;
   const ray={x:p.x,y:p.y,aim,length};
   const power=(p.power+p.level*1.4)*(p.buff>0?1.5:1);
-  run.effects.push({...ray,move:p.weapon,up,life:.16,width});
+  p.strikeHand=-(p.strikeHand||1);
+  const strike={...ray,move:p.weapon,up,life:.21,width,hand:p.strikeHand,
+    contact:clamp(distance(p,target)-target.type.size*.6,22,length),finish:spear&&p.combo===0};
+  run.effects.push(strike);
   cancelAlong({},p.x,p.y,width,p.x+length*Math.cos(aim),p.y+length*Math.sin(aim));
   let landed=false;
   for(const e of enemies){
     if(e.hp<=0||lineGap(e,ray)>width+e.type.size||(e.x-p.x)*Math.cos(aim)+(e.y-p.y)*Math.sin(aim)<0)continue;
     hitEnemy(e,power*(spear?.72:1.65));landed=true;
   }
+  strike.landed=landed;
   if(!spear&&landed){
     p.hp=Math.max(Math.min(1,p.hp),p.hp-1*(1-.15*skill.support));
     if(up)blast(target,78,power*.5,0,"#ffc253");
   }
 }
 function drawExtras(e){
-  const t=1-e.life/(e.move==="flare"||e.move==="siren"?.36:.16);
+  const t=1-e.life/(e.move==="flare"||e.move==="siren"?.36:.21);
   ctx.save();ctx.translate(e.x,e.y);
   if(e.move==="flare"||e.move==="siren"){
     ctx.globalAlpha=1-t;
@@ -647,19 +651,98 @@ function drawExtras(e){
     }else for(let i=0;i<3;i++)pixelRing(0,0,e.radius*(1-(1-t)**3)*(1-i*.18),"#9ef6ff",4);
   }else{
     ctx.rotate(e.aim);
-    const x=e.length*(.5+.5*Math.sin(Math.PI*t)),color=e.up?"#ffcc44":"#a3efff";
-    for(const j of [-1,1])plot(x*.6,j*e.width,x*.74,3,color);
-    if(e.move==="spear"){
-      for(const y of e.up?[-36,0,36]:[0]){
-        plot(x/2,y,x,6,"#632a35");plot(x/2,y-2,x,2,"#ffc658");
-        for(let i=0;i<10;i++)plot(x-3*i,y,4,2+Math.min(i,10-i)*3,color);
-        plot(x-16,y,29,3,"#fffbe0");plot(x-30,y,5,20,"#ff473f");
-      }
-    }else{
-      plot(x/2,0,x,16,"#b33e2c");
-      ctx.translate(x,0);ctx.rotate(Math.PI/2);
-      ctx.drawImage(skillTile("fist",false,e.up),-25,-25,50,50);
-    }
+    const u=clamp(t,0,1);
+    const drive=1-(1-Math.min(1,u/.29))**3;
+    const pull=clamp((u-.44)/.56,0,1)**2;
+    ctx.globalAlpha=1-pull;
+    if(e.move==="spear")drawLance(e,u,drive,pull);
+    else drawKnuckles(e,u,drive,pull);
   }
   ctx.restore();
+}
+
+// Draw along the attack axis. The contact sparks stay at the original hit.
+function drawLance(e,t,drive,pull){
+  const gold=e.up, edge=gold?"#ffb21a":"#40ccff",shade=gold?"#bd3124":"#225991";
+  const x=32+(e.length-32)*drive*(1-.75*pull);
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const d=(.23+i*.21+t*.2)*x;
+      plot(d,side*(9+i*6+10*t),x*(.21-i*.04),i===1?3:2,edge);
+    }
+  }
+  for(const lane of gold?[-1,1,0]:[0]){
+    ctx.save();
+    if(lane)ctx.globalAlpha*=.72;
+    const tip=lane?x*(.78+lane*.055):x;
+    const y=lane*e.width*.68*drive+(e.finish?0:4*e.hand);
+    ctx.translate(0,y);
+    const shaft=Math.max(0,tip-35);
+    plot(shaft/2,0,shaft,8,"#291c34");
+    plot(shaft/2,0,shaft,4,lane?shade:"#b83926");
+    plot(shaft/2,-2,shaft,2,lane?edge:"#ffdc82");
+    ctx.translate(tip,0);
+    for(const side of [-1,1]){
+      for(let i=0;i<8;i++){
+        const flutter=Math.round(3*Math.sin(t*10+i*.7));
+        plot(-36-5*i,side*(6+i)+flutter,6,7-i*.65,i<4?"#ff382a":"#a01937");
+      }
+      pixelLine(-34,side*3,-43,side*12,"#ffb731",4);
+    }
+    for(let i=0;i<13;i++){
+      const h=2+2*Math.min(i,2*(13-i));
+      plot(-3*i,0,4,h+3,shade);
+      plot(-3*i,0,4,h,edge);
+      plot(-3*i,-h*.2,4,h*.4,"#ffffe7");
+    }
+    plot(-12,0,43,2,"white");plot(-36,0,5,13,"#ffda68");
+    ctx.restore();
+  }
+  if(e.landed){
+    const hit=clamp((t-.07)/.93,0,1);
+    impactRays(e.contact,0,9+25*hit,hit,edge,e.finish?12:6,.32);
+    if(e.finish){
+      ctx.translate(e.contact,0);ctx.scale(.33,1);
+      pixelRing(0,0,(gold?58:36)*Math.sqrt(hit),edge,5);
+    }
+  }
+}
+
+function drawKnuckles(e,t,drive,pull){
+  const x=8+(e.contact-8)*drive*(1-.85*pull),side=e.hand;
+  const y=side*(5+17*(1-drive+pull));
+  const hot=e.up?"#ff4926":"#ff972c";
+  for(let i=-2;i<=2;i++){
+    const d=x*.78-Math.abs(i)*4;
+    plot(x-d/2,y+i*7,Math.max(2,d),4,i%2?hot:"#ffdd71");
+  }
+  ctx.save();ctx.translate(x-16,y);ctx.scale(1,side);
+  ctx.rotate((1-drive)*.45-pull*.6);
+  // Scarlet gauntlet, wrapped cuff and four brass knuckles.
+  plot(-5,0,37,34,"#21172b");plot(-7,0,29,29,"#8b1834");
+  plot(-2,-5,22,16,"#f5412c");plot(-6,-10,14,4,"#ff9870");
+  for(let j=0;j<3;j++)plot(-24+j*4,0,3,24,j===1?"#8b8898":"#fff1cc");
+  plot(0,14,22,11,"#2e1428");plot(0,13,17,7,"#d72c27");
+  for(let j=-15;j<=15;j+=10){
+    const k=11-Math.abs(j)*.21;
+    plot(k,j,16,12,"#351730");plot(k,j,12,9,"#d97818");
+    plot(k+1,j-1,10,6,"#ffcf41");plot(k+3,j-2,5,4,"#ffffdc");
+    plot(k-3,j+1,4,4,"#6b2c28");
+  }
+  ctx.restore();
+  if(!e.landed||t<.14)return;
+  const q=(t-.14)/.86;
+  ctx.translate(e.contact,0);
+  ctx.globalAlpha*=1-q*q;
+  for(let i=0;i<11;i++){
+    const a=i*2.4+side*.18,r=(i%3===0?53:32)*(e.up?1.28:1);
+    const d=r*q*.8,h=r*(.6+q*.35);
+    const u=Math.cos(a),v=Math.sin(a);
+    pixelLine(d*u,d*v,h*u,h*v,hot,6);
+    pixelLine(d*u,d*v,h*u,h*v,"#fff5a6",3);
+  }
+  if(e.up){
+    ctx.scale(.48,1);
+    pixelRing(0,0,55*Math.sqrt(q),"#ffbf43",4);
+  }
 }
