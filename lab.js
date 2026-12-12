@@ -6,7 +6,7 @@ labEnemy.add(new Option("固定ダミー 1体","dummy"));
 labEnemy.add(new Option("雑魚ランダム","mix"));
 const localLab=location.protocol==="file:" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
 enemyTypes.forEach((type,i)=>{
-  if(localLab || type.skill!=="legend")labEnemy.add(new Option(type.skill==="legend" ? type.name+"（15分ラスボス）" : type.name,String(i)));
+  if(localLab || !["legend","naito"].includes(type.skill))labEnemy.add(new Option(type.skill==="legend" ? type.name+"（15分ラスボス）" : type.name,String(i)));
 });
 
 function labRows(levels=[]){
