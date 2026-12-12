@@ -55,10 +55,16 @@ const awaken=button("HP50％から開始","tool",()=>{
   awaken.setAttribute("aria-pressed",String(awaken.getAttribute("aria-pressed")!=="true"));
 });
 awaken.id="lab-awaken";
-ui["lab-help"].before(awaken);
+const preview=button("出現演出 ON","tool",()=>{
+  const on=preview.getAttribute("aria-pressed")!=="true";
+  preview.setAttribute("aria-pressed",String(on));
+  preview.textContent=on?"出現演出 ON":"出現演出 OFF";
+});
+ui["lab-help"].before(awaken,preview);
 function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   const naito=labEnemy.value==="17";
+  preview.hidden=!naito;
   awaken.hidden=!warrior&&!naito;
   awaken.textContent=naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17"].includes(labEnemy.value);
@@ -80,6 +86,8 @@ function openLab(){
   ui["lab-back"].hidden=!current;
   ui["lab-start"].textContent=current?"設定して再開始":"テスト開始";
   awaken.setAttribute("aria-pressed",String(!!current?.awaken));
+  preview.setAttribute("aria-pressed",String(current?.preview!==false));
+  preview.textContent=current?.preview===false?"出現演出 OFF":"出現演出 ON";
   labFields();
   labRows(current?.levels);
   ui.lab.showModal();
@@ -105,7 +113,7 @@ ui["lab-start"].onclick=()=>{
     if(!input.reportValidity())return;
   }
   const type=labEnemy.value, weapon=labWeapon.value;
-  const config={weapon,type,awaken:(type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+  const config={weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:(type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
     count:["dummy","13","15","16","17"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
@@ -142,7 +150,10 @@ function labSpawn(angle,radius){
   const type=run.lab.type;
   spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
   const e=run.enemies.at(-1);
-  if(type==="17")e.fire=2.5;
+  if(type==="17"){
+    e.fire=2.5;
+    if(run.lab.preview && !run.labRuins)openLaboratory(e);
+  }
   if(run.lab.awaken)e.hp=e.maxHp*(type==="17"?.4:.5);
 }
 function tickLab(dt){

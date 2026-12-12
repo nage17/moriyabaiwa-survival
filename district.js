@@ -108,10 +108,11 @@ function districtBuilding(tier,x,y,b,rand,star,halo){
 }
 
 function openLaboratory(e){
-  run.labIntro=3.2;
+  run.labIntro=awakeningLength;
+  run.labRuins=true;
   run.cue=null;
   run.noticeTime=0;ui.notice.hidden=true;
-  e.x=0;e.y=-104;
+  e.x=-1;e.y=-104;e.right=true;
   for(const h of [run.player,run.partner]){
     if(!h)continue;
     const dx=(run.partner?(h===run.player?-46:46):0)-h.x,dy=125-h.y;
@@ -122,7 +123,7 @@ function openLaboratory(e){
 }
 
 function drawLaboratory(time){
-  const age=run.labIntro>0?3.2-run.labIntro:run.finale?4:0;
+  const age=run.labIntro>0?0:run.finale?4:0;
   const gap=Math.round(27*clamp((age-.42)/1.32,0,1));
   ctx.save();ctx.scale(3,3);
   const ink="#201d29",red="#b51e2c",gold="#ffc75d",cream="#d8bd91",snow="#d2d8ce";
@@ -218,20 +219,6 @@ function drawLaboratory(time){
   if(gap===0){b(-19,-39,39,13,ink);b(-18,-38,37,11,"#5b292b");sign(-16,-36,"НИИ-7")}
   for(const s of [-1,1]){
     b(s*26-3,-60,7,6,ink);b(s*26-2,-59,5,3,age?"#d485ff":"#ffc05e");
-  }
-  ctx.restore();
-}
-function drawEmergence(e){
-  const t=3.2-run.labIntro,k=clamp((t-.86)/1.48,0,1);
-  if(k<=0)return;
-  const f=k*k*(3-2*k);
-  ctx.save();ctx.translate(0,-84+(e.y+84)*f);
-  ctx.scale(f,f);
-  ctx.drawImage(enemyArt.naito.image,-96,-140,192,256);
-  voidGate(0,116*f,90*clamp(run.labIntro/.6,0,1),"#c183ff",t*4);
-  for(let i=0;i<32;i++){
-    const u=(i*.381+t*.7)%1;
-    plot(Math.sin(i*21)*102,99-u*220,3,7,i%3?"#c17bff":"#fff8dc");
   }
   ctx.restore();
 }

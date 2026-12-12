@@ -408,7 +408,6 @@ function drawJets(c,t){
 
 }
 function drawNaito(e){
-  if(run.labIntro>0)return drawEmergence(e);
   for(const w of e.pressure||[]){
     const half=Math.asin(w.rage?.53:.67)/2;
     ctx.save();ctx.translate(w.x,w.y);

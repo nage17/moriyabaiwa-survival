@@ -666,7 +666,8 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
   updateSkillBar();
   announce(lab ? "デバッグ　停止ボタンで再設定" : "初期装備　" + skillPair(0).attack, 2);
   setMode("playing");
-  if(lab && run.enemies[0]?.type.boss)bossCue(run.enemies[0],"enter");
+  if(run.labIntro>0){run.noticeTime=0;ui.notice.hidden=true}
+  if(lab && !run.labIntro && run.enemies[0]?.type.boss)bossCue(run.enemies[0],"enter");
   updateHud();
 }
 
@@ -1484,7 +1485,9 @@ function tickBullets(dt){
 function update(dt) {
   const p = run.player;
   if(run.labIntro>0){
-    run.labIntro=Math.max(0,run.labIntro-dt);
+    const before=awakeningLength-run.labIntro;
+    run.labIntro=run.labIntro<=dt+1e-7?0:run.labIntro-dt;
+    awakeningSound(before,awakeningLength-run.labIntro);
     if(!run.labIntro){bossCue(run.enemies[0],"enter");updateHud()}
     return;
   }
@@ -1789,7 +1792,7 @@ function updateHud() {
   hudValue(ui["clock-label"], "textContent", run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
   const boss = run.enemies.findLast(e => e.type.boss);
-  hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
+  hudValue(ui["boss-hud"], "hidden", !boss || run.labIntro>0 || mode !== "playing");
   if (boss) {
     hudValue(ui["boss-name"], "textContent", boss.type.skill==="naito"&&boss.enraged?naitoPhase:boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.type.skill==="naito" ? "【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
@@ -2338,7 +2341,9 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
     }
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
-  if(run?.difficulty==="hard" && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405)drawLaboratory(time);
+  if(run?.difficulty==="hard" && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro){
+    if(run.labRuins)drawLabRuins();else drawLaboratory(time);
+  }
   ctx.fillStyle = "#f9f6df99";
   // Fewer moving snow pixels leave more of the same video budget for sprites.
   const flakes=coop.hosting?36:130;
@@ -2636,8 +2641,9 @@ function pixelPass(camera,w,h,paint){
 function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.save();
   if(run?.labIntro>0){
-    const f=clamp(1-run.labIntro/.65,0,1);
-    camera={x:camera.x*f,y:camera.y*f-36*(1-f)};
+    drawAwakening(camera,viewWidth,viewHeight);
+    ctx.restore();
+    return;
   }
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
@@ -2668,7 +2674,6 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     });
     for (const enemy of run.enemies) if(!enemy.type.boss) drawEnemy(enemy, run.t);
     effectsPass(()=>{
-    if(run.labIntro>0)return;
     if(run.player.hp>0)drawHeroSkills();
     else for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
     if(run.partner?.hp>0)asPartner(drawHeroSkills);
@@ -2755,6 +2760,7 @@ function drawFrameEdges(camera){
   shade.addColorStop(1, "#080f1426");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
+  if(run?.labIntro>0)return;
   if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 
