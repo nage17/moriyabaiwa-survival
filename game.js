@@ -2600,6 +2600,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
   }
   if (run) {
+    if(run.finale)drawNaitoFloor(run.enemies.find(e=>e.type.skill==="naito")?.action);
     if(run.enemies.some(e=>e.action?.kind==="aura")){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }

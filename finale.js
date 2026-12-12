@@ -242,6 +242,64 @@ function rimMarks(r,color,active=false){
   }
   ctx.restore();
 }
+// Tint the floor only. The cutouts use the same polar limits as the hit test.
+function drawNaitoFloor(c){
+  if(!c||c.rays)return;
+  const t=c.t-c.delay;
+  ctx.save();ctx.translate(c.x,c.y);
+  ctx.fillStyle="#ff18351e";
+  ctx.beginPath();
+  if(t<0)ctx.arc(0,0,c.kind==="stomp"?128:120,0,Math.PI*2);
+  else if(c.kind==="stomp"&&c.rage&&c.count%2===1){
+    ctx.arc(0,0,520,0,Math.PI*2);
+    ctx.moveTo(107,0);ctx.arc(0,0,107,0,Math.PI*2);
+  }else if(c.kind==="hand"){
+    const b=ruptureBeat(c,t),half=Math.asin(c.rage?.53:.67)/2;
+    if(b.age<=.17){
+      ctx.arc(0,0,630,0,Math.PI*2);
+      for(let i=0;i<4;i++){
+        const a=b.gap+i*quarterTurn;
+        ctx.moveTo(b.inner*Math.cos(a-half),b.inner*Math.sin(a-half));
+        ctx.arc(0,0,b.inner,a-half,a+half);
+        ctx.arc(0,0,b.outer,a+half,a-half,true);ctx.closePath();
+      }
+    }
+  }
+  ctx.fill("evenodd");ctx.restore();
+}
+
+// Stagger the jets along the actual fracture. Seed the shapes by joint so they
+// stay stable between frames and on the second player's screen.
+function fissureJet(x,y,seed,age,rage){
+  if(age<0||age>.34)return;
+  const f=age/.34,k=Math.sin(Math.PI*Math.sqrt(f));
+  const red=rage?"#ff254e":"#8533ec",light=rage?"#ffad38":"#e48aff";
+  const lean=Math.sin(seed*7)*18;
+  ctx.save();ctx.translate(x,y);
+  ctx.globalAlpha=1-f*f;
+  for(const side of [-1,1,0]){
+    const h=k*(side?29+seed%4*7:65+seed%5*11);
+    const rows=Math.ceil(h/4);
+    for(let i=0;i<rows;i++){
+      const u=i/rows,w=Math.ceil((1-u)*(side?6:12));
+      const dx=side*(9+21*u)+lean*u+Math.sin(u*8+seed+f*4)*4;
+      const px=3*Math.round(dx/3);
+      plot(px,-4*i,2*w+4,5,red);
+      plot(px,-4*i,2*w,4,light);
+      if(!side&&u<.76)plot(px,-4*i,w,4,"#fff9df");
+    }
+  }
+  for(let n=0;n<6;n++){
+    const vx=Math.sin(seed+n*17)*(35+n*7);
+    const px=Math.round(vx*f),py=Math.round(-f*(1-f)*(180+42*n));
+    if(n%2)plot(px,py,3,7,light);
+    else{
+      plot(px,py,8,7,"#1b102c");plot(px,py-2,6,3,"#694262");
+      plot(px,py+3,5,2,light);
+    }
+  }
+  ctx.restore();
+}
 function drawRupture(c,t,hue){
   const b=ruptureBeat(c,t);
   if(b.i>=c.beats)return;
@@ -261,7 +319,8 @@ function drawRupture(c,t,hue){
       if(t>=0 && b.i===0 && u>t*1600)break;
       if(t>=0){
         pixelLine(x,y,u,v,"#170923",8);
-        pixelLine(x,y,u,v,hot?"#fff3cd":hue,hot?8:3);
+        const pulse=Math.abs(b.age+.26-j*.021)<.055;
+        pixelLine(x,y,u,v,hot||pulse?"#fff3cd":hue,hot?7:pulse?5:3);
         if(j%2===0)pixelLine(x,y,x+27,y+31,hue,4);
       }
       x=u;y=v;
@@ -269,16 +328,23 @@ function drawRupture(c,t,hue){
     ctx.restore();
   }
   ctx.restore();
-  if(hot){
+  drawPressureArcs(b,half,hue);
+}
+function drawJets(c,t){
+  const b=ruptureBeat(c,t);
+  if(b.age>=0&&b.age<.43){
     for(let i=0;i<4;i++){
       const a=b.gap+i*quarterTurn+Math.PI/4;
-      for(let j=2;j<=8;j++){
-        const x=j*39*Math.cos(a),y=j*39*Math.sin(a),h=(70+10*(j%3))*Math.sin(b.age/.17*Math.PI);
-        plot(x,y-h/2,22,h,hue);plot(x,y-h/2,8,h,"#fff5d4");
+      for(let j=2;j<=10;j+=2){
+        const u=j*36,v=Math.sin(j*37+i*11)*13;
+        fissureJet(u*Math.cos(a)-v*Math.sin(a),u*Math.sin(a)+v*Math.cos(a),
+          i*11+j,b.age-(j-2)*.011,c.rage);
       }
     }
   }
 
+}
+function drawPressureArcs(b,half,hue){
   // The trailing arc can still be visible when the next lane is telegraphed.
   for(const age of [b.age,b.age+b.period]){
     if(age<=0||age*570>630||age>b.age&&!b.i)continue;
@@ -293,6 +359,7 @@ function drawRupture(c,t,hue){
 function drawNaito(e){
   const c=e.action,t=c?c.t-c.delay:0;
   const hue=e.enraged?"#ff3666":"#bc73ff";
+  if(c?.kind==="hand"){ctx.save();ctx.translate(c.x,c.y);shatteredFloor(t,240,hue);drawRupture(c,t,hue);drawJets(c,t);ctx.restore()}
   ctx.save();ctx.translate(e.x,e.y);ctx.scale(e.right?1:-1,1);
   if(e.enraged){
     const age=run.t-(e.awake??0);
@@ -321,8 +388,7 @@ function drawNaito(e){
   }
   const foot=c.kind==="stomp",radius=foot?128:120;
   ctx.save();ctx.translate(c.x,c.y);
-  shatteredFloor(t,foot?177:240,hue);
-  if(!foot)drawRupture(c,t,hue);
+  if(foot)shatteredFloor(t,177,hue);
   if(t<0){
     ctx.globalAlpha=.85;
     rimMarks(radius,"#ff876c");
