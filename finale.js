@@ -24,6 +24,7 @@ function beginFinale(){
 // All times below are measured from the impact, including the warning (negative).
 const quarterTurn=Math.PI/2;
 function lockEyes(e,c,p){
+  c.x=p.x;c.y=p.y;
   const sign=e.right?1:-1;
   const aim=Math.atan2(p.y-e.y-12,p.x-e.x-sign*39.5);
   c.rays=[0,1].map(i=>({x:e.x+sign*(31+i*17),y:e.y+6+i*12,aim,length:1600}));
@@ -40,18 +41,22 @@ function ruptureBeat(c,t){
   const period=c.last?.82:c.rage?.94:1.14;
   const first=c.rage?.68:.88;
   const i=Math.min(c.beats-1,Math.max(0,Math.floor((t-first+.43)/period)));
-  const gap=c.gap+i*Math.PI/4;
-  return {age:t-first-period*i,gap,period,i};
+  const pattern=c.last?[0,2,-1,1,3]:c.rage?[0,2,1,-1]:[0,2];
+  const gap=c.gap+pattern[i]*Math.PI/8;
+  const outer=c.rage && i%2===1;
+  return {age:t-first-period*i,gap,previous:c.gap+pattern[Math.max(0,i-1)]*Math.PI/8,
+    inner:outer?164:88,outer:outer?249:c.rage?166:255,period,i};
 }
 function tickNaito(e,p,dt){
   e.hit-=dt;
   const was=e.enraged;
   checkBossPhase(e);
   if(!was&&e.enraged){
-    e.action=null;e.phase=0;e.fire=1.45;e.awake=run.t;
+    e.echoes=[];e.action=null;e.phase=0;e.fire=1.45;e.awake=run.t;
     playTone(52,.9,"sawtooth");
     announce("領域崩壊　第二形態",1.4);
   }
+  tickEchoes(e,dt);
   const rage=!!e.enraged,last=e.hp<=e.maxHp*.15;
   const d=distance(e,p),a=Math.atan2(p.y-e.y,p.x-e.x);
   if(!e.action){
@@ -64,7 +69,7 @@ function tickNaito(e,p,dt){
     const delay=kind==="eyes"?(rage?.48:.57):kind==="hand"?(rage?.76:.88):(rage?.65:.76);
     const c=e.action={kind,t:0,delay,x:p.x,y:p.y,rage,last,count:0};
     if(kind==="hand"){
-      c.gap=e.phase%2?Math.PI/4:0;
+      c.gap=Math.round(a/(Math.PI/8))*Math.PI/8+(e.phase%2?Math.PI/4:0);
       c.beats=last?5:rage?4:2;
     }
     if(kind==="eyes")lockEyes(e,c,p);
@@ -74,7 +79,22 @@ function tickNaito(e,p,dt){
   c.t+=dt;
   const t=c.t-c.delay;
   if(t<0)return;
-  if(!c.hit){c.hit=true;playTone(63,.32,"sawtooth")}
+  if(!c.hit){
+    c.hit=true;playTone(63,.32,"sawtooth");
+    // Echoes are fixed in world space, including across the change of attack.
+    if(c.kind==="stomp" && (!c.rage||c.count%2===0)){
+      const aim=Math.atan2(p.y-c.y,p.x-c.x);
+      e.echoes.push({x:c.x,y:c.y,aim,delay:.77,span:415});
+    }
+    if(c.kind==="eyes" && (c.rage||c.count%2===0)){
+      const ray=c.rays[0];
+      e.echoes.push({x:c.x,y:c.y,aim:ray.aim+Math.PI/2,delay:c.last?.49:.64,span:318});
+    }
+    if(c.kind==="hand"&&c.rage){
+      const b=ruptureBeat(c,0);
+      e.echoes.push({x:c.x,y:c.y,aim:b.gap,delay:.66,span:350});
+    }
+  }
   if(c.kind==="stomp"){
     if(t<.16)areaHurt(35,h=>distance(h,c)<128);
     const reverse=c.rage&&c.count%2===1;
@@ -93,12 +113,12 @@ function tickNaito(e,p,dt){
         if(c.burst!==b.i){c.burst=b.i;playTone(94,.17,"square")}
         areaHurt(32,h=>{
           const r=distance(h,c);
-          return r<88 || (r>255&&r<630) || (r<630&&!brokenLane(h.x-c.x,h.y-c.y,b.gap,c.rage));
+          return r<b.inner || (r>b.outer&&r<630) || (r<630&&!brokenLane(h.x-c.x,h.y-c.y,b.gap,c.rage));
         });
       }
       for(let j=0;j<=Math.min(b.i,1);j++){
         const r=(b.age+j*b.period)*570;
-        if(r>0&&r<630)areaHurt(29,h=>Math.abs(distance(h,c)-r)<20&&!brokenLane(h.x-c.x,h.y-c.y,b.gap-j*Math.PI/4,c.rage));
+        if(r>0&&r<630)areaHurt(29,h=>Math.abs(distance(h,c)-r)<20&&!brokenLane(h.x-c.x,h.y-c.y,j?b.previous:b.gap,c.rage));
       }
       if(b.i<c.beats-1||b.age<.52)return;
     }
@@ -187,11 +207,40 @@ function shatteredFloor(t,r,hue){
     ctx.restore();
   }
 }
-function dangerBand(inner,outer,color){
-  ctx.fillStyle=color;
-  ctx.beginPath();ctx.arc(0,0,outer,0,Math.PI*2);
-  if(inner)ctx.arc(0,0,inner,Math.PI*2,0,true);
-  ctx.fill("evenodd");
+function tickEchoes(e,dt){
+  e.echoes=(e.echoes||[]).filter(q=>{
+    q.delay-=dt;
+    if(q.delay<=0){
+      areaHurt(23,h=>{
+        const x=h.x-q.x,y=h.y-q.y,u=Math.cos(q.aim),v=Math.sin(q.aim);
+        return Math.abs(x*v-y*u)<17 && Math.abs(x*u+y*v)<q.span;
+      });
+    }
+    return q.delay>-.14;
+  });
+}
+function drawEchoes(e){
+  for(const q of e.echoes||[]){
+    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.aim);
+    if(q.delay>0){
+      ctx.globalAlpha=clamp(1-q.delay,.32,.9);
+      const shift=(q.delay*120)%32;
+      for(let x=0;x<q.span-32;x+=32)for(const side of [-1,1])
+        plot((x+shift)*side,0,13,2,"#ffb357");
+    }else{
+      plot(0,0,q.span*2,24,"#ff5a2977");
+      plot(0,0,q.span*2,7,"#ff872d");plot(0,0,q.span*2,3,"#fff7df");
+    }
+    ctx.restore();
+  }
+}
+function rimMarks(r,color,active=false){
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=active?4:2;
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    ctx.beginPath();ctx.arc(0,0,r,a-.13,a+.13);ctx.stroke();
+  }
+  ctx.restore();
 }
 function drawRupture(c,t,hue){
   const b=ruptureBeat(c,t);
@@ -200,26 +249,19 @@ function drawRupture(c,t,hue){
   const hot=b.age>=0&&b.age<.17;
   const half=Math.asin(c.rage?.53:.67)/2;
   if(b.age>.17)ctx.globalAlpha=.32;
-  const fill=hot?"#fc3364a0":"#db143943";
-  dangerBand(255,630,fill);dangerBand(0,88,fill);
-  pixelRing(0,0,255,hue,4);pixelRing(0,0,88,"#ff7450",4);
+  if(t>=0){
+    rimMarks(b.inner,hot?"#ffab54":"#d6917f",hot);
+    rimMarks(b.outer,hot?"#ffab54":"#d6917f",hot);
+  }
   for(let i=0;i<4;i++){
-    ctx.save();ctx.rotate(b.gap+i*quarterTurn);
-    ctx.fillStyle=fill;
-    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,255,half,quarterTurn-half);ctx.fill();
-    for(const side of [-1,1]){
-      const u=Math.cos(half),v=side*Math.sin(half);
-      pixelLine(88*u,88*v,255*u,255*v,"#64ffd6",3);
-      for(let j=0;j<3;j++)pixelLine(135+j*22,side*9,144+j*22,0,"#7cffe1",5);
-    }
-    ctx.rotate(Math.PI/4);
+    ctx.save();ctx.rotate(b.gap+i*quarterTurn+Math.PI/4);
     let x=0,y=0;
     for(let j=1;j<=13;j++){
       const u=j*36,v=Math.sin(j*37+i*11)*13;
       if(t>=0 && b.i===0 && u>t*1600)break;
       if(t>=0){
-        pixelLine(x,y,u,v,"#170923",14);
-        pixelLine(x,y,u,v,hot?"#fff3cd":hue,hot?10:5);
+        pixelLine(x,y,u,v,"#170923",8);
+        pixelLine(x,y,u,v,hot?"#fff3cd":hue,hot?8:3);
         if(j%2===0)pixelLine(x,y,x+27,y+31,hue,4);
       }
       x=u;y=v;
@@ -236,12 +278,12 @@ function drawRupture(c,t,hue){
       }
     }
   }
-  if(b.age<0)pixelRing(0,0,88+167*clamp(-b.age/.43,0,1),"#ffe689",3);
+
   // The trailing arc can still be visible when the next lane is telegraphed.
   for(const age of [b.age,b.age+b.period]){
     if(age<=0||age*570>630||age>b.age&&!b.i)continue;
-    const gap=b.gap-(age>b.age?Math.PI/4:0);
-    ctx.strokeStyle=hue;ctx.lineWidth=14;
+    const gap=age>b.age?b.previous:b.gap;
+    ctx.strokeStyle=hue;ctx.lineWidth=7;
     for(let i=0;i<4;i++){
       const a=gap+i*quarterTurn;
       ctx.beginPath();ctx.arc(0,0,age*570,a+half,a+quarterTurn-half);ctx.stroke();
@@ -263,13 +305,16 @@ function drawNaito(e){
   }
   if(e.hit>0)ctx.globalAlpha=.84;
   ctx.drawImage(enemyArt.naito.image,-96,-140,192,256);ctx.restore();
+  drawEchoes(e);
   if(c==null)return;
   if(c.rays){
     if(t>=.15)return;
     for(const r of c.rays){
       const x=r.x+Math.cos(r.aim)*r.length,y=r.y+Math.sin(r.aim)*r.length;
-      pixelLine(r.x,r.y,x,y,t<0?"#fc344451":"#821a6d",48);
-      frontLine(r,t>=0,hue);
+      if(t<0){
+        ctx.save();ctx.strokeStyle=r.guard?"#d16196aa":"#ff8b85cc";ctx.lineWidth=2;
+        ctx.setLineDash([18,10]);ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(x,y);ctx.stroke();ctx.restore();
+      }else frontLine(r,true,hue);
       pixelRing(r.x,r.y,t<0?10-22*t:10,"#fff5ff",3);
     }
     return;
@@ -279,19 +324,13 @@ function drawNaito(e){
   shatteredFloor(t,foot?177:240,hue);
   if(!foot)drawRupture(c,t,hue);
   if(t<0){
-    dangerBand(0,radius,"#f1204d5c");
-    pixelRing(0,0,radius,"#ff5247",5);
-    pixelRing(0,0,radius*(-t/c.delay),"#ffdc82",4);
+    ctx.globalAlpha=.85;
+    rimMarks(radius,"#ff876c");
   }else if(t<.17)impactRays(0,0,116+170*t,t,hue,22);
   giantLimb(c,t,hue);
   if(foot&&c.rage&&c.count%2===1&&t>=0){
-    dangerBand(107,520,t<.52?"#ef27474f":"#ff3e6699");
-    pixelRing(0,0,107,"#54ffde",6);
-    pixelRing(0,0,107+Math.max(0,.52-t)*300,"#ffdb6f",4);
-    for(let i=0;i<8;i++){
-      ctx.rotate(Math.PI/4);
-      for(const s of [-1,1])pixelLine(102,11*s,87,0,"#61ffdf",5);
-    }
+    rimMarks(107,"#ff8354",t>=.52);
+    rimMarks(107+Math.max(0,.52-t)*300,hue);
   }
   ctx.restore();
 }
