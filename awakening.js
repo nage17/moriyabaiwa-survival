@@ -158,18 +158,16 @@ function drawAwakening(camera,w,h){
   ctx.fillRect(0,0,w,h);
   if(t<1.8){
     ctx.save();ctx.translate(w/2,h/2);
-    const span=Math.min(w-26,550);
+    const span=Math.min(w-26,426);
     ctx.globalAlpha=clamp((1.8-t)*7,0,1);
-    plot(0,0,span,96,"#150e1bea");
+    plot(0,0,span,74,"#150e1bea");
     for(const s of [-1,1]){
-      plot(0,s*46,span,4,"#ff533a");
-      for(let j=0;j<7;j++)plot(s*(span/2-9-j*11),s*37,6,6,"#ffc555");
+      plot(0,s*35,span,4,"#ff533a");
+      for(let j=0;j<7;j++)plot(s*(span/2-9-j*11),s*27,6,6,"#ffc555");
     }
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.fillStyle=stillCamera.matches||Math.sin(t*13)>0?"#ff533a":"#ffbf82";
-    ctx.font="900 36px monospace";ctx.fillText("WARNING!!",0,-14,span-18);
-    ctx.fillStyle="#fff2cd";ctx.font="bold 19px sans-serif";
-    ctx.fillText("− 最終古代兵器 覚醒 −",0,21,span-18);
+    ctx.font="900 36px monospace";ctx.fillText("WARNING!!",0,1,span-18);
     ctx.restore();
   }
 }
