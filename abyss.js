@@ -34,7 +34,7 @@ function drawNeedle(s){
 function drawVeil(c,p){
   ctx.save();ctx.translate(p.x,p.y);
   const t=Math.min(1,c.age/.7,(c.duration-c.age)/.7);
-  ctx.globalAlpha=.84*t;
+  ctx.globalAlpha=.56*t;
   for(let i=0;i<64;i++){
     const a=i*2.39996,x=Math.cos(a)*width*.78,y=Math.sin(a)*height*.78;
     const r=36+i%8*12,dx=Math.cos(a)*r,dy=Math.sin(a)*r;
@@ -121,7 +121,7 @@ function settleMasters(){
 function drawDanger(e){
   const t=e.cast.age/2.8;
   ctx.save();ctx.translate(e.x,e.y);
-  ctx.fillStyle="rgba(225,33,28,"+(.2+.22*t)+")";
+  ctx.fillStyle="rgba(225,33,28,"+(.10+.08*t)+")";
   ctx.beginPath();ctx.arc(0,0,275,0,Math.PI*2);ctx.fill();
   pixelRing(0,0,275,"#ff453a",6);
   pixelRing(0,0,275*Math.max(0,1-t),"#ffce68",3);

@@ -270,7 +270,7 @@ function drawDuel(e,c){
   }
   if(c.kind==="rift"){
     const p=leadHero(),span=Math.hypot(width,height)*1.6;
-    ctx.fillStyle="rgba(10,4,25,"+(.32*Math.min(1,c.age*3,(c.action-t)*4))+")";
+    ctx.fillStyle="rgba(10,4,25,"+(.09*Math.min(1,c.age*3,(c.action-t)*4))+")";
     ctx.fillRect(p.x-width/2,p.y-height/2,width,height);
     if(t>=.7){
       const u=(t-.7)/.34;
@@ -355,7 +355,7 @@ function drawDuelIntro(camera){
   ctx.save();
   ctx.globalAlpha=k;
   const shade=ctx.createRadialGradient(x,y,38,x,y,Math.max(width,height)*.65);
-  shade.addColorStop(0,"#190b2000");shade.addColorStop(.45,"#210819bb");shade.addColorStop(1,"#070410fa");
+  shade.addColorStop(0,"#190b2000");shade.addColorStop(.45,"#21081936");shade.addColorStop(1,"#07041060");
   ctx.fillStyle=shade;ctx.fillRect(0,0,width,height);
   plot(width/2,0,width,height*.16,"#090712");plot(width/2,height,width,height*.16,"#090712");
   for(let i=0;i<60;i++){

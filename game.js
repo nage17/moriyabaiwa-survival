@@ -2591,16 +2591,32 @@ function draw(time) {
   drawFrameEdges(camera);
   if(run?.partner)drawAllyDirection(camera);
 }
+// Composite combat effects on a shared pixel grid, keeping the HUD and damage text sharp.
+const combatSurface=document.createElement("canvas");
+const combatBrush=combatSurface.getContext("2d");
+function pixelPass(camera,w,h,paint){
+  const main=ctx,unit=2,cols=Math.ceil(w/unit),rows=Math.ceil(h/unit);
+  if(combatSurface.width!==cols||combatSurface.height!==rows){
+    combatSurface.width=cols;combatSurface.height=rows;
+  }
+  combatBrush.clearRect(0,0,cols,rows);
+  combatBrush.save();
+  combatBrush.imageSmoothingEnabled=false;
+  combatBrush.scale(1/unit,1/unit);
+  combatBrush.translate(w/2-camera.x,h/2-camera.y);
+  ctx=combatBrush;
+  try{paint()}finally{ctx=main;combatBrush.restore()}
+  main.save();main.imageSmoothingEnabled=false;
+  main.drawImage(combatSurface,camera.x-w/2,camera.y-h/2,cols*unit,rows*unit);
+  main.restore();
+}
 function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.save();
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
-  if(run?.finale&&run.enemies.some(e=>e.type.skill==="naito"&&e.enraged)){
-    ctx.fillStyle="#36052080";
-    ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
-  }
+  if(run){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
-    if(run.finale)drawNaitoFloor(run.enemies.find(e=>e.type.skill==="naito")?.action);
+    const effectsPass=paint=>pixelPass(camera,viewWidth,viewHeight,paint);
     if(run.enemies.some(e=>e.action?.kind==="aura")){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }
@@ -2612,6 +2628,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
         diamond(gem.x, gem.y, 11, "#ffe69d");
       } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
     }
+    effectsPass(()=>{
+    if(run.finale)drawNaitoFloor(run.enemies.find(e=>e.type.skill==="naito")?.action);
     for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
     for(const e of run.enemies)if(e.cast?.kind==="doom")drawDanger(e);
     if(run.player.hp>0){drawSkillGround();drawSteelEmbers()}
@@ -2620,18 +2638,22 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       drawSkillGround();drawSteelEmbers();
     });
     drawOreField();
+    });
     for (const enemy of run.enemies) if(!enemy.type.boss) drawEnemy(enemy, run.t);
+    effectsPass(()=>{
     if(run.player.hp>0)drawHeroSkills();
     else for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
     if(run.partner?.hp>0)asPartner(drawHeroSkills);
+    });
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage();
+    effectsPass(()=>{
     for(const boss of run.enemies){
       if(!boss.type.boss)continue;
       const r=Math.max(82,boss.type.size*1.55);
       const shade=ctx.createRadialGradient(boss.x,boss.y,0,boss.x,boss.y,r);
-      shade.addColorStop(0,"#100c21bc");
-      shade.addColorStop(.6,"#100c2170");
+      shade.addColorStop(0,"#100c2150");
+      shade.addColorStop(.6,"#100c2125");
       shade.addColorStop(1,"#100c2100");
       ctx.fillStyle=shade;
       ctx.fillRect(boss.x-r,boss.y-r,2*r,2*r);
@@ -2682,6 +2704,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.globalAlpha = 1;
     const veil=run.enemies.find(e=>e.cast?.kind==="veil");
     if(veil)drawVeil(veil.cast,leadHero());
+    });
     if(run.partner)drawPartner();else drawPlayer(run.player);
     if(run.player.bound>0)for(let j=-1;j<=1;j++){
       pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#351940",6);
@@ -2701,7 +2724,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
 function drawFrameEdges(camera){
   const shade = ctx.createRadialGradient(width / 2, height / 2, Math.min(width,height) * .22, width / 2, height / 2, Math.max(width,height) * .71);
   shade.addColorStop(0, "#0a141600");
-  shade.addColorStop(1, "#080f14b8");
+  shade.addColorStop(1, "#080f1426");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
   if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}

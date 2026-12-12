@@ -157,33 +157,87 @@ function giantLimb(c,t,hue){
   ctx.beginPath();ctx.rect(-164,y,328,320);ctx.clip();
   const lift=clamp(-t/.36,0,1),exit=clamp((t-.09)/.29,0,1);
   ctx.translate(0,y*(1-(1-lift)**3+exit*exit));
-  ctx.scale(1.25,1.25);
-  function plate(x,y,w,h){
-    plot(x,y,w+6,h+6,"#0c0718");
-    plot(x,y,w,h,"#41355b");plot(x-w*.12,y,w*.64,h,"#685883");
-    plot(x-w*.29,y,w*.16,h,"#9d8bb8");plot(x,y-h*.5+2,w,4,"#ebdefe");
-    plot(x,y+h*.35,w,h*.22,"#201934");
-    plot(x,y+h*.3,w,3,hue);
+  titanArmor(foot,hue);
+  ctx.restore();
+}
+// Bevels, seams and rivets share a four-pixel grid.
+function titanArmor(foot,hue){
+  const ink="#100e22",shadow="#26223f",steel="#535379",lit="#a4b3d1",white="#f6faff";
+  const brass="#cb7434",gold="#ffcf72";
+  const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  function shell(x,y,w,h,cut,base=steel){
+    box(x-cut,y+cut,w+2*cut,h-2*cut,ink);
+    box(x-1,y,w+2,h,ink);
+    box(x,y+1,w,h-2,base);
+    box(x-cut+1,y+cut,w+2*cut-2,h-2*cut,base);
+    box(x,y+1,w,1,lit);box(x,y+1,Math.ceil(w*.45),1,white);
+    box(x-cut+1,y+cut,1,h-2*cut,lit);
+    box(x+w-2,y+2,2,h-3,shadow);
+    box(x,y+h-3,w,2,shadow);
   }
-  const off=foot?-25:0;
-  for(let i=0;i<6;i++)plate(off,-195+i*25,84+i*3,32);
-  if(foot){
-    plate(-26,-55,109,36);plate(-6,-26,147,46);
-    for(let i=0;i<3;i++)plate(7+24*i,-42+8*i,34,30);
-    plate(71,-18,38,24);plot(4,1,178,14,"#100923");
-    for(let j=-4;j<=4;j++)plot(j*19,9,14,6,hue);
-  }else{
-    plate(0,-86,133,51);plate(1,-58,142,57);
-    for(let i=0;i<4;i++){
-      const x=i*36-54,y=Math.abs(1.5-i)*6;
-      plate(x,y-44,32,37);plate(x,y-16,32,28);
-      plot(x,y-17,9,9,hue);plot(x,y-17,4,4,"#fffbdc");
+  function bolt(x,y){box(x-1,y-1,3,3,ink);box(x,y,1,1,gold)}
+  function crest(x,y){
+    for(let j=-6;j<=6;j++){
+      const w=6-Math.abs(j);
+      box(x-w,y+j,w*2+1,1,ink);
+      if(w>0)box(x-w+1,y+j,w*2-1,1,w===1?brass:hue);
+      if(w>2)box(x-w+3,y+j,w*2-5,1,white);
     }
-    ctx.save();ctx.translate(-51,-54);ctx.rotate(-.46);
-    plate(0,0,68,33);plate(24,0,26,34);ctx.restore();
   }
-  ctx.translate(off,-115);ctx.rotate(Math.PI/4);
-  plot(0,0,38,38,"#19112b");plot(0,0,28,28,hue);plot(0,0,13,13,"#fff3cf");
+  ctx.save();ctx.scale(4,4);
+  const mid=foot?-7:0;
+  shell(mid-11,-69,22,49,3,shadow);
+  for(let j=0;j<4;j++){
+    const y=-58+j*8;
+    shell(mid-10,y,21,11,3);
+    box(mid-7,y+2,3,6,lit);box(mid+5,y+2,2,6,shadow);
+    box(mid-3,y+2,5,6,ink);box(mid-1,y+2,1,6,hue);
+  }
+  if(foot){
+    // A high greave, overlapping instep plates, toe cap and split tread.
+    shell(-20,-35,27,18,3);
+    for(let j=0;j<6;j++)box(-17+j,-32+j*2,2,3,lit);
+    crest(-6,-27);
+    shell(-20,-20,24,13,2,shadow);
+    shell(-20,-13,35,11,3);
+    for(let i=0;i<4;i++){
+      const x=-3+i*5,y=-21+i*3;
+      shell(x,y,7,9,2);
+      box(x+1,y+2,2,4,lit);box(x+4,y+2,1,4,hue);
+    }
+    shell(15,-10,10,9,2);
+    box(18,-8,6,2,lit);box(17,-8,4,1,white);
+    shell(-21,-13,8,10,2,brass);bolt(-17,-9);
+    box(-23,-5,49,5,ink);box(-22,-4,47,1,gold);
+    for(let i=0;i<8;i++){
+      const x=-22+i*6;
+      box(x,-2,5,4,ink);box(x,-2,4,1,steel);box(x+1,0,3,1,hue);
+    }
+  }else{
+    // Foreshortened knuckle plates and curled fingertips under a diagonal thumb.
+    shell(-15,-36,30,12,3,shadow);
+    box(-15,-34,30,2,brass);box(-14,-34,26,1,gold);
+    for(const x of [-12,-8,8,12])bolt(x,-30);
+    shell(-16,-26,32,17,4);
+    for(let j=0;j<4;j++){
+      const x=-17+j*9,y=[-15,-17,-16,-13][j];
+      shell(x,y-6,6,11,2,shadow);
+      box(x+1,y-4,2,5,lit);
+      shell(x,y,6,12,2);
+      box(x,y+2,4,2,lit);box(x,y+2,2,1,white);
+      box(x+1,y+5,4,2,ink);box(x+1,y+5,3,1,hue);
+      shell(x,y+9,6,8,2,shadow);
+      box(x,y+11,4,1,lit);box(x+1,y+14,4,1,brass);
+    }
+    crest(0,-30);
+    shell(-22,-23,8,14,3,shadow);
+    for(let j=0;j<3;j++){
+      const x=-20+j*5,y=-17-j*2;
+      shell(x,y,7,9,2,j===2?brass:steel);
+      box(x+1,y+2,4,1,j===2?gold:white);
+    }
+    bolt(-7,-16);
+  }
   ctx.restore();
 }
 function shatteredFloor(t,r,hue){
@@ -226,10 +280,10 @@ function drawEchoes(e){
       ctx.globalAlpha=clamp(1-q.delay,.32,.9);
       const shift=(q.delay*120)%32;
       for(let x=0;x<q.span-32;x+=32)for(const side of [-1,1])
-        plot((x+shift)*side,0,13,2,"#ffb357");
+        plot((x+shift)*side,0,13,2,"#ff8f86");
     }else{
-      plot(0,0,q.span*2,24,"#ff5a2977");
-      plot(0,0,q.span*2,7,"#ff872d");plot(0,0,q.span*2,3,"#fff7df");
+      plot(0,0,q.span*2,24,"#14192ebe");
+      plot(0,0,q.span*2,10,e.enraged?"#ffdf47":"#54ebff");plot(0,0,q.span*2,3,"#fff7df");
     }
     ctx.restore();
   }
@@ -247,7 +301,7 @@ function drawNaitoFloor(c){
   if(!c||c.rays)return;
   const t=c.t-c.delay;
   ctx.save();ctx.translate(c.x,c.y);
-  ctx.fillStyle="#ff18351e";
+  ctx.fillStyle="#ff243324";
   ctx.beginPath();
   if(t<0)ctx.arc(0,0,c.kind==="stomp"?128:120,0,Math.PI*2);
   else if(c.kind==="stomp"&&c.rage&&c.count%2===1){
@@ -273,7 +327,7 @@ function drawNaitoFloor(c){
 function fissureJet(x,y,seed,age,rage){
   if(age<0||age>.34)return;
   const f=age/.34,k=Math.sin(Math.PI*Math.sqrt(f));
-  const red=rage?"#ff254e":"#8533ec",light=rage?"#ffad38":"#e48aff";
+  const red=rage?"#f6ac12":"#2167ee",light=rage?"#ffed68":"#4cefff";
   const lean=Math.sin(seed*7)*18;
   ctx.save();ctx.translate(x,y);
   ctx.globalAlpha=1-f*f;
@@ -308,8 +362,8 @@ function drawRupture(c,t,hue){
   const half=Math.asin(c.rage?.53:.67)/2;
   if(b.age>.17)ctx.globalAlpha=.32;
   if(t>=0){
-    rimMarks(b.inner,hot?"#ffab54":"#d6917f",hot);
-    rimMarks(b.outer,hot?"#ffab54":"#d6917f",hot);
+    rimMarks(b.inner,hot?hue:"#ff6468",hot);
+    rimMarks(b.outer,hot?hue:"#ff6468",hot);
   }
   for(let i=0;i<4;i++){
     ctx.save();ctx.rotate(b.gap+i*quarterTurn+Math.PI/4);
@@ -358,7 +412,7 @@ function drawPressureArcs(b,half,hue){
 }
 function drawNaito(e){
   const c=e.action,t=c?c.t-c.delay:0;
-  const hue=e.enraged?"#ff3666":"#bc73ff";
+  const hue=e.enraged?"#ffdf47":"#54ebff";
   if(c?.kind==="hand"){ctx.save();ctx.translate(c.x,c.y);shatteredFloor(t,240,hue);drawRupture(c,t,hue);drawJets(c,t);ctx.restore()}
   ctx.save();ctx.translate(e.x,e.y);ctx.scale(e.right?1:-1,1);
   if(e.enraged){
@@ -379,9 +433,9 @@ function drawNaito(e){
     for(const r of c.rays){
       const x=r.x+Math.cos(r.aim)*r.length,y=r.y+Math.sin(r.aim)*r.length;
       if(t<0){
-        ctx.save();ctx.strokeStyle=r.guard?"#d16196aa":"#ff8b85cc";ctx.lineWidth=2;
+        ctx.save();ctx.strokeStyle=r.guard?"#ff6577":"#ff9b99";ctx.lineWidth=2;
         ctx.setLineDash([18,10]);ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(x,y);ctx.stroke();ctx.restore();
-      }else frontLine(r,true,hue);
+      }else{pixelLine(r.x,r.y,x,y,"#1a1838",34);pixelLine(r.x,r.y,x,y,hue,26);pixelLine(r.x,r.y,x,y,"#fffef2",12)}
       pixelRing(r.x,r.y,t<0?10-22*t:10,"#fff5ff",3);
     }
     return;
@@ -395,8 +449,8 @@ function drawNaito(e){
   }else if(t<.17)impactRays(0,0,116+170*t,t,hue,22);
   giantLimb(c,t,hue);
   if(foot&&c.rage&&c.count%2===1&&t>=0){
-    rimMarks(107,"#ff8354",t>=.52);
-    rimMarks(107+Math.max(0,.52-t)*300,hue);
+    rimMarks(107,t>=.52?hue:"#ff6468",t>=.52);
+    rimMarks(107+Math.max(0,.52-t)*300,t>=.52?hue:"#ff7373");
   }
   ctx.restore();
 }
