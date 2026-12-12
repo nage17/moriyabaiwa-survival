@@ -21,6 +21,25 @@ function beginFinale(){
   bossCue(e,"enter");
   syncMusic();
 }
+// Lock each shot before the warning. Both eyes fire parallel to leave a dodge lane.
+function lockEyes(e,c,p){
+  const sign=e.right?1:-1;
+  const aim=Math.atan2(p.y-e.y-12,p.x-e.x-sign*39.5);
+  c.rays=[0,1].map(i=>({x:e.x+sign*(31+i*17),y:e.y+6+i*12,aim,length:1350}));
+}
+function laneOpen(angle,c){
+  return Math.abs(Math.sin(2*(angle-c.gap)))<(c.rage?.46:.61);
+}
+function drawBrokenWave(c,r,glow){
+  if(r<=0)return;
+  const n=Math.ceil(r*1.4);
+  for(let i=0;i<n;i++){
+    const a=i*2*Math.PI/n;
+    if(laneOpen(a,c))continue;
+    const x=r*Math.cos(a),y=r*Math.sin(a);
+    plot(x,y,12,12,glow);plot(x,y,5,5,"#fff4ff");
+  }
+}
 function tickNaito(e,p,dt){
   e.hit-=dt;
   checkBossPhase(e);
@@ -31,16 +50,12 @@ function tickNaito(e,p,dt){
     if(d>145)frontMove(e,a,Math.min(d-145,dt*(d>380?450:120)));
     e.fire-=dt*balance().speed;
     if(e.fire>0)return;
-    const kind=["stomp","hand","eyes"][e.phase++%3];
-    const delay=(rage?.78:1)/balance().speed;
-    const c=e.action={kind,t:0,delay,x:p.x,y:p.y,rage};
-    if(kind==="eyes"){
-      const sign=e.right?1:-1;
-      c.rays=[0,1].map(i=>{
-        const x=e.x+sign*(31+i*17),y=e.y+6+i*12;
-        return {x,y,aim:Math.atan2(p.y-y,p.x-x),length:1350};
-      });
-    }
+    const order=["stomp","hand","eyes","stomp","eyes","hand"];
+    const kind=order[e.phase++%order.length];
+    const delay=kind==="eyes"?(rage?.55:.7):kind==="hand"?1.08:(rage?.92:1.02);
+    const c=e.action={kind,t:0,delay,x:p.x,y:p.y,rage:!!rage};
+    if(kind==="hand")c.gap=e.phase%2?Math.PI/4:0;
+    if(kind==="eyes")lockEyes(e,c,p);
     playTone(110,.3,"triangle");
   }
   const c=e.action;
@@ -50,25 +65,30 @@ function tickNaito(e,p,dt){
   if(!c.hit){c.hit=true;playTone(63,.32,"sawtooth")}
   if(c.kind==="stomp"){
     if(t<.22)areaHurt(32,h=>distance(h,c)<106);
-    if(t>.37 && (c.count||0)<(c.rage?3:1)){
+    if(t>.24 && (c.count||0)<(c.rage?3:1)){
       c.count=(c.count||0)+1;c.x=p.x;c.y=p.y;c.t=0;c.hit=false;
-      c.delay=.63/balance().speed;
+      c.delay=c.rage?.89:.96;
       return;
     }
   }else if(c.kind==="hand"){
     if(t<.2)areaHurt(28,h=>distance(h,c)<85);
     for(let i=0;i<(c.rage?3:2);i++){
       const r=(t-i*.56)*295;
-      if(r>0)areaHurt(21,h=>Math.abs(distance(h,c)-r)<19);
+      if(r>0)areaHurt(25,h=>Math.abs(distance(h,c)-r)<19 && !laneOpen(Math.atan2(h.y-c.y,h.x-c.x),c));
     }
   }else{
-    for(const [i,r] of c.rays.entries()){
-      r.offset=(i?1:-1)*Math.sin(t*3.2)*(c.rage?1.08:.68);
-      areaHurt(23,h=>lineGap(h,{...r,aim:r.aim+r.offset})<22);
+    if(t<.18)areaHurt(26,h=>c.rays.some(r=>lineGap(h,r)<22));
+    if(t>.21 && (c.count||0)<(c.rage?4:2)){
+      c.count=(c.count||0)+1;c.t=0;c.hit=false;
+      c.delay=c.rage?.5:.62;
+      e.right=p.x>e.x;
+      lockEyes(e,c,p);
+      playTone(220,.12,"triangle");
+      return;
     }
   }
-  if(t>({stomp:.55,hand:2.65,eyes:1.96})[c.kind]){
-    e.action=null;e.fire=c.rage?.36:.75;
+  if(t>({stomp:.55,hand:2.65,eyes:.25})[c.kind]){
+    e.action=null;e.fire=c.rage?.26:.48;
   }
 }
 function drawNaito(e){
@@ -84,14 +104,26 @@ function drawNaito(e){
   ctx.restore();
   if(!c)return;
   if(c.rays){
+    if(t>=.18)return;
     for(const r of c.rays){
-      frontLine({...r,aim:r.aim+(r.offset||0)},t>=0,glow);
+      frontLine(r,t>=0,glow);
       pixelRing(r.x,r.y,10,"#fff5ff",3);
     }
     return;
   }
-  const foot=c.kind==="stomp",radius=foot?96:75;
+  const foot=c.kind==="stomp",radius=foot?106:85;
   ctx.save();ctx.translate(c.x,c.y);
+  if(!foot){
+    for(let i=0;i<4;i++){
+      const a=c.gap+i*Math.PI/2;
+      ctx.save();ctx.rotate(a);
+      for(let j=0;j<3;j++){
+        const x=104+24*j;
+        for(const side of [-1,1])pixelLine(x-8,side*7,x,0,"#6affdc",4);
+      }
+      ctx.restore();
+    }
+  }
   if(t<0){
     ctx.fillStyle="#b3298045";ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();
     pixelRing(0,0,radius,"#ff487b",4);
@@ -102,7 +134,7 @@ function drawNaito(e){
   }else for(let i=0;i<(c.rage?3:2);i++){
     const r=(t-i*.56)*295;
     if(r<=0)continue;
-    pixelRing(0,0,r,glow,10);pixelRing(0,0,r,"#fff4ff",4);
+    drawBrokenWave(c,r,glow);
   }
   if(t<.52){
     const lift=clamp(-t/.36,0,1)**2+clamp((t-.16)/.36,0,1)**2;
