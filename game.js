@@ -1072,6 +1072,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
     : duelDamage(p, damage, duel);
   p.hp = Math.max(0, p.hp - loss*balance().damage*(!boss && run.partner ? .95 : 1));
   p.hurt = .58;
+  if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
   p.flash = .19;
   p.toxicHit = false;
   playTone(126, .14, "sawtooth");
@@ -2645,6 +2646,10 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.restore();
     return;
   }
+  if(run?.finale&&run.t-run.kickAt<.16&&!stillCamera.matches){
+    const t=run.t-run.kickAt;
+    ctx.translate(0,Math.round(5*(1-t/.16)*Math.cos(t*93)));
+  }
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
@@ -2739,6 +2744,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(veil)drawVeil(veil.cast,leadHero());
     });
     if(run.partner)drawPartner();else drawPlayer(run.player);
+    if(run.finale){drawClean(run.player);if(run.partner)drawClean(run.partner)}
     if(run.player.bound>0)for(let j=-1;j<=1;j++){
       pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#351940",6);
       pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#cb77fb",2);

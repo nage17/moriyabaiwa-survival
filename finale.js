@@ -48,6 +48,7 @@ function ruptureBeat(c,t){
     inner:outer?164:88,outer:outer?249:c.rage?166:255,period,i};
 }
 function tickNaito(e,p,dt){
+  if(e.sparks)e.sparks=e.sparks.filter(b=>run.t-b.at<.38);
   e.hit-=dt;
   // Once emitted a wave is independent of the next cast or phase.
   e.pressure=(e.pressure||[]).filter(w=>{
@@ -74,14 +75,14 @@ function tickNaito(e,p,dt){
     const order=rage?["storm","hand","phoenix","stomp","tundra","eyes","kiln"]:["stomp","hand","eyes"];
     const kind=order[e.phase++%order.length];
     const delay=kind==="eyes"?(rage?.48:.57):kind==="hand"?(rage?.76:.88):(rage?.65:.76);
-    const c=e.action={kind,t:0,delay,x:p.x,y:p.y,rage,last,count:0};
+    const c=e.action={kind,started:run.t,t:0,delay,x:p.x,y:p.y,rage,last,count:0};
     if(stolenSkills[kind])beginImitation(c,e,p);
     if(kind==="hand"){
       c.gap=Math.round(a/(Math.PI/8))*Math.PI/8+(e.phase%2?Math.PI/4:0);
       c.beats=last?5:rage?4:2;
     }
     if(kind==="eyes")lockEyes(e,c,p);
-    playTone(110,.3,"triangle");
+    if(!c.mimic)naitoNote(80,440,delay);
   }
   const c=e.action;
   c.t+=dt;
@@ -89,7 +90,7 @@ function tickNaito(e,p,dt){
   const t=c.t-c.delay;
   if(t<0)return;
   if(!c.hit){
-    c.hit=true;playTone(63,.32,"sawtooth");
+    c.hit=true;naitoBeat(e,c,c.kind,1+c.count*.09);
     // Echoes are fixed in world space, including across the change of attack.
     if(c.kind==="stomp" && (!c.rage||c.count%2===0)){
       const aim=Math.atan2(p.y-c.y,p.x-c.x);
@@ -120,7 +121,7 @@ function tickNaito(e,p,dt){
     if(b.i<c.beats){
       if(b.age>=0&&b.age<.17){
         if(c.burst!==b.i){
-          c.burst=b.i;playTone(94,.17,"square");
+          c.burst=b.i;naitoBeat(e,c,"pulse",1+b.i*.16);
           e.pressure.push({x:c.x,y:c.y,r:b.age*570,gap:b.gap,rage:c.rage});
         }
         areaHurt(32,h=>{
@@ -143,7 +144,7 @@ function tickNaito(e,p,dt){
       return;
     }
   }
-  e.action=null;e.fire=c.last?.13:c.rage?.2:.38;
+  resolveNaito(e,c);e.action=null;e.fire=c.last?.13:c.rage?.2:.38;
 }
 function voidGate(x,y,r,hue,spin){
   ctx.save();ctx.translate(x,y);ctx.scale(1,.28);
@@ -442,6 +443,7 @@ function drawNaito(e){
   }
   ctx.restore();
   drawEchoes(e);
+  drawNaitoBeats(e);
   if(c==null)return;
   if(c.mimic)return drawImitation(c,false);
   if(c.rays){
@@ -484,7 +486,7 @@ function beginImitation(c,e,p){
   c.marks=[];c.delay=0;
   c.total=({storm:4,phoenix:2,tundra:2,kiln:3})[c.kind]+Number(c.last);
   announce(stolenSkills[c.kind],1.05);
-  playTone(260,.18,"triangle");
+  naitoNote(148,({storm:1380,phoenix:740,tundra:980,kiln:55})[c.kind],.44);
 }
 function tickImitation(c,e,p){
   const t=c.t;
@@ -497,6 +499,8 @@ function tickImitation(c,e,p){
     }
     end=(c.total-1)*interval+1.23;
     for(const m of c.marks){
+      if(t>=m.at&&!m.struck){m.struck=true;naitoBeat(e,m,"storm",1+c.marks.indexOf(m)*.16)}
+      if(t>=end&&!m.echoed){m.echoed=true;naitoBeat(e,m,"echo")}
       if(t>=m.at&&t<m.at+.14)areaHurt(26,h=>distance(h,m)<63);
       if(t>=end&&t<end+.2)areaHurt(28,h=>distance(h,m)<83);
     }
@@ -509,6 +513,8 @@ function tickImitation(c,e,p){
     }
     for(const m of c.marks){
       const age=t-m.at;
+      if(age>=0&&!m.flown){m.flown=true;naitoBeat(e,birdPosition(m,0),"wing")}
+      if(age>=.82&&!m.broken){m.broken=true;naitoBeat(e,m,"flare")}
       if(age>=0&&age<.68){
         const bird=birdPosition(m,age);
         areaHurt(30,h=>distance(h,bird)<49);
@@ -520,6 +526,7 @@ function tickImitation(c,e,p){
     end=.36+(c.total-1)*1.06+.94+.04;
     for(let i=0;i<c.total;i++){
       const wave=iceFront(c,i);
+      if(wave.r>0&&c.count===i){c.count++;naitoBeat(e,c,"ice")}
       if(wave.r>0)areaHurt(27,h=>Math.abs(distance(h,c)-wave.r)<19&&iceSolid(Math.atan2(h.y-c.y,h.x-c.x),wave));
     }
     if(t>.7&&t<end)areaHurt(18,h=>distance(h,c)<67);
@@ -535,12 +542,13 @@ function tickImitation(c,e,p){
     }
     for(const m of c.marks){
       const age=t-m.at;
+      if(age>=0&&!m.burn){m.burn=true;naitoBeat(e,m,"kiln",1+Math.round(m.at*9)%3*.23)}
       if(age>=0&&age<.21)areaHurt(31,h=>distance(h,m)<91);
       else if(age>=.21&&age<1.27)areaHurt(16,h=>distance(h,m)<49);
     }
     end=.84+(c.total-1)*.64+1.5;
   }
-  if(t>end){e.action=null;e.fire=c.last?.1:.18}
+  if(t>end){resolveNaito(e,c);e.action=null;e.fire=c.last?.1:.18}
 }
 function birdPosition(m,t){
   const s=(t-.34)*1040;
@@ -575,6 +583,10 @@ function drawImitation(c,floor){
         if(!w.r){plot(x,y,5,5,"#ff767d");continue}
         const k=(i%2?1:-1)*(j%3?10:23);
         pixelLine(x,y,x+Math.cos(a)*k,y+Math.sin(a)*k,violet,8);
+        if(j%3===0){
+          const tip=r+k*1.6;
+          for(const s of [-1,1])pixelLine(r*Math.cos(a+s*.025),r*Math.sin(a+s*.025),tip*Math.cos(a),tip*Math.sin(a),"#bdefff",4);
+        }
         plot(x,y,6,6,j%3?"#ccb6ff":core);
       }
     }
@@ -605,6 +617,10 @@ function drawImitation(c,floor){
         if(age<0)for(const side of [-1,1])for(let j=-11;j<=11;j++)plot(j*31,side*47,17,3,"#ff7576");
         if(age>=0&&age<.68){
           const x=(age-.34)*1040;
+          for(const side of [-1,1])for(let k=1;k<=10;k++){
+            const u=x-16*k,v=side*(26+11*Math.sin(age*19-k*.6));
+            pixelLine(u,v,u-13,v+side*5,k<4?"#ffcd8a":violet,k<6?6:3);
+          }
           ctx.save();ctx.translate(x,0);ctx.rotate(-quarterTurn);
           const palette=["","#371247","#7029bf","#b259ff","#f0a5ff",core];
           function feathers(rows,dx,dy){
@@ -659,4 +675,92 @@ function drawChain(){
   ctx.fillStyle=run.chain>=50?"#ff9b4c":"#ffde77";ctx.fillText(text,0,0);
   ctx.fillRect(-60,6,60*left/1.4,3);
   ctx.restore();
+}
+
+// Pitch contours follow the actual hit frames, independent of rendering speed.
+function naitoNote(from,to,duration,type="triangle",delay=0,volume=.065){
+  if(!sound||!audio||audio.state!=="running")return;
+  const at=audio.currentTime+delay,v=audio.createOscillator(),g=audio.createGain();
+  v.type=type;
+  v.frequency.setValueAtTime(from,at);
+  v.frequency.exponentialRampToValueAtTime(to,at+duration);
+  g.gain.setValueAtTime(.0001,at);
+  g.gain.linearRampToValueAtTime(volume,at+.006);
+  g.gain.exponentialRampToValueAtTime(.0001,at+duration);
+  v.connect(g).connect(audio.destination);
+  v.start(at);v.stop(at+duration);
+}
+function naitoBeat(e,pos,kind,pitch=1){
+  const heavy=["hand","stomp","echo","flare"].includes(kind);
+  (e.sparks??=[]).push({x:pos.x,y:pos.y,at:run.t,kind,heavy});
+  // Simultaneous mines and thunder share one voice.
+  if(e.beatTime===run.t&&e.beatKind===kind)return;
+  e.beatTime=run.t;e.beatKind=kind;
+  if(heavy&&!stillCamera.matches)run.kickAt=run.t;
+  if(kind==="ice"){
+    for(let j=0;j<3;j++)naitoNote(780+j*310,1700+j*350,.38,"sine",j*.052,.04);
+  }else if(kind==="wing")naitoNote(145,1230,.48,"sawtooth",0,.037);
+  else if(kind==="eyes")naitoNote(1520*pitch,108,.24,"square",0,.032);
+  else{
+    naitoNote((heavy?172:260)*pitch,39,heavy?.49:.23,"sine",0,.15);
+    naitoNote((kind==="storm"||kind==="echo"?1900:475)*pitch,76,.135,"sawtooth",0,.055);
+    if(heavy)naitoNote(84,30,.4,"triangle",.085,.1);
+  }
+}
+function resolveNaito(e,c){
+  let best=0;
+  for(const h of [run.player,run.partner]){
+    if(!h||h.hp<=0||h.lastNaitoHit>=c.started)continue;
+    h.cleanAt=run.t;h.cleanCount=(h.cleanCount||0)+1;
+    best=Math.max(best,h.cleanCount);
+  }
+  if(best){
+    const f=523*Math.pow(2,Math.min(5,best-1)/12);
+    [1,1.5,2].forEach((k,i)=>naitoNote(f*k,f*k,.32,"sine",i*.062,.07));
+  }
+}
+function drawClean(h){
+  const f=(run.t-h.cleanAt)/.62;
+  if(!h.cleanCount||!(f>=0&&f<1))return;
+  ctx.save();ctx.translate(h.x,h.y-55-15*f);
+  ctx.globalAlpha=Math.min(1,(1-f)*4);
+  ctx.font="bold 13px monospace";ctx.textAlign="center";ctx.lineWidth=4;
+  ctx.strokeStyle="#161024";ctx.fillStyle="#ffea84";
+  const s="CLEAN x"+h.cleanCount;
+  ctx.strokeText(s,0,0);ctx.fillText(s,0,0);
+  for(const side of [-1,1])plot(side*(40+14*f),-5,11,3,"#fff6bd");
+  ctx.restore();
+}
+function drawNaitoBeats(e){
+  const hue=e.enraged?"#ce77ff":"#56eaff";
+  const c=e.action;
+  if(c){
+    const f=c.t/(c.mimic?.36:c.delay);
+    if(f<1)for(let j=0;j<12;j++){
+      const a=j*Math.PI/6+f,r=19+96*(1-f);
+      const x=e.x+r*Math.cos(a),y=e.y+r*Math.sin(a);
+      pixelLine(x,y,x+14*Math.cos(a),y+14*Math.sin(a),hue,4);
+      plot(x,y,4,4,"#fffaff");
+    }
+  }
+  for(const b of e.sparks||[]){
+    const f=(run.t-b.at)/.38;
+    if(f<0||f>=1)continue;
+    ctx.save();ctx.translate(b.x,b.y);ctx.globalAlpha=.95*(1-f*f);
+    const ice=b.kind==="ice",fire=b.kind==="kiln",electric=b.kind==="storm"||b.kind==="echo";
+    const color=ice?"#a7faff":fire?"#ff9748":hue;
+    const n=b.heavy?20:9;
+    for(let i=0;i<n;i++){
+      const a=i*6.283/n+b.at,r=(1-(1-f)**3)*(b.heavy?165:88)*(.55+i%4*.15);
+      const dx=r*Math.cos(a),dy=r*Math.sin(a)-(fire?115*f:0);
+      const x=dx*(.6+.4*f),y=dy*(.6+.4*f);
+      pixelLine(x,y,dx,dy,color,ice?8:4);
+      plot(dx,dy,4,ice?9:4,"#fffbe4");
+    }
+    if(electric)for(let j=-1;j<=1;j++){
+      const x=j*31;
+      pixelLine(x,0,x*1.6,-1*(1-f)**2*(j?108:215),j?color:"#ffffff",j?4:8);
+    }
+    ctx.restore();
+  }
 }
