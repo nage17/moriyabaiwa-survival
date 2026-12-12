@@ -28,10 +28,9 @@ function lockEyes(e,c,p){
   const sign=e.right?1:-1;
   const aim=Math.atan2(p.y-e.y-12,p.x-e.x-sign*39.5);
   c.rays=[0,1].map(i=>({x:e.x+sign*(31+i*17),y:e.y+6+i*12,aim,length:1600}));
-  // Leave two narrow corridors between the main beam and its parallel guards.
   if(c.rage)for(const side of [-1,1]){
-    const r=c.rays[0],gap=c.last?113:132;
-    c.rays.push({x:r.x-side*gap*Math.sin(aim),y:r.y+side*gap*Math.cos(aim),aim,length:1600,guard:true});
+    const eye=c.rays[side*sign>0?1:0];
+    c.rays.push({...eye,aim:aim+side*55*Math.PI/180});
   }
 }
 function brokenLane(x,y,a,rage){
@@ -80,7 +79,7 @@ function tickNaito(e,p,dt){
     e.lastStand=last;
     const order=rage?["storm","hand","phoenix","stomp","tundra","eyes","kiln"]:["stomp","hand","eyes"];
     const kind=order[e.phase++%order.length];
-    const delay=kind==="eyes"?(rage?.48:.57):kind==="hand"?(rage?.76:.88):(rage?.65:.76);
+    const delay=kind==="eyes"?(rage?.68:.57):kind==="hand"?(rage?.76:.88):(rage?.65:.76);
     const c=e.action={kind,started:run.t,t:0,delay,x:p.x,y:p.y,rage,last,count:0};
     if(stolenSkills[kind])beginImitation(c,e,p);
     if(kind==="hand"){
@@ -126,11 +125,11 @@ function tickNaito(e,p,dt){
       if(b.i<c.beats-1||b.age<.52)return;
     }
   }else{
-    if(t<.15)areaHurt(29,h=>c.rays.some(r=>lineGap(h,r)<24));
+    if(t<.15)areaHurt(29,h=>c.rays.some(r=>lineGap(h,r)<(c.rage?19:24)));
     if(t<.18)return;
     if(c.count<(c.last?7:c.rage?5:3)){
       c.count++;c.t=0;c.hit=false;
-      c.delay=c.last?.29:c.rage?.33:.43;
+      c.delay=c.last?.49:c.rage?.54:.43;
       e.right=p.x>e.x;
       lockEyes(e,c,p);
       playTone(220,.12,"triangle");
@@ -416,7 +415,7 @@ function drawNaito(e){
     for(const r of c.rays){
       const x=r.x+Math.cos(r.aim)*r.length,y=r.y+Math.sin(r.aim)*r.length;
       if(t<0){
-        ctx.save();ctx.strokeStyle=r.guard?"#ff6577":"#ff9b99";ctx.lineWidth=2;
+        ctx.save();ctx.strokeStyle="#ff9b99";ctx.lineWidth=2;
         ctx.setLineDash([18,10]);ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(x,y);ctx.stroke();ctx.restore();
       }else{pixelLine(r.x,r.y,x,y,"#1a1838",34);pixelLine(r.x,r.y,x,y,hue,26);pixelLine(r.x,r.y,x,y,"#fffef2",12)}
       pixelRing(r.x,r.y,t<0?10-22*t:10,"#fff5ff",3);
@@ -450,38 +449,44 @@ function beginImitation(c,e,p){
   c.mimic=true;c.aim=Math.atan2(p.y-e.y,p.x-e.x);
   c.marks=[];c.delay=0;
   if(c.kind==="storm")c.total=4;
-  if(c.kind==="phoenix")c.total=c.last?3:2;
-  announce(c.last&&c.kind==="kiln"?"\u7d2b\u96fb\u7740\u706b  I / II":stolenSkills[c.kind],1.05);
+  if(c.kind==="phoenix")c.total=15;
+  announce(c.last&&c.kind==="kiln"?"\u7d2b\u96fb\u7740\u706b  BURST":stolenSkills[c.kind],1.05);
   naitoNote(148,({storm:1380,phoenix:740,tundra:980,kiln:55})[c.kind],.44);
 }
 function tickImitation(c,e,p){
   const t=c.t;
   let end;
   if(c.kind==="storm"){
-    if(!c.count||c.count<c.total&&t>=c.at+.26)stormWave(c,p);
+    if(!c.count||c.count<c.total&&t>=c.at+1.18)stormWave(c,p);
     if(t>=c.at&&!c.fired){
       c.fired=true;
       naitoBeat(e,c.marks[0],c.count===1?"storm":"echo",.8+c.count*.15);
     }
     if(t>=c.at&&t<c.at+.14)areaHurt(c.count===1?26:28,h=>c.marks.some(m=>distance(h,m)<m.r));
-    end=c.at+.26;
+    const echo=t-c.at-.86;
+    if(echo>=0&&!c.repeated){
+      c.repeated=true;
+      naitoBeat(e,c.marks[0],"echo",1.6);
+    }
+    if(echo>=0&&echo<.14)areaHurt(28,h=>c.marks.some(m=>distance(h,m)<m.r));
+    end=c.at+1.18;
   }else if(c.kind==="phoenix"){
-    const interval=c.last?.84:1.04;
+    const interval=c.last?.66:.78;
     if(c.marks.length<c.total && t>=c.marks.length*interval){
       const a=c.aim+c.marks.length*quarterTurn;
-      c.marks.push({x:p.x,y:p.y,at:t+.62,a});
+      c.marks.push({x:p.x,y:p.y,at:t+.62,a,branches:c.marks.length>=9?[-Math.PI/3,0,Math.PI/3]:forks});
     }
     for(const m of c.marks){
       const age=t-m.at;
       if(age>=0&&!m.flown){m.flown=true;naitoBeat(e,birdPosition(m,0),"wing")}
       if(age>=.34&&!m.split){m.split=true;naitoBeat(e,m,"wing")}
       if(age>=0&&age<.68){
-        const birds=age<.34?[birdPosition(m,age)]:forks.map(a=>forkPoint(m,a,age));
+        const birds=age<.34?[birdPosition(m,age)]:m.branches.map(a=>forkPoint(m,a,age));
         areaHurt(30,h=>birds.some(b=>distance(h,b)<49));
       }
       if(age>=.68&&!m.landed){
         m.landed=true;
-        for(const a of forks){
+        for(const a of m.branches){
           const b={...forkPoint(m,a,.68),r:136,life:3};
           (e.burns??=[]).push(b);
           naitoBeat(e,b,"flare");
@@ -514,14 +519,14 @@ function drawImitation(c,floor){
     if(c.kind==="phoenix"){
       if(age>=.68)continue;
       if(floor){
-        for(const a of forks){
+        for(const a of m.branches){
           const b=forkPoint(m,a,.68);
           shadeDisk(b.x,b.y,136);
         }
       }
       ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);
-      for(const angle of [0,...forks]){
-        const incoming=angle===0;
+      for(const [index,angle] of [0,...m.branches].entries()){
+        const incoming=index===0;
         if(incoming&&age>=.34)continue;
         ctx.save();ctx.rotate(angle);
         const start=incoming?-354:0;
@@ -534,7 +539,7 @@ function drawImitation(c,floor){
         ctx.restore();
       }
       if(!floor&&age>=0){
-        for(const angle of age<.34?[0]:forks){
+        for(const angle of age<.34?[0]:m.branches){
           ctx.save();ctx.rotate(angle);
           const x=(age-.34)*1040;
           for(const side of [-1,1])for(let k=1;k<=10;k++){
@@ -673,18 +678,19 @@ function stormWave(c,p){
     c.marks.push({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a),r:first?63:32,seed:Math.random()*6});
   }
   c.at=c.t+(first?.56:c.last?.48:.56);
-  c.count++;c.fired=false;
+  c.count++;c.fired=false;c.repeated=false;
 }
 function drawStorm(c,floor){
-  const age=c.t-c.at;
+  const elapsed=c.t-c.at;
+  const age=elapsed>.24?elapsed-.86:elapsed;
   if(age>.24)return;
   for(const m of c.marks){
     const {x,y,r}=m;
     if(floor){if(age<0)shadeDisk(x,y,r);continue}
     if(age<0){
       for(let i=0;i<12;i++){
-        const a=i*Math.PI/6;
-        plot(x+r*Math.cos(a),y+r*Math.sin(a),5,5,"#ff8173");
+        const a=i*Math.PI/6+(elapsed>0?age:0);
+        plot(x+r*Math.cos(a),y+r*Math.sin(a),5,5,elapsed>0&&age<-.32?"#cd85ff":"#ff8173");
       }
       plot(x,y,4,6-24*age,"#ffe1bd");
       continue;
@@ -731,20 +737,20 @@ function iceLane(m,x,y){
 function tickIce(c,e,p){
   const t=c.t;
   if(t>=(c.nextDrop||0)&&!c.finish){
-    const i=c.marks.length,big=i===8;
+    const i=c.marks.length,big=i===19;
     const a=Math.random()*Math.PI*2,r=36+Math.random()*164;
     const m={x:big?e.x:p.x+r*Math.cos(a),y:big?e.y:p.y+r*Math.sin(a),
       big,angle:big?Math.atan2(p.y-e.y,p.x-e.x)+Math.PI/6:Math.random()*quarterTurn,at:t+(big?1.05:.54),
       speed:big?670:410,limit:big?1080:178};
     c.marks.push(m);
-    c.nextDrop=t+.78-i*.075;
+    c.nextDrop=t+.66-i*.024;
     if(big){
       c.finish=m.at+1.72;
       if(c.last){
         announce("氷結連鎖　凍った炉を抜けろ",1);
         c.mines=[];
         for(let j=1;j<=5;j++)for(let k=0;k<20;k++){
-          const b=m.angle+k*Math.PI/10,d=135*j;
+          const b=m.angle+k*Math.PI/10+(Math.random()-.5)*.16,d=135*j+80*(Math.random()-.5);
           const q={x:m.x+d*Math.cos(b),y:m.y+d*Math.sin(b),at:m.at+d/m.speed};
           q.frozen=iceLane(m,q.x,q.y);
           c.mines.push(q);
@@ -757,7 +763,7 @@ function tickIce(c,e,p){
     if(age<0)continue;
     if(!m.hit){m.hit=true;naitoBeat(e,m,"ice");if(m.big)naitoBeat(e,m,"flare")}
     m.r=age*m.speed;
-    if(age<.13)areaHurt(27,h=>distance(h,m)<(m.big?85:42));
+    if(age<.13)areaHurt(27,h=>distance(h,m)<(m.big?105:59));
     if(m.r<m.limit)areaHurt(m.big?32:22,h=>Math.abs(distance(h,m)-m.r)<(m.big?21:14)&&!iceLane(m,h.x,h.y));
   }
   if(c.mines)tickMines(c,e);
@@ -767,16 +773,16 @@ function drawIce(c,floor){
   for(const m of c.marks){
     const age=c.t-m.at;
     if(age<0){
-      if(floor){shadeDisk(m.x,m.y,m.big?85:42);continue}
+      if(floor){shadeDisk(m.x,m.y,m.big?105:59);continue}
       ctx.save();ctx.translate(m.x,m.y);
-      rimMarks(m.big?85:42,"#ff786b");
+      rimMarks(m.big?105:59,"#ff786b");
       if(m.big)for(let j=0;j<4;j++){
         const a=m.angle+j*quarterTurn;
         for(let d=105;d<630;d+=33)plot(d*Math.cos(a),d*Math.sin(a),6,6,"#77fff1");
       }
       const f=-age/(m.big?1.05:.54);
       ctx.translate(0,-f*f*(m.big?430:254));
-      if(m.big)ctx.scale(2.2,2.2);
+      const scale=m.big?2.85:1.48;ctx.scale(scale,scale);
       for(let j=0;j<16;j++){
         const w=2+Math.min(j,2*(16-j))*2;
         plot(0,-j*6,w*2+4,7,"#512294");
@@ -802,15 +808,16 @@ function drawIce(c,floor){
 function tickFurnace(c,e){
   if(!c.mines){
     c.mines=[];
-    for(let j=-4;j<=4;j++)for(let k=-4;k<=4;k++){
-      const x=j*106,y=k*106;
-      const group=c.last?(j+k+8)%2:Math.max(Math.abs(j),Math.abs(k));
-      c.mines.push({x:c.x+x*Math.cos(c.aim)-y*Math.sin(c.aim),
-        y:c.y+x*Math.sin(c.aim)+y*Math.cos(c.aim),at:1.25+group*(c.last?.83:.34)});
+    for(let i=0;i<81;i++){
+      const a=Math.random()*Math.PI*2,d=500*Math.sqrt(Math.random());
+      const start=Math.random()*.46,flight=.32+d*.0006;
+      c.mines.push({x:c.x+d*Math.cos(a),y:c.y+d*Math.sin(a),sx:e.x,sy:e.y,
+        start,flight,at:start+flight+.72+Math.random()*(c.last?1.8:2.5)});
     }
+    c.finish=Math.max(...c.mines.map(m=>m.at))+.42;
   }
   tickMines(c,e);
-  return c.last?2.65:3.18;
+  return c.finish;
 }
 function tickMines(c,e){
   for(const m of c.mines){
@@ -818,9 +825,9 @@ function tickMines(c,e){
     if(m.frozen||age<0)continue;
     if(!m.fired){
       m.fired=true;
-      if(c.thump!==m.at){
-        c.thump=m.at;
-        naitoBeat(e,m,c.last&&c.kind==="kiln"?"echo":"kiln",m.at*.65);
+      if(c.thump===undefined||c.t-c.thump>.115){
+        c.thump=c.t;
+        naitoBeat(e,m,c.last&&c.kind==="kiln"?"storm":"kiln",m.at*.65);
       }
     }
     if(age<.21)areaHurt(31,h=>distance(h,m)<68);
@@ -830,6 +837,13 @@ function drawMines(c,floor){
   for(const m of c.mines){
     const age=c.t-m.at;
     if(age>.4||age< -1.25&&c.kind!=="kiln")continue;
+    if(m.flight&&c.t<m.start+m.flight){
+      if(floor||c.t<m.start)continue;
+      const f=(c.t-m.start)/m.flight;
+      const x=m.sx+(m.x-m.sx)*f,y=m.sy+(m.y-m.sy)*f-560*f*(1-f);
+      plot(x,y,16,16,"#211534");plot(x,y,12,10,"#ff7238");plot(x,y,5,6,"#fff1a0");
+      continue;
+    }
     const charged=c.last&&c.kind==="kiln";
     if(floor){if(!m.frozen&&age<0&&age>-.6)shadeDisk(m.x,m.y,68);continue}
     ctx.save();ctx.translate(m.x,m.y);
