@@ -628,6 +628,7 @@ function tickExtras(p,enemies,target,ready,haste){
   p.strikeHand=-(p.strikeHand||1);
   const strike={...ray,move:p.weapon,up,life:.21,width,hand:p.strikeHand,
     contact:clamp(distance(p,target)-target.type.size*.6,22,length),finish:spear&&p.combo===0};
+  if(spear)run.effects=run.effects.filter(f=>f.move!=="spear");
   run.effects.push(strike);
   cancelAlong({},p.x,p.y,width,p.x+length*Math.cos(aim),p.y+length*Math.sin(aim));
   let landed=false;
@@ -655,7 +656,13 @@ function drawExtras(e){
     const drive=1-(1-Math.min(1,u/.29))**3;
     const pull=clamp((u-.44)/.56,0,1)**2;
     ctx.globalAlpha=1-pull;
-    if(e.move==="spear")drawLance(e,u,drive,pull);
+    if(e.move==="spear"){
+      const t=clamp(1-e.life/(e.finish?.21:.12),0,1);
+      const thrust=clamp((t-.14)/.32,0,1);
+      const retract=clamp((t-.55)/.45,0,1);
+      ctx.globalAlpha=1-retract**3;
+      drawLance(e,t,thrust*thrust*(3-2*thrust),retract);
+    }
     else drawKnuckles(e,u,drive,pull);
   }
   ctx.restore();
@@ -664,7 +671,9 @@ function drawExtras(e){
 // Draw along the attack axis. The contact sparks stay at the original hit.
 function drawLance(e,t,drive,pull){
   const gold=e.up, edge=gold?"#ffb21a":"#40ccff",shade=gold?"#bd3124":"#225991";
-  const x=32+(e.length-32)*drive*(1-.75*pull);
+  // Slide the entire weapon through the grip, including the butt behind the player.
+  const x=58-16*Math.min(t/.14,1)+(e.length-42)*drive*(1-pull*pull);
+  ctx.rotate(e.hand*.12*(1-drive));
   for(const side of [-1,1]){
     for(let i=0;i<3;i++){
       const d=(.23+i*.21+t*.2)*x;
@@ -677,10 +686,20 @@ function drawLance(e,t,drive,pull){
     const tip=lane?x*(.78+lane*.055):x;
     const y=lane*e.width*.68*drive+(e.finish?0:4*e.hand);
     ctx.translate(0,y);
-    const shaft=Math.max(0,tip-35);
+    const shaft=Math.min(e.length-17,tip+14);
+    const start=tip-35-shaft;
+    ctx.save();ctx.translate(start,0);
     plot(shaft/2,0,shaft,8,"#291c34");
     plot(shaft/2,0,shaft,4,lane?shade:"#b83926");
     plot(shaft/2,-2,shaft,2,lane?edge:"#ffdc82");
+    if(start> -49)plot(0,0,8,13,"#ffca56");
+    for(let i=1;i<=4;i++)plot(shaft-15-9*i,0,3,8,"#f1bf75");
+    ctx.restore();
+    if(!lane){
+      const grip=8+30*drive*(1-pull);
+      plot(grip,0,17,16,"#201629");plot(grip,-1,13,11,"#efb169");
+      plot(grip-8,0,6,15,"#bf2734");
+    }
     ctx.translate(tip,0);
     for(const side of [-1,1]){
       for(let i=0;i<8;i++){
@@ -698,8 +717,8 @@ function drawLance(e,t,drive,pull){
     plot(-12,0,43,2,"white");plot(-36,0,5,13,"#ffda68");
     ctx.restore();
   }
-  if(e.landed){
-    const hit=clamp((t-.07)/.93,0,1);
+  if(e.landed && t>.32){
+    const hit=clamp((t-.32)/.68,0,1);
     impactRays(e.contact,0,9+25*hit,hit,edge,e.finish?12:6,.32);
     if(e.finish){
       ctx.translate(e.contact,0);ctx.scale(.33,1);

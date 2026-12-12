@@ -22,7 +22,8 @@ const enemyTypes = [
   {name:"まじきも石ころ兄弟",sprite:"rock0",hp:2400,speed:60,size:44,ink:"#6ceaff",skill:"rocks",boss:true},
   {name:"伝説の戦士",sprite:"legend",hp:520000,speed:78,size:41,ink:"#ffcb56",skill:"legend",boss:true},
   {name:"セカイヲスバルヒュドラ",sprite:"hydra",hp:6800,speed:62,size:70,ink:"#a3ff64",skill:"hydra",boss:true},
-  {name:"悪魔的コンビ：ながTSUKA＆タイ-T",sprite:"tank",hp:8200,speed:74,size:62,ink:"#ff993e",skill:"tank",boss:true}
+  {name:"悪魔的コンビ：ながTSUKA＆タイ-T",sprite:"tank",hp:8200,speed:74,size:62,ink:"#ff993e",skill:"tank",boss:true},
+  {name:"最終古代兵器たいT Naito",sprite:"naito",hp:780000,speed:92,size:74,ink:"#d58bff",skill:"naito",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -547,10 +548,12 @@ music.loop = true;
 music.volume = .35;
 
 function shouldPlayMusic() {
-  return musicEnabled && musicUrl && (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade");
+  return musicEnabled && (musicUrl || finaleUrl) && (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade");
 }
 
 function syncMusic() {
+  const desired=(coop.watching?coop.finale:run?.finale) && finaleUrl || musicUrl;
+  if(desired && music.src!==desired)music.src=desired;
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
   ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
@@ -627,6 +630,7 @@ function setMode(next) {
 }
 
 function recordKey(endless, limit=180) {
+  if(difficulty!=="normal")return "soviet-"+difficulty+"-"+(endless?0:limit);
   if(!endless && limit!==180)return "moriyabaiwa-best-"+limit+"-v1";
   return endless ? "moriyabaiwa-endless-v1" : "moriyabaiwa-best-v1";
 }
@@ -644,7 +648,7 @@ function xpGoal(level) {
 function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180) {
   if (musicUrl) music.currentTime = 0;
   run = {
-    lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
+    difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
     player: { weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
@@ -676,7 +680,7 @@ function crowdProgress(seconds, endless) {
 
 const enemyCap = 175;
 function crowdLimit(progress) {
-  return Math.min(enemyCap,60 + Math.floor(155 * progress));
+  return Math.min(enemyCap,90 + Math.floor(155 * progress));
 }
 
 const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[900,10000]]);
@@ -684,9 +688,9 @@ function spawnInterval(progress) {
   const total=timedSpawnTotals.get(run.limit);
   if(total){
     const elapsedFraction=clamp(run.t/run.limit,0,1);
-    return run.limit/(total*(.55+.9*elapsedFraction));
+    return run.limit/(balance().density*total*(.55+.9*elapsedFraction));
   }
-  return 1 / (1.6 + 11.4 * progress);
+  return 1 / (balance().density*(3 + 13 * progress));
 }
 
 // Only count queued reinforcements. They acquire positions and stats on arrival.
@@ -697,7 +701,7 @@ function fillCrowd(limit) {
       spawnEnemy(2,130);
     } else {
       run.waiting--;
-      const medium = run.t > 15 && Math.random() < Math.min(.33, run.t / 360);
+      const medium = run.t > 15 && Math.random() < Math.min(.19, run.t / 520);
       spawnEnemy(medium ? [3,4,8][Math.floor(Math.random()*3)] : Math.floor(Math.random()*3));
     }
   }
@@ -741,7 +745,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
 }
 
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
-  if (legendActive()) return;
+  if (legendActive() || (index===17 && !(run.finale && run.difficulty==="hard" && run.limit===900 && run.finalBattle))) return;
   const type = enemyTypes[index];
   const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
     distance(run.player,run.partner)>Math.min(width,height)*.5;
@@ -772,6 +776,10 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     tuning.speed*=1+.25*late;
     tuning.damage*=1+.30*late;
   }
+  const tier=balance();
+  tuning.health*=type.boss?tier.boss:tier.mob*(type.skill?.85:.66);
+  tuning.speed*=tier.speed;
+  tuning.tempo*=tier.speed;
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(type.skill==="legend") beginDuel(run.enemies.at(-1));
@@ -1061,7 +1069,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   const loss = boss && duel===undefined ? p.maxHp*damage/100 : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss*(!boss && run.partner ? .95 : 1));
+  p.hp = Math.max(0, p.hp - loss*balance().damage*(!boss && run.partner ? .95 : 1));
   p.hurt = .58;
   p.flash = .19;
   p.toxicHit = false;
@@ -1140,6 +1148,7 @@ function drawDamage() {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
+  if(enemy.type.skill==="naito")return enemy.maxHp*.035;
   if(enemy.type.skill==="legend")return enemy.maxHp*.06;
   if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
   return enemy.type.skill === "trinity" ? enemy.maxHp * .35 : enemy.maxHp;
@@ -1164,6 +1173,7 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
+  if(enemy.type.skill==="naito" && enemy.hp<=enemy.maxHp*.4)return amount*.7;
   return enemy.type.skill === "legend" && enemy.hp <= enemy.maxHp / 2 ? amount * .75 : amount;
 }
 
@@ -1215,6 +1225,8 @@ function releaseGems() {
     if (enemy.hp > 0) return true;
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
+    run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
+    run.chainUntil=run.t+1.4;
     const p = enemy.lastHit || leadHero();
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
@@ -1359,9 +1371,10 @@ function spawnWave(p,dt) {
     return;
   }
   const minute = run.bossIndex + 1;
-  const bossTime = run.endless || run.limit>180 ? minute * 60 : [58, 121][run.bossIndex] ?? Infinity;
-  if (run.t >= bossTime && (run.endless || bossTime<run.limit)) {
-    const index = minute%10===8 ? 15 : minute%10===9 ? 16 : minute%10===7 ? 13 : minute%10===0 ? 12 : minute===1 ? 5 : [7,11,6,9,10][minute%5];
+  const bossTime=minute*120;
+  if(run.t>=bossTime && (run.endless || bossTime<run.limit)){
+    const order=balance().order;
+    const index=order[run.bossIndex%order.length];
     if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
     spawnEnemy(index, 270);
@@ -1535,6 +1548,7 @@ function update(dt) {
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
     if(["hydra","tank"].includes(enemy.type.skill)){checkBossPhase(enemy);tickFront(enemy,closestHero(enemy),dt);continue;}
+    if(enemy.type.skill==="naito"){tickNaito(enemy,closestHero(enemy),dt);continue;}
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
     if(enemy.type.skill==="legend"){
       unmaskLegend(enemy);
@@ -1721,6 +1735,7 @@ function update(dt) {
     spark.life -= dt;
     return spark.life > 0;
   });
+  if(run.difficulty==="hard" && run.limit===900 && run.finalBattle && !run.finale && !run.enemies.some(e=>e.type.boss && e.hp>0))beginFinale();
   if (!run.endless && run.t >= run.limit && (!timedFinalBoss.has(run.limit) || (run.finalBattle && !run.enemies.some(e=>e.type.boss && e.hp>0)))) finish(true);
   else nextUpgrade();
   updateHud();
@@ -1771,7 +1786,7 @@ function updateHud() {
   const boss = run.enemies.findLast(e => e.type.boss);
   hudValue(ui["boss-hud"], "hidden", !boss || mode !== "playing");
   if (boss) {
-    hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
+    hudValue(ui["boss-name"], "textContent", boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.type.skill==="naito" ? (boss.enraged?"【激昂】":"")+"【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
     hudValue(ui["boss-hp"], "value", boss.group ? run.enemies.reduce((n,e)=>n+(e.group===boss.group?e.hp:0),0) : boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
@@ -1940,6 +1955,9 @@ async function continueRun(limit) {
       return;
     }
     run = saved;
+    chooseTier(saved.difficulty||"normal");
+    if(!saved.difficulty)run.bossIndex=Math.floor(run.t/120);
+    run.difficulty=difficulty;
     // Preserve earned evolutions and grant the missing stat increments from the old 3/2 caps.
     run.player.skills.slice(0,4).forEach((s,index)=>{
       if(s.evolved)for(const kind of ["attack","support"]){
@@ -2022,7 +2040,7 @@ function finish(cleared) {
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
   playTone(cleared ? 910 : 145, .4);
-  modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?enemyTypes[timedFinalBoss.get(run.limit)].name+" 撃破":"生存成功") : "生存失敗",
+  modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?enemyTypes[run.finale?17:timedFinalBoss.get(run.limit)].name+" 撃破":"生存成功") : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
@@ -2333,6 +2351,7 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.type.skill==="naito")return drawNaito(enemy);
   if(enemy.type.skill==="legend")return drawLegend(enemy);
   if(["hydra","tank"].includes(enemy.type.skill))return drawFront(enemy);
   if(enemy.group)return drawRock(enemy);
@@ -2680,7 +2699,7 @@ function drawFrameEdges(camera){
   shade.addColorStop(1, "#080f14b8");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);if(run.duelIntro>0)drawDuelIntro(camera);}
+  if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 
 function frame(now) {
@@ -2723,6 +2742,9 @@ async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
   coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
+  if(finaleUrl)URL.revokeObjectURL(finaleUrl);
+  finaleUrl=URL.createObjectURL(new Blob([fromBase64(artwork.finaleTrack)],{type:"audio/mpeg"}));
+  delete artwork.finaleTrack;
   const entries = await Promise.all(Object.entries(artwork).map(async ([id, { crop, png }]) => {
     const image = new Image();
     const url = URL.createObjectURL(new Blob([fromBase64(png)], { type: ["hydra","tank"].includes(id)?"image/webp":"image/png" }));
@@ -2867,6 +2889,8 @@ ui["forget-entry"].addEventListener("click", async () => {
 
 ui.start.addEventListener("click", () => startGame(false));
 prepareStarters();
+chooseTier("normal");
+for(const b of ui.difficulty.children)b.onclick=()=>{chooseTier(b.value);intro()};
 ui.five.addEventListener("click",()=>startGame(false,resolveStarter(),null,300));
 ui.seven.addEventListener("click",()=>startGame(false,resolveStarter(),null,420));
 ui.fifteen.addEventListener("click",()=>startGame(false,resolveStarter(),null,900));

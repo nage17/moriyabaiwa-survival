@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=29">
-<script src="enemy-art.js?v=12" defer></script>
-<script src="workshop.js?v=35" defer></script>
-<script src="arsenal.js?v=16" defer></script>
+<link rel="stylesheet" href="style.css?v=30">
+<script src="enemy-art.js?v=13" defer></script>
+<script src="workshop.js?v=36" defer></script>
+<script src="arsenal.js?v=17" defer></script>
 <script src="skill-art.js?v=6" defer></script>
 <script src="indica.js?v=4" defer></script>
 <script src="skill-fx.js?v=7" defer></script>
@@ -19,10 +19,11 @@
 <script src="duel.js?v=14" defer></script>
 <script src="legend.js?v=8" defer></script>
 <script src="peerjs.js" defer></script>
-<script src="coop-sync.js?v=2" defer></script>
+<script src="coop-sync.js?v=3" defer></script>
 <script src="front.js?v=2" defer></script>
-<script src="game.js?v=95" defer></script>
-<script src="lab.js?v=8" defer></script>
+<script src="finale.js?v=1" defer></script>
+<script src="game.js?v=96" defer></script>
+<script src="lab.js?v=9" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -87,6 +88,11 @@
       <p id="starter-info" aria-live="polite"></p>
       <div id="continue-run"></div>
       <p id="save-message" role="status" hidden></p>
+      <div id="difficulty" role="group" aria-label="難易度">
+        <button type="button" value="easy">イージー</button>
+        <button type="button" value="normal">ノーマル</button>
+        <button type="button" value="hard">ハード</button>
+      </div>
       <div class="game-modes">
         <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
         <button class="primary" id="five" type="button">5分モード<small>三面の巨像を撃破</small></button>

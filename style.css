@@ -410,3 +410,8 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #game.watching .topline .boss-hud{margin-inline:auto}
 #game.watching .hud-player>div:first-child span::before{content:"2P ";color:#80eeff}
 #game.watching .hud-player{border-color:#65c4d0}
+#difficulty{display:flex;gap:6px;margin:0 0 12px}
+#difficulty button{flex:1;background:#171b26;color:#ded2b9;border:2px solid #766251;font:bold 14px var(--mono);padding:7px 0}
+#difficulty button[aria-pressed=true]{color:#ffdc84;border-color:#ffc351;background:#572529;box-shadow:inset 0 -3px #321a24}
+#difficulty button[aria-pressed=true]::before{content:"★ "}
+#intro{max-height:96dvh;overflow:auto}
