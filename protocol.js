@@ -91,15 +91,32 @@ function refreshProtocol(){
   if(!protocolOpen)warningLine.textContent="ハード15分で最終古代兵器を撃破すると解放";
   protocols.replaceChildren();
   protocolNames.forEach((name,i)=>{
-    const b=button(name,"protocol",()=>startGame(false,resolveStarter(),null,i?-1:1200));
+    const b=button(protocolOpen?name:"???","protocol",()=>startGame(false,resolveStarter(),null,i?-1:1200));
     const sub=document.createElement("small");
-    sub.textContent=protocolOpen?(i?"全18戦・進化装備":"20分・全武器解禁"):"[ LOCKED - ??? ]";
+    sub.textContent=protocolOpen?(i?"全18戦・進化装備":"20分・全武器解禁"):"[ LOCKED ]";
     b.append(sub);b.disabled=!protocolOpen;
     b.title=protocolOpen?protocolInfo[i]:"ハード15分をクリアして解放";
     b.onmouseenter=b.onfocus=()=>{if(protocolOpen)warnProtocol(i)};
     b.onmouseleave=b.onblur=()=>{if(protocolOpen)warnProtocol(-1)};
     protocols.append(b);
   });
+}
+function sealLettering(node){
+  const font={N:"9ddbb99",E:"f88e88f",W:"9999ff9",M:"9ff9999",O:"6999996",D:"e99999e",S:"788611e",U:"9999996",L:"888888f",C:"7888887",K:"99aca99"};
+  const label=node.textContent;
+  const canvas=document.createElement("canvas");
+  canvas.width=label.length*5-1;canvas.height=8;
+  const p=canvas.getContext("2d");
+  for(const [i,ch] of [...label].entries()){
+    [...(font[ch]||"")].forEach((row,y)=>{
+      for(let x=0;x<4;x++)if(parseInt(row,16)&(8>>x)){
+        p.fillStyle="#b64411";p.fillRect(i*5+x,y+1,1,1);
+        p.fillStyle=y<3?"#fff9ce":y<5?"#ffd865":"#ffa632";
+        p.fillRect(i*5+x,y,1,1);
+      }
+    });
+  }
+  node.style.backgroundImage="url("+canvas.toDataURL()+")";
 }
 function playProtocol(real=false){
   if(protocolPlaying)return;
@@ -115,6 +132,7 @@ function playProtocol(real=false){
   root.setAttribute("aria-modal","true");
   root.innerHTML='<canvas></canvas><section><b>WARNING: UNKNOWN DATA DETECTED</b><pre></pre><div class="drops"></div><strong>NEW MODES UNLOCKED</strong><small></small></section>';
   document.body.append(root);
+  sealLettering(root.querySelector("strong"));
   const old=document.activeElement,overlay=document.getElementById("overlay");
   overlay.inert=true;
   const c=root.querySelector("canvas"),g=c.getContext("2d"),log=root.querySelector("pre");
@@ -129,41 +147,114 @@ function playProtocol(real=false){
   });
   const begin=performance.now();
   let ready=false,phase=0;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let impacts=0;
+  function box(x,y,w,h,color){
+    g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h);
+  }
+  function line(x,y,u,v,color,size=1){
+    const steps=Math.max(1,Math.ceil(Math.max(Math.abs(u-x),Math.abs(v-y))));
+    for(let j=0;j<=steps;j++)box(x+(u-x)*j/steps-(size>>1),y+(v-y)*j/steps-(size>>1),size,size,color);
+  }
   function bolt(x,y,u,v,n){
-    g.beginPath();g.moveTo(x,y);
-    for(let j=1;j<=18;j++){
-      const f=j/18,k=Math.sin(j*74+n*19)*Math.sin(f*Math.PI)*21;
-      g.lineTo(x+(u-x)*f+k,y+(v-y)*f+Math.sin(j*45+n)*k);
+    for(const [color,size] of [["#531790",5],["#ac52ff",3],["#fffaff",1]]){
+      let a=x,b=y;
+      for(let j=1;j<=13;j++){
+        const f=j/13,k=Math.sin(j*74+n*19)*Math.sin(f*Math.PI)*9;
+        const px=x+(u-x)*f+k,py=y+(v-y)*f+Math.sin(j*45+n)*k;
+        line(a,b,px,py,color,size);
+        if(j%4===0)line(px,py,px+2*k,py+9,color);
+        a=px;b=py;
+      }
     }
-    g.strokeStyle="#851aff";g.lineWidth=5;g.stroke();
-    g.strokeStyle="#f4ddff";g.lineWidth=1.4;g.stroke();
+  }
+  function burst(x,y,age,r){
+    if(age<0||age>.76)return;
+    const f=age/.76,rad=r*(1-(1-f)**3);
+    g.globalAlpha=1-f;
+    for(let i=0;i<240;i++){
+      const a=i*2.4,dx=Math.cos(a),dy=Math.sin(a);
+      if(i<64){
+        const l=rad*(.5+.5*Math.sin(i*71));
+        line(x+dx*l*.67,y+dy*l*.67+30*f*f,x+dx*l,y+dy*l+30*f*f,["#ffc85c","#faf5ff","#e57dff","#914aff"][i%4],i%3+1);
+      }
+      box(x+dx*rad*.7,y+dy*rad*.7,2,2,"#e3b6ff");
+    }
+    g.globalAlpha=1;
+  }
+  function scene(t){
+    const scale=Math.max(2,Math.round(Math.min(innerWidth,innerHeight)/210));
+    const w=Math.ceil(innerWidth/scale),h=Math.ceil(innerHeight/scale),x=w>>1,y=h>>1;
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    g.clearRect(0,0,w,h);
+    const age=t-2.5,span=Math.hypot(x,y),step=Math.floor(t*11);
+    if(age<0){
+      for(let i=0;i<16;i++)box(Math.sin(step*13+i)*x+x,(step*29+i*67)%h,w*.4,1+i%3,"#bb59ff55");
+      const reach=Math.max(0,(t-1.2)/1.3)*span;
+      for(let i=0;i<9&&reach>0;i++){
+        const a=i*2.4;
+        bolt(x,y,x+Math.cos(a)*reach,y+Math.sin(a)*reach,i);
+      }
+    }else{
+      box(0,0,w,h,"#100822");
+      for(let i=0;i<42;i++){
+        const a=i*2.4,r=(i*17+age*55)%span;
+        line(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a)*r*1.36,y+Math.sin(a)*r*1.36,i%2?"#411477":"#2b1157",i%3+1);
+      }
+      for(let i=0;i<110;i++){
+        const u=i*157%w,v=(i*83+h*2-age*(15+i%23))%h;
+        box(u,v,1,2,i%3?"#9260f9":"#f2c6ff");
+        if(i%11===0){box(u-2,v,5,1,"#ffdb88");box(u,v-2,1,5,"#ffffff")}
+      }
+      for(let i=0;i<4;i++)bolt(x,y,i%2?w:0,i<2?0:h,i+(reduced?0:step));
+    }
+    // Two steel chains recoil link by link after the seal breaks.
+    if(age<.68){
+      for(const side of [-1,1])for(let i=-Math.ceil(x/9)-1;i<=Math.ceil(x/9)+1;i++){
+        const dir=i<0?-1:1,fly=Math.max(0,age)*dir;
+        const u=x+i*9+fly*w*.95,v=y+side*i*5+fly*side*90+fly*fly*85;
+        const edge=i%2===0;
+        box(u-6,v-4,13,9,"#160d2e");box(u-5,v-3,11,7,"#8555b5");
+        box(u-5,v-3,10,2,t>2.23?"#fff6be":"#e7cafa");
+        box(u-3,v-1,7,3,"#201135");
+        if(edge)box(u-6,v,13,2,"#c899ff");
+      }
+      if(age<0){
+        const cy=y-Math.min(58,Math.floor(y*.6));
+        box(x-10,cy-15,20,18,"#ffbf46");box(x-7,cy-18,14,4,"#fff39d");
+        box(x-6,cy-12,12,12,"#281039");box(x-16,cy-5,32,21,"#240b35");
+        box(x-14,cy-4,28,18,"#c55525");box(x-14,cy-4,28,14,"#ffb939");
+        box(x-14,cy-4,28,2,"#fff9bf");box(x-3,cy,6,5,"#25112e");box(x-1,cy+4,2,5,"#25112e");
+        if(t>1.9)bolt(x-2,cy-17,x+1,cy+16,3);
+      }
+    }
+    if(age>=0){
+      if(!reduced&&age<.16){g.globalAlpha=.8-age*5;box(0,0,w,h,"#edd4ff");g.globalAlpha=1}
+      burst(x,y,age,span);
+      for(let i=0;i<2;i++){
+        const hit=age-.31-i*.38;
+        if(hit>=0&&impacts===i){impacts++;sample("shock",.24);playTone(i?138:98,.16,"triangle")}
+        const vertical=innerWidth<=520;
+        burst(vertical?x:x+(i?1:-1)*Math.min(x*.48,180/scale),y+(vertical?(i?9:-32):-12),hit,Math.min(125,span*.78));
+      }
+      burst(x,y+22,t-3.82,94);
+    }
   }
   function tick(now){
     const t=(now-begin)/1000;
     if(t<1)return requestAnimationFrame(tick);
     if(!phase){phase=1;protocolMusic=false;music.pause();root.classList.add("live");playTone(65,.22,"sawtooth")}
-    const w=innerWidth,h=innerHeight;
-    if(c.width!==w||c.height!==h){c.width=w;c.height=h}
-    g.clearRect(0,0,w,h);
-    for(let i=0;i<24;i++){
-      g.fillStyle="rgba(190,85,255,"+(t<2.5?.28:.08)+")";
-      g.fillRect(Math.random()*w-w*.2,Math.random()*h,w*.45,Math.random()*5);
-    }
+    scene(t);
     if(t>=1.2){
       const progress=Math.min(1,(t-1.2)/1.3);
-      if(t<2.5)overlay.style.transform="translate("+Math.sin(t*143)*5+"px,"+Math.cos(t*108)*4+"px)";
+      if(!reduced&&t<2.5)overlay.style.transform="translate("+Math.sin(t*143)*5+"px,"+Math.cos(t*108)*4+"px)";
       else overlay.style.transform="";
       const s="DECRYPTING SEALED PROTOCOL...\nLIMITER: COMPLETELY DESTROYED";
       log.textContent=s.slice(0,Math.ceil(progress*1.12*s.length));
-      for(let j=0;j<13;j++){
-        const a=j*2.4,r=progress*Math.hypot(w,h)*.65;
-        bolt(w/2,h/2,w/2+Math.cos(a)*r,h/2+Math.sin(a)*r,j);
-      }
+
     }
     if(t>=2.5){
       if(phase===1){phase=2;root.classList.add("broken");sample("boom",.32);playTone(115,.45,"triangle")}
-      g.fillStyle="rgba(210,145,255,"+Math.max(0,1-(t-2.5)*5)+")";g.fillRect(0,0,w,h);
-      for(let i=0;i<3;i++)bolt(Math.random()*w,0,w/2,h/2,Math.floor(t*12)+i);
     }
     if(t>=3.82&&phase===2){phase=3;root.classList.add("stamped");playTone(730,.32)}
     if(t<4.5)return requestAnimationFrame(tick);

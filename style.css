@@ -416,7 +416,7 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #difficulty button[aria-pressed=true]::before{content:"★ "}
 #intro{max-height:96dvh;overflow:auto}
 
-#protocols,.drops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#protocols,.drops{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
 .protocol{position:relative;overflow:hidden;min-width:0;padding:10px 1px;font:bold clamp(14px,3vw,19px) var(--mono);letter-spacing:1px;color:#fff;background:linear-gradient(130deg,#301655,#140927);border:2px solid #dbbaff;box-shadow:inset 0 0 13px #772bea,0 0 8px #a34bff;text-shadow:2px 0 #bd36fa,-1px 0 #3ea9d5}
 .protocol small{display:block;margin-top:4px;font:12px var(--mono);letter-spacing:0;color:#eddbff}
 #protocols .protocol:disabled{opacity:1;filter:grayscale(1);background:repeating-linear-gradient(135deg,#282833 0 4px,#1e1e26 4px 8px);color:#97989f;border-color:#52525a;box-shadow:none;text-shadow:none;cursor:not-allowed}
@@ -430,17 +430,17 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 @keyframes spark{0%,75%{opacity:0}80%{opacity:.65}100%{transform:scaleX(-1);opacity:0}}
 #breach{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;color:white;font:700 clamp(11px,2.7vw,20px) var(--mono);isolation:isolate;opacity:0}
 #breach.live{opacity:1;background:repeating-linear-gradient(#23054266 0 2px,#12051f99 2px 4px)}
-#breach canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#breach canvas{image-rendering:pixelated;position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 #breach section{width:min(94%,720px);text-shadow:2px 0 #d837ff,-2px 0 #21a8b9}
-#breach b,#breach pre{display:inline-block;background:#180820ed;padding:10px}
-#breach b{border:2px solid #ff435e;color:#ff6979;animation:alarm .28s steps(2) infinite}
+#breach b,#breach pre{text-shadow:none;font-size:clamp(12px,2.8vw,20px);display:inline-block;background:#180820ed;padding:10px}
+#breach b{border:2px solid #ff435e;color:#ffbac1;animation:alarm .28s steps(2) infinite}
 @keyframes alarm{50%{opacity:.55;transform:translateX(3px)}}
 #breach pre{display:block;width:fit-content;margin:12px auto;color:#efd9ff}
 #breach pre:empty,#breach.broken b,#breach.broken pre,#breach:not(.broken) .drops{display:none}
 #breach.broken{background:#130622db}
-#breach .protocol{padding:clamp(12px,4vh,36px) 0;opacity:1;font-size:clamp(12px,2.2vw,21px);animation:slam .47s both}
+#breach .protocol{border-radius:0;border:3px solid #fbdeff;box-shadow:0 0 0 3px #7929cd,0 6px 0 3px #320462,inset 0 0 0 4px #512081;background:repeating-linear-gradient(#2c1052 0 4px,#240c45 4px 8px);animation-timing-function:steps(12);padding:clamp(12px,4vh,36px) 0;opacity:1;font-size:clamp(16px,2.2vw,21px);line-height:1.45;animation:slam .47s steps(12) both}
 #breach .protocol+button{animation-delay:.38s}
-#breach strong{display:block;visibility:hidden;margin:24px auto;font-size:clamp(18px,4.6vw,36px);letter-spacing:2px}
-#breach.stamped strong{visibility:visible;animation:slam .38s both}
+#breach strong{width:min(88%,510px);aspect-ratio:89/8;background-size:100% 100%;background-color:#100822;box-shadow:0 0 0 6px #100822;image-rendering:pixelated;overflow:hidden;white-space:nowrap;text-indent:-9999px;display:block;visibility:hidden;margin:24px auto;font-size:clamp(18px,4.6vw,36px);letter-spacing:2px}
+#breach.stamped strong{visibility:visible;animation:slam .38s steps(9) both}
 @keyframes slam{0%{opacity:0;transform:scale(2.5) translateY(-80px)}65%{opacity:1;transform:scale(.92) translateY(4px)}100%{transform:scale(1)}}
 @media(max-width:520px){.drops{grid-template-columns:1fr}#warning-line{min-height:2.8em}}
