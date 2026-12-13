@@ -55,6 +55,64 @@ function mergeWyrms(dt){
   bossCue(run.enemies.at(-1),"enter");updateHud();
 }
 function wyrmAim(e,p){return Math.atan2(p.y-e.y,p.x-e.x)}
+const wyrmArms=["sword","bow","axe","crystal","scythe","hammer","spear","fist"];
+function armWyrm(e,a,d,dt){
+  e.armTime=(e.armTime||0)-dt;
+  if(e.armTime>0)return;
+  const n=e.armIndex||0,id=wyrmArms[n%8];
+  e.armIndex=n+1;e.armTime=e.enraged?1.05:1.48;
+  const reach=Math.min(d,360);
+  for(const offset of id==="crystal"?[-.32,0,.32]:[0]){
+    const shot=id==="bow"||id==="crystal";
+    run.wyrms.fx.push({kind:"arm",id,x:e.x,y:e.y,aim:a+offset,reach,
+      t:-.56,life:shot?1.35:id==="fist"||id==="spear"?.54:.24});
+  }
+}
+// Shared geometry keeps the warning, active pixels and collision in sync.
+function armShape(q,t,mark){
+  const {id,reach}=q;
+  if(id==="hammer")return mark(reach,0,84);
+  if(id==="bow"||id==="crystal"){
+    const speed=id==="bow"?740:490;
+    if(t>=0)return mark(t*speed,0,17);
+    for(let x=0;x<speed*q.life;x+=32)mark(x,0,17);
+  }else if(id==="spear"||id==="fist"){
+    const fist=id==="fist",len=fist?172:355;
+    const y=fist?(t<0?0:32*(Math.floor(t/.18)-1)):0;
+    const end=t<0?len:len*(.3+.7*Math.sin(Math.PI*(t%.18)/.18));
+    for(let x=28;x<=end;x+=18)mark(x,y,fist?38:19);
+  }else{
+    const [r,spread]=id==="axe"?[216,.55]:id==="scythe"?[245,1.7]:[184,1.05];
+    const angle=t<0?0:spread*(2*t/q.life-1);
+    for(let a=t<0?-spread:angle;a<= (t<0?spread:angle);a+=.15)
+      for(let x=t<0?r:24;x<=r;x+=20)mark(x*Math.cos(a),x*Math.sin(a),24);
+  }
+}
+function hitWyrmArm(q){
+  areaHurt(q.id==="hammer"||q.id==="axe"?17:11,h=>{
+    const a=wyrmAim(q,h)-q.aim,d=distance(q,h),u=d*Math.cos(a),v=d*Math.sin(a);
+    let hit=false;
+    armShape(q,q.t,(x,y,r)=>{if((u-x)**2+(v-y)**2<(r+10)**2)hit=true});
+    return hit;
+  });
+}
+function drawWyrmArm(q){
+  ctx.rotate(q.aim);
+  const {id,t}=q;
+  let u=55,v=0;
+  armShape(q,t,(x,y,r)=>{
+    if(id==="hammer"){pixelRing(x,y,r,t<0?"#ff6576":"#ffbb54",t<0?3:9)}
+    else if(t<0)plot(x,y,6,6,"#ff6576");
+    else{
+      plot(x,y,r*1.55,r*1.55,"#ce2865");
+      plot(x,y,r,r,"#ffe488");
+    }
+    if(t>=0){u=x;v=y}
+  });
+  const icon=id==="spear"||id==="fist"?skillTile(id,false,false):weaponTile(id,false);
+  ctx.translate(u,v);ctx.rotate(Math.PI/4);
+  ctx.drawImage(icon,-24,-24,48,48);
+}
 function tickWyrm(e,p,dt){
   const w=run.wyrms;
   e.hit-=dt;
@@ -63,6 +121,7 @@ function tickWyrm(e,p,dt){
     if(e.role===3)e.phase=0;
   }
   const rage=e.enraged,a=wyrmAim(e,p),d=distance(e,p);
+  if(e.role===3)armWyrm(e,a,d,dt);
   if(e.dash>0){
     const step=Math.min(dt,e.dash)*865;
     e.x=fieldBound(e.x+step*Math.cos(e.aim),arena.x);e.y=fieldBound(e.y+step*Math.sin(e.aim),arena.y);
@@ -132,7 +191,7 @@ function castWyrm(e,k,p){
     const b=a+i*2*Math.PI/(r?8:5),d=i?135+Math.random()*195:0;
     fx.push({kind:"vortex",x:p.x+Math.cos(b)*d,y:p.y+Math.sin(b)*d,t:-.85,life:4.5,rage:r});
   }
-  if(k===3)for(const h of wyrmHeroes())h.bloom=run.t+3.4;
+  if(k===3)run.wyrms.gardens={i:0,next:run.t,rage:r};
   if(k===4)for(let i=0;i<(r?48:24);i++)fx.push({kind:"shard",x:e.x,y:e.y,
     aim:a+i*Math.PI/12,t:-.85-i*.062,life:2.45,rage:r});
   if(k===5){
@@ -158,14 +217,21 @@ function wyrmStatus(h,dt){
 }
 function tickWyrmField(dt){
   const w=run.wyrms,heroes=wyrmHeroes(),next=[];
-  for(const h of heroes)if(h.bloom>run.t&&h.walkPhase&&(!h.petals||distance(h,h.petals)>32)){
-    h.petals={x:h.x,y:h.y};
-    next.push({...h.petals,kind:"flower",t:-.48,life:.23,rage:run.enemies.some(e=>e.role===3&&e.enraged)});
+  const g=w.gardens;
+  if(g&&heroes.length&&run.t>=g.next){
+    const h=heroes[g.i%heroes.length],a=g.i*2.4;
+    const r=g.last&&distance(h,g.last)<32?66:0;
+    g.last={x:h.x,y:h.y};
+    next.push({x:fieldBound(h.x+r*Math.cos(a),arena.x),y:fieldBound(h.y+r*Math.sin(a),arena.y),
+      kind:"flower",garden:++g.i,t:-.48,life:.23,rage:g.rage});
+    g.next=run.t+.36;
+    if(g.i===5)w.gardens=null;
   }
   for(const q of w.fx){
     q.t+=dt;if(q.t>=q.life)continue;
     next.push(q);
     if(q.t<0)continue;
+    if(q.kind==="arm"){hitWyrmArm(q);continue}
     if(q.kind==="wave"){
       q.r=q.t*430;
       if(q.eye&&q.r<90)continue;
@@ -252,9 +318,10 @@ function drawWyrmField(camera,w,h){
   for(const q of state.fx){
     const {x,y,t,kind}=q;
     if(Math.abs(x-camera.x)>w/2+140||Math.abs(y-camera.y)>h/2+140){
-      if(kind!=="wave"&&kind!=="ray")continue;
+      if(kind!=="arm"&&kind!=="wave"&&kind!=="ray")continue;
     }
     ctx.save();ctx.translate(x,y);
+    if(kind==="arm"){drawWyrmArm(q);ctx.restore();continue}
     if(kind==="wave"){
       const r=q.r||52;
       if(q.eye&&t< -1.15){ctx.restore();continue}
@@ -292,8 +359,7 @@ function drawWyrmField(camera,w,h){
     }else if(kind==="flower"){
       const r=q.rage?70:48;
       if(t<0)rimMarks(r,"#ff6a8b");else pixelRing(0,0,r,"#ffad50",6);
-      for(let j=0;j<5;j++)plot(11*Math.cos(j*1.257),11*Math.sin(j*1.257),11,11,"#ff81d4");
-      plot(0,0,10,10,"#fff08b");
+      if(t<0)ctx.drawImage(enemyArt["garden"+(q.garden||1)].image,-r,-r,r*2,r*2);
     }else if(kind==="pollen"){
       plot(0,0,12,12,"#9f4a12");plot(0,0,8,8,"#ffea62");
     }else{

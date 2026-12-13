@@ -26,7 +26,8 @@ const enemyTypes = [
   {name:"最終古代兵器たいT Naito",sprite:"naito",hp:780000,speed:92,size:74,ink:"#d58bff",skill:"naito",boss:true},
   {name:wyrmTitle,sprite:"fusion",hp:38000,speed:75,size:91,ink:"#bc86ff",skill:"fusion",boss:true},
   {name:"超難問龍王 インテリズミ",sprite:"intelli",hp:12600,speed:85,size:55,ink:"#7aeaea",skill:"intelli",boss:true},
-  {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"}
+  {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"},
+  {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -52,21 +53,12 @@ const swordPair = {
 
 
 const extraStart=skillPairs.length;
-const additionalWeapons=Object.fromEntries(Object.keys(starterPairs).concat(["sword","crystal"]).map(id=>[id,Object.keys(starterLabels).filter(key=>key!=="random"&&key!==id)]));
-skillPairs.push(...additionalWeapons.sword.map(()=>({})));
-function extraId(index,weapon){return additionalWeapons[weapon]?.[index-extraStart]}
 function skillPair(index,p=run.player) {
-  if(index>=extraStart){
-    const id=extraId(index,p.weapon);
-    const pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);
-    return {...pair,support:starterLabels[id]+"・"+pair.support};
-  }
   if (index !== 0) return skillPairs[index];
   return starterPairs[p.weapon] || (p.sword ? swordPair : skillPairs[0]);
 }
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
-  if(index>=extraStart)return skillIcon(0,kind,extraId(index,weapon));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 24;
   canvas.className = "skill-icon " + kind;
@@ -110,7 +102,7 @@ function updateSkillBar(player=run.player) {
         inspectedSkill = slot;
         const tip = ui["skill-tip"];
         ui["tip-name"].textContent = title;
-        ui["tip-effect"].textContent = effect+(kind==="attack"&&(index===0?player.weapon:extraId(index,player.weapon))==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
+        ui["tip-effect"].textContent = effect+(kind==="attack"&&index===0&&player.weapon==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
         const panel = bar.parentElement.getBoundingClientRect();
@@ -136,7 +128,6 @@ function skillOptions(p) {
     const pair = skillPair(index,p);
     for (const kind of ["attack", "support"]) {
       const maximum = 5;
-      if(index>=extraStart&&!run.lab&&kind==="support"&&!skill.attack)continue;
       if (skill[kind] >= maximum) continue;
       const next = skill[kind] + 1;
       const other = kind === "attack" ? "support" : "attack";
@@ -797,11 +788,29 @@ function fillCrowd(limit) {
 }
 
 // Give scheduled bosses priority over distant regular enemies.
+function callMembers(e){
+  e.fire=8;
+  if(!reserveEnemySlots(18))return;
+  const offset=Math.random()*Math.PI*2;
+  for(let i=0;i<18;i++){
+    const a=offset+i*Math.PI/9,r=i%2?118:76;
+    const before=run.enemies.length;
+    spawnEnemy(i%3,0);
+    if(run.enemies.length===before)break;
+    const unit=run.enemies.at(-1);
+    unit.x=fieldBound(e.x+r*Math.cos(a),arena.x-24);
+    unit.y=fieldBound(e.y+r*Math.sin(a),arena.y-24);
+    unit.hp=unit.maxHp*=3;
+    unit.tuning.speed*=3;unit.tuning.damage*=3;
+    unit.member=true;
+  }
+}
+
 function reserveEnemySlots(count) {
   while(run.enemies.length+count>enemyCap){
     let slot=-1, far=-1;
     run.enemies.forEach((e,i)=>{
-      if(e.type.boss)return;
+      if(e.type.boss||e.type.skill==="captain")return;
       const d=distance(e,run.player);
       if(d>far){slot=i;far=d}
     });
@@ -1487,6 +1496,9 @@ function spawnWave(p,dt) {
     bossCue(run.enemies.at(-1),"enter");
     if(run.wyrms)return;
   }
+  if(!run.captainSeen && run.t>=(run.endless?300:run.limit/2) && reserveEnemySlots(1)){
+    run.captainSeen=true;spawnEnemy(21,270);
+  }
   const density = crowdProgress(run.t, run.endless);
   const limit = crowdLimit(density);
   run.spawn -= dt;
@@ -1735,11 +1747,16 @@ function update(dt) {
     }
     enemy.hit -= dt;
     if (!enemy.charge) enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
-    if (!enemy.charge && enemy.type.skill && enemy.fire <= 0 && range < 500) fireEnemy(enemy, angle);
+    if (!enemy.charge && enemy.type.skill && enemy.fire <= 0 && range < 500) {
+      if(enemy.type.skill==="captain")enemy.rally=true;
+      else fireEnemy(enemy, angle);
+    }
     const victim=closestHero(enemy);
     if (distance(victim, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage,undefined,victim,enemy.type.boss);
   }
 
+  const captain=run.enemies.find(e=>e.rally&&e.hp>0);
+  if(captain){captain.rally=false;callMembers(captain)}
   if(run.wyrms)tickWyrmField(dt);
   // Sweep along X to skip pairs that cannot overlap.
   const bodies=run.enemies.slice().sort((a,b)=>a.x-b.x);
@@ -1994,9 +2011,7 @@ function offerUpgrade() {
   if (priority) run.offer.push(...pool.splice(pool.indexOf(priority), 1));
   const newAttacks = pool.filter(o => o.kind === "attack" && !p.skills[o.index].attack);
   if (newAttacks.length) {
-    const weapons=newAttacks.filter(o=>o.index>=extraStart);
-    const candidates=p.level===2&&weapons.length?weapons:newAttacks;
-    const pick = candidates[Math.floor(Math.random()*candidates.length)];
+    const pick = newAttacks[Math.floor(Math.random()*newAttacks.length)];
     run.offer.push(...pool.splice(pool.indexOf(pick), 1));
   }
   while (pool.length && run.offer.length < 3) {
@@ -2096,11 +2111,13 @@ async function continueRun(limit) {
   try {
     const saved = await entryStorage("readonly", store => store.get(saveSlot));
     if (mode !== "intro") return;
-    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,21,extraStart,skillPairs.length].includes(saved.player.skills.length)) {
+    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,21,skillPairs.length+7,skillPairs.length].includes(saved.player.skills.length)) {
       announceSave("再開できる中断データがありません。");
       return;
     }
     run = saved;
+    if(run.player.skills.length>skillPairs.length)run.player.skills.length=skillPairs.length;
+    if(run.player.lastPair>=skillPairs.length)run.player.lastPair=0;
     chooseTier(saved.difficulty||"normal");
     if(!saved.difficulty)run.bossIndex=Math.floor(run.t/120);
     run.difficulty=difficulty;

@@ -122,62 +122,6 @@ function cancelWithGear(item,wheel,index,dt){
   }
 }
 
-function swordStrike(p,enemies,nearest,ready,haste){
-  const g=p.gear;
-  const reach = 82 + 12 * p.skills[0].attack;
-  if (p.sword && p.skills[0].attack && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
-    const extra = g.ration.support === 5 ? 7 : g.ration.support;
-    const count = (p.skills[0].evolved ? 5 : 1) + extra;
-    const dance = p.skills[0].evolved;
-    const struck = new Set();
-    const aim = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-    if (dance) run.effects.push({x:p.x, y:p.y, dance:true, aim, reach, life:danceDuration});
-    for (let i = 0; i < count; i++) {
-      const angle = aim + i * 2 * Math.PI / count;
-      cancelSmallShots(struck,shot=>{
-        const dx=shot.x-p.x,dy=shot.y-p.y;
-        const along=dx*Math.cos(angle)+dy*Math.sin(angle);
-        return distance(p,shot)<=reach+shot.radius && along>=0 && Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle))<=along*1.15+shot.radius;
-      });
-      if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
-      for (const enemy of enemies) {
-        const dx = enemy.x - p.x, dy = enemy.y - p.y;
-        const along = dx * Math.cos(angle) + dy * Math.sin(angle);
-        const across = Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle));
-        if (struck.has(enemy) || distance(p, enemy) > reach + enemy.type.size) continue;
-        if (along >= 0 && across <= along * 1.15 + enemy.type.size) {
-          struck.add(enemy);
-          hitEnemy(enemy, (p.power + 2 * p.level) * (p.buff > 0 ? 1.5 : 1));
-        }
-      }
-    }
-  }
-}
-function extraAttacks(hero,dt,enemies,nearest,haste){
-  for(let i=extraStart;i<hero.skills.length;i++){
-    const skill=hero.skills[i];
-    if(!skill.attack)continue;
-    const id=extraId(i,hero.weapon);
-    const timers=skill.timers??={};
-    for(const key in timers)timers[key]-=dt;
-    function ready(key,delay){
-      if(timers[key]>0)return false;
-      timers[key]=delay;attackSound(key==="starter"?id:key);return true;
-    }
-    // A weapon owns its cooldowns and combos, but shares the hero's stats and life.
-    const p=Object.create(hero);
-    Object.assign(p,{weapon:id,sword:id==="sword",skills:[skill],timers,
-      power:20+(skill.attack-1)*7,rate:.71*.85**skill.support,
-      shot:skill.shot||0,combo:skill.combo||0,strikeHand:skill.hand||1});
-    if(id==="crystal"){shootCrystal(p,dt);skill.shot=p.shot}
-    else if(id==="sword")swordStrike(p,enemies,nearest,ready,haste);
-    else if(id==="spear"||id==="fist"){
-      strikeStarter(p,enemies,nearest,ready,haste);
-      if(Object.hasOwn(p,"hp"))hero.hp=p.hp;
-      skill.combo=p.combo;skill.hand=p.strikeHand;
-    }else swingStarter(p,enemies,ready,haste);
-  }
-}
 function tickWorkshop(p, dt, moved) {
   const g = p.gear;
   const enemies = run.enemies.filter(e => e.hp > 0);
@@ -207,8 +151,34 @@ function tickWorkshop(p, dt, moved) {
   }
   const haste = Math.max(.25, 1 - .15 * g.ball.support);
   tickArsenal(p,enemies,nearest,ready,haste);
-  swordStrike(p,enemies,nearest,ready,haste);
-  if(nearest)extraAttacks(p,dt,enemies,nearest,haste);
+  const reach = 82 + 12 * p.skills[0].attack;
+  if (p.sword && p.skills[0].attack && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
+    const extra = g.ration.support === 5 ? 7 : g.ration.support;
+    const count = (p.skills[0].evolved ? 5 : 1) + extra;
+    const dance = p.skills[0].evolved;
+    const struck = new Set();
+    const aim = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    if (dance) run.effects.push({x:p.x, y:p.y, dance:true, aim, reach, life:danceDuration});
+    for (let i = 0; i < count; i++) {
+      const angle = aim + i * 2 * Math.PI / count;
+      cancelSmallShots(struck,shot=>{
+        const dx=shot.x-p.x,dy=shot.y-p.y;
+        const along=dx*Math.cos(angle)+dy*Math.sin(angle);
+        return distance(p,shot)<=reach+shot.radius && along>=0 && Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle))<=along*1.15+shot.radius;
+      });
+      if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
+      for (const enemy of enemies) {
+        const dx = enemy.x - p.x, dy = enemy.y - p.y;
+        const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+        const across = Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle));
+        if (struck.has(enemy) || distance(p, enemy) > reach + enemy.type.size) continue;
+        if (along >= 0 && across <= along * 1.15 + enemy.type.size) {
+          struck.add(enemy);
+          hitEnemy(enemy, (p.power + 2 * p.level) * (p.buff > 0 ? 1.5 : 1));
+        }
+      }
+    }
+  }
   if (g.ration.attack === 5 && ready("ration", 5)) rationHeal(p, p.maxHp * (g.ration.evolved ? .1 : .05));
   if (g.bell.attack && ready("bell", 1)) {
     const factor = g.bell.attack * (g.bell.evolved ? 2 : 1);

@@ -14,7 +14,7 @@ function labRows(levels=[]){
   list.replaceChildren();
   const weapon=labWeapon.value;
   skillPairs.forEach((base,i)=>{
-    const pair=i>=extraStart?skillPair(i,{weapon}):i ? base : starterPairs[weapon] || (weapon==="sword"?swordPair:base);
+    const pair=i ? base : starterPairs[weapon] || (weapon==="sword"?swordPair:base);
     const row=document.createElement("div");
     const levelsHere=levels[i] || {attack:i?0:1,support:0};
     const picks=[];
@@ -67,13 +67,13 @@ function labFields(){
   preview.hidden=!naito;
   awaken.hidden=!warrior&&!naito;
   awaken.textContent=naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
-  const front=["15","16","17","18","19"].includes(labEnemy.value);
+  const front=["15","16","17","18","19","21"].includes(labEnemy.value);
   const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
   }
-  ui["lab-help"].textContent=labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
+  ui["lab-help"].textContent=labEnemy.value==="21"?"部員18体を召喚。HP・移動速度・攻撃力が通常の3倍。":labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
 function openLab(){
   const current=run?.lab;
@@ -114,7 +114,7 @@ ui["lab-start"].onclick=()=>{
   }
   const type=labEnemy.value, weapon=labWeapon.value;
   const config={weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:(type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
-    count:["dummy","13","15","16","17","18","19"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+    count:["dummy","13","15","16","17","18","19","21"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
 };
