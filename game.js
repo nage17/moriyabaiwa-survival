@@ -25,7 +25,8 @@ const enemyTypes = [
   {name:"悪魔的コンビ：ながTSUKA＆タイ-T",sprite:"tank",hp:8200,speed:74,size:62,ink:"#ff993e",skill:"tank",boss:true},
   {name:"最終古代兵器たいT Naito",sprite:"naito",hp:780000,speed:92,size:74,ink:"#d58bff",skill:"naito",boss:true},
   {name:wyrmTitle,sprite:"fusion",hp:38000,speed:75,size:91,ink:"#bc86ff",skill:"fusion",boss:true},
-  {name:"超難問龍王 インテリズミ",sprite:"intelli",hp:12600,speed:85,size:55,ink:"#7aeaea",skill:"intelli",boss:true}
+  {name:"超難問龍王 インテリズミ",sprite:"intelli",hp:12600,speed:85,size:55,ink:"#7aeaea",skill:"intelli",boss:true},
+  {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -789,7 +790,8 @@ function fillCrowd(limit) {
     } else {
       run.waiting--;
       const medium = run.t > 15 && Math.random() < Math.min(.19, run.t / 520);
-      spawnEnemy(medium ? [3,4,8][Math.floor(Math.random()*3)] : Math.floor(Math.random()*3));
+      const onigiri = !medium && run.t >= (run.endless ? 300 : run.limit / 2) && Math.random() < .1;
+      spawnEnemy(medium ? [3,4,8][Math.floor(Math.random()*3)] : onigiri ? 20 : Math.floor(Math.random()*3));
     }
   }
 }
@@ -870,7 +872,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if(type.boss&&!["legend","naito"].includes(type.skill)){
     tuning.health*=run.limit===180?3:2.4;
   }
-  const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
+  const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===18){run.exam=null;startWyrms(run.enemies.at(-1))}
   if(index===19)startIntelli(run.enemies.at(-1));
