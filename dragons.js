@@ -96,19 +96,87 @@ function hitWyrmArm(q){
     return hit;
   });
 }
+// Layered, tapered pixel strokes. All offsets stay local to the attack.
+function wyrmStreak(x,y,len,width,color){
+  ctx.fillStyle=color;
+  for(let i=0;i<len;i+=3){
+    const h=3*Math.ceil(width*(i+3)/len/3);
+    ctx.fillRect(x-len+i,y-h/2,3,h);
+  }
+}
+function wyrmGem(s,ice){
+  const edge=ice?"#3296ef":"#a340ff",light=ice?"#8ffaff":"#ff89ea";
+  for(let x=-s;x<s*1.6;x+=2){
+    const h=Math.ceil(s*.78*(x<-.3*s?(x+s)/(.7*s):(1.6*s-x)/(1.9*s)));
+    plot(x,0,3,2*h+4,"#230e40");
+    plot(x,0,3,2*h,edge);
+    plot(x,-h*.5,3,h,light);
+    plot(x,h*.15,3,2,"#feffff");
+  }
+  pixelLine(-s,0,-s*.3,-s*.75,"#ffffff",3);
+}
 function drawWyrmArm(q){
   ctx.rotate(q.aim);
   const {id,t}=q;
   let u=55,v=0;
   armShape(q,t,(x,y,r)=>{
-    if(id==="hammer"){pixelRing(x,y,r,t<0?"#ff6576":"#ffbb54",t<0?3:9)}
-    else if(t<0)plot(x,y,6,6,"#ff6576");
-    else{
-      plot(x,y,r*1.55,r*1.55,"#ce2865");
-      plot(x,y,r,r,"#ffe488");
-    }
-    if(t>=0){u=x;v=y}
+    if(t<0){
+      if(id==="hammer")pixelRing(x,y,r,"#ff6576",4);
+      else plot(x,y,4,4,"#ff6576");
+    }else{u=x;v=y}
   });
+  if(t>=0){
+    const p=t/q.life;
+    if(id==="hammer"){
+      ctx.translate(u,0);
+      for(let j=0;j<12;j++){
+        ctx.rotate(Math.PI/6);
+        const x=(65+17*Math.sin(j*27))*Math.sqrt(p);
+        pixelLine(0,0,x*.6,7,"#491230",10);
+        pixelLine(x*.6,7,x,-5,"#491230",8);
+        pixelLine(0,0,x*.6,7,"#ff862b",5);
+        pixelLine(x*.6,7,x,-5,"#fff597",3);
+      }
+      pixelRing(0,0,84*Math.sqrt(p),"#ffd568",5);
+      u=0;v=-35*p;
+    }else if(id==="bow"||id==="crystal"){
+      ctx.translate(u,0);
+      wyrmStreak(-8,0,Math.min(118,u),16,"#9d2479");
+      wyrmStreak(-5,0,Math.min(84,u),6,"#ffdbac");
+      if(id==="crystal")wyrmGem(15,false);
+      else{
+        pixelLine(-40,0,14,0,"#fffaba",5);
+        for(const side of [-1,1]){
+          pixelLine(-12,side*12,15,0,"#e63453",8);
+          pixelLine(-12,side*12,15,0,"#fffaba",3);
+          pixelLine(-42,side*8,-30,0,"#ff7943",5);
+        }
+      }
+      return;
+    }else if(id==="spear"||id==="fist"){
+      const fist=id==="fist";
+      for(const side of [-1,1]){
+        wyrmStreak(u-18,v+side*(fist?22:12),u*.72,5,"#ff8d45");
+        pixelLine(u-20,v,u+8,v+side*24,"#ffdf87",4);
+      }
+      wyrmStreak(u,v,u,fist?36:21,"#a81349");
+      wyrmStreak(u,v,u*.9,fist?22:11,"#ff982d");
+      wyrmStreak(u,v,u*.76,6,"#fffad9");
+      if(!fist){ctx.translate(u,v);wyrmGem(16,true);return}
+    }else{
+      const a=Math.atan2(v,u),r=Math.hypot(u,v),axe=id==="axe",scythe=id==="scythe";
+      ctx.rotate(a);
+      const arc=Math.min(p*(axe?1.1:scythe?3.4:2.1),scythe?1.65:.97);
+      for(let i=0;i<=72;i++){
+        const f=i/72,b=-arc*f,d=r*(1-.18*f*f),w=(axe?46:scythe?21:31)*(1-f);
+        const x=Math.cos(b),y=Math.sin(b);
+        for(const [off,size,c] of [[0,w+4,"#551134"],[0,w,scythe?"#d84eff":"#ff3748"],[.19*w,w*.56,"#ffb436"],[.32*w,w*.24,"#fffde5"],[-.75*w,3,"#ff7250"]])
+          plot(x*(d+off),y*(d+off),size+3,size+3,c);
+      }
+      wyrmStreak(r,0,r,18,"#ff3347");wyrmStreak(r,0,r*.92,7,"#fff8c4");
+      u=r*.72;v=0;
+    }
+  }
   const icon=id==="spear"||id==="fist"?skillTile(id,false,false):weaponTile(id,false);
   ctx.translate(u,v);ctx.rotate(Math.PI/4);
   ctx.drawImage(icon,-24,-24,48,48);
@@ -382,11 +450,21 @@ function drawWyrmField(camera,w,h){
     }else{
       ctx.rotate(q.aim);
       const ice=kind==="shard",size=ice&&q.rage?22:13;
-      if(t<0){if(t>-.6)plot(75+45*t,0,31,5,ice?"#b9faff":"#abff78")}
-      else{
-        plot(-10,0,38,size+4,"#23182e");plot(-8,0,34,size,ice?"#4bcaff":"#64ce21");
-        plot(1,0,22,size/2,"#f0ffff");
-        if(ice)plot(14,0,10,5,"#aeffff");
+      if(t<0){
+        if(t>-.6)for(const s of [-1,1])pixelLine(48+30*t,s*7,65+30*t,0,ice?"#b9faff":"#abff78",3);
+      }else if(ice){
+        wyrmStreak(-6,0,48,10,"#4172c9");
+        wyrmGem(size,true);
+      }else{
+        const bend=Math.sin(17*t+q.aim*4);
+        for(let j=10;j>=0;j--){
+          const r=2+16*(1-j/11)**2,y=bend*j*.9;
+          plot(-3*j,y,r+4,r+4,"#282039");
+          plot(-3*j,y,r,r,"#70cb18");
+        }
+        plot(0,0,14,18,"#a1ee29");plot(0,0,18,12,"#a1ee29");
+        plot(2,-4,7,4,"#f6ffac");
+        plot(-19,-7*bend,5,5,"#d2ff43");
       }
     }
     ctx.restore();
