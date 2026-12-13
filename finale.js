@@ -12,11 +12,12 @@ function chooseTier(id){
 }
 function balance(){return tiers[run?.difficulty||difficulty]}
 function beginFinale(){
-  if(run.difficulty!=="hard" || run.limit!==900 || !run.finalBattle || run.finale)return;
+  if(run.difficulty!=="hard" || (run.limit!==900&&!run.ex&&!run.rush) || !run.finalBattle || run.finale)return;
   run.finale=true;
   run.threats=[];run.waves=[];
   spawnEnemy(17,175,-Math.PI/2);
   const e=run.enemies.at(-1);
+  if(run.ex)e.type={...e.type,name:"真・最終古代兵器たいT Naito"};
   e.fire=1.35;
   openLaboratory(e);
   syncMusic();
@@ -67,7 +68,7 @@ function tickNaito(e,p,dt){
   if(!e.action){
     e.right=p.x>e.x;
     if(d>150)frontMove(e,a,Math.min(d-150,dt*(d>380?540:165)));
-    e.fire-=dt;
+    e.fire-=dt*(run.ex?1.6:1);
     if(e.fire>0)return;
     if(last && e.lastStand===false)e.phase=4;
     e.lastStand=last;

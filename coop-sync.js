@@ -99,7 +99,7 @@ function sendTeamHud(now){
     dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
     evolved:p.gear.dog.evolved,clock:ui.clock.textContent,label:ui["clock-label"].textContent,
     boss:ui["boss-hud"].hidden?null:[ui["boss-name"].textContent,ui["boss-hp"].max,Math.ceil(ui["boss-hp"].value)],
-    status,finale:!!run.finale,playing:mode==="playing",round:coop.round
+    status,sealVictory:!!run.sealVictory,finale:!!run.finale,playing:mode==="playing",round:coop.round
   };
   const text=JSON.stringify(hud);
   if(text!==coop.lastText||skills!==coop.lastSkills){
@@ -128,6 +128,7 @@ function showGuestHud({hud:p,skills}){
     hudValue(ui["boss-hp"],"max",p.boss[1]);
     hudValue(ui["boss-hp"],"value",p.boss[2]);
   }
+  if(p.sealVictory&&!protocolOpen)playProtocol(true);
   ui.notice.hidden=!p.status;
   hudValue(ui.notice,"textContent",p.status);
   if(typeof skills==="string"&&skills.length===skillPairs.length*3 && /^[0-5]+$/.test(skills) && Object.hasOwn(starterLabels,p.weapon)){

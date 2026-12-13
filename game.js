@@ -2,8 +2,8 @@
 
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 let ctx = ui.field.getContext("2d");
-function modeLabel(limit){return limit===300?"5分モード":limit===420?"7分モード":limit===900?"15分モード":"クイック";}
-const timedFinalBoss = new Map([[300,7],[420,13],[900,14]]);
+function modeLabel(limit){if(limit===1200)return "EX MODE";if(limit===-1)return "BOSS RUSH";return limit===300?"5分モード":limit===420?"7分モード":limit===900?"15分モード":"クイック";}
+const timedFinalBoss = new Map([[300,7],[420,13],[900,14],[1200,17]]);
 const arena = { x: 1120, y: 810 };
 const enemyTypes = [
   { name: "よぴなが", sprite: "yopinaga", hp: 16, speed: 64, size: 9, ink: "#c3a0dc" },
@@ -54,11 +54,13 @@ const swordPair = {
 
 const extraStart=skillPairs.length;
 function skillPair(index,p=run.player) {
+  if(index>=extraStart){const id=extraId(index,p.weapon),pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);return {...pair,support:starterLabels[id]+"・"+pair.support}}
   if (index !== 0) return skillPairs[index];
   return starterPairs[p.weapon] || (p.sword ? swordPair : skillPairs[0]);
 }
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
+  if(index>=extraStart)return skillIcon(0,kind,extraId(index,weapon));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 24;
   canvas.className = "skill-icon " + kind;
@@ -102,7 +104,7 @@ function updateSkillBar(player=run.player) {
         inspectedSkill = slot;
         const tip = ui["skill-tip"];
         ui["tip-name"].textContent = title;
-        ui["tip-effect"].textContent = effect+(kind==="attack"&&index===0&&player.weapon==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
+        ui["tip-effect"].textContent = effect+(kind==="attack"&&(index===0?player.weapon:extraId(index,player.weapon))==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
         const panel = bar.parentElement.getBoundingClientRect();
@@ -127,6 +129,7 @@ function skillOptions(p) {
   p.skills.forEach((skill, index) => {
     const pair = skillPair(index,p);
     for (const kind of ["attack", "support"]) {
+      if(index>=extraStart&&kind==="support"&&!skill.attack)continue;
       const maximum = 5;
       if (skill[kind] >= maximum) continue;
       const next = skill[kind] + 1;
@@ -626,7 +629,7 @@ music.loop = true;
 music.volume = .35;
 
 function shouldPlayMusic() {
-  return musicEnabled && (musicUrl || finaleUrl) && (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade");
+  return musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade"));
 }
 
 function syncMusic() {
@@ -724,9 +727,11 @@ function xpGoal(level) {
 }
 
 function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180) {
+  const ex=limit===1200,rush=limit===-1;
+  if(ex||rush){if(!protocolOpen||coop.peer)return;chooseTier("hard")}
   if (musicUrl) music.currentTime = 0;
   run = {
-    difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
+    ex,rush,round:0,difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
     player: { weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
@@ -737,14 +742,17 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   initWorkshop(run.player);
+  if(ex)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
   if(coop.hosting)initPartner();
   if (lab) initLab(lab);
+  else if(rush){run.chests=[];rushSkill(0)}
   else refreshChests();
-  if (!lab) for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
+  if (!lab&&!rush) for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
   updateSkillBar();
   announce(lab ? "デバッグ　停止ボタンで再設定" : "初期装備　" + skillPair(0).attack, 2);
   setMode("playing");
   if(run.labIntro>0){run.noticeTime=0;ui.notice.hidden=true}
+  if(rush)rushSpawn();
   if(lab && !run.labIntro && run.enemies[0]?.type.boss)bossCue(run.enemies[0],"enter");
   updateHud();
 }
@@ -762,14 +770,9 @@ function crowdLimit(progress) {
   return Math.min(enemyCap,90 + Math.floor(155 * progress));
 }
 
-const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[900,10000]]);
+const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[900,10000],[1200,50000]]);
 function spawnInterval(progress) {
-  const total=timedSpawnTotals.get(run.limit);
-  if(total){
-    const elapsedFraction=clamp(run.t/run.limit,0,1);
-    return run.limit/(balance().density*total*(.55+.9*elapsedFraction));
-  }
-  return 1 / (balance().density*(3 + 13 * progress));
+  return 1 / (balance().density * 5 * Math.pow(16/5,progress));
 }
 
 // Only count queued reinforcements. They acquire positions and stats on arrival.
@@ -843,7 +846,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
 }
 
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
-  if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && run.limit===900 && run.finalBattle))) return;
+  if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && (run.limit===900||run.ex||run.rush) && run.finalBattle))) return;
   const type = enemyTypes[index];
   const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
     distance(run.player,run.partner)>Math.min(width,height)*.5;
@@ -880,6 +883,11 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.tempo*=tier.speed;
   if(type.boss&&!["legend","naito"].includes(type.skill)){
     tuning.health*=run.limit===180?3:2.4;
+  }
+  if(run.rush&&!type.boss)tuning.health*=12;
+  if(run.ex){
+    if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
+    else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
@@ -1132,7 +1140,7 @@ function fireEnemy(e, angle) {
       } else {
         for (let i=0; i<10; i++) addShot(e.x,e.y,angle+i*Math.PI/5,158,14,"magenta",14);
       }
-      if (!run.lab && e.phase % 3 === 0) {
+      if (!run.lab && !run.rush && e.phase % 3 === 0) {
         for (let i = 0; i < 4; i++) {
           if(run.enemies.length<enemyCap)spawnEnemy(2,130,angle+i*1.57);
           else run.summons=(run.summons||0)+1;
@@ -1343,7 +1351,7 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
-    if (!run.lab && (type.boss || Math.random() < .8)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
+    if (!run.lab && !run.rush && (type.boss || Math.random() < .8)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 24 + Math.random() * 95;
@@ -1455,6 +1463,8 @@ function recycleDistantEnemies(p) {
 }
 
 function spawnWave(p,dt) {
+  if(run.rush)return;
+  if(timedSpawnTotals.has(run.limit)&&!run.finalBattle)queueStage(dt);
   if(run.wyrms)return;
   if (run.endless) {
     run.wave = Math.floor(run.t / 60);
@@ -1477,6 +1487,8 @@ function spawnWave(p,dt) {
       run.threats=[];
       run.waves=[];
       run.finalBattle=true;
+      run.exam=null;
+      if(run.ex){beginFinale();return}
       spawnEnemy(finalBoss,270);
       if(finalBoss!==14)bossCue(run.enemies.at(-1),"enter");
       updateHud();
@@ -1488,19 +1500,20 @@ function spawnWave(p,dt) {
   if(run.t>=bossTime && (run.endless || bossTime<run.limit)){
     const order=balance().order;
     const special=run.endless||run.limit===900;
-    const index=special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
+    const index=run.ex?exList[minute-1]:special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
     if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
     spawnEnemy(index, 270);
 
     bossCue(run.enemies.at(-1),"enter");
-    if(run.wyrms)return;
+    if(run.wyrms||legendActive())return;
   }
   if(!run.captainSeen && run.t>=(run.endless?300:run.limit/2) && reserveEnemySlots(1)){
     run.captainSeen=true;spawnEnemy(21,270);
   }
   const density = crowdProgress(run.t, run.endless);
   const limit = crowdLimit(density);
+  if(!run.endless)return fillCrowd(limit);
   run.spawn -= dt;
   while(run.spawn<=0){
     run.spawn += spawnInterval(density) / (run.partner?1.08:1) / (1 + .30 * endlessPressure());
@@ -1633,7 +1646,7 @@ function update(dt) {
   if (run.lab) tickLab(dt);
   else spawnWave(leadHero(),dt);
 
-  if(run.duelIntro>0)return;
+  if(run.duelIntro>0||run.labIntro>0)return;
   if(p.hp<=0){
     run.spells=run.spells.filter(spell=>(spell.life-=dt)>0);
     run.effects.length=run.tools.length=run.bullets.length=run.embers.length=0;
@@ -1748,7 +1761,7 @@ function update(dt) {
     enemy.hit -= dt;
     if (!enemy.charge) enemy.fire -= dt * enemy.tuning.tempo * (1 + Math.min(.75, run.wave * .045)) * (giantFury(enemy) ? 1.28 : 1);
     if (!enemy.charge && enemy.type.skill && enemy.fire <= 0 && range < 500) {
-      if(enemy.type.skill==="captain")enemy.rally=true;
+      if(enemy.type.skill==="captain"&&!run.rush)enemy.rally=true;
       else fireEnemy(enemy, angle);
     }
     const victim=closestHero(enemy);
@@ -1887,6 +1900,7 @@ function update(dt) {
     spark.life -= dt;
     return spark.life > 0;
   });
+  if(run.rush){rushReward();updateHud();return}
   if(run.difficulty==="hard" && run.limit===900 && run.finalBattle && !run.finale && !run.enemies.some(e=>e.type.boss && e.hp>0))beginFinale();
   if (!run.endless && run.t >= run.limit && (!timedFinalBoss.has(run.limit) || (run.finalBattle && !run.enemies.some(e=>e.type.boss && e.hp>0)))) finish(true);
   else nextUpgrade();
@@ -1932,10 +1946,10 @@ function updateHud() {
   const p = run.player;
   ui.allyLife.hidden=!run.partner;
   if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
-  hudValue(ui.clock, "textContent", run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-run.t)));
-  hudValue(ui["clock-label"], "textContent", run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  hudValue(ui.clock, "textContent", run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-run.t)));
+  hudValue(ui["clock-label"], "textContent", run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
-  const boss = run.enemies.findLast(e => e.type.boss);
+  const boss = run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.fall || run.labIntro>0 || mode !== "playing");
   if (boss) {
     if(boss.role!=null&&boss.role<3){
@@ -2011,7 +2025,9 @@ function offerUpgrade() {
   if (priority) run.offer.push(...pool.splice(pool.indexOf(priority), 1));
   const newAttacks = pool.filter(o => o.kind === "attack" && !p.skills[o.index].attack);
   if (newAttacks.length) {
-    const pick = newAttacks[Math.floor(Math.random()*newAttacks.length)];
+    const arms=newAttacks.filter(o=>o.index>=extraStart);
+    const picks=arms.length&&p.level%2===0?arms:newAttacks;
+    const pick=picks[Math.floor(Math.random()*picks.length)];
     run.offer.push(...pool.splice(pool.indexOf(pick), 1));
   }
   while (pool.length && run.offer.length < 3) {
@@ -2045,13 +2061,14 @@ function offerUpgrade() {
 
 function chooseUpgrade(index) {
   if(mode!=="upgrade" || !run.offer[index])return;
+  if(run.rush){rushSkill(run.offer[index].index);run.round++;setMode("playing");rushSpawn();updateHud();return}
   applySkill(run.player,run.offer[index]);
   updateSkillBar();
   nextUpgrade();
   updateHud();
 }
 
-const saveSlots=[180,300,420,900,0];
+const saveSlots=[180,300,420,900,1200,-1,0];
 const slotFor=limit=>limit===0?"endless-v1":"timed-"+limit+"-v1";
 const canSuspend=()=>run && !run.lab && !run.partner && saveSlots.includes(run.endless?0:run.limit);
 let savingRun = false;
@@ -2116,8 +2133,8 @@ async function continueRun(limit) {
       return;
     }
     run = saved;
-    if(run.player.skills.length>skillPairs.length)run.player.skills.length=skillPairs.length;
-    if(run.player.lastPair>=skillPairs.length)run.player.lastPair=0;
+    if(!run.ex&&run.player.skills.length>skillPairs.length)run.player.skills.length=skillPairs.length;
+    if(run.player.lastPair>=run.player.skills.length)run.player.lastPair=0;
     chooseTier(saved.difficulty||"normal");
     if(!saved.difficulty)run.bossIndex=Math.floor(run.t/120);
     run.difficulty=difficulty;
@@ -2135,9 +2152,9 @@ async function continueRun(limit) {
       run.player.skills.push(entry);
     }
     for (const e of run.enemies) {
-      if (e.type.boss && !e.split && e.role==null) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
+      if (e.type.boss && !e.split && e.role==null && !(run.ex&&e.type.skill==="naito")) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
-    refreshChests();
+    if(!run.rush)refreshChests();
     updateSkillBar();
     run.noticeTime = 0;
     setMode("playing");
@@ -2175,8 +2192,8 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-run.t)));
-  ui["modal-copy"].textContent += "\n" + skillPairs.map((_, i) => {
+  modal("pause", "PAUSED", "一時停止", run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-run.t)));
+  ui["modal-copy"].textContent += "\n" + run.player.skills.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
     if (!skill.attack && !skill.support) return "";
@@ -2199,14 +2216,16 @@ function pauseGame() {
 
 function finish(cleared) {
   if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);
-  const elapsed = run.endless ? Math.floor(run.t) : Math.min(run.limit, run.t);
+  const elapsed = run.endless||run.rush ? Math.floor(run.t) : Math.min(run.limit, run.t);
   const best = record(run.endless,run.limit);
   if (!run.partner && (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills))) {
     try { localStorage.setItem(recordKey(run.endless,run.limit), JSON.stringify({ elapsed, kills: run.kills })); }
     catch { /* ローカル保存が無効でもゲームは続けられる */ }
   }
   if(!sample(cleared?"win":"fail",.21))playTone(cleared ? 910 : 145, .4);
-  modal("result", run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?enemyTypes[run.finale?17:timedFinalBoss.get(run.limit)].name+" 撃破":"生存成功") : "生存失敗",
+  run.sealVictory=!!(cleared&&!run.lab&&run.limit===900&&run.difficulty==="hard"&&run.finale);
+  if(run.sealVictory&&!protocolOpen)playProtocol(true);
+  modal("result", run.rush?"BOSS RUSH":run.ex?"EX MODE":run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?(run.ex?"真・最終古代兵器たいT Naito":enemyTypes[run.finale?17:timedFinalBoss.get(run.limit)].name)+" 撃破":"生存成功") : "生存失敗",
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
@@ -2216,9 +2235,10 @@ function intro() {
   if(coop.peer)return closeCoop();
   run = undefined;
   setMode("intro");
+  refreshProtocol();
   ui["save-message"].hidden = true;
   showSavedRun();
-  const records = [180,300,420,900,0].map(limit => {
+  const records = [180,300,420,900,0,...(protocolOpen?[1200,-1]:[])].map(limit => {
     const endless=limit===0;
     const best = record(endless,limit);
     return best ? (endless ? "エンドレス " : modeLabel(limit)+" ") + clock(best.elapsed) + " ／ " + best.kills + "撃破" : "";

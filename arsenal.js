@@ -416,6 +416,10 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       });
     }
   }
+  swingStarter(p,enemies,ready,haste);
+}
+function swingStarter(p,enemies,ready,haste){
+  const ration=p.gear.ration;
   const id=p.weapon;
   if(!p.skills[0].attack || !starterPairs[id] || p.timers.starter>0) return;
   const skill=p.skills[0], lv=skill.attack, up=skill.evolved;
@@ -613,6 +617,10 @@ function tickExtras(p,enemies,target,ready,haste){
     for(const e of enemies)if(distance(e,p)<=radius+e.type.size)e.slow=Math.max(e.slow||0,siren.evolved?2:1);
     blast(p,radius,40*siren.attack,0,"#92efff");
   }
+  strikeStarter(p,enemies,target,ready,haste);
+}
+function strikeStarter(p,enemies,target,ready,haste){
+  const ration=p.gear.ration;
   const skill=p.skills[0],lv=skill.attack,up=skill.evolved,spear=p.weapon==="spear";
   if(!lv||(!spear&&p.weapon!=="fist"))return;
   const length=spear?159+10*lv+14*skill.support:65+4*lv;

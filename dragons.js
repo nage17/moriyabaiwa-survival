@@ -8,7 +8,7 @@ function wyrmHeroes(){
 }
 function startWyrms(base){
   const p=leadHero();
-  run.enemies=[];run.threats=[];run.waves=[];run.waiting=run.summons=0;
+  run.enemies=[];run.threats=[];run.waves=[];run.summons=0;if(run.endless)run.waiting=0;
   const w=run.wyrms={x:run.endless?p.x:0,y:run.endless?p.y:0,bodies:[],fx:[],hp:base.hp};
   const hp=Math.ceil(base.hp*.2);
   for(let i=0;i<3;i++){
@@ -34,7 +34,7 @@ function resolveWyrms(){
     run.enemies=run.enemies.filter(e=>!e.expire);
     run.threats=[];run.waves=[];
     for(const h of [run.player,run.partner])if(h)h.paralyzed=h.infected=h.frozen=h.hex=0;
-    if(!run.lab)run.bossIndex=Math.max(run.bossIndex,Math.floor(run.t/120));
+    if(!run.lab&&!run.ex)run.bossIndex=Math.max(run.bossIndex,Math.floor(run.t/120));
     run.wyrms=null;
   }else if(!w.fused&&w.bodies.length===3){
     w.merge=0;w.fx=[];run.threats=[];run.waves=[];run.cue=null;
