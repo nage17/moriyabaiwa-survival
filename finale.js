@@ -507,7 +507,7 @@ function shadeDisk(x,y,r){
 function drawImitation(c,floor){
   if(c.kind==="storm")return drawStorm(c,floor);
   const t=c.t,violet="#b264ff",core="#fff3ff";
-  if(c.kind==="tundra")return drawIce(c,floor);
+  if(c.kind==="tundra")return drawNaitoIce(c,floor);
   if(c.kind==="kiln")return drawMines(c,floor);
   for(const m of c.marks){
     const age=t-m.at;
@@ -771,7 +771,7 @@ function tickIce(c,e,p){
   if(c.mines)tickMines(c,e);
   return c.finish??Infinity;
 }
-function drawIce(c,floor){
+function drawNaitoIce(c,floor){
   for(const m of c.marks){
     const age=c.t-m.at;
     if(age<0){
