@@ -14,7 +14,7 @@ function labRows(levels=[]){
   list.replaceChildren();
   const weapon=labWeapon.value;
   skillPairs.forEach((base,i)=>{
-    const pair=i ? base : starterPairs[weapon] || (weapon==="sword"?swordPair:base);
+    const pair=i>=extraStart?skillPair(i,{weapon}):i ? base : starterPairs[weapon] || (weapon==="sword"?swordPair:base);
     const row=document.createElement("div");
     const levelsHere=levels[i] || {attack:i?0:1,support:0};
     const picks=[];

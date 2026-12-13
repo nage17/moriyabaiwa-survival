@@ -50,12 +50,22 @@ const swordPair = {
 };
 
 
+const extraStart=skillPairs.length;
+const additionalWeapons=Object.fromEntries(Object.keys(starterPairs).concat(["sword","crystal"]).map(id=>[id,Object.keys(starterLabels).filter(key=>key!=="random"&&key!==id)]));
+skillPairs.push(...additionalWeapons.sword.map(()=>({})));
+function extraId(index,weapon){return additionalWeapons[weapon]?.[index-extraStart]}
 function skillPair(index,p=run.player) {
+  if(index>=extraStart){
+    const id=extraId(index,p.weapon);
+    const pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);
+    return {...pair,support:starterLabels[id]+"・"+pair.support};
+  }
   if (index !== 0) return skillPairs[index];
   return starterPairs[p.weapon] || (p.sword ? swordPair : skillPairs[0]);
 }
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
+  if(index>=extraStart)return skillIcon(0,kind,extraId(index,weapon));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 24;
   canvas.className = "skill-icon " + kind;
@@ -99,7 +109,7 @@ function updateSkillBar(player=run.player) {
         inspectedSkill = slot;
         const tip = ui["skill-tip"];
         ui["tip-name"].textContent = title;
-        ui["tip-effect"].textContent = effect+(index===0&&kind==="attack"&&player.weapon==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
+        ui["tip-effect"].textContent = effect+(kind==="attack"&&(index===0?player.weapon:extraId(index,player.weapon))==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
         const panel = bar.parentElement.getBoundingClientRect();
@@ -122,9 +132,10 @@ function updateSkillBar(player=run.player) {
 function skillOptions(p) {
   const choices = [];
   p.skills.forEach((skill, index) => {
-    const pair = skillPair(index);
+    const pair = skillPair(index,p);
     for (const kind of ["attack", "support"]) {
       const maximum = 5;
+      if(index>=extraStart&&!run.lab&&kind==="support"&&!skill.attack)continue;
       if (skill[kind] >= maximum) continue;
       const next = skill[kind] + 1;
       const other = kind === "attack" ? "support" : "attack";
@@ -162,12 +173,12 @@ function applySkill(p, choice) {
   }
   p.power = 20 + (p.skills[0].attack - 1) * 7;
   p.aura = p.skills[1].attack;
-  const selected = skillPair(choice.index);
-  if (selected.id) upgradeWorkshop(p, selected, choice.kind);
+  const selected = skillPair(choice.index,p);
+  if (choice.index<extraStart && selected.id) upgradeWorkshop(p, selected, choice.kind);
   if (choice.evolves) {
     skill.evolved = true;
     if(run.lab) return;
-    const pair = skillPair(choice.index);
+    const pair = skillPair(choice.index,p);
     announce(pair.evolution + " に進化！　" + pair.effect, 3);
     playTone(990, .4);
   }
@@ -833,7 +844,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, run.t) / 40) * 5);
   const tuning = enemyDifficulty(p, run.t, run.endless, type.boss);
   if (type.skill === "legend") {
-    const evolved = p.skills.filter(skill => skill.evolved).length / p.skills.length;
+    const evolved = p.skills.slice(0,extraStart).filter(skill => skill.evolved).length / extraStart;
     tuning.duel = clamp((evolved - .5) * 2, 0, 1);
     tuning.health *= 1 + .35 * tuning.duel;
     tuning.damage = 1;
@@ -856,6 +867,9 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.health*=type.boss?tier.boss:tier.mob*(type.skill?.85:.66);
   tuning.speed*=tier.speed;
   tuning.tempo*=tier.speed;
+  if(type.boss&&!["legend","naito"].includes(type.skill)){
+    tuning.health*=run.limit===180?3:2.4;
+  }
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===18){run.exam=null;startWyrms(run.enemies.at(-1))}
@@ -1144,7 +1158,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
     if (p.gear.cloak.evolved) blast(p, 90, 30);
     return false;
   }
-  const loss = boss && duel===undefined ? p.maxHp*damage/100 : duel === undefined
+  const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
   p.hp = Math.max(0, p.hp - loss*balance().damage*(!boss && run.partner ? .95 : 1));
@@ -1324,7 +1338,7 @@ function releaseGems() {
       const speed = 24 + Math.random() * 95;
       run.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: .42, color: type.ink });
     }
-    if(type.boss && !enemy.group)bossCue(enemy,"clear");
+    if(type.boss && !enemy.group){bossCue(enemy,"clear");startLastStandFX(enemy)}
     if(enemy.group && !enemy.group.cleared && !run.enemies.some(other=>other.group===enemy.group && other.hp>0)){
       enemy.group.cleared=true;
       bossCue(enemy,"clear");
@@ -1516,11 +1530,8 @@ function moveHero(p,dt,input){
   }
   return distanceMoved;
 }
-function heroAttacks(p,dt,distanceMoved){
-  tickWorkshop(p, dt, distanceMoved);
-  castSpells(p, dt);
+function shootCrystal(p,dt){
   p.shot -= dt;
-  p.pulse -= dt;
   if (p.skills[0].attack && p.weapon === "crystal" && p.shot <= 0 && run.enemies.length) {
     const extra = p.gear.ration.support === 5 ? 7 : p.gear.ration.support;
     const targets = run.enemies.slice().sort(byDistance).slice(0, (p.skills[0].evolved ? 3 : 1) + extra);
@@ -1532,6 +1543,12 @@ function heroAttacks(p,dt,distanceMoved){
     sample("beam",.065,.18,1.3);
     p.shot = p.rate * Math.max(.25, 1 - .15 * p.gear.ball.support);
   }
+}
+function heroAttacks(p,dt,distanceMoved){
+  tickWorkshop(p, dt, distanceMoved);
+  castSpells(p, dt);
+  shootCrystal(p,dt);
+  p.pulse -= dt;
   if (p.aura && p.pulse <= 0) {
     p.pulse = .62;
     cancelSmallShots({},shot=>distance(p,shot)<=auraRadius(p)+shot.radius);
@@ -1574,6 +1591,7 @@ function tickBullets(dt){
 
 }
 function update(dt) {
+  if(run.fall)return advanceFall(dt);
   if(run.wyrms?.merge!=null)return mergeWyrms(dt);
   if(run.exam?.question)return tickQuestion(dt);
   const p = run.player;
@@ -1812,6 +1830,7 @@ function update(dt) {
   }
   if(run.wyrms)resolveWyrms();
   releaseGems();
+  if(run.fall)return;
   if(!run.wyrms && !run.lab && !run.finalBattle && !legendActive() && (run.waiting || run.summons)){
     fillCrowd(crowdLimit(crowdProgress(run.t,run.endless)));
   }
@@ -1898,7 +1917,7 @@ function updateHud() {
   hudValue(ui["clock-label"], "textContent", run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
   const boss = run.enemies.findLast(e => e.type.boss);
-  hudValue(ui["boss-hud"], "hidden", !boss || run.labIntro>0 || mode !== "playing");
+  hudValue(ui["boss-hud"], "hidden", !boss || !!run.fall || run.labIntro>0 || mode !== "playing");
   if (boss) {
     if(boss.role!=null&&boss.role<3){
       const living=run.enemies.filter(e=>e.role!=null);
@@ -1973,7 +1992,9 @@ function offerUpgrade() {
   if (priority) run.offer.push(...pool.splice(pool.indexOf(priority), 1));
   const newAttacks = pool.filter(o => o.kind === "attack" && !p.skills[o.index].attack);
   if (newAttacks.length) {
-    const pick = newAttacks[Math.floor(Math.random() * newAttacks.length)];
+    const weapons=newAttacks.filter(o=>o.index>=extraStart);
+    const candidates=p.level===2&&weapons.length?weapons:newAttacks;
+    const pick = candidates[Math.floor(Math.random()*candidates.length)];
     run.offer.push(...pool.splice(pool.indexOf(pick), 1));
   }
   while (pool.length && run.offer.length < 3) {
@@ -2073,7 +2094,7 @@ async function continueRun(limit) {
   try {
     const saved = await entryStorage("readonly", store => store.get(saveSlot));
     if (mode !== "intro") return;
-    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,21,skillPairs.length].includes(saved.player.skills.length)) {
+    if (!saved || (saved.endless?0:saved.limit)!==limit || !(saved.opened instanceof Set) || ![19,21,extraStart,skillPairs.length].includes(saved.player.skills.length)) {
       announceSave("再開できる中断データがありません。");
       return;
     }
@@ -2091,7 +2112,7 @@ async function continueRun(limit) {
     run.player.weapon ??= run.player.sword ? "sword" : "crystal";
     while (run.player.skills.length < skillPairs.length) {
       const entry = {attack:0,support:0,evolved:false};
-      run.player.gear[skillPairs[run.player.skills.length].id] = entry;
+      if(run.player.skills.length<extraStart)run.player.gear[skillPairs[run.player.skills.length].id] = entry;
       run.player.skills.push(entry);
     }
     for (const e of run.enemies) {
@@ -2141,7 +2162,7 @@ function pauseGame() {
     const skill = run.player.skills[i];
     if (!skill.attack && !skill.support) return "";
     return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
-      pair.attack + " " + skill.attack + (pair.id ? "/5 ＋ " : "/3 ＋ ") + pair.support + " " + skill.support + (pair.id ? "/5 → " : "/2 → ") + pair.evolution;
+      pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
   }).filter(Boolean).join("\n");
   ui.actions.append(button("再開する", "primary", pauseGame));
   if (run.partner) ui.actions.append(button("協力を終了", "tool", ()=>closeCoop()));
@@ -2501,7 +2522,7 @@ function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.type.skill==="intelli")return drawIntelli(enemy);
   if(enemy.expire){
     ctx.save();ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillStyle="#ffe9a8";
-    ctx.fillText(enemy.type.name,enemy.x,enemy.y-41);ctx.restore();
+    ctx.fillText(enemy.type.name,enemy.x,enemy.y-2*enemy.type.size-16);ctx.restore();
   }
   if(enemy.type.skill==="naito")return drawNaito(enemy);
   if(enemy.type.skill==="legend")return drawLegend(enemy);
@@ -2776,6 +2797,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.restore();
     return;
   }
+  if(run?.fall){drawFall(camera,viewWidth,viewHeight);ctx.restore();return}
   if(run?.wyrms?.merge!=null){drawMerge(camera,viewWidth,viewHeight);ctx.restore();return}
   if(run?.exam?.question){drawQuestion(viewWidth,viewHeight);ctx.restore();return}
   if(run?.release){drawRelease(camera,viewWidth,viewHeight);ctx.restore();return}
@@ -2904,7 +2926,7 @@ function drawFrameEdges(camera){
   shade.addColorStop(1, "#080f1426");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if(run?.labIntro>0||run?.release||run?.exam?.question||run?.wyrms?.merge!=null)return;
+  if(run?.fall||run?.labIntro>0||run?.release||run?.exam?.question||run?.wyrms?.merge!=null)return;
   if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 

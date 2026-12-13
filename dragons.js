@@ -68,8 +68,23 @@ function tickWyrm(e,p,dt){
     e.x=fieldBound(e.x+step*Math.cos(e.aim),arena.x);e.y=fieldBound(e.y+step*Math.sin(e.aim),arena.y);
     e.dash-=dt;areaHurt(19,h=>distance(h,e)<52);return;
   }
-  if(!e.lock&&d>(e.role===3?175:125)){
-    const step=Math.min(d,dt*(d>520?390:e.role===3?75:62));
+  if(e.role<3){
+    e.biteCd=(e.biteCd??.5)-dt;
+    if(e.jaws){
+      const j=e.jaws;j.t+=dt;
+      if(j.t>=0&&!j.snap){
+        j.snap=true;sample("punch",.17,.1,.75);
+        areaHurt(12,h=>distance(h,j)<44);
+      }
+      if(j.t>.2)delete e.jaws;
+      return;
+    }
+    if(!e.lock&&e.biteCd<=0&&d<104&&e.fire>.25){
+      e.jaws={x:p.x,y:p.y,t:-.42};e.biteCd=rage?1.28:1.75;return;
+    }
+  }
+  if(!e.lock&&d>(e.role===3?145:74)){
+    const step=Math.min(d,dt*(d>520?455:e.role===3?98:rage?168:138));
     e.x+=Math.cos(a)*step;e.y+=Math.sin(a)*step;
   }
   e.fire-=dt;
@@ -80,7 +95,7 @@ function tickWyrm(e,p,dt){
     if(rage&&(k===2||k===4))moves.push(k===2?3:1);
     announce(moves.map(i=>wyrmMoves[i]).join(" ＋ "),1.12);
     for(const i of moves)castWyrm(e,i,p);
-    e.fire=rage?3.15:3.8;
+    e.fire=rage?2.08:2.68;
     return;
   }
   if(!e.lock){
@@ -95,22 +110,22 @@ function tickWyrm(e,p,dt){
     sample("beam",.18);
   }
   if(e.role===2)wyrmWave(e,false);
-  e.fire=--e.repeat>0?.22:3.1;
+  e.fire=--e.repeat>0?.19:1.95;
 }
 function wyrmOpening(q,a){
   return Math.abs(Math.sin(2*(a-q.aim)))<(q.eye?.78:.54);
 }
-function wyrmWave(e,eye){
+function wyrmWave(e,eye,delay=0){
   const a=wyrmAim(e,closestHero(e))+.48;
-  run.wyrms.fx.push({kind:"wave",x:e.x,y:e.y,t:eye?-1.15:0,aim:a,eye,rage:e.enraged,
+  run.wyrms.fx.push({kind:"wave",x:e.x,y:e.y,t:eye?-1.15-delay:0,aim:a,eye,rage:e.enraged,
     life:(run.endless?Math.max(3200,...wyrmHeroes().map(h=>distance(e,h)+800)):3000)/430});
   sample("shock",.15,.2,.72);
 }
 function castWyrm(e,k,p){
   const fx=run.wyrms.fx,r=e.enraged,a=wyrmAim(e,p);
-  if(k===0)wyrmWave(e,true);
+  if(k===0)for(let i=0;i<(r?5:3);i++)wyrmWave(e,true,i*.57);
   if(k===1)for(let i=0;i<(r?5:3);i++){
-    for(let j=-3;j<=3;j++)fx.push({kind:"venom",x:e.x,y:e.y,aim:a+j*.18+(i%2)*.09,
+    for(let j=-5;j<=5;j++)fx.push({kind:"venom",x:e.x,y:e.y,aim:a+j*.22+(i%2)*.09,
       t:-.52-i*.39,life:2.8,rank:i});
   }
   if(k===2)for(let i=0;i<(r?8:5);i++){
@@ -124,6 +139,7 @@ function castWyrm(e,k,p){
     for(const [i,id] of [3,8,4].entries()){
       spawnEnemy(id,223,a+i*2.094);
       const unit=run.enemies.at(-1);
+      unit.type={...unit.type,size:Math.round(unit.type.size*1.85)};
       unit.expire=run.t+(r?16:9);
       unit.hp=unit.maxHp=Math.max(unit.hp*3,e.maxHp*.035);
       unit.tuning.damage*=1.45;unit.tuning.speed*=1.35;unit.tuning.tempo*=1.55;
@@ -144,7 +160,7 @@ function tickWyrmField(dt){
   const w=run.wyrms,heroes=wyrmHeroes(),next=[];
   for(const h of heroes)if(h.bloom>run.t&&h.walkPhase&&(!h.petals||distance(h,h.petals)>32)){
     h.petals={x:h.x,y:h.y};
-    next.push({...h.petals,kind:"flower",t:-.68,life:.23,rage:run.enemies.some(e=>e.role===3&&e.enraged)});
+    next.push({...h.petals,kind:"flower",t:-.48,life:.23,rage:run.enemies.some(e=>e.role===3&&e.enraged)});
   }
   for(const q of w.fx){
     q.t+=dt;if(q.t>=q.life)continue;
@@ -215,6 +231,16 @@ function drawWyrm(e){
   }
   wyrmSprite(e.role,0,0,e.role===3?235:133,e.hit>0?.78:1);
   if(e.role<3){
+    if(e.jaws){
+      const j=e.jaws;ctx.save();ctx.translate(j.x-e.x,j.y-e.y);
+      if(j.t<0)rimMarks(44,"#ff6543");
+      const gap=Math.max(0,-j.t*91);
+      for(const s of [-1,1]){
+        plot(0,s*(gap+12),68,8,"#9b264c");
+        for(let i=-2;i<=2;i++)for(let k=0;k<4;k++)plot(i*13,s*(gap+8-k*4),10-k*2,4,"#fff3cf");
+      }
+      ctx.restore();
+    }
     plot(0,-68,78,8,"#181226");plot(36*(e.hp/e.maxHp-1),-68,72*e.hp/e.maxHp,4,color);
   }
   ctx.restore();
@@ -231,6 +257,7 @@ function drawWyrmField(camera,w,h){
     ctx.save();ctx.translate(x,y);
     if(kind==="wave"){
       const r=q.r||52;
+      if(q.eye&&t< -1.15){ctx.restore();continue}
       if(q.eye&&(t<0||r<90)){
         for(let j=0;j<4;j++){
           ctx.save();ctx.rotate(q.aim+j*Math.PI/2);
