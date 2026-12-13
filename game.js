@@ -1569,7 +1569,7 @@ function heroAttacks(p,dt,distanceMoved){
     if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.delay > 0 || distance(p, shot) > 122);
     for (const enemy of run.enemies) {
       if (distance(p, enemy) < auraRadius(p) + enemy.type.size) {
-        hitEnemy(enemy, (8 + 6 * p.aura) * (p.buff > 0 ? 1.5 : 1));
+        hitEnemy(enemy, (32 + 24 * p.aura) * (p.buff > 0 ? 1.5 : 1));
       }
     }
   }

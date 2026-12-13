@@ -14,7 +14,7 @@ const workshop = [
   ["beam", "探照灯", "防寒外套", "極光照射", "ランダムな方向に貫通する光線", "最大HP＋100ずつ", "光線が敵を麻痺させる"],
   ["field", "蒸気圧場", "鋼板", "重力機関", "周囲の敵に毎秒ダメージ", "雑魚からの被ダメージを8%ずつ軽減", "半径＋25%。重力波で敵を押し返して減速"],
   ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "距離320以内の最寄りの敵へ30度の範囲に1〜3本発射", "獲得経験値＋5%ずつ", "最寄りの敵へ4本ずつ高速連射。着弾時に爆発"],
-  ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの1%×Lvを回復して小爆発（最大HPの4%まで）", "致命傷を受けた時に10%×Lvの確率で復活", "回復と爆発が倍。回復上限は毎秒最大HPの4%"],
+  ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "毎秒、失ったHPの1%×Lvを回復して小爆発（最大HPの4%まで）", "致命傷を受けた時に10%×Lvの確率で復活", "回復量が2倍、爆発の威力が8倍。回復上限は毎秒最大HPの4%"],
   ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が近くの別の敵にも伝わる", "回復効果を強化。最大2倍", "衝撃波が周囲の全員に伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
   ({ id, attack, support, evolution, attackEffect, supportEffect, effect }));
@@ -183,7 +183,7 @@ function tickWorkshop(p, dt, moved) {
   if (g.bell.attack && ready("bell", 1)) {
     const factor = g.bell.attack * (g.bell.evolved ? 2 : 1);
     restoreHp(p, (p.maxHp - p.hp) * .01 * factor, p.maxHp * .04);
-    blast(p, 70, p.hp * .01 * factor, 0, "#ffe19d");
+    blast(p, 70, p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d");
   }
   if (g.field.attack && ready("field", 1)) {
     const up=g.field.evolved, radius=85*(up?1.25:1);
@@ -220,7 +220,7 @@ function tickWorkshop(p, dt, moved) {
   tickBraziers(p,enemies,nearest,ready,dt);
   if (g.rail.attack && ready("rail", 1.6)) {
     const directions = g.rail.evolved ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : [0, Math.PI];
-    for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 10 * g.rail.attack);
+    for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 40 * g.rail.attack);
   }
   if(g.pen.attack && !(p.timers.pen>0)){
     const target=nearestLiving();
@@ -245,7 +245,7 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       const x = e.x - p.x, y = e.y - p.y;
       if (x * dx + y * dy > 0 && Math.abs(x * dy - y * dx) < 12 + e.type.size) {
-        hitEnemy(e, 10 * g.beam.attack);
+        hitEnemy(e, 25 * g.beam.attack);
         if (g.beam.evolved) e.slow = 3;
       }
     }
