@@ -224,7 +224,7 @@ function tickWyrmField(dt){
     g.last={x:h.x,y:h.y};
     next.push({x:fieldBound(h.x+r*Math.cos(a),arena.x),y:fieldBound(h.y+r*Math.sin(a),arena.y),
       kind:"flower",garden:++g.i,t:-.48,life:.23,rage:g.rage});
-    g.next=run.t+.36;
+    g.next=run.t+.22;
     if(g.i===5)w.gardens=null;
   }
   for(const q of w.fx){
@@ -358,8 +358,29 @@ function drawWyrmField(camera,w,h){
       }
     }else if(kind==="flower"){
       const r=q.rage?70:48;
-      if(t<0)rimMarks(r,"#ff6a8b");else pixelRing(0,0,r,"#ffad50",6);
-      if(t<0)ctx.drawImage(enemyArt["garden"+(q.garden||1)].image,-r,-r,r*2,r*2);
+      const seed=(q.garden||1)-1;
+      if(t<0){
+        // Bloom outwards in opposing pairs, inside the original hit circle.
+        for(let i=0;i<7;i++){
+          const age=t+.48-Math.ceil(i/2)*.052;
+          if(age<=0)continue;
+          const u=Math.min(1,age/.14),a=seed*.87+(i-1)*Math.PI+(Math.ceil(i/2)-1)*Math.PI/3;
+          const d=i?r*.64*(1-(1-u)**3):0;
+          const s=Math.round(r*(i?.39:.53)*(1-(1-u)**3+.2*Math.sin(u*Math.PI)));
+          const px=Math.round(d*Math.cos(a)),py=Math.round(d*Math.sin(a));
+          ctx.drawImage(enemyArt["garden"+(1+(seed+i)%5)].image,px-s,py-s,2*s,2*s);
+          if(u<1)plot(px,py-s,4,4,"#fffabc");
+        }
+        rimMarks(r,t<-.12?"#ff6a8b":"#fff0a2");
+      }else{
+        const u=t/.23;
+        ctx.globalAlpha*=1-u*u;
+        pixelRing(0,0,r,"#ffad50",6);
+        for(let i=0;i<18;i++){
+          const a=i*2.4+seed+u*.48,d=r*(.24+(1-(1-u)**2)*(.6+i%4*.18));
+          plot(d*Math.cos(a),d*Math.sin(a)-14*u,4+i%3,5,["#ff85ae","#fff49a","#bba0ff","#ffffff"][i%4]);
+        }
+      }
     }else if(kind==="pollen"){
       plot(0,0,12,12,"#9f4a12");plot(0,0,8,8,"#ffea62");
     }else{
