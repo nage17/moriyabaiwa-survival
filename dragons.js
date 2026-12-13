@@ -50,7 +50,7 @@ function mergeWyrms(dt){
   if(w.merge<3.6)return;
   delete w.merge;w.fused=true;w.bodies=[];
   const type=enemyTypes[18];
-  run.enemies.push({type,role:3,x:w.x,y:w.y,hp:w.hp,maxHp:w.hp,phase:0,fire:1.4,hit:0,
+  run.enemies.push({type,role:3,x:w.x,y:w.y,hp:w.hp*1.5,maxHp:w.hp*1.5,phase:0,fire:1.4,hit:0,
     tuning:{health:1,damage:1,speed:1,tempo:1},charge:0,dx:0,dy:0});
   bossCue(run.enemies.at(-1),"enter");updateHud();
 }
@@ -60,7 +60,7 @@ function armWyrm(e,a,d,dt){
   e.armTime=(e.armTime||0)-dt;
   if(e.armTime>0)return;
   const n=e.armIndex||0,id=wyrmArms[n%8];
-  e.armIndex=n+1;e.armTime=e.enraged?1.05:1.48;
+  e.armIndex=n+1;e.armTime=e.enraged?.79:1.11;
   const reach=Math.min(d,360);
   for(const offset of id==="crystal"?[-.32,0,.32]:[0]){
     const shot=id==="bow"||id==="crystal";
@@ -154,7 +154,7 @@ function tickWyrm(e,p,dt){
     if(rage&&(k===2||k===4))moves.push(k===2?3:1);
     announce(moves.map(i=>wyrmMoves[i]).join(" ＋ "),1.12);
     for(const i of moves)castWyrm(e,i,p);
-    e.fire=rage?2.08:2.68;
+    e.fire=rage?1.56:2.01;
     return;
   }
   if(!e.lock){
@@ -191,7 +191,7 @@ function castWyrm(e,k,p){
     const b=a+i*2*Math.PI/(r?8:5),d=i?135+Math.random()*195:0;
     fx.push({kind:"vortex",x:p.x+Math.cos(b)*d,y:p.y+Math.sin(b)*d,t:-.85,life:4.5,rage:r});
   }
-  if(k===3)run.wyrms.gardens={i:0,next:run.t,rage:r};
+  if(k===3)run.wyrms.gardens={until:run.t+3.2,tracks:[],rage:r};
   if(k===4)for(let i=0;i<(r?48:24);i++)fx.push({kind:"shard",x:e.x,y:e.y,
     aim:a+i*Math.PI/12,t:-.85-i*.062,life:2.45,rage:r});
   if(k===5){
@@ -218,14 +218,16 @@ function wyrmStatus(h,dt){
 function tickWyrmField(dt){
   const w=run.wyrms,heroes=wyrmHeroes(),next=[];
   const g=w.gardens;
-  if(g&&heroes.length&&run.t>=g.next){
-    const h=heroes[g.i%heroes.length],a=g.i*2.4;
-    const r=g.last&&distance(h,g.last)<32?66:0;
-    g.last={x:h.x,y:h.y};
-    next.push({x:fieldBound(h.x+r*Math.cos(a),arena.x),y:fieldBound(h.y+r*Math.sin(a),arena.y),
-      kind:"flower",garden:++g.i,t:-.48,life:.23,rage:g.rage});
-    g.next=run.t+.22;
-    if(g.i===5)w.gardens=null;
+  if(g&&!(run.t<g.until))w.gardens=null;
+  else if(g)for(const h of heroes){
+    const key=h===run.player?0:1;
+    const trail=g.tracks[key]??={i:0,next:0};
+    const burst=run.t>=trail.next;
+    if(!burst&&distance(h,trail)<18)continue;
+    trail.x=h.x;trail.y=h.y;
+    if(burst)trail.next=run.t+.64;
+    next.push({x:h.x,y:h.y,kind:"flower",garden:1+trail.i++%5,
+      t:-.52,life:.23,rage:g.rage,petalsOnly:!burst});
   }
   for(const q of w.fx){
     q.t+=dt;if(q.t>=q.life)continue;
@@ -250,7 +252,9 @@ function tickWyrmField(dt){
       }
     }else if(q.kind==="flower"){
       if(!q.pop){
-        q.pop=true;sample("kill",.11);
+        q.pop=true;
+        if(q.petalsOnly)continue;
+        sample("kill",.11);
         for(let i=0;i<6;i++)next.push({kind:"pollen",x:q.x,y:q.y,t:0,life:.88,aim:i*Math.PI/3});
         areaHurt(12,h=>distance(h,q)<(q.rage?70:48));
       }
@@ -360,23 +364,15 @@ function drawWyrmField(camera,w,h){
       const r=q.rage?70:48;
       const seed=(q.garden||1)-1;
       if(t<0){
-        // Bloom outwards in opposing pairs, inside the original hit circle.
-        for(let i=0;i<7;i++){
-          const age=t+.48-Math.ceil(i/2)*.052;
-          if(age<=0)continue;
-          const u=Math.min(1,age/.14),a=seed*.87+(i-1)*Math.PI+(Math.ceil(i/2)-1)*Math.PI/3;
-          const d=i?r*.64*(1-(1-u)**3):0;
-          const s=Math.round(r*(i?.39:.53)*(1-(1-u)**3+.2*Math.sin(u*Math.PI)));
-          const px=Math.round(d*Math.cos(a)),py=Math.round(d*Math.sin(a));
-          ctx.drawImage(enemyArt["garden"+(1+(seed+i)%5)].image,px-s,py-s,2*s,2*s);
-          if(u<1)plot(px,py-s,4,4,"#fffabc");
-        }
-        rimMarks(r,t<-.12?"#ff6a8b":"#fff0a2");
+        const u=clamp((t+.52)/.12,0,1);
+        const s=Math.round((q.petalsOnly?26:34)*(1-(1-u)**3+.18*Math.sin(u*Math.PI)));
+        ctx.drawImage(enemyArt["garden"+(seed+1)].image,-s,-s,2*s,2*s);
+        if(!q.petalsOnly)rimMarks(r,t<-.12?"#ff6a8b":"#fff0a2");
       }else{
         const u=t/.23;
         ctx.globalAlpha*=1-u*u;
-        pixelRing(0,0,r,"#ffad50",6);
-        for(let i=0;i<18;i++){
+        if(!q.petalsOnly)pixelRing(0,0,r,"#ffad50",6);
+        for(let i=0;i<(q.petalsOnly?6:18);i++){
           const a=i*2.4+seed+u*.48,d=r*(.24+(1-(1-u)**2)*(.6+i%4*.18));
           plot(d*Math.cos(a),d*Math.sin(a)-14*u,4+i%3,5,["#ff85ae","#fff49a","#bba0ff","#ffffff"][i%4]);
         }
