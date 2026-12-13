@@ -27,7 +27,8 @@ const enemyTypes = [
   {name:wyrmTitle,sprite:"fusion",hp:38000,speed:75,size:91,ink:"#bc86ff",skill:"fusion",boss:true},
   {name:"超難問龍王 インテリズミ",sprite:"intelli",hp:12600,speed:85,size:55,ink:"#7aeaea",skill:"intelli",boss:true},
   {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"},
-  {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"}
+  {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"},
+  {name:"最強の剣士 ヨシフ・スターリン",sprite:"polar",hp:640000,speed:168,size:32,ink:"#99eaff",skill:"polar",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -872,7 +873,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const growth = type.boss ? 1 + .45*age + .035*age**2
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
   if(!type.boss && timedSpawnTotals.has(run.limit)){
-    const late=clamp(run.t/run.limit,0,1)**1.4;
+    const late=clamp(stageClock()/run.limit,0,1)**1.4;
     tuning.health*=1+.85*late;
     tuning.speed*=1+.25*late;
     tuning.damage*=1+.30*late;
@@ -881,7 +882,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.health*=type.boss?tier.boss:tier.mob*(type.skill?.85:.66);
   tuning.speed*=tier.speed;
   tuning.tempo*=tier.speed;
-  if(type.boss&&!["legend","naito"].includes(type.skill)){
+  if(type.boss&&!["legend","naito","polar"].includes(type.skill)){
     tuning.health*=run.limit===180?3:2.4;
   }
   if(run.rush&&!type.boss)tuning.health*=12;
@@ -891,6 +892,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   }
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+  if(index===22)polarStart(run.enemies.at(-1));
   if(index===18){run.exam=null;startWyrms(run.enemies.at(-1))}
   if(index===19)startIntelli(run.enemies.at(-1));
   if(type.skill==="legend") beginDuel(run.enemies.at(-1));
@@ -1262,6 +1264,7 @@ function drawDamage() {
 function percentBase(enemy) {
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(enemy.type.skill==="naito")return enemy.maxHp*.035;
+  if(enemy.type.skill==="polar")return enemy.maxHp*.045;
   if(enemy.type.skill==="legend")return enemy.maxHp*.06;
   if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
   return enemy.type.skill === "trinity" ? enemy.maxHp * .35 : enemy.maxHp;
@@ -1286,6 +1289,7 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
+  if(enemy.type.skill==="polar")return enemy.air||enemy.flashTime>0?0:enemy.enraged?amount:Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
   if(enemy.type.skill==="naito"){
     if(run.release)return 0;
     if(!enemy.enraged)return Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
@@ -1297,7 +1301,7 @@ function incomingDamage(enemy, amount) {
 let nextHitSound=0;
 function hitEnemy(enemy, amount) {
   if(run.release)return;
-  if (enemy.hp <= 0) return;
+  if (enemy.hp <= 0 || enemy.air || enemy.flashTime>0 && enemy.type.skill==="polar") return;
   const p = run.player;
   const g = p.gear;
   if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
@@ -1351,6 +1355,7 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
+    if(type.skill==="polar"&&run.polarStop!=null){run.polarDelay=run.t-run.polarStop;delete run.polarStop}
     if (!run.lab && !run.rush && (type.boss || Math.random() < .8)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1480,7 +1485,7 @@ function spawnWave(p,dt) {
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
   const finalBoss = timedFinalBoss.get(run.limit);
-  if(finalBoss !== undefined && run.t >= run.limit){
+  if(finalBoss !== undefined && stageClock() >= run.limit){
     if(!run.finalBattle){
       run.waiting=run.summons=0;
       run.enemies=[];
@@ -1496,8 +1501,8 @@ function spawnWave(p,dt) {
     return;
   }
   const minute = run.bossIndex + 1;
-  const bossTime=minute*120;
-  if(run.t>=bossTime && (run.endless || bossTime<run.limit)){
+  const bossTime=run.ex&&minute===9?1080:minute*120;
+  if(stageClock()>=bossTime && (run.endless || bossTime<run.limit)){
     const order=balance().order;
     const special=run.endless||run.limit===900;
     const index=run.ex?exList[minute-1]:special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
@@ -1701,6 +1706,7 @@ function update(dt) {
     if(enemy.type.skill==="intelli"){tickIntelli(enemy,target,dt);continue}
     if(enemy.type.skill==="naito"){tickNaito(enemy,closestHero(enemy),dt);continue;}
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
+    if(enemy.type.skill==="polar"){tickPolar(enemy,p,dt);continue}
     if(enemy.type.skill==="legend"){
       unmaskLegend(enemy);
       if(enemy.cast)tickLegend(enemy,p,dt);
@@ -1902,7 +1908,7 @@ function update(dt) {
   });
   if(run.rush){rushReward();updateHud();return}
   if(run.difficulty==="hard" && run.limit===900 && run.finalBattle && !run.finale && !run.enemies.some(e=>e.type.boss && e.hp>0))beginFinale();
-  if (!run.endless && run.t >= run.limit && (!timedFinalBoss.has(run.limit) || (run.finalBattle && !run.enemies.some(e=>e.type.boss && e.hp>0)))) finish(true);
+  if (!run.endless && stageClock() >= run.limit && (!timedFinalBoss.has(run.limit) || (run.finalBattle && !run.enemies.some(e=>e.type.boss && e.hp>0)))) finish(true);
   else nextUpgrade();
   updateHud();
 }
@@ -1946,8 +1952,8 @@ function updateHud() {
   const p = run.player;
   ui.allyLife.hidden=!run.partner;
   if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
-  hudValue(ui.clock, "textContent", run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-run.t)));
-  hudValue(ui["clock-label"], "textContent", run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  hudValue(ui.clock, "textContent", run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
+  hudValue(ui["clock-label"], "textContent", run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
   const boss = run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.fall || run.labIntro>0 || mode !== "playing");
@@ -2081,7 +2087,7 @@ async function showSavedRun() {
     if(mode!=="intro")return;
     saveSlots.forEach((limit,index)=>{
       const saved=saves[index];
-      if(saved)list.append(button("続きから "+(limit===180?"3分モード":limit?modeLabel(limit):"エンドレス")+" "+clock(Math.floor(saved.t)), "primary",()=>continueRun(limit)));
+      if(saved)list.append(button("続きから "+(limit===180?"3分モード":limit?modeLabel(limit):"エンドレス")+" "+clock(Math.floor(stageClock(saved))), "primary",()=>continueRun(limit)));
     });
   } catch {
     announceSave("このブラウザでは中断データを読み込めません。");
@@ -2097,14 +2103,14 @@ async function suspendRun(event, stay=false) {
   try {
     const previous = await entryStorage("readonly", store => store.get(saveSlot));
     if (previous && previous.saveId !== run.saveId &&
-        !window.confirm("前の保存データ（" + clock(Math.floor(previous.t)) + "）を上書きしますか？")) return;
+        !window.confirm("前の保存データ（" + clock(Math.floor(stageClock(previous))) + "）を上書きしますか？")) return;
     // IndexedDB preserves enemy references, hit sets and shared skill objects.
     // Exclude transient canvas labels and rebuild visible districts on resume.
     const snapshot = {...run, saveId:crypto.randomUUID(), checkpoint:stay, numbers:[], chests:[], district:null, offer:[]};
     await entryStorage("readwrite", store => store.put(snapshot, saveSlot));
     run.saveId=snapshot.saveId;
     run.checkpoint=stay;
-    if(stay){control.textContent="保存済み "+clock(Math.floor(run.t));return}
+    if(stay){control.textContent="保存済み "+clock(Math.floor(stageClock()));return}
     intro();
     announceSave("中断しました。同じブラウザで「続きから」を選べます。");
   } catch {
@@ -2192,7 +2198,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-run.t)));
+  modal("pause", "PAUSED", "一時停止", run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
   ui["modal-copy"].textContent += "\n" + run.player.skills.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
@@ -2216,7 +2222,7 @@ function pauseGame() {
 
 function finish(cleared) {
   if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);
-  const elapsed = run.endless||run.rush ? Math.floor(run.t) : Math.min(run.limit, run.t);
+  const elapsed = run.endless||run.rush ? Math.floor(run.t) : Math.min(run.limit, stageClock());
   const best = record(run.endless,run.limit);
   if (!run.partner && (!best || elapsed > best.elapsed || (elapsed === best.elapsed && run.kills > best.kills))) {
     try { localStorage.setItem(recordKey(run.endless,run.limit), JSON.stringify({ elapsed, kills: run.kills })); }
@@ -2564,6 +2570,7 @@ function drawEnemy(enemy, time, useSprite = true) {
     ctx.fillText(enemy.type.name,enemy.x,enemy.y-2*enemy.type.size-16);ctx.restore();
   }
   if(enemy.type.skill==="naito")return drawNaito(enemy);
+  if(enemy.type.skill==="polar")return drawPolar(enemy);
   if(enemy.type.skill==="legend")return drawLegend(enemy);
   if(["hydra","tank"].includes(enemy.type.skill))return drawFront(enemy);
   if(enemy.group)return drawRock(enemy);

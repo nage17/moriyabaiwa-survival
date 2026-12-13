@@ -333,7 +333,7 @@ function drawDuel(e,c){
 }
 
 function legendActive(){
-  return run?.enemies.some(e=>e.type.skill==="legend" && e.hp>0);
+  return run?.enemies.some(e=>(e.type.skill==="legend"||e.type.skill==="polar") && e.hp>0);
 }
 function beginDuel(e){
   const p=leadHero();

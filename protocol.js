@@ -1,6 +1,6 @@
 "use strict";
 const rushList=[3,4,8,21,5,6,9,7,10,11,13,15,16,19,12,18,14,17];
-const exList=[7,11,13,16,15,19,14,18,12];
+const exList=[7,11,13,16,15,19,12,18,22];
 function extraId(index,weapon){
   return Object.keys(starterLabels).filter(id=>id!=="random"&&id!==weapon)[index-extraStart];
 }
@@ -13,8 +13,8 @@ function stageBudget(t){
   return 6+Math.floor((count-6)*Math.expm1(k*clamp(t/run.limit,0,1))/Math.expm1(k)+1e-8);
 }
 function queueStage(dt){
-  const due=stageBudget(run.t);
-  const prior=run.scheduled??stageBudget(Math.max(0,run.t-dt));
+  const due=stageBudget(stageClock());
+  const prior=run.scheduled??stageBudget(Math.max(0,stageClock()-dt));
   run.waiting=(run.waiting||0)+Math.max(0,due-prior);
   run.scheduled=due;
 }
