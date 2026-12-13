@@ -23,7 +23,9 @@ const enemyTypes = [
   {name:"伝説の戦士",sprite:"legend",hp:520000,speed:78,size:41,ink:"#ffcb56",skill:"legend",boss:true},
   {name:"セカイヲスバルヒュドラ",sprite:"hydra",hp:6800,speed:62,size:70,ink:"#a3ff64",skill:"hydra",boss:true},
   {name:"悪魔的コンビ：ながTSUKA＆タイ-T",sprite:"tank",hp:8200,speed:74,size:62,ink:"#ff993e",skill:"tank",boss:true},
-  {name:"最終古代兵器たいT Naito",sprite:"naito",hp:780000,speed:92,size:74,ink:"#d58bff",skill:"naito",boss:true}
+  {name:"最終古代兵器たいT Naito",sprite:"naito",hp:780000,speed:92,size:74,ink:"#d58bff",skill:"naito",boss:true},
+  {name:wyrmTitle,sprite:"fusion",hp:38000,speed:75,size:91,ink:"#bc86ff",skill:"fusion",boss:true},
+  {name:"超難問龍王 インテリズミ",sprite:"intelli",hp:12600,speed:85,size:55,ink:"#7aeaea",skill:"intelli",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -856,6 +858,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.tempo*=tier.speed;
   const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1)));
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+  if(index===18){run.exam=null;startWyrms(run.enemies.at(-1))}
+  if(index===19)startIntelli(run.enemies.at(-1));
   if(type.skill==="legend") beginDuel(run.enemies.at(-1));
   if(type.skill==="rocks")spawnTwins(run.enemies.at(-1),angle,edge);
 }
@@ -1223,6 +1227,7 @@ function drawDamage() {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
+  if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(enemy.type.skill==="naito")return enemy.maxHp*.035;
   if(enemy.type.skill==="legend")return enemy.maxHp*.06;
   if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
@@ -1425,6 +1430,7 @@ function recycleDistantEnemies(p) {
 }
 
 function spawnWave(p,dt) {
+  if(run.wyrms)return;
   if (run.endless) {
     run.wave = Math.floor(run.t / 60);
     recycleDistantEnemies(p);
@@ -1456,12 +1462,14 @@ function spawnWave(p,dt) {
   const bossTime=minute*120;
   if(run.t>=bossTime && (run.endless || bossTime<run.limit)){
     const order=balance().order;
-    const index=order[run.bossIndex%order.length];
+    const special=run.endless||run.limit===900;
+    const index=special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
     if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
     spawnEnemy(index, 270);
 
     bossCue(run.enemies.at(-1),"enter");
+    if(run.wyrms)return;
   }
   const density = crowdProgress(run.t, run.endless);
   const limit = crowdLimit(density);
@@ -1491,7 +1499,8 @@ function moveHero(p,dt,input){
     }
   }
   p.bound=Math.max(0,(p.bound||0)-dt);
-  const move = p.bound ? {x:0,y:0} : input;
+  if(run.wyrms)wyrmStatus(p,dt);
+  const move = p.bound||p.paralyzed>0||p.frozen>0 ? {x:0,y:0} : input;
   const oldX = p.x;
   const oldY = p.y;
   const speed = p.speed * (p.frost > 0 ? .61 : 1);
@@ -1565,6 +1574,8 @@ function tickBullets(dt){
 
 }
 function update(dt) {
+  if(run.wyrms?.merge!=null)return mergeWyrms(dt);
+  if(run.exam?.question)return tickQuestion(dt);
   const p = run.player;
   if(run.labIntro>0){
     const before=awakeningLength-run.labIntro;
@@ -1641,6 +1652,8 @@ function update(dt) {
     if (enemy.hp <= 0) continue;
     if (enemy.dummy) continue;
     if(["hydra","tank"].includes(enemy.type.skill)){checkBossPhase(enemy);tickFront(enemy,closestHero(enemy),dt);continue;}
+    if(enemy.role!=null){tickWyrm(enemy,target,dt);continue}
+    if(enemy.type.skill==="intelli"){tickIntelli(enemy,target,dt);continue}
     if(enemy.type.skill==="naito"){tickNaito(enemy,closestHero(enemy),dt);continue;}
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
     if(enemy.type.skill==="legend"){
@@ -1707,6 +1720,7 @@ function update(dt) {
     if (distance(victim, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage,undefined,victim,enemy.type.boss);
   }
 
+  if(run.wyrms)tickWyrmField(dt);
   // Sweep along X to skip pairs that cannot overlap.
   const bodies=run.enemies.slice().sort((a,b)=>a.x-b.x);
   let largest=0;
@@ -1791,8 +1805,14 @@ function update(dt) {
     }
   }
   settleMasters();
+  if(run.exam){
+    const examBoss=run.enemies.find(e=>e.type.skill==="intelli");
+    if(!examBoss)run.exam=null;
+    else if(examBoss.hp<=0){beginQuestion(examBoss);return}
+  }
+  if(run.wyrms)resolveWyrms();
   releaseGems();
-  if(!run.lab && !run.finalBattle && !legendActive() && (run.waiting || run.summons)){
+  if(!run.wyrms && !run.lab && !run.finalBattle && !legendActive() && (run.waiting || run.summons)){
     fillCrowd(crowdLimit(crowdProgress(run.t,run.endless)));
   }
   run.gems = run.gems.filter(gem => {
@@ -1880,6 +1900,12 @@ function updateHud() {
   const boss = run.enemies.findLast(e => e.type.boss);
   hudValue(ui["boss-hud"], "hidden", !boss || run.labIntro>0 || mode !== "playing");
   if (boss) {
+    if(boss.role!=null&&boss.role<3){
+      const living=run.enemies.filter(e=>e.role!=null);
+      hudValue(ui["boss-name"],"textContent",living.map(e=>e.type.name+(e.enraged?"★":"")).join("・"));
+      hudValue(ui["boss-hp"],"max",run.wyrms.total);
+      hudValue(ui["boss-hp"],"value",living.reduce((n,e)=>n+Math.max(0,e.hp),0));return;
+    }
     hudValue(ui["boss-name"], "textContent", boss.type.skill==="naito"&&boss.enraged?naitoPhase:boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.type.skill==="naito" ? "【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
     hudValue(ui["boss-hp"], "value", boss.group ? run.enemies.reduce((n,e)=>n+(e.group===boss.group?e.hp:0),0) : boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
@@ -2069,7 +2095,7 @@ async function continueRun(limit) {
       run.player.skills.push(entry);
     }
     for (const e of run.enemies) {
-      if (e.type.boss && !e.split) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
+      if (e.type.boss && !e.split && e.role==null) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
     refreshChests();
     updateSkillBar();
@@ -2471,6 +2497,12 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.role!=null)return drawWyrm(enemy);
+  if(enemy.type.skill==="intelli")return drawIntelli(enemy);
+  if(enemy.expire){
+    ctx.save();ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillStyle="#ffe9a8";
+    ctx.fillText(enemy.type.name,enemy.x,enemy.y-41);ctx.restore();
+  }
   if(enemy.type.skill==="naito")return drawNaito(enemy);
   if(enemy.type.skill==="legend")return drawLegend(enemy);
   if(["hydra","tank"].includes(enemy.type.skill))return drawFront(enemy);
@@ -2619,6 +2651,13 @@ function drawAura(p) {
 }
 
 function drawAfflictions(p) {
+  if(run.wyrms){
+    const label=[p.hex||p.paralyzed>0?"麻痺":"",p.infected>0?"感染":"",p.frozen>0?"凍結":""].filter(Boolean).join(" ");
+    if(label){
+      ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.lineWidth=4;
+      ctx.strokeStyle="#221132";ctx.fillStyle="#ffdf74";ctx.strokeText(label,p.x,p.y-53);ctx.fillText(label,p.x,p.y-53);ctx.restore();
+    }
+  }
   if (p.venom || p.poison > 0) {
     for (let i=0; i<5; i++) {
       const t = (run.t*1.22+i*.2)%1;
@@ -2737,6 +2776,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.restore();
     return;
   }
+  if(run?.wyrms?.merge!=null){drawMerge(camera,viewWidth,viewHeight);ctx.restore();return}
+  if(run?.exam?.question){drawQuestion(viewWidth,viewHeight);ctx.restore();return}
   if(run?.release){drawRelease(camera,viewWidth,viewHeight);ctx.restore();return}
   if(run?.finale&&run.t-run.kickAt<.16&&!stillCamera.matches){
     const t=run.t-run.kickAt;
@@ -2793,6 +2834,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.fillRect(boss.x-r,boss.y-r,2*r,2*r);
       drawEnemy(boss,run.t);
     }
+    drawWyrmField(camera,viewWidth,viewHeight);
     for (const wave of run.waves) {
       if (wave.delay > 0) continue;
       pixelRing(wave.x,wave.y,wave.r,"#e64226",7);
@@ -2862,7 +2904,7 @@ function drawFrameEdges(camera){
   shade.addColorStop(1, "#080f1426");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if(run?.labIntro>0||run?.release)return;
+  if(run?.labIntro>0||run?.release||run?.exam?.question||run?.wyrms?.merge!=null)return;
   if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 

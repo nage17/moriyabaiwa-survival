@@ -1,0 +1,444 @@
+"use strict";
+const wyrmTitle="超陰湿結合伝承六合級禁断魔龍神秘暴発王道超牛魔導解放戦線軍最終幻獣兵器型巨根魁";
+const wyrmNames=["陰湿竜吉永","陰湿竜布施","陰湿竜泉"];
+const wyrmMoves=["怯眼邪眼","劇毒猛撃","炎火抱擁","粉爆連撃","轟音氷柱","完全顕現"];
+const wyrmColors=["#ff706e","#ec85ff","#79dfff","#d099ff"];
+function wyrmHeroes(){
+  return [run.player,run.partner].filter(h=>h?.hp>0);
+}
+function startWyrms(base){
+  const p=leadHero();
+  run.enemies=[];run.threats=[];run.waves=[];run.waiting=run.summons=0;
+  const w=run.wyrms={x:run.endless?p.x:0,y:run.endless?p.y:0,bodies:[],fx:[],hp:base.hp};
+  const hp=Math.ceil(base.hp*.2);
+  for(let i=0;i<3;i++){
+    const a=i*2*Math.PI/3-Math.PI/2;
+    run.enemies.push({...base,role:i,hp,maxHp:hp,fire:1.2+i*.88,
+      x:fieldBound(p.x+270*Math.cos(a),arena.x-60),y:fieldBound(p.y+270*Math.sin(a),arena.y-60),
+      type:{...base.type,name:wyrmNames[i],sprite:"wyrm"+i,size:47,ink:wyrmColors[i]}});
+  }
+  w.total=3*hp;
+}
+function resolveWyrms(){
+  const w=run.wyrms;
+  if(!w)return;
+  run.enemies=run.enemies.filter(e=>{
+    if(e.expire&&run.t>=e.expire)return false;
+    if(e.role==null||e.hp>0)return true;
+    if(e.role===3){w.done=true;return true}
+    w.bodies.push({x:e.x,y:e.y,role:e.role});
+    run.kills++;sample("boom",.17,.2,.76);
+    return false;
+  });
+  if(w.done){
+    run.enemies=run.enemies.filter(e=>!e.expire);
+    run.threats=[];run.waves=[];
+    for(const h of [run.player,run.partner])if(h)h.paralyzed=h.infected=h.frozen=h.hex=0;
+    if(!run.lab)run.bossIndex=Math.max(run.bossIndex,Math.floor(run.t/120));
+    run.wyrms=null;
+  }else if(!w.fused&&w.bodies.length===3){
+    w.merge=0;w.fx=[];run.threats=[];run.waves=[];run.cue=null;
+    ui.notice.hidden=true;run.noticeTime=0;
+    naitoNote(58,820,2.35,"triangle",0,.14);
+    sample("boom",.2,.2,.65);
+  }
+}
+function mergeWyrms(dt){
+  const w=run.wyrms,old=w.merge;
+  w.merge+=dt;
+  if(old<2.4&&w.merge>=2.4){sample("boom",.23,.2,.75);naitoNote(330,32,.95,"sine",0,.2)}
+  if(w.merge<3.6)return;
+  delete w.merge;w.fused=true;w.bodies=[];
+  const type=enemyTypes[18];
+  run.enemies.push({type,role:3,x:w.x,y:w.y,hp:w.hp,maxHp:w.hp,phase:0,fire:1.4,hit:0,
+    tuning:{health:1,damage:1,speed:1,tempo:1},charge:0,dx:0,dy:0});
+  bossCue(run.enemies.at(-1),"enter");updateHud();
+}
+function wyrmAim(e,p){return Math.atan2(p.y-e.y,p.x-e.x)}
+function tickWyrm(e,p,dt){
+  const w=run.wyrms;
+  e.hit-=dt;
+  if(!e.enraged&&e.hp<=e.maxHp*.4){
+    e.enraged=true;e.fire=Math.min(e.fire,.55);bossCue(e,"rage");
+    if(e.role===3)e.phase=0;
+  }
+  const rage=e.enraged,a=wyrmAim(e,p),d=distance(e,p);
+  if(e.dash>0){
+    const step=Math.min(dt,e.dash)*865;
+    e.x=fieldBound(e.x+step*Math.cos(e.aim),arena.x);e.y=fieldBound(e.y+step*Math.sin(e.aim),arena.y);
+    e.dash-=dt;areaHurt(19,h=>distance(h,e)<52);return;
+  }
+  if(!e.lock&&d>(e.role===3?175:125)){
+    const step=Math.min(d,dt*(d>520?390:e.role===3?75:62));
+    e.x+=Math.cos(a)*step;e.y+=Math.sin(a)*step;
+  }
+  e.fire-=dt;
+  if(e.fire>0)return;
+  if(e.role===3){
+    const k=e.phase++%6;
+    const moves=[k];
+    if(rage&&k%2===0)moves.push(({0:2,2:3,4:1})[k]);
+    announce(moves.map(i=>wyrmMoves[i]).join(" ＋ "),1.12);
+    for(const i of moves)castWyrm(e,i,p);
+    e.fire=rage?3.15:3.8;
+    return;
+  }
+  if(!e.lock){
+    e.lock=true;e.aim=a;e.fire=e.repeat?.48:.8;
+    if(!e.repeat)e.repeat=rage?3:1;
+    return;
+  }
+  e.lock=false;
+  if(e.role===0){e.dash=.43;sample("rush",.19)}
+  if(e.role===1){
+    w.fx.push({kind:"ray",x:e.x,y:e.y,aim:e.aim,length:1900,t:0,life:.25});
+    sample("beam",.18);
+  }
+  if(e.role===2)wyrmWave(e,false);
+  e.fire=--e.repeat>0?.22:3.1;
+}
+function wyrmWave(e,eye){
+  const a=wyrmAim(e,closestHero(e))+.48;
+  run.wyrms.fx.push({kind:"wave",x:e.x,y:e.y,t:eye?-.65:0,aim:a,eye,rage:e.enraged,
+    life:(run.endless?Math.max(3200,...wyrmHeroes().map(h=>distance(e,h)+800)):3000)/430});
+  sample("shock",.15,.2,.72);
+}
+function castWyrm(e,k,p){
+  const fx=run.wyrms.fx,r=e.enraged,a=wyrmAim(e,p);
+  if(k===0)wyrmWave(e,true);
+  if(k===1)for(let i=0;i<(r?5:3);i++){
+    for(let j=-3;j<=3;j++)fx.push({kind:"venom",x:e.x,y:e.y,aim:a+j*.18+(i%2)*.09,
+      t:-.52-i*.39,life:2.8,rank:i});
+  }
+  if(k===2)for(let i=0;i<(r?8:5);i++){
+    const b=a+i*2*Math.PI/(r?8:5),d=i?135+Math.random()*195:0;
+    fx.push({kind:"vortex",x:p.x+Math.cos(b)*d,y:p.y+Math.sin(b)*d,t:-.85,life:4.5,rage:r});
+  }
+  if(k===3)for(const h of wyrmHeroes())h.bloom=run.t+3.4;
+  if(k===4)for(let i=0;i<(r?48:24);i++)fx.push({kind:"shard",x:e.x,y:e.y,
+    aim:a+i*Math.PI/12,t:-.85-i*.062,life:2.45,rage:r});
+  if(k===5){
+    for(const [i,id] of [3,8,4].entries()){
+      spawnEnemy(id,223,a+i*2.094);
+      const unit=run.enemies.at(-1);
+      unit.expire=run.t+(r?16:9);
+      unit.hp=unit.maxHp=Math.max(unit.hp*3,e.maxHp*.035);
+      unit.tuning.damage*=1.45;unit.tuning.speed*=1.35;unit.tuning.tempo*=1.55;
+      if(i===2)unit.type={...unit.type,name:"マイクロビキニズミ",sprite:"izumi"};
+    }
+  }
+}
+function wyrmStatus(h,dt){
+  h.frozen=Math.max(0,(h.frozen||0)-dt);
+  h.paralyzed=Math.max(0,(h.paralyzed||0)-dt);
+  h.infected=Math.max(0,(h.infected||0)-dt);
+  if(h.infected>0&&(h.sporeTick-=dt)<=0){
+    h.sporeTick=1;h.hp=Math.max(0,h.hp-h.maxHp*.018);h.flash=.12;
+  }
+  if(h.hex)h.paralyzed=(run.t-h.hex)%1.65<.22?.22:0;
+}
+function tickWyrmField(dt){
+  const w=run.wyrms,heroes=wyrmHeroes(),next=[];
+  for(const h of heroes)if(h.bloom>run.t&&h.walkPhase&&(!h.petals||distance(h,h.petals)>32)){
+    h.petals={x:h.x,y:h.y};
+    next.push({...h.petals,kind:"flower",t:-.5,life:.23,rage:run.enemies.some(e=>e.role===3&&e.enraged)});
+  }
+  for(const q of w.fx){
+    q.t+=dt;if(q.t>=q.life)continue;
+    next.push(q);
+    if(q.t<0)continue;
+    if(q.kind==="wave"){
+      q.r=q.t*430;
+      if(q.eye&&q.rage)for(const h of heroes)h.hex ||= run.t;
+      for(const h of heroes){
+        if(Math.abs(distance(q,h)-q.r)>16)continue;
+        if(!q.eye&&Math.abs(Math.sin(2*(wyrmAim(q,h)-q.aim)))<.54)continue;
+        if(!q.eye||!q.rage)hurt(q.eye?12:15,undefined,h,true);
+        if(q.eye&&!q.rage)h.paralyzed=.48;
+      }
+    }else if(q.kind==="ray")areaHurt(18,h=>lineGap(h,q)<19);
+    else if(q.kind==="vortex"){
+      for(const h of heroes)if(distance(h,q)<59){
+        const a=wyrmAim(h,q)+.78;
+        h.x+=Math.cos(a)*dt*113;h.y+=Math.sin(a)*dt*113;
+        hurt(q.rage?19:13,undefined,h,true);
+      }
+    }else if(q.kind==="flower"){
+      if(!q.pop){
+        q.pop=true;sample("kill",.11);
+        for(let i=0;i<6;i++)next.push({kind:"pollen",x:q.x,y:q.y,t:0,life:.88,aim:i*Math.PI/3});
+        areaHurt(12,h=>distance(h,q)<(q.rage?83:54));
+      }
+    }else{
+      const ice=q.kind==="shard",dust=q.kind==="pollen";
+      const step=dt*(ice?330:dust?131:249);
+      q.x+=step*Math.cos(q.aim);q.y+=step*Math.sin(q.aim);
+      for(const h of heroes)if(distance(h,q)<(ice&&q.rage?28:dust?13:19)){
+        if(dust){if(!h.infected)h.sporeTick=1;h.infected=4}
+        else if(hurt(ice?14:7+q.rank*3,undefined,h,true)){
+          if(ice)h.frozen=.56;
+          else{h.poison=Math.max(h.poison,2+q.rank);h.poisonTick=.65}
+        }
+      }
+    }
+  }
+  w.fx=next;
+}
+
+function wyrmSprite(role,x,y,size,alpha=1){
+  const img=enemyArt[role===3?"fusion":"wyrm"+role].image;
+  const k=size/Math.max(img.width,img.height);
+  ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;
+  ctx.drawImage(img,-k*img.width/2,-k*img.height/2,k*img.width,k*img.height);ctx.restore();
+}
+function drawWyrm(e){
+  const color=wyrmColors[e.role];
+  if(e.lock){
+    if(e.role===2)pixelRing(e.x,e.y,70+e.fire*55,color,6);
+    else{
+      const d=e.role===0?372:1700;
+      ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.aim);
+      for(const sign of [-1,1])for(let i=0;i<d;i+=32)plot(i,sign*(e.role?18:48),21,3,"#ff7975");
+      ctx.restore();
+    }
+  }
+  ctx.save();ctx.translate(e.x,e.y+Math.sin(run.t*3+e.role)*4);
+  if(e.role===3){
+    for(let i=0;i<22;i++){
+      const a=i*2.4+run.t*.55,r=107+10*Math.cos(i*4+run.t);
+      plot(Math.cos(a)*r,Math.sin(a)*r,5,11,e.enraged?"#ff475b":"#bf77ff");
+    }
+  }
+  wyrmSprite(e.role,0,0,e.role===3?235:133,e.hit>0?.78:1);
+  if(e.role<3){
+    plot(0,-68,78,8,"#181226");plot(36*(e.hp/e.maxHp-1),-68,72*e.hp/e.maxHp,4,color);
+  }
+  ctx.restore();
+}
+function drawWyrmField(camera,w,h){
+  const state=run.wyrms;
+  if(!state)return;
+  for(const b of state.bodies)wyrmSprite(b.role,b.x,b.y,113,.52);
+  for(const q of state.fx){
+    const {x,y,t,kind}=q;
+    if(Math.abs(x-camera.x)>w/2+140||Math.abs(y-camera.y)>h/2+140){
+      if(kind!=="wave"&&kind!=="ray")continue;
+    }
+    ctx.save();ctx.translate(x,y);
+    if(kind==="wave"){
+      const r=q.r||52;
+      if(t<0)rimMarks(120+t*90,"#ff9188");
+      else{
+        const count=Math.ceil(r*.7);
+        for(let i=0;i<count;i++){
+          const a=i*2*Math.PI/count;
+          if(!q.eye&&Math.abs(Math.sin(2*(a-q.aim)))<.54)continue;
+          const u=Math.cos(a)*r,v=Math.sin(a)*r;
+          if(Math.abs(x+u-camera.x)>w/2+15||Math.abs(y+v-camera.y)>h/2+15)continue;
+          plot(u,v,16,16,"#261037");plot(u,v,11,11,q.eye?"#ff468b":"#a66aff");plot(u,v,5,5,"#fff3ff");
+        }
+      }
+    }else if(kind==="ray"){
+      ctx.rotate(q.aim);
+      for(const [height,color] of [[38,"#311342"],[26,"#db55ff"],[9,"#fffaff"]])plot(q.length/2,0,q.length,height,color);
+    }else if(kind==="vortex"){
+      if(t<0)rimMarks(59,"#ff7772");
+      else for(let j=0;j<10;j++){
+        const a=run.t*10+j*1.4,d=14+j*4;
+        for(let k=0;k<9;k++)plot(Math.cos(a+k*.22)*d,Math.sin(a+k*.22)*d*.4-j*9+23,10,10,k<3?"#ff4537":k<7?"#ff9428":"#fff798");
+      }
+    }else if(kind==="flower"){
+      const r=q.rage?83:54;
+      if(t<0)rimMarks(r,"#ff6a8b");else pixelRing(0,0,r,"#ffad50",6);
+      for(let j=0;j<5;j++)plot(11*Math.cos(j*1.257),11*Math.sin(j*1.257),11,11,"#ff81d4");
+      plot(0,0,10,10,"#fff08b");
+    }else if(kind==="pollen"){
+      plot(0,0,12,12,"#9f4a12");plot(0,0,8,8,"#ffea62");
+    }else{
+      ctx.rotate(q.aim);
+      const ice=kind==="shard",size=ice&&q.rage?22:13;
+      if(t<0){if(t>-.6)plot(75+45*t,0,31,5,ice?"#b9faff":"#abff78")}
+      else{
+        plot(-10,0,38,size+4,"#23182e");plot(-8,0,34,size,ice?"#4bcaff":"#64ce21");
+        plot(1,0,22,size/2,"#f0ffff");
+        if(ice)plot(14,0,10,5,"#aeffff");
+      }
+    }
+    ctx.restore();
+  }
+}
+function drawMerge(camera,W,H){
+  const w=run.wyrms,t=w.merge,pull=awakenEase((t-.8)/1.6),back=awakenEase((t-2.99)/.61);
+  const focus=awakenEase(t/.55)*(1-back);
+  let scale=1;
+  for(const b of w.bodies)scale=Math.min(scale,W/(2*Math.abs(b.x-w.x)+190),H/(2*Math.abs(b.y-w.y)+190));
+  const zoom=1+(scale-1)*focus*(1-awakenEase((t-1.4)/1.1));
+  const X=camera.x+(w.x-camera.x)*focus,Y=camera.y+(w.y-camera.y)*focus;
+  const shock=Math.max(0,t-2.4),shake=stillCamera.matches?0:shock?18*Math.exp(-shock*6):pull*6;
+  ctx.save();ctx.translate(W/2+shake*Math.sin(91*t),H/2+shake*Math.cos(87*t));ctx.scale(zoom,zoom);ctx.translate(-X,-Y);
+  ctx.imageSmoothingEnabled=false;drawGround(X,Y,false,run.t,W/zoom,H/zoom);
+  ctx.fillStyle="rgba(27,4,52,"+focus*.58+")";ctx.fillRect(X-W/zoom,Y-H/zoom,W*2/zoom,H*2/zoom);
+  ctx.translate(w.x,w.y);
+  if(!shock)for(const b of w.bodies){
+    const a=wyrmAim(w,b)+pull*4.5,r=distance(w,b)*(1-pull);
+    const x=r*Math.cos(a),y=r*Math.sin(a),color=wyrmColors[b.role];
+    pixelLine(x,y,0,0,"#140627",17);pixelLine(x,y,0,0,color,6);
+    for(let j=0;j<20;j++){
+      const f=(j/20+t*.83)%1;
+      plot(x*f+Math.sin(j)*13,y*f+Math.cos(j)*13,8,8,"#ffe4ff");
+    }
+    pixelRing(x,y,76+11*Math.sin(t*9),color,7);
+    wyrmSprite(b.role,x,y,125*(1-pull*.6));
+  }
+  if(t>1.45)purpleStorm(t,0,0,.7+pull*.5);
+  if(shock){
+    const r=Math.hypot(W,H)*shock;
+    if(shock<.58){pixelRing(0,0,r,"#ad44ff",24);pixelRing(0,0,r,"#fff3ff",7)}
+    wyrmSprite(3,0,0,235+86*(1-back));
+    ctx.fillStyle="rgba(245,209,255,"+(stillCamera.matches?.14:.92)*Math.exp(-shock*10)+")";
+    ctx.fillRect(-W,-H,2*W,2*H);
+  }
+  ctx.restore();
+  ctx.save();ctx.textAlign="center";ctx.font="bold 19px sans-serif";ctx.fillStyle="#fff4c3";
+  ctx.shadowColor="#291633";ctx.shadowBlur=5;
+  const lines=shock?[wyrmTitle.slice(0,17),wyrmTitle.slice(17)]:["三竜結合　◆　禁断解放"];
+  lines.forEach((s,i)=>ctx.fillText(s,W/2,H*.78+24*i,W-32));ctx.restore();
+}
+
+const tileForms=[
+  [[-1,0],[0,0],[1,0],[0,1]],[[0,-1],[0,0],[0,1],[0,2]],
+  [[0,0],[1,0],[0,1],[1,1]],[[-1,0],[0,0],[0,1],[1,1]],
+  [[-1,1],[0,1],[0,0],[1,0]],[[0,-1],[0,0],[0,1],[1,1]],[[1,-1],[1,0],[1,1],[0,1]]
+];
+const tileColors=["#c687ff","#5ceaff","#ffdc51","#fa6083","#69ed9f","#ff9544","#6186ff"];
+function startIntelli(e){
+  run.exam={blocks:[],pi:[],round:0};
+  e.fire=1.2;
+}
+function blockTouch(b,h,r){
+  // Sweep the full drop between frames, including high-speed enraged drops.
+  const x=(b.x+(b.oldX??b.x))/2,y=(b.y+(b.oldY??b.y))/2;
+  const w=12+r+Math.abs(b.x-x),hgt=12+r+Math.abs(b.y-y);
+  if(Math.abs(x-h.x)>48+w||Math.abs(y-h.y)>48+hgt)return false;
+  return tileForms[b.form].some(([u,v])=>Math.abs(x+24*u-h.x)<w&&Math.abs(y+24*v-h.y)<hgt);
+}
+function tickIntelli(e,p,dt){
+  const s=run.exam,a=wyrmAim(e,p);
+  e.hit-=dt;checkBossPhase(e);
+  if(distance(e,p)>166){e.x+=Math.cos(a)*dt*85;e.y+=Math.sin(a)*dt*85}
+  if((e.fire-=dt)<=0){
+    if(e.phase++%2===0){
+      const n=e.enraged?32:18;
+      for(let i=0;i<n;i++)s.pi.push({x:e.x,y:e.y,a:a+i*2*Math.PI/n,v:i%2?170:233,life:4});
+      sample("beam",.14);
+    }else{
+      for(let j=0;j<(e.enraged?4:2);j++){
+        const dir=s.round++%4,vertical=dir%2===0,sign=dir<2?1:-1;
+        s.blocks.push({form:Math.floor(Math.random()*7),vertical,sign,hard:e.enraged,
+          offset:j===0?0:(Math.random()-.5)*.66,t:-.76-j*.38});
+      }
+      sample("open",.18);
+    }
+    e.fire=e.enraged?1.84:2.35;
+  }
+  s.pi=s.pi.filter(q=>{
+    q.x+=dt*q.v*Math.cos(q.a);q.y+=dt*q.v*Math.sin(q.a);
+    areaHurt(11,h=>distance(h,q)<20);
+    return (q.life-=dt)>0;
+  });
+  const camera=leadHero();
+  for(const b of s.blocks){
+    const length=b.vertical?height:width,across=b.vertical?width:height;
+    b.t+=dt;
+    const f=clamp(b.t/(b.hard?.21:.68),0,1);
+    const coords=tileForms[b.form].map(cell=>cell[b.vertical?1:0]*b.sign);
+    const end=length/2-14-24*Math.max(...coords);
+    const pos=b.sign*((-length/2-68)*(1-f)+end*f),off=across*b.offset;
+    b.oldX=b.x;b.oldY=b.y;
+    b.x=camera.x+(b.vertical?off:pos);b.y=camera.y+(b.vertical?pos:off);
+    if(b.t<0)continue;
+    if(f===1&&!b.set){b.set=true;sample("punch",.12)}
+
+    areaHurt(b.hard?19:14,h=>blockTouch(b,h,9));
+  }
+  if(s.blocks.length)run.gems=run.gems.filter(g=>!s.blocks.some(b=>b.t>=0&&blockTouch(b,g,5)));
+}
+function drawIntelli(e){
+  const s=run.exam,img=enemyArt.intelli.image;
+  ctx.drawImage(img,e.x-79,e.y-102,158,210);
+  ctx.save();ctx.textAlign="center";ctx.font="bold 26px monospace";ctx.lineWidth=5;
+  for(const q of s.pi){
+    ctx.strokeStyle="#26123b";ctx.strokeText("π",q.x,q.y+7);
+    ctx.fillStyle=e.enraged?"#ffc477":"#bcffff";ctx.fillText("π",q.x,q.y+7);
+  }
+  for(const b of s.blocks){
+    if(b.t<0){
+      if(b.t<-.76)continue;
+      const p=leadHero();
+      ctx.save();ctx.translate(b.vertical?b.x:p.x,b.vertical?p.y:b.y);ctx.rotate(b.vertical?Math.PI/2:0);
+      const len=b.vertical?height:width;
+      plot(0,0,len,36,b.hard?"#ff45553e":"#ff936729");
+      for(let i=-len/2;i<len/2;i+=62)for(const d of [-1,1])pixelLine(i,0,i-10*b.sign,9*d,"#ff8b75",4);
+      ctx.restore();continue;
+    }
+    for(const [i,j] of tileForms[b.form]){
+      const x=b.x+i*24,y=b.y+j*24;
+      plot(x,y,24,24,"#231935");plot(x,y,21,21,tileColors[b.form]);
+      plot(x-2,y-8,15,3,"#ffffffbc");plot(x,y+8,19,4,"#16153c70");
+    }
+  }
+  ctx.restore();
+}
+function beginQuestion(e){
+  const s=run.exam;
+  s.question=6;s.pi=[];s.x=run.endless?leadHero().x:0;s.y=run.endless?leadHero().y:0;
+  run.threats=[];run.waves=[];run.noticeTime=0;ui.notice.hidden=true;
+  e.hp=1;e.x=s.x;e.y=s.y-113;
+  wyrmHeroes().forEach((h,i)=>{h.x=s.x;h.y=s.y+75*i;h.bound=h.frost=0});
+  sample("level",.16);
+}
+function answerZone(h,s){
+  for(const side of [-1,1])if(Math.hypot(h.x-s.x-side*87,h.y-s.y)<66)return side;
+  return 0;
+}
+function tickQuestion(dt){
+  const s=run.exam,e=run.enemies.find(q=>q.type.skill==="intelli");
+  wyrmHeroes().forEach((h,i)=>{
+    const v=h===run.player?movement():performance.now()-coop.received<400?coop.move:{x:0,y:0};
+    h.x=s.x+clamp(h.x-s.x+v.x*h.speed*dt,-138,138);
+    h.y=s.y+clamp(h.y-s.y+v.y*h.speed*dt,-92,92);
+  });
+  if((s.question-=dt)>0)return;
+  let missing=false;
+  for(const h of wyrmHeroes())if(!answerZone(h,s)){h.hp*=.5;missing=true}
+  const revive=missing||Math.random()<.5;
+  delete s.question;
+  if(revive){
+    e.hp=e.maxHp*.5;e.fire=1.6;e.phase=0;
+    announce(missing?"未回答　HP半減・強制復活":"✖　インテリズミ復活");
+    sample("boom",.17);
+  }else{
+    e.hp=0;run.exam=null;releaseGems();announce("○　インテリズミ撃破");
+  }
+  updateHud();
+}
+function drawQuestion(W,H){
+  const s=run.exam;
+  ctx.save();ctx.translate(W/2,H/2);const k=Math.min(1,W/345,H/370);ctx.scale(k,k);
+  ctx.translate(-s.x,-s.y);
+  drawGround(s.x,s.y,false,run.t,W/k,H/k);
+  ctx.fillStyle="#16103385";ctx.fillRect(s.x-W/k,s.y-H/k,2*W/k,2*H/k);
+  ctx.textAlign="center";
+  for(const side of [-1,1]){
+    const x=s.x+side*87;
+    ctx.beginPath();ctx.arc(x,s.y,66,0,2*Math.PI);ctx.fillStyle=side<0?"#007990ba":"#a1274aba";ctx.fill();
+    pixelRing(x,s.y,66,side<0?"#61fff4":"#ff9496",5);
+    ctx.fillStyle="white";ctx.font="bold 58px sans-serif";ctx.fillText(side<0?"○":"✖",x,s.y+20);
+  }
+  for(const h of wyrmHeroes())drawPlayer(h);
+  ctx.font="bold 17px sans-serif";ctx.fillStyle="#fff9e1";
+  ctx.fillText("この後【超難問龍王 インテリズミ】は",s.x,s.y-129,330);
+  ctx.fillText("倒れるでしょうか？",s.x,s.y-104);
+  ctx.fillText("残り "+Math.ceil(s.question)+" 秒　未回答はHP半減・強制復活",s.x,s.y+128,325);
+  ctx.restore();
+}
