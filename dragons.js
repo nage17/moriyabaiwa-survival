@@ -77,7 +77,7 @@ function tickWyrm(e,p,dt){
   if(e.role===3){
     const k=e.phase++%6;
     const moves=[k];
-    if(rage&&k%2===0)moves.push(({0:2,2:3,4:1})[k]);
+    if(rage&&(k===2||k===4))moves.push(k===2?3:1);
     announce(moves.map(i=>wyrmMoves[i]).join(" ＋ "),1.12);
     for(const i of moves)castWyrm(e,i,p);
     e.fire=rage?3.15:3.8;
@@ -97,9 +97,12 @@ function tickWyrm(e,p,dt){
   if(e.role===2)wyrmWave(e,false);
   e.fire=--e.repeat>0?.22:3.1;
 }
+function wyrmOpening(q,a){
+  return Math.abs(Math.sin(2*(a-q.aim)))<(q.eye?.78:.54);
+}
 function wyrmWave(e,eye){
   const a=wyrmAim(e,closestHero(e))+.48;
-  run.wyrms.fx.push({kind:"wave",x:e.x,y:e.y,t:eye?-.65:0,aim:a,eye,rage:e.enraged,
+  run.wyrms.fx.push({kind:"wave",x:e.x,y:e.y,t:eye?-1.15:0,aim:a,eye,rage:e.enraged,
     life:(run.endless?Math.max(3200,...wyrmHeroes().map(h=>distance(e,h)+800)):3000)/430});
   sample("shock",.15,.2,.72);
 }
@@ -135,13 +138,13 @@ function wyrmStatus(h,dt){
   if(h.infected>0&&(h.sporeTick-=dt)<=0){
     h.sporeTick=1;h.hp=Math.max(0,h.hp-h.maxHp*.018);h.flash=.12;
   }
-  if(h.hex)h.paralyzed=(run.t-h.hex)%1.65<.22?.22:0;
+  h.hex=0; // Clear legacy curse on resume.
 }
 function tickWyrmField(dt){
   const w=run.wyrms,heroes=wyrmHeroes(),next=[];
   for(const h of heroes)if(h.bloom>run.t&&h.walkPhase&&(!h.petals||distance(h,h.petals)>32)){
     h.petals={x:h.x,y:h.y};
-    next.push({...h.petals,kind:"flower",t:-.5,life:.23,rage:run.enemies.some(e=>e.role===3&&e.enraged)});
+    next.push({...h.petals,kind:"flower",t:-.68,life:.23,rage:run.enemies.some(e=>e.role===3&&e.enraged)});
   }
   for(const q of w.fx){
     q.t+=dt;if(q.t>=q.life)continue;
@@ -149,12 +152,12 @@ function tickWyrmField(dt){
     if(q.t<0)continue;
     if(q.kind==="wave"){
       q.r=q.t*430;
-      if(q.eye&&q.rage)for(const h of heroes)h.hex ||= run.t;
+      if(q.eye&&q.r<90)continue;
       for(const h of heroes){
         if(Math.abs(distance(q,h)-q.r)>16)continue;
-        if(!q.eye&&Math.abs(Math.sin(2*(wyrmAim(q,h)-q.aim)))<.54)continue;
+        if((q.eye&&distance(h,q)<90)||wyrmOpening(q,wyrmAim(q,h)))continue;
         if(!q.eye||!q.rage)hurt(q.eye?12:15,undefined,h,true);
-        if(q.eye&&!q.rage)h.paralyzed=.48;
+        if(q.eye)h.paralyzed=q.rage?.65:.42;
       }
     }else if(q.kind==="ray")areaHurt(18,h=>lineGap(h,q)<19);
     else if(q.kind==="vortex"){
@@ -167,12 +170,13 @@ function tickWyrmField(dt){
       if(!q.pop){
         q.pop=true;sample("kill",.11);
         for(let i=0;i<6;i++)next.push({kind:"pollen",x:q.x,y:q.y,t:0,life:.88,aim:i*Math.PI/3});
-        areaHurt(12,h=>distance(h,q)<(q.rage?83:54));
+        areaHurt(12,h=>distance(h,q)<(q.rage?70:48));
       }
     }else{
       const ice=q.kind==="shard",dust=q.kind==="pollen";
       const step=dt*(ice?330:dust?131:249);
       q.x+=step*Math.cos(q.aim);q.y+=step*Math.sin(q.aim);
+      if(!dust&&q.t*(ice?330:249)<90)continue;
       for(const h of heroes)if(distance(h,q)<(ice&&q.rage?28:dust?13:19)){
         if(dust){if(!h.infected)h.sporeTick=1;h.infected=4}
         else if(hurt(ice?14:7+q.rank*3,undefined,h,true)){
@@ -227,12 +231,23 @@ function drawWyrmField(camera,w,h){
     ctx.save();ctx.translate(x,y);
     if(kind==="wave"){
       const r=q.r||52;
-      if(t<0)rimMarks(120+t*90,"#ff9188");
+      if(q.eye&&(t<0||r<90)){
+        for(let j=0;j<4;j++){
+          ctx.save();ctx.rotate(q.aim+j*Math.PI/2);
+          for(let d=92;d<620;d+=42){
+            for(const side of [-1,1])pixelLine(d-9,side*6,d,0,"#6effda",4);
+          }
+          ctx.restore();
+        }
+        pixelRing(0,0,90,"#6effda",4);
+        ctx.restore();continue;
+      }
+      if(t<0)rimMarks(90,"#ff9188");
       else{
         const count=Math.ceil(r*.7);
         for(let i=0;i<count;i++){
           const a=i*2*Math.PI/count;
-          if(!q.eye&&Math.abs(Math.sin(2*(a-q.aim)))<.54)continue;
+          if(wyrmOpening(q,a))continue;
           const u=Math.cos(a)*r,v=Math.sin(a)*r;
           if(Math.abs(x+u-camera.x)>w/2+15||Math.abs(y+v-camera.y)>h/2+15)continue;
           plot(u,v,16,16,"#261037");plot(u,v,11,11,q.eye?"#ff468b":"#a66aff");plot(u,v,5,5,"#fff3ff");
@@ -248,7 +263,7 @@ function drawWyrmField(camera,w,h){
         for(let k=0;k<9;k++)plot(Math.cos(a+k*.22)*d,Math.sin(a+k*.22)*d*.4-j*9+23,10,10,k<3?"#ff4537":k<7?"#ff9428":"#fff798");
       }
     }else if(kind==="flower"){
-      const r=q.rage?83:54;
+      const r=q.rage?70:48;
       if(t<0)rimMarks(r,"#ff6a8b");else pixelRing(0,0,r,"#ffad50",6);
       for(let j=0;j<5;j++)plot(11*Math.cos(j*1.257),11*Math.sin(j*1.257),11,11,"#ff81d4");
       plot(0,0,10,10,"#fff08b");
