@@ -1268,7 +1268,7 @@ function drawDamage() {
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
-  if(enemy.type.skill==="naito")return enemy.maxHp*.035;
+  if(["naito","guardArm","mince"].includes(enemy.type.skill))return enemy.maxHp*.035;
   if(enemy.type.skill==="polar")return enemy.maxHp*.045;
   if(enemy.type.skill==="legend")return enemy.maxHp*.06;
   if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
@@ -1295,6 +1295,9 @@ function drainHeal(p, amount) {
 
 function incomingDamage(enemy, amount) {
   if(enemy.reveal>0)return 0;
+  // The six guards share incoming area attacks, so give them stronger armor.
+  if(enemy.type.skill==="guardArm")return amount*.45;
+  if(enemy.type.skill==="mince")return amount*.55;
   if(enemy.type.skill==="polar")return enemy.air||enemy.flashTime>0?0:enemy.enraged?amount:Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
   if(enemy.type.skill==="naito"){
     if(run.release)return 0;
