@@ -191,8 +191,8 @@ function polarKnight(pos,a,pose,ghost=1,up=false){
   const frames=enemyArt.polar.frames??=polarSprites();
   const frame=frames[pose],{tile,x,y,w,h}=frame;
   const bob=Math.sin(run.t*6)*1.6;
-  ctx.save();ctx.translate(Math.round(pos.x),Math.round(pos.y+34+bob));
-  ctx.scale(Math.cos(a)<0?-1:1,1);ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.translate(Math.round(pos.x),Math.round(pos.y+39+bob));
+  ctx.scale(Math.cos(a)<0?-1.15:1.15,1.15);ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha*=ghost;
   if(up||ghost<1){
     frame.ice??=flashSprite(tile,ghost<1?"#49cfffde":"#b8f4ffaf");

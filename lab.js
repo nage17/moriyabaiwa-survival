@@ -5,9 +5,45 @@ for(const [id,name] of Object.entries(starterLabels)) if(id!=="random") labWeapo
 labEnemy.add(new Option("固定ダミー 1体","dummy"));
 labEnemy.add(new Option("雑魚ランダム","mix"));
 const localLab=location.protocol==="file:" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
-enemyTypes.forEach((type,i)=>{
-  if(localLab || !["legend","naito","polar"].includes(type.skill))labEnemy.add(new Option(type.skill==="legend" ? type.name+"（15分ラスボス）" : type.name,String(i)));
+const reservedLab=["legend","naito","polar"];
+let labAccess=localLab,labDigits="";
+function addLabEnemies(hidden){
+  enemyTypes.forEach((type,i)=>{
+    if(reservedLab.includes(type.skill)===hidden)labEnemy.add(new Option(type.name,String(i)));
+  });
+}
+addLabEnemies(false);
+if(localLab)addLabEnemies(true);
+function secretLab(){
+  if(mode!=="intro"||ui.lab.open||protocolPlaying)return;
+  if(!labAccess){addLabEnemies(true);labAccess=true}
+  labDigits="";
+  ui["lab-title"].textContent="デバッグモード・全ボス";
+  openLab();
+  labEnemy.value="22";labFields();labEnemy.focus();
+}
+function labCode(text){
+  if(mode!=="intro"||document.querySelector("dialog[open]")||protocolPlaying){labDigits="";return}
+  labDigits=(labDigits+text.normalize("NFKC")).slice(-4);
+  if(labDigits==="0517")secretLab();
+}
+window.addEventListener("keydown",ev=>{
+  if(ev.repeat||ev.isComposing||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+  if(ev.key.length===1)labCode(ev.key);
+  else if(ev.key!=="Shift")labDigits="";
 });
+window.addEventListener("compositionend",ev=>labCode(ev.data||""));
+const labTrigger=ui["debug-mode"];
+let holdLab;
+labTrigger.addEventListener("pointerdown",ev=>{
+  if(ev.pointerType==="mouse")return;
+  holdLab=setTimeout(()=>{
+    if(mode!=="intro"||ui.lab.open)return;
+    const code=prompt("コードを入力");
+    if(code?.normalize("NFKC").trim()==="0517")secretLab();
+  },700);
+});
+for(const name of ["pointerup","pointerleave","pointercancel"])labTrigger.addEventListener(name,()=>clearTimeout(holdLab));
 
 function labRows(levels=[]){
   const list=ui["lab-skills"];
@@ -95,7 +131,7 @@ function openLab(){
 }
 labWeapon.onchange=()=>labRows(labLevels());
 labEnemy.onchange=labFields;
-ui["debug-mode"].onclick=()=>{if(mode==="intro")openLab()};
+ui["debug-mode"].onclick=()=>{if(mode==="intro"&&!ui.lab.open)openLab()};
 ui["lab-reset"].onclick=()=>{
   labEnemy.value="dummy";
   ui["lab-level"].value=1;
