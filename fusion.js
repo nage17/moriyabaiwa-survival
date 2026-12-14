@@ -2,8 +2,26 @@
 const fusionMoves=["魔剣 伊豆ミート","魔弓 フセボウ","魔斧 ナゲェックス","魔槍 シミランス","魔鎚 ナイテウンマー","魔鎌 ヨシセクル","まじきち砲","まじきち爆弾"];
 const fusionFaces=[[315,198,72],[590,190,82],[302,423,86],[465,478,87],[624,414,90]];
 const fusionGear=[7,5,2,4,3,6];
+function livingArms(){
+  return run.enemies.filter(w=>w.type.skill==="guardArm"&&w.hp>0);
+}
+function resolveFusionGuard(){
+  if(!run.guard||run.morph)return;
+  const arms=livingArms();
+  if(!arms.length){detachFusion(run.guard);return}
+  // Keep the remaining targets reachable even if the player outruns the core.
+  const p=run.player,e=run.guard;
+  if(distance(e,p)>Math.max(480,Math.hypot(width,height)*.62)){
+    Object.assign(e,polarPoint(p,wyrmAim(p,e),240));
+    e.fx=[];
+    for(const w of arms){
+      w.orbit=w.launch=0;
+      Object.assign(w,polarPoint(e,run.t*.7+w.slot*Math.PI/3,195));
+    }
+  }
+}
 function fusionUnits(e){
-  return run.guard===e?run.enemies:e.units;
+  return run.guard===e?livingArms():e.units;
 }
 function makeArms(e){
   return fusionGear.map((id,i)=>({
@@ -16,7 +34,11 @@ function detachFusion(e){
   e.units=makeArms(e);
   e.fx=[];e.dashes=e.arrows=e.hammer=e.spears=e.beams=0;
   e.fire=4;e.normal=1.8;e.phase=0;
-  run.enemies=[e];run.player.hurt=1;
+  run.enemies=[e];run.player.hurt=1.5;
+  run.player.fusionBleed=0;
+  run.cue=null;
+  e.reveal=1.35;
+  updateHud();
   sample("boom",.35);announce("第二形態　六魔装・自律解放",2);
 }
 function fusionWeapons(e,p,dt){
@@ -179,6 +201,7 @@ function fusionHit(p,d){
   if(hurt(d,undefined,p,true)){p.fusionBleed=3;p.bleedTick=1}
 }
 function tickFusion(e,p,dt){
+  if(e.reveal>0){e.reveal=Math.max(0,e.reveal-dt);return}
   checkBossPhase(e);
   if(!run.guard&&!e.units){
     // Previous saves have only the exposed core and legacy effects.
@@ -189,7 +212,7 @@ function tickFusion(e,p,dt){
     if((p.bleedTick-=dt)<=0){p.hp=Math.max(0,p.hp-p.maxHp*.012);p.bleedTick+=1}
   }
   if((e.fire-=dt)<=0){
-    const choices=run.guard?[...run.enemies.map(w=>w.slot),6,7]:[6,7];
+    const choices=run.guard?[...livingArms().map(w=>w.slot),6,7]:[6,7];
     const i=choices[e.phase++%choices.length];
     fusionCast(e,p,i);
     announce(fusionMoves[i],1.25);
@@ -243,6 +266,19 @@ function drawFusion(e){
   if(distance(e,p)<180)ctx.globalAlpha=.62;
   ctx.drawImage(enemyArt.fusion0.image,e.x-r,e.y-r*.74,2*r,1.83*r);
   ctx.restore();
+  if(e.reveal>0){
+    const u=1-e.reveal/1.35;
+    for(const w of e.units){
+      const a=w.slot*Math.PI/3+u*2*Math.PI;
+      fusionIcon(w.id,e.x+195*u*Math.cos(a),e.y+195*u*Math.sin(a),a,66);
+    }
+    pixelRing(e.x,e.y,Math.round(240*u),"#de77ff",6);
+    const y=p.y+Math.min(96,height*.28);
+    plot(p.x,y,Math.min(width-16,332),44,"#180d26ef");
+    ctx.fillStyle="#ffdd9e";ctx.textAlign="center";ctx.font="bold 18px sans-serif";
+    ctx.fillText("第二形態　◆　本体攻撃可能",p.x,y+6,width-28);
+    ctx.restore();return;
+  }
   for(const w of fusionUnits(e)||[]){
     const axe=w.slot===2&&(w.orbit>0||w.launch>0);
     if(w.launch>=1.28&&w.slot===2){

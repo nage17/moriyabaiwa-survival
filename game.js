@@ -1294,6 +1294,7 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
+  if(enemy.reveal>0)return 0;
   if(enemy.type.skill==="polar")return enemy.air||enemy.flashTime>0?0:enemy.enraged?amount:Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
   if(enemy.type.skill==="naito"){
     if(run.release)return 0;
@@ -1305,7 +1306,7 @@ function incomingDamage(enemy, amount) {
 
 let nextHitSound=0;
 function hitEnemy(enemy, amount) {
-  if(run.release)return;
+  if(run.release||enemy.reveal>0)return;
   if (enemy.hp <= 0 || enemy.air || enemy.flashTime>0 && enemy.type.skill==="polar") return;
   const p = run.player;
   const g = p.gear;
@@ -1380,7 +1381,7 @@ function releaseGems() {
     }
     return false;
   });
-  if(run.guard&&!run.enemies.length)detachFusion(run.guard);
+  resolveFusionGuard();
 }
 
 function fieldBound(value, limit) {
@@ -1662,6 +1663,7 @@ function update(dt) {
     moved=moveHero(q,dt,performance.now()-coop.received<400?coop.move:{x:0,y:0});
 
   }
+  if(run.guard)resolveFusionGuard();
   if (run.lab) tickLab(dt);
   else spawnWave(leadHero(),dt);
 
@@ -1677,7 +1679,10 @@ function update(dt) {
   }
   if(p.hp>0)heroAttacks(p,dt,distanceMoved);
   if(q?.hp>0)asPartner(hero=>heroAttacks(hero,dt,moved));
-  if(run.guard)tickFusion(run.guard,leadHero(),dt);
+  if(run.guard){
+    if(!livingArms().length)resolveFusionGuard();
+    else tickFusion(run.guard,leadHero(),dt);
+  }
   for (const enemy of run.enemies) {
     const p=leadHero();
     if (enemy.type.skill === "dragon" && Math.abs(p.x - enemy.x) > 8) {
@@ -1976,8 +1981,9 @@ function updateHud() {
   if (boss) {
     if(run.guard||boss.type.skill==="mince"){
       const core=run.guard||boss;
-      const extra=run.guard?run.enemies.reduce((sum,w)=>sum+Math.max(0,w.hp),0):0;
-      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【武装 "+run.enemies.length+"/6】":core.enraged?"【第二形態・激昂】":"【第二形態】"));
+      const arms=run.guard?livingArms():[];
+      const extra=run.guard?arms.reduce((sum,w)=>sum+Math.max(0,w.hp),0):0;
+      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【第一形態・残り"+arms.length+"本】":core.enraged?"【第二形態・激昂】":"【第二形態】"));
       hudValue(ui["boss-hp"],"max",core.total||core.maxHp);
       hudValue(ui["boss-hp"],"value",core.hp+extra);return;
     }
