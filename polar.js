@@ -11,6 +11,7 @@ function polarStart(e){
   run.enemies=[e];run.exam=null;run.threats=[];run.waves=[];run.summons=0;
   e.trail=[];e.prev={x:e.x,y:e.y};e.fx=[];e.fire=1.25;e.turn=0;e.aim=wyrmAim(e,run.player);
   Object.assign(e,polarPoint(run.player,e.aim+Math.PI,155));
+  if(run.ex||run.lab?.preview)startInterception(e);
 }
 function polarRay(e,o,a,delay,length,kind="cut"){
   const q={...polarTrack(o,a,length),kind,t:-delay,life:.39};
@@ -73,7 +74,7 @@ function polarWave(e,o,p){
   e.fx.push({...polarTrack(o,wyrmAim(o,p),950),kind:"dragon",t:-.38,life:1.85});
 }
 function tickPolar(e,p,dt){
-  e.hit-=dt;
+  e.hit-=dt;e.walking=false;
   if(!e.enraged&&e.hp<=e.maxHp*.4){
     e.enraged=true;e.flashTime=.55;e.fx=[];e.art=null;e.air=false;e.turn=5;e.fire=.25;
     sample("shock",.23);announce("白銀覚醒",1);
@@ -96,6 +97,7 @@ function tickPolar(e,p,dt){
     }else{
       e.aim=wyrmAim(e,p);
       const travel=Math.min(255*step,Math.max(0,distance(e,p)-110));
+      e.walking=travel>0; e.stride=(e.stride||0)+travel*.11;
       Object.assign(e,polarPoint(e,e.aim,travel));
     }
   }
@@ -190,9 +192,10 @@ function polarSprites(){
 function polarKnight(pos,a,pose,ghost=1,up=false){
   const frames=enemyArt.polar.frames??=polarSprites();
   const frame=frames[pose],{tile,x,y,w,h}=frame;
-  const bob=Math.sin(run.t*6)*1.6;
-  ctx.save();ctx.translate(Math.round(pos.x),Math.round(pos.y+39+bob));
-  ctx.scale(Math.cos(a)<0?-1.15:1.15,1.15);ctx.imageSmoothingEnabled=false;
+  const walking=pos.walking&&pose<=1;
+  const bob=walking?-3*Math.abs(Math.cos(pos.stride)):Math.sin(run.t*6)*1.6;
+  ctx.save();ctx.translate(Math.round(pos.x),Math.round(pos.y+52+bob));
+  ctx.scale(Math.cos(a)<0?-1.5525:1.5525,1.5525);ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha*=ghost;
   if(up||ghost<1){
     frame.ice??=flashSprite(tile,ghost<1?"#49cfffde":"#b8f4ffaf");
@@ -202,7 +205,8 @@ function polarKnight(pos,a,pose,ghost=1,up=false){
     }
     ctx.drawImage(frame.ice,x-2,y-2,w+4,h+4);
   }
-  if(ghost===1)ctx.drawImage(tile,x,y,w,h);
+  if(walking)polarWalk(frame,pos.stride);
+  else if(ghost===1)ctx.drawImage(tile,x,y,w,h);
   ctx.restore();
 }
 function polarPose(e){
@@ -456,4 +460,141 @@ function polarFinish(e,c){
       polarRupture(tip.x,tip.y+25,q.t-.115,k===0);
     }
   }
+}
+
+function polarWalk(frame,phase){
+  const {tile,x,y,w,h}=frame;
+  const swing=Math.sin(phase);
+  // Boots, shins and knees follow opposite phases, with a planted heel on contact.
+  for(const side of [-1,1]){
+    const lift=Math.max(0,Math.cos(phase)*side),foot=side*(6+swing*10);
+    const knee=side*6+lift*6+side*swing*4,sole=-2-lift*7;
+    for(const [size,color] of [[9,"#0b0a16"],[6,side<0?"#272031":"#403348"]]){
+      pixelLine(side*5,-24,knee,-14-lift*3,color,size);
+      pixelLine(knee,-14-lift*3,foot,sole-3,color,size);
+    }
+    plot(foot+2,sole,11,4,"#100d19");plot(foot+3,sole-2,8,2,"#73657a");
+  }
+  for(let i=0;i<10;i++){
+    const dx=-8-i*1.5,sway=Math.sin(phase+i*.38)*2;
+    plot(dx,-23+sway,4,12-i,"#68152b");plot(dx,-19+sway,4,2,"#c22e42");
+  }
+  const hem=tile.height-18;
+  ctx.drawImage(tile,0,0,tile.width,hem,x,y,w,h*hem/tile.height);
+}
+function startInterception(e){
+  run.intercept={t:0};
+  run.cue=null;run.noticeTime=0;ui.notice.hidden=true;ui["boss-hud"].hidden=true;
+  run.player.x=0;run.player.y=110;
+  e.x=64;e.y=-53;e.aim=wyrmAim(e,run.player);e.prev={x:e.x,y:e.y};
+  for(const dog of patrol(run.player)){dog.x=0;dog.y=110}
+  playTone(74,.8,"sawtooth");
+}
+function advanceInterception(dt){
+  const scene=run.intercept,old=scene.t,t=scene.t+=dt;
+  const crossed=s=>old<s&&t>=s;
+  if(crossed(.48))sample("shock",.24);
+  if(crossed(1.68))playTone(1140,.18,"triangle");
+  if(crossed(2.03)){sample("cut",.4);naitoNote(1250,70,.36,"triangle",0,.22)}
+  if(crossed(2.28)){sample("boom",.34);playTone(46,.65,"sawtooth");run.severed=true}
+  if(crossed(3.33))playTone(142,.15,"square");
+  if(crossed(4.1))sample("shock",.24);
+  if(t>=5.65){
+    delete run.intercept;
+    run.player.hurt=1;updateHud();
+  }
+}
+function cutPlane(side,shift){
+  ctx.beginPath();ctx.moveTo(-480,160);ctx.lineTo(480,-320);
+  ctx.lineTo(480,side*600);ctx.lineTo(-480,side*600);ctx.closePath();
+  ctx.clip();ctx.translate(-side*shift,side*shift*.52);
+}
+function severedLab(time,age=9){
+  const shift=6*clamp(age*5,0,1);
+  for(const side of [-1,1]){
+    ctx.save();cutPlane(side,shift);drawLaboratory(time);ctx.restore();
+  }
+  pixelLine(-188,14,192,-176,"#160e23",10);
+  pixelLine(-188,14,192,-176,age<.4?"#ffffff":"#ff3451",3);
+  if(age<.75)return;
+  ctx.save();ctx.translate(0,-139);
+  plot(0,0,144,33,"#170c1cf5");
+  for(const s of [-1,1])plot(0,16*s,144,3,"#f52847");
+  ctx.font="bold 23px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#ff304c";ctx.fillText("! ERROR !",Math.sin(time*14)> .91?3:0,1);
+  ctx.restore();
+}
+function exNight(x,y,w,h,time){
+  const v=ctx.createRadialGradient(x,y,0,x,y,Math.hypot(w,h)*.55);
+  v.addColorStop(0,"#120e2b60");v.addColorStop(.7,"#170b2d91");v.addColorStop(1,"#0a0419cd");
+  ctx.fillStyle=v;ctx.fillRect(x-w/2,y-h/2,w,h);
+  for(let i=0;i<44;i++){
+    const u=(i*173+time*8)%w,b=(i*83+time*(6+i%11))%h;
+    plot(x-w/2+u,y+h/2-b,2,3,i%4?"#c57bba85":"#ff7069af");
+  }
+}
+function drawInterception(W,H){
+  const t=run.intercept.t,age=t-2.28;
+  const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
+  const back=ease((t-4.42)/1.23),center=-80+190*back;
+  const zoom=back+(1-back)*Math.min(1.35,W/492,H/411)*(1+.15*ease(t/1.7)-.17*ease(age/.4));
+  const shake=stillCamera.matches?0:Math.max(0,1-Math.abs(age)*2)*8;
+  ctx.save();
+  ctx.translate(W/2+Math.sin(t*133)*shake,H/2+Math.cos(t*103)*shake);
+  ctx.scale(zoom,zoom);ctx.translate(0,-center);
+  drawGround(0,center,false,run.t+t-5.65,W/zoom+50,H/zoom+50);
+  if(back>0){ctx.save();ctx.globalAlpha=back;drawPlayer(run.player);ctx.restore()}
+  if(age<1){
+    for(const side of [-1,1]){
+      ctx.save();cutPlane(side,0);
+      ctx.translate(-side*ease(age)*62,-80-105*(1-ease(t/.63))+side*ease(age)*33);
+      ctx.rotate(side*ease(age)*.68);
+      ctx.globalAlpha=1-ease(age);
+      drawLegend({x:0,y:0,direction:"front",hit:0});
+      ctx.restore();
+    }
+  }
+  if(t<1.88){
+    ctx.save();ctx.globalAlpha=ease(t/.6)*(1-ease((t-1.55)/.33));
+    polarRing({x:0,y:-80},70+60*(1-ease(t/.7)),"#ffd17e");ctx.restore();
+  }
+  if(t>1.62&&t<2.87){
+    const f=ease((t-1.92)/.24);
+    ctx.save();ctx.globalAlpha=1-ease(age/.54);
+    for(const [n,col] of [[age<0?4:21,"#ff123c"],[age<0?2:9,"#fff9dc"]])
+      pixelLine(-310,75,310,-235,col,n);
+    for(let i=6;i>=0;i--){
+      const u=-320+ease((t-1.92-i*.022)/.24)*532;
+      polarKnight({x:u,y:-80-u/2},-.46,f<.3?3:4,i?.58-i*.08:1,!!i);
+    }
+    ctx.restore();
+  }
+  if(age>=0){
+    if(age<1.5)for(let i=0;i<118;i++){
+      const a=i*2.4,r=age*(50+i%19*15);
+      const x=r*Math.cos(a),y=-80+r*Math.sin(a)+110*age*age;
+      plot(x,y,4+i%6,4+i%4,i%3?"#301829":"#ffb352");
+      plot(x,y-3,4,2,"#ff5947");
+    }
+    const f=ease((age-.37)/1.14);
+    const stride=back*15.71;
+    const pos={x:212-84*f-64*back,y:-186+65*f+68*back,walking:back>0,stride};
+    polarKnight(pos,2.1,age<.64?5:age<1.47?6:1);
+    if(age<.42)redCrescent(0,-80,178,age*9,2.8);
+  }
+  ctx.restore();
+  if(!stillCamera.matches&&age>=0&&age<.14)plot(W/2,H/2,W,H,"#fff2efaa");
+  const bars=Math.min(48,H*.1)*(1-ease((t-5.23)/.42));
+  for(const y of [0,H])plot(W/2,y,W,2*bars,"#070815");
+  const final=t>3.7;
+  ctx.save();ctx.globalAlpha=final?ease((t-3.7)/.36)*(1-ease((t-5.21)/.4)):ease((t-.45)/.32)*(1-ease((t-1.63)/.28));
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  const y=H*.77,w=Math.min(W*.94,520);
+  plot(W/2,y,w,62,"#0b0714eb");
+  for(const s of [-1,1])plot(W/2,y+s*31,w,2,final?"#ff2546":"#ffd070");
+  ctx.fillStyle=final?"#ff7382":"#ffd887";ctx.font="bold 12px monospace";
+  ctx.fillText(final?"ERROR  //  伝説の戦士 撃破":"特殊戦闘　◆　一騎打ち",W/2,y-14);
+  ctx.fillStyle="#fff4de";ctx.font="bold 23px sans-serif";
+  ctx.fillText(final?run.enemies[0].type.name:"伝説の戦士",W/2,y+9,w-14);
+  ctx.restore();
 }

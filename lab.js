@@ -100,7 +100,7 @@ ui["lab-help"].before(awaken,preview);
 function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   const naito=labEnemy.value==="17";
-  preview.hidden=!naito;
+  preview.hidden=!naito&&labEnemy.value!=="22";
   awaken.hidden=!warrior&&!naito;
   awaken.textContent=naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17","18","19","21","22"].includes(labEnemy.value);
@@ -156,6 +156,7 @@ ui["lab-start"].onclick=()=>{
 };
 
 function initLab(config){
+  if(config.type==="22")run.difficulty="hard";
   if(config.type==="17"){run.finale=true;run.difficulty="hard"}
   const p=run.player;
   run.chests=[];
