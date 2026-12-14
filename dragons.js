@@ -538,7 +538,7 @@ function tickIntelli(e,p,dt){
       for(let j=0;j<(e.enraged?4:2);j++){
         const dir=s.round++%4,vertical=dir%2===0,sign=dir<2?1:-1;
         s.blocks.push({form:Math.floor(Math.random()*7),vertical,sign,hard:e.enraged,
-          offset:j===0?0:(Math.random()-.5)*.66,t:-.76-j*.38});
+          offset:j===0?0:(Math.random()-.5)*.66,t:-(e.enraged?1:1.12)-j*(e.enraged?.66:.82)});
       }
       sample("open",.18);
     }
@@ -553,12 +553,24 @@ function tickIntelli(e,p,dt){
   for(const b of s.blocks){
     const length=b.vertical?height:width,across=b.vertical?width:height;
     b.t+=dt;
-    const f=clamp(b.t/(b.hard?.21:.68),0,1);
+    const warning=b.hard?1:1.12;
+    if(b.t < -warning)continue;
+    const axis=b.vertical?camera.x:camera.y;
+    if(b.lane==null){
+      const cells=tileForms[b.form].map(cell=>24*cell[b.vertical?0:1]);
+      b.mid=(Math.min(...cells)+Math.max(...cells))/2;
+      b.span=Math.max(...cells)-Math.min(...cells)+24;
+      b.lane=axis+across*b.offset-b.mid;
+    }
+    const f=clamp(b.t/(b.hard?.25:.68),0,1);
     const coords=tileForms[b.form].map(cell=>cell[b.vertical?1:0]*b.sign);
     const end=length/2-14-24*Math.max(...coords);
-    const pos=b.sign*((-length/2-68)*(1-f)+end*f),off=across*b.offset;
+    const pos=b.sign*((-length/2-68)*(1-f)+end*f),off=b.lane-axis;
+    // Dock only after the crossing, without sweeping back across the field.
+    if(f===1&&!b.set)b.dock=clamp(off+b.mid,b.span/2-across/2,across/2-b.span/2)-b.mid;
+    const cross=b.set?b.dock:off;
     b.oldX=b.x;b.oldY=b.y;
-    b.x=camera.x+(b.vertical?off:pos);b.y=camera.y+(b.vertical?pos:off);
+    b.x=camera.x+(b.vertical?cross:pos);b.y=camera.y+(b.vertical?pos:cross);
     if(b.t<0)continue;
     if(f===1&&!b.set){b.set=true;sample("punch",.12)}
 
@@ -576,12 +588,15 @@ function drawIntelli(e){
   }
   for(const b of s.blocks){
     if(b.t<0){
-      if(b.t<-.76)continue;
+      if(b.lane==null)continue;
       const p=leadHero();
       ctx.save();ctx.translate(b.vertical?b.x:p.x,b.vertical?p.y:b.y);ctx.rotate(b.vertical?Math.PI/2:0);
       const len=b.vertical?height:width;
-      plot(0,0,len,36,b.hard?"#ff45553e":"#ff936729");
-      for(let i=-len/2;i<len/2;i+=62)for(const d of [-1,1])pixelLine(i,0,i-10*b.sign,9*d,"#ff8b75",4);
+      ctx.translate(0,b.vertical?-b.mid:b.mid);
+      const half=b.span/2+9;
+      for(const side of [-1,1])pixelLine(-len/2,half*side,len/2,half*side,b.hard?"#ff5374":"#ffb575",2);
+      plot(0,0,len,half*2,b.hard?"#ff45553e":"#ff936729");
+      for(let i=-len/2+((b.t+2)*105%62)*b.sign;i<len/2;i+=62)for(const d of [-1,1])pixelLine(i,0,i-10*b.sign,9*d,"#ff8b75",4);
       ctx.restore();continue;
     }
     for(const [i,j] of tileForms[b.form]){
