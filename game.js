@@ -1297,7 +1297,10 @@ function incomingDamage(enemy, amount) {
   if(enemy.reveal>0)return 0;
   // The six guards share incoming area attacks, so give them stronger armor.
   if(enemy.type.skill==="guardArm")return amount*.45;
-  if(enemy.type.skill==="mince")return amount*.55;
+  if(enemy.type.skill==="mince"){
+    const hit=amount*.55;
+    return enemy.overdrive?hit:Math.min(hit,Math.max(0,enemy.hp-enemy.maxHp*.3));
+  }
   if(enemy.type.skill==="polar")return enemy.air||enemy.flashTime>0?0:enemy.enraged?amount:Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
   if(enemy.type.skill==="naito"){
     if(run.release)return 0;
@@ -1986,7 +1989,7 @@ function updateHud() {
       const core=run.guard||boss;
       const arms=run.guard?livingArms():[];
       const extra=run.guard?arms.reduce((sum,w)=>sum+Math.max(0,w.hp),0):0;
-      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【第一形態・残り"+arms.length+"本】":core.enraged?"【第二形態・激昂】":"【第二形態】")+" 再生阻害");
+      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【第一形態・残り"+arms.length+"本】":core.overdrive?"【臨界暴走】":core.enraged?"【第二形態・激昂】":"【第二形態】")+" 再生阻害");
       hudValue(ui["boss-hp"],"max",core.total||core.maxHp);
       hudValue(ui["boss-hp"],"value",core.hp+extra);return;
     }
