@@ -29,7 +29,7 @@ function polarDash(e,p,c,i){
   c.move=q;
   Object.assign(e,from);e.aim=a;
 }
-const blossomRadius=160,blossomEdge=268,blossomSpeed=500;
+const blossomRadius=160,blossomEdge=268,blossomReach=720,blossomSpeed=500;
 function blossomZone(h,c,outer){
   const d=distance(h,c);
   return outer?d>blossomRadius&&d<=blossomEdge:d<=blossomRadius;
@@ -39,7 +39,7 @@ function blossomAxes(n){
 }
 function blossomHit(q,h,prev){
   const a=wyrmAim(q,h)-q.aim,d=distance(q,h),cross=d*Math.sin(a);
-  if(d>blossomEdge||Math.abs(cross)>44)return false;
+  if(d>blossomReach||Math.abs(cross)>44)return false;
   const along=d*Math.cos(a)+cross*cross/96;
   return along>=54+prev*blossomSpeed-13&&along<=54+q.t*blossomSpeed+13;
 }
@@ -145,7 +145,7 @@ function tickPolar(e,p,dt){
       Object.assign(e,polarPoint(m,m.aim,m.length*clamp(m.t/.115,0,1)));
     }
     if(k===1&&c.n<6&&c.t>=.85+c.n*.57){
-      for(const aim of blossomAxes(c.n))e.fx.push({kind:"blossom",x:c.x,y:c.y,aim,t:0,life:(blossomEdge-54)/blossomSpeed});
+      for(const aim of blossomAxes(c.n))e.fx.push({kind:"blossom",x:c.x,y:c.y,aim,t:0,life:(blossomReach-54)/blossomSpeed});
       const outer=c.n++%2===0;
       areaHurt(19,h=>blossomZone(h,c,outer));
       sample("shock",.14);
@@ -292,7 +292,7 @@ function drawPolar(e){
     const phase=clamp((c.t-.85-(c.n-1)*.57)/.57,0,1);
     polarRing(c,blossomRadius+(outside?blossomEdge-blossomRadius:-blossomRadius)*(1-phase),"#ff3944");
     for(const aim of blossomAxes(c.n)){
-      polarBeam(polarTrack(polarPoint(c,aim,54),aim,blossomEdge-54),0,false);
+      polarBeam(polarTrack(polarPoint(c,aim,54),aim,blossomReach-54),0,false);
     }
     for(let i=0;i<56;i++){
       const a=i*2.4+run.t*1.8,v=polarPoint(c,a,44+(i*13+run.t*51)%160);
