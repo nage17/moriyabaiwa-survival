@@ -635,7 +635,7 @@ function shouldPlayMusic() {
 }
 
 function syncMusic() {
-  const science=run?.enemies?.some(e=>e.type.skill==="mince"&&e.hp>0);
+  const science=!!run?.guard||run?.enemies?.some(e=>e.type.skill==="mince"&&e.hp>0);
   const desired=run?.polarMusic==="battle" && polarUrl ||
     science && !(run.morph>1.35) && minceUrl ||
     (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
@@ -758,7 +758,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
   setMode("playing");
   if(run.morph||run.intercept||run.labIntro>0){run.noticeTime=0;ui.notice.hidden=true}
   if(rush)rushSpawn();
-  if(lab && !run.morph && !run.intercept && !run.labIntro && run.enemies[0]?.type.boss)bossCue(run.enemies[0],"enter");
+  if(lab && !run.morph && !run.intercept && !run.labIntro && run.enemies[0]?.type.boss)bossCue(run.guard||run.enemies[0],"enter");
   updateHud();
 }
 
@@ -1352,6 +1352,10 @@ function hitEnemy(enemy, amount) {
 
 function releaseGems() {
   run.enemies = run.enemies.filter(enemy => {
+    if(enemy.type.skill==="guardArm"){
+      if(enemy.hp>0)return true;
+      sample("boom",.2);return false;
+    }
     if(enemy.split)return enemy.hp>0;
     if (enemy.hp > 0) return true;
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
@@ -1380,6 +1384,7 @@ function releaseGems() {
     }
     return false;
   });
+  if(run.guard&&!run.enemies.length)detachFusion(run.guard);
 }
 
 function fieldBound(value, limit) {
@@ -1676,6 +1681,7 @@ function update(dt) {
   }
   if(p.hp>0)heroAttacks(p,dt,distanceMoved);
   if(q?.hp>0)asPartner(hero=>heroAttacks(hero,dt,moved));
+  if(run.guard)tickFusion(run.guard,leadHero(),dt);
   for (const enemy of run.enemies) {
     const p=leadHero();
     if (enemy.type.skill === "dragon" && Math.abs(p.x - enemy.x) > 8) {
@@ -1713,7 +1719,7 @@ function update(dt) {
       enemy.pendingDamage = enemy.damageTime = 0;
     }
     if (enemy.hp <= 0) continue;
-    if (enemy.dummy) continue;
+    if (enemy.dummy||enemy.type.skill==="guardArm") continue;
     if(["hydra","tank"].includes(enemy.type.skill)){checkBossPhase(enemy);tickFront(enemy,closestHero(enemy),dt);continue;}
     if(enemy.role!=null){tickWyrm(enemy,target,dt);continue}
     if(enemy.type.skill==="intelli"){tickIntelli(enemy,target,dt);continue}
@@ -1972,6 +1978,13 @@ function updateHud() {
   const boss = run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.morph || !!run.intercept || !!run.fall || run.labIntro>0 || mode !== "playing");
   if (boss) {
+    if(run.guard||boss.type.skill==="mince"){
+      const core=run.guard||boss;
+      const extra=run.guard?run.enemies.reduce((sum,w)=>sum+Math.max(0,w.hp),0):0;
+      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【武装 "+run.enemies.length+"/6】":core.enraged?"【第二形態・激昂】":"【第二形態】"));
+      hudValue(ui["boss-hp"],"max",core.total||core.maxHp);
+      hudValue(ui["boss-hp"],"value",core.hp+extra);return;
+    }
     if(boss.role!=null&&boss.role<3){
       const living=run.enemies.filter(e=>e.role!=null);
       hudValue(ui["boss-name"],"textContent",living.map(e=>e.type.name+(e.enraged?"★":"")).join("・"));
@@ -2912,8 +2925,9 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage();
     effectsPass(()=>{
+    if(run.guard)drawFusion(run.guard);
     for(const boss of run.enemies){
-      if(!boss.type.boss)continue;
+      if(!boss.type.boss||boss.type.skill==="guardArm")continue;
       const r=Math.max(82,boss.type.size*1.55);
       const shade=ctx.createRadialGradient(boss.x,boss.y,0,boss.x,boss.y,r);
       shade.addColorStop(0,"#100c2150");

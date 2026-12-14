@@ -1,10 +1,106 @@
 "use strict";
 const fusionMoves=["魔剣 伊豆ミート","魔弓 フセボウ","魔斧 ナゲェックス","魔槍 シミランス","魔鎚 ナイテウンマー","魔鎌 ヨシセクル","まじきち砲","まじきち爆弾"];
 const fusionFaces=[[315,198,72],[590,190,82],[302,423,86],[465,478,87],[624,414,90]];
+const fusionGear=[7,5,2,4,3,6];
+function fusionUnits(e){
+  return run.guard===e?run.enemies:e.units;
+}
+function makeArms(e){
+  return fusionGear.map((id,i)=>({
+    ...polarPoint(e,i*Math.PI/3,195),slot:i,id,angle:i*Math.PI/3,
+    cool:[1,3,5,7,9,2][i],back:3,melee:0
+  }));
+}
+function detachFusion(e){
+  delete run.guard;
+  e.units=makeArms(e);
+  e.fx=[];e.dashes=e.arrows=e.hammer=e.spears=e.beams=0;
+  e.fire=4;e.normal=1.8;e.phase=0;
+  run.enemies=[e];run.player.hurt=1;
+  sample("boom",.35);announce("第二形態　六魔装・自律解放",2);
+}
+function fusionWeapons(e,p,dt){
+  const guarded=run.guard===e;
+  const arms=fusionUnits(e);
+  for(const w of arms){
+    if(guarded&&w.hp<=0)continue;
+    const i=w.slot;
+    w.angle=wyrmAim(w,p);
+    if(!guarded&&(w.cool-=dt)<=0){
+      fusionCast(e,p,i);
+      w.cool=[8,10,9,11,15,4][i]*(e.enraged?.83:1);
+    }
+    const flight=i===3?e.fx.find(q=>q.kind==="spear"):i===0?e.fx.find(q=>q.kind==="dash"):null;
+    if(flight){
+      w.x=flight.x;w.y=flight.y;w.angle=flight.a;
+      continue;
+    }
+    if(i===2&&w.orbit>0){
+      w.orbit=Math.max(0,w.orbit-dt);
+      Object.assign(w,polarPoint(e,w.start+(1-w.orbit/1.8)*Math.PI*4,195));
+      w.angle=run.t*18;
+      if(!w.orbit){w.launch=1.9;w.path=wyrmAim(w,p)}
+    }else if(i===2&&w.launch>0){
+      w.launch-=dt;w.angle=run.t*18;
+      if(w.launch<1.28)Object.assign(w,polarPoint(w,w.path,625*dt));
+    }else if(guarded){
+      const a=run.t*.7+i*Math.PI/3;
+      Object.assign(w,polarPoint(e,a,195));w.angle=a;
+    }else if(i===5){
+      if((w.back-=dt)<=0){w.retreat=.35;w.back=4.4}
+      const v=w.retreat>0?-560:distance(w,p)>42?140:0;
+      w.retreat=Math.max(0,(w.retreat||0)-dt);
+      Object.assign(w,polarPoint(w,w.angle,v*dt));
+      if((w.melee-=dt)<=0&&distance(w,p)<90){fusionHit(p,7);w.melee=1}
+    }else{
+      const a=i*1.257+Math.sin(run.t*.8+i)*.85+run.t*(i%2?.34:-.46);
+      const goal=polarPoint(p,a,[139,288,215,231,176][i]);
+      Object.assign(w,polarPoint(w,wyrmAim(w,goal),Math.min(distance(w,goal),(165+i*21)*dt)));
+    }
+    if(i===2&&(w.orbit>0||w.launch>0&&w.launch<1.28)&&distance(p,w)<(e.enraged?111:83))fusionHit(p,14);
+  }
+  const arm=i=>arms.find(w=>w.slot===i&&(!guarded||w.hp>0));
+  if(arm(1)&&e.arrows>0&&(e.nextArrow-=dt)<=0){
+    const w=arm(1);
+    fusionFx(e,"arrow",w,.19,3,{a:wyrmAim(w,p)+Math.sin(e.arrows*2)*.22,v:e.enraged?512:335,r:20});
+    e.arrows--;e.nextArrow=e.enraged?.145:.28;
+  }
+  if(arm(0)&&e.dashes>0&&(e.nextDash-=dt)<=0){
+    const w=arm(0);
+    fusionFx(e,"dash",w,.64,.42,{a:wyrmAim(w,p),len:Math.min(960,distance(w,p)+204),r:78});
+    e.nextDash=1.07;e.dashes--;
+  }
+  if(arm(3)&&e.spears>0&&(e.nextSpear-=dt)<=0&&!e.fx.some(q=>q.kind==="spear")){
+    const w=arm(3);
+    fusionFx(e,"spear",w,.54,2,{a:wyrmAim(w,p),v:e.enraged?900:580,r:32,range:clamp(distance(w,p)+65,190,650)});
+    e.nextSpear=1.42;e.spears--;
+  }
+  if(arm(4)&&e.hammer>0&&(e.fallIn-=dt)<=0){
+    const j=10-e.hammer--;
+    fusionFx(e,"hammer",p,1.4-j*.045,.29,{r:94+j*10,drop:.72-j*.055});
+    e.fallIn=1.23-j*.053;
+  }
+  if(e.beams>0&&(e.nextBeam-=dt)<=0){
+    const o=polarPoint(p,Math.random()*Math.PI*2,Math.min(315,Math.min(width,height)*.39));
+    const faces=Array.from({length:48},()=>({id:Math.floor(Math.random()*5),x:Math.random(),y:Math.random()*2-1}));
+    fusionFx(e,"beam",o,1.12,.61,{a:wyrmAim(o,p),r:128,len:1450,faces});
+    e.beams--;e.nextBeam=1.37;
+  }
+}
 function fusionStart(e){
   run.player.fusionBleed=0;
   run.enemies=[e];run.threats=[];run.waves=[];run.cue=null;
   Object.assign(e,{x:run.player.x,y:run.player.y-170,fx:[],fire:1,normal:1.65,hammer:0,fallIn:0,combo:0});
+  const shield=Math.round(e.maxHp*2/7);
+  e.total=e.maxHp;e.hp=e.maxHp=e.total-shield;
+  if(run.lab?.awaken)e.units=makeArms(e);
+  else{
+    run.guard=e;
+    run.enemies=makeArms(e).map(w=>{
+      const hp=Math.floor(shield/6)+(w.slot<shield%6?1:0);
+      return {...w,hp,maxHp:hp,hit:0,tuning:{...e.tuning},type:{skill:"guardArm",name:fusionMoves[w.slot],boss:true,size:55,ink:"#cd7cff"}};
+    });
+  }
   if(!run.lab||run.lab.preview){
     run.morph=4.8;ui.notice.hidden=true;run.noticeTime=0;
     sample("open",.3);
@@ -16,7 +112,7 @@ function advanceMorph(dt){
   run.morph=Math.max(0,old-dt);
   if(old>3&&run.morph<=3)sample("cut",.36);
   if(old>1.35&&run.morph<=1.35){sample("boom",.45);syncMusic()}
-  if(!run.morph){run.player.hurt=1;bossCue(run.enemies[0],"enter");updateHud()}
+  if(!run.morph){run.player.hurt=1;bossCue(run.guard||run.enemies[0],"enter");updateHud()}
 }
 function fusionFace(id,x,y,r){
   const [a,b,s]=fusionFaces[id];
@@ -61,18 +157,17 @@ function fusionFx(e,kind,o,delay,life,props={}){
   e.fx.push({kind,x:o.x,y:o.y,t:-delay,life,...props});
 }
 function fusionCast(e,p,i){
-  const rage=e.enraged,a=wyrmAim(e,p);
+  const rage=e.enraged,w=fusionUnits(e).find(w=>w.slot===i);
+  if(i<6&&!w)return;
   sample("open",.16);
   switch(i){
     case 0:e.dashes=rage?3:1;e.nextDash=0;break;
     case 1:e.arrows=rage?22:7;e.nextArrow=0;break;
-    case 2:fusionFx(e,"axe",e,rage?2.6:1.58,.38,{r:rage?420:235});break;
-    case 3:fusionFx(e,"spear",e,.7,2,{a,v:rage?900:455,r:32});break;
-    case 4:e.hammer=rage?-1:6;e.fallIn=0;break;
-    case 5:
-      if(rage&&!e.sickle)e.sickle={x:e.x,y:e.y,fire:.5,back:2,melee:0};
-      fusionFx(e,"arc",e,.46,3,{a,v:294,r:64});break;
-    case 6:fusionFx(e,"beam",e,1.22,1.48,{a,r:128,len:Math.max(1450,distance(e,p)+400),faces:Array.from({length:48},()=>Math.floor(Math.random()*5))});break;
+    case 2:w.start=wyrmAim(e,w);w.orbit=1.8;break;
+    case 3:e.spears=rage?5:3;e.nextSpear=0;break;
+    case 4:e.hammer=10;e.fallIn=0;break;
+    case 5:fusionFx(e,"arc",w,.46,3,{a:wyrmAim(w,p),v:294,r:64});break;
+    case 6:e.beams=4+Math.floor(Math.random()*4);e.nextBeam=0;break;
     case 7:
       for(let j=0;j<20;j++){
         const target=polarPoint(p,j*2.4+Math.random()*.42,j?120+Math.random()*385:0);
@@ -85,47 +180,26 @@ function fusionHit(p,d){
 }
 function tickFusion(e,p,dt){
   checkBossPhase(e);
-  if(e.enraged&&e.hammer>0)e.hammer=-1;
+  if(!run.guard&&!e.units){
+    // Previous saves have only the exposed core and legacy effects.
+    e.units=makeArms(e);e.fx=[];e.hammer=0;e.phase=0;
+  }
   if(p.fusionBleed>0){
     p.fusionBleed=Math.max(0,p.fusionBleed-dt);
     if((p.bleedTick-=dt)<=0){p.hp=Math.max(0,p.hp-p.maxHp*.012);p.bleedTick+=1}
   }
   if((e.fire-=dt)<=0){
-    const i=e.phase++%8;
+    const choices=run.guard?[...run.enemies.map(w=>w.slot),6,7]:[6,7];
+    const i=choices[e.phase++%choices.length];
     fusionCast(e,p,i);
-    let title=fusionMoves[i];
-    if(e.enraged&&i%2===0){
-      const j=(i+1)%8;fusionCast(e,p,j);title+=" ＋ "+fusionMoves[j];
-    }
-    announce(title,1.25);e.fire=e.enraged?3.12:3.85;
+    announce(fusionMoves[i],1.25);
+    e.fire=run.guard?3.85:i===6?e.beams*1.37+1:e.enraged?5:7;
   }
   if((e.normal-=dt)<=0){
     fusionFx(e,"orb",e,.33,3,{a:wyrmAim(e,p),v:245,r:20});e.normal=2.15;
   }
-  if(e.arrows>0&&(e.nextArrow-=dt)<=0){
-    fusionFx(e,"arrow",e,.19,3,{a:wyrmAim(e,p)+Math.sin(e.arrows*2)*.22,v:e.enraged?512:335,r:20});
-    e.arrows--;e.nextArrow=e.enraged?.145:.28;
-  }
-  if(e.hammer){
-    if(e.hammer>0)e.hammer=Math.max(0,e.hammer-dt);
-    if((e.fallIn-=dt)<=0){fusionFx(e,"hammer",p,1.15,.3,{r:142});e.fallIn=e.enraged?1.62:1.18}
-  }
-  const m=e.sickle;
-  if(m){
-    const a=wyrmAim(m,p);
-    if((m.fire-=dt)<=0){fusionFx(e,"arc",m,.39,3,{a,v:270,r:54});m.fire=2.6}
-    if((m.back-=dt)<=0){m.retreat=.32;m.back=4.4}
-    const v=m.retreat>0?-580:distance(m,p)>30?143:0;
-    m.retreat=Math.max(0,(m.retreat||0)-dt);
-    Object.assign(m,polarPoint(m,a,v*dt));
-    if((m.melee-=dt)<=0&&distance(m,p)<100){fusionHit(p,7);m.melee=1}
-  }
-  if(e.dashes>0&&(e.nextDash-=dt)<=0){
-    fusionFx(e,"dash",e,.64,.42,{a:wyrmAim(e,p),len:Math.min(960,distance(e,p)+204),r:78});
-    e.nextDash=1.07;e.dashes--;
-  }
-  if(!e.fx.some(q=>["dash","axe","beam","burst"].includes(q.kind))&&distance(e,p)>145)
-    Object.assign(e,polarPoint(e,wyrmAim(e,p),98*dt));
+  if(distance(e,p)>200)Object.assign(e,polarPoint(e,wyrmAim(e,p),98*dt));
+  fusionWeapons(e,p,dt);
   const active=e.fx;e.fx=[];
   for(const q of active){
     const before=q.t;q.t+=dt;
@@ -136,15 +210,19 @@ function tickFusion(e,p,dt){
         const step=Math.min(dt,q.t)*q.v;
         Object.assign(q,polarPoint(q,q.a,step));
         hit=distance(q,p)<q.r+10;
-        if(q.kind==="spear"&&(hit||q.v*q.t>=430)){
+        if(q.kind==="spear"){
+          const lance=fusionUnits(e).find(w=>w.slot===3);
+          if(!lance)continue;
+          lance.x=q.x;lance.y=q.y;
+          if(!hit&&q.v*q.t<q.range){e.fx.push(q);continue}
           if(hit)fusionHit(p,10);
-          e.x=q.x;e.y=q.y;fusionFx(e,"burst",e,1.55,.34,{r:225});continue;
+          fusionFx(e,"burst",q,1.15,.34,{r:164});continue;
         }
         if(q.kind==="orb")dmg=6;
       }else if(q.len){
         const proj=(p.x-q.x)*Math.cos(q.a)+(p.y-q.y)*Math.sin(q.a);
         const end=q.kind==="dash"?q.len*Math.min(1,q.t/.26):q.len;
-        if(q.kind==="dash")Object.assign(e,polarPoint(q,q.a,end));
+        if(q.kind==="dash"){const blade=fusionUnits(e).find(w=>w.slot===0);if(blade)Object.assign(blade,polarPoint(q,q.a,end))}
         hit=distance(p,polarPoint(q,q.a,clamp(proj,0,end)))<q.r+8;
         dmg=q.kind==="beam"?13:10;
       }else{
@@ -164,15 +242,21 @@ function drawFusion(e){
   ctx.save();
   if(distance(e,p)<180)ctx.globalAlpha=.62;
   ctx.drawImage(enemyArt.fusion0.image,e.x-r,e.y-r*.74,2*r,1.83*r);
-  const gear=[7,5,2,4,3,6];
-  for(let j=0;j<6;j++){
-    const a=t*.64+j*Math.PI/3,o=polarPoint(e,a,195);
-    if(j!==5||!e.sickle)fusionIcon(gear[j],o.x,o.y,a,66);
-  }
   ctx.restore();
-  if(e.sickle){
-    const m=e.sickle;
-    fusionIcon(6,m.x,m.y,m.melee>.7?t*15:wyrmAim(m,p),100);
+  for(const w of fusionUnits(e)||[]){
+    const axe=w.slot===2&&(w.orbit>0||w.launch>0);
+    if(w.launch>=1.28&&w.slot===2){
+      const end=polarPoint(w,w.path,800);
+      pixelLine(w.x,w.y,end.x,end.y,"#ff866c",4);
+    }
+    if(axe)redCrescent(w.x,w.y,e.enraged?111:83,t*18,4.8);
+    const moving=e.fx.some(q=>(w.slot===3&&q.kind==="spear"&&q.t>=0)||(w.slot===0&&q.kind==="dash"));
+    if(!moving)fusionIcon(w.id,w.x,w.y,w.angle,axe||w.slot===5?100:66);
+    if(run.guard){
+      plot(w.x,w.y-65,58,7,"#210f30");
+      const n=54*clamp(w.hp/w.maxHp,0,1);
+      plot(w.x-27+n/2,w.y-65,n,3,"#ffcc60");
+    }
   }
   for(const q of e.fx){
     const {kind,x,y,r,t:u}=q;
@@ -180,14 +264,25 @@ function drawFusion(e){
     if(q.len){
       ctx.rotate(q.a);
       const beam=kind==="beam";
+      if(beam){
+        ctx.fillStyle="#150523";
+        ctx.beginPath();ctx.ellipse(0,0,68,87,0,0,Math.PI*2);ctx.fill();
+        for(let i=0;i<4;i++){
+          ctx.save();ctx.rotate(t*3+i*.4);ctx.scale(.48,1);
+          pixelRing(0,0,72+i*9,i%2?"#c080ff":"#7125da",5);ctx.restore();
+        }
+        for(let i=0;i<5;i++){
+          const f=q.faces[i],a=i*1.257+t*3+f.x*.51,d=60+f.y*18;
+          fusionFace(i,Math.cos(a)*d,Math.sin(a)*d,19);
+        }
+      }
       if(u<0){
         for(const s of [-1,1])pixelLine(0,s*r,q.len,s*r,"#ff5670",3);
         plot(q.len/2,0,q.len,2*r,"#ff40661f");
         if(!beam)fusionIcon(7,55,0,-1,138);
-        else for(let i=0;i<5;i++)fusionFace(i,Math.cos(i*1.257+t*4)*58,Math.sin(i*1.257+t*4)*58,19);
       }else if(beam){
         for(const [n,c] of [[2*r,"#5c0caeae"],[1.47*r,"#c53cffa0"],[.54*r,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
-        q.faces.forEach((id,i)=>fusionFace(id,(i*q.len/48+u*640)%q.len,Math.sin(i*13+u*5)*(r-30),21+i%9));
+        q.faces.forEach((f,i)=>fusionFace(f.id,(f.x*q.len+u*920)%q.len,f.y*(r-30),21+i%9));
       }else{
         const d=q.len*Math.min(1,u/.26);
         pixelLine(0,0,d,0,"#d08fff",6);
@@ -221,7 +316,7 @@ function drawFusion(e){
           }
           pixelRing(0,0,r*f,"#e37aff",11);
         }
-        if(kind==="hammer")fusionIcon(3,-18,Math.min(0,u)*200+25,-1,142);
+        if(kind==="hammer")fusionIcon(3,-18,-360*clamp(-u/q.drop,0,1)+25,-1,142);
         if(kind==="axe"){
           const a=u<0?t*3:u*19;
           fusionIcon(2,r*.63*Math.cos(a),r*.63*Math.sin(a),a,153);
