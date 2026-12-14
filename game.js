@@ -28,7 +28,7 @@ const enemyTypes = [
   {name:"超難問龍王 インテリズミ",sprite:"intelli",hp:12600,speed:85,size:55,ink:"#7aeaea",skill:"intelli",boss:true},
   {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"},
   {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"},
-  {name:"最強の剣士 ヨシフ・スターリン",sprite:"polar",hp:640000,speed:168,size:32,ink:"#ff3530",skill:"polar",boss:true}
+  {name:"伝説の剣士 ヨシフ・スターリン",sprite:"polar",hp:640000,speed:168,size:32,ink:"#ff3530",skill:"polar",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -623,18 +623,18 @@ function playTone(freq, length = .1, type = "triangle") {
 }
 
 let musicEnabled = true;
-let musicUrl;
+let musicUrl,polarUrl;
 let musicSession = 0;
 const music = new Audio();
 music.loop = true;
 music.volume = .35;
 
 function shouldPlayMusic() {
-  return musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade"));
+  return run?.polarMusic!=='silent' && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade"));
 }
 
 function syncMusic() {
-  const desired=(coop.watching?coop.finale:run?.finale) && finaleUrl || musicUrl;
+  const desired=run?.polarMusic==='battle' && polarUrl || (coop.watching?coop.finale:run?.finale) && finaleUrl || musicUrl;
   if(desired && music.src!==desired)music.src=desired;
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
@@ -1355,6 +1355,7 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
+    if(type.skill==="polar"){delete run.polarMusic;syncMusic()}
     if(type.skill==="polar"&&run.polarStop!=null){run.polarDelay=run.t-run.polarStop;delete run.polarStop}
     if (!run.lab && !run.rush && (type.boss || Math.random() < .8)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
     for (let i = 0; i < 8; i++) {
@@ -2859,7 +2860,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
-  if(run){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
+  if(run&&!run.ex&&!run.polarMusic){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
     const effectsPass=paint=>pixelPass(camera,viewWidth,viewHeight,paint);
     if(run.enemies.some(e=>e.action?.kind==="aura")){
@@ -3024,6 +3025,9 @@ async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
   coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
+  if(polarUrl)URL.revokeObjectURL(polarUrl);
+  polarUrl=URL.createObjectURL(new Blob([fromBase64(artwork.polarTrack)],{type:"audio/mpeg"}));
+  delete artwork.polarTrack;
   if(finaleUrl)URL.revokeObjectURL(finaleUrl);
   finaleUrl=URL.createObjectURL(new Blob([fromBase64(artwork.finaleTrack)],{type:"audio/mpeg"}));
   delete artwork.finaleTrack;

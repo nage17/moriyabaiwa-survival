@@ -12,6 +12,7 @@ function polarStart(e){
   e.trail=[];e.prev={x:e.x,y:e.y};e.fx=[];e.fire=1.25;e.turn=0;e.aim=wyrmAim(e,run.player);
   Object.assign(e,polarPoint(run.player,e.aim+Math.PI,155));
   if(run.ex||run.lab?.preview)startInterception(e);
+  run.polarMusic=run.intercept?"intro":"battle";syncMusic();
 }
 function polarRay(e,o,a,delay,length,kind="cut"){
   const q={...polarTrack(o,a,length),kind,t:-delay,life:.39};
@@ -269,16 +270,19 @@ function drawPolar(e){
   const c=e.art,p=run.player;
   ctx.save();
   if(e.flashTime>0||c?.k===6&&c.t<1.2){
-    ctx.globalAlpha=e.flashTime>0?e.flashTime*.8:.37;
-    plot(p.x,p.y,width+8,height+8,e.flashTime>0?"#ffdc65":"#060619");
-    ctx.globalAlpha=1;
+    polarRing(e,65+105*(e.flashTime>0?1-e.flashTime/.55:c.t/1.2),"#ff3040");
   }
   polarBackdrop(e,c);
   if(c?.k===1&&c.n<6){
     const outside=c.n%2===0;
-    ctx.save();ctx.fillStyle="#de142433";ctx.beginPath();
-    if(outside)ctx.rect(p.x-width,p.y-height,width*2,height*2);
-    ctx.arc(c.x,c.y,blossomRadius,0,Math.PI*2);ctx.fill("evenodd");
+    ctx.save();
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/16,d=outside?1:-1,q=polarPoint(c,a,blossomRadius+23*d);
+      for(const side of [-1,1]){
+        const b=polarPoint(c,a+side*.033,blossomRadius+10*d);
+        pixelLine(q.x,q.y,b.x,b.y,"#ff3849",3);
+      }
+    }
     polarRing(c,blossomRadius,"#ffdf46");
     const phase=clamp((c.t-.85-(c.n-1)*.57)/.57,0,1);
     polarRing(c,blossomRadius+(outside?108:-120)*(1-phase),"#ff3944");
@@ -298,7 +302,6 @@ function drawPolar(e){
       const tip=polarPoint(q,q.aim,t*460);
       ctx.save();ctx.translate(tip.x,tip.y);ctx.rotate(q.aim);
       redCrescent(-43,0,47,1.1,2.2);
-      for(const side of [-1,1])pixelLine(-58,side*32,-19,side*34,"#ffb82e",3);
       ctx.restore();
     }else if(kind==="blossom"){blossomBlade(q)}else if(kind==="rain"){
       if(Math.abs(x-p.x)>width/2+40||Math.abs(y-p.y)>height/2+50)continue;
@@ -553,10 +556,9 @@ function advanceInterception(dt){
   if(crossed(.48))sample("shock",.24);
   if(crossed(1.68))playTone(1140,.18,"triangle");
   if(crossed(2.03)){sample("cut",.4);naitoNote(1250,70,.36,"triangle",0,.22)}
-  if(crossed(2.28)){sample("boom",.34);playTone(46,.65,"sawtooth");run.severed=true}
-  if(crossed(3.33))playTone(142,.15,"square");
-  if(crossed(4.1))sample("shock",.24);
-  if(t>=5.65){
+  if(crossed(2.28)){run.polarMusic="silent";syncMusic();sample("boom",.32);run.severed=true}
+  if(crossed(2.76)){run.polarMusic="battle";syncMusic()}
+  if(t>=8.3){
     delete run.intercept;
     run.player.hurt=1;updateHud();
   }
@@ -582,9 +584,7 @@ function severedLab(time,age=9){
   ctx.restore();
 }
 function exNight(x,y,w,h,time){
-  const v=ctx.createRadialGradient(x,y,0,x,y,Math.hypot(w,h)*.55);
-  v.addColorStop(0,"#120e2b60");v.addColorStop(.7,"#170b2d91");v.addColorStop(1,"#0a0419cd");
-  ctx.fillStyle=v;ctx.fillRect(x-w/2,y-h/2,w,h);
+
   for(let i=0;i<44;i++){
     const u=(i*173+time*8)%w,b=(i*83+time*(6+i%11))%h;
     plot(x-w/2+u,y+h/2-b,2,3,i%4?"#c57bba85":"#ff7069af");
@@ -593,13 +593,13 @@ function exNight(x,y,w,h,time){
 function drawInterception(W,H){
   const t=run.intercept.t,age=t-2.28;
   const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
-  const back=ease((t-4.42)/1.23),center=-80+190*back;
+  const back=ease((t-7.07)/1.23),center=-80+190*back;
   const zoom=back+(1-back)*Math.min(1.35,W/492,H/411)*(1+.15*ease(t/1.7)-.17*ease(age/.4));
   const shake=stillCamera.matches?0:Math.max(0,1-Math.abs(age)*2)*8;
   ctx.save();
   ctx.translate(W/2+Math.sin(t*133)*shake,H/2+Math.cos(t*103)*shake);
   ctx.scale(zoom,zoom);ctx.translate(0,-center);
-  drawGround(0,center,false,run.t+t-5.65,W/zoom+50,H/zoom+50);
+  drawGround(0,center,false,run.t+t-8.3,W/zoom+50,H/zoom+50);
   if(back>0){ctx.save();ctx.globalAlpha=back;drawPlayer(run.player);ctx.restore()}
   if(age<1){
     for(const side of [-1,1]){
@@ -640,11 +640,10 @@ function drawInterception(W,H){
     if(age<.42)redCrescent(0,-80,178,age*9,2.8);
   }
   ctx.restore();
-  if(!stillCamera.matches&&age>=0&&age<.14)plot(W/2,H/2,W,H,"#fff2efaa");
-  const bars=Math.min(48,H*.1)*(1-ease((t-5.23)/.42));
+  const bars=Math.min(48,H*.1)*(1-ease((t-7.88)/.42));
   for(const y of [0,H])plot(W/2,y,W,2*bars,"#070815");
-  const final=t>3.7;
-  ctx.save();ctx.globalAlpha=final?ease((t-3.7)/.36)*(1-ease((t-5.21)/.4)):ease((t-.45)/.32)*(1-ease((t-1.63)/.28));
+  const final=t>2.5;
+  ctx.save();ctx.globalAlpha=final?ease((t-2.5)/.15)*(1-ease((t-3.45)/.2)):ease((t-.45)/.32)*(1-ease((t-1.63)/.28));
   ctx.textAlign="center";ctx.textBaseline="middle";
   const y=H*.77,w=Math.min(W*.94,520);
   plot(W/2,y,w,62,"#0b0714eb");
@@ -652,6 +651,43 @@ function drawInterception(W,H){
   ctx.fillStyle=final?"#ff7382":"#ffd887";ctx.font="bold 12px monospace";
   ctx.fillText(final?"ERROR  //  伝説の戦士 撃破":"特殊戦闘　◆　一騎打ち",W/2,y-14);
   ctx.fillStyle="#fff4de";ctx.font="bold 23px sans-serif";
-  ctx.fillText(final?run.enemies[0].type.name:"伝説の戦士",W/2,y+9,w-14);
+  ctx.fillText(final?"████████":"伝説の戦士",W/2,y+9,w-14);
+  ctx.restore();
+  if(t>3.65&&t<7.14)polarPortrait(W,H,t-3.65,ease);
+}
+
+function polarPortrait(w,h,t,ease){
+  const narrow=w<h,pan=stillCamera.matches?1:ease(t/2.18);
+  const scale=Math.min(h/1050,w/(narrow?540:1170))*(1+.82*(1-pan));
+  const x=w*(narrow?.5:.245)-320*scale,y=(h-1086*scale)*(narrow?.24:.13);
+  ctx.save();
+  ctx.globalAlpha=1-ease((t-3.15)/.34);
+  ctx.fillStyle="#090811";ctx.fillRect(0,0,w,h);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(enemyArt.polar.image,0,0,591,1086,x,y,591*scale,1086*scale);
+  const shade=ctx.createLinearGradient(x,0,x+591*scale,0);
+  for(const [u,col] of [[0,"#090811"],[.11,"#09081100"],[.77,"#09081100"],[1,"#090811"]])shade.addColorStop(u,col);
+  ctx.fillStyle=shade;ctx.fillRect(x-1,0,591*scale+3,h);
+  const cx=w*(narrow?.5:.716),cy=h*(narrow?.75:.54),span=Math.min(w*(narrow?.9:.52),h*1.24),size=span/10;
+  const veil=ctx.createLinearGradient(0,cy-size*2,0,cy+size*2);
+  [0,.5,1].forEach((v,i)=>veil.addColorStop(v,i===1?"#090811ef":"#09081100"));
+  ctx.fillStyle=veil;ctx.fillRect(0,cy-size*2,w,size*4);
+  for(let i=0;i<78;i++){
+    const a=(i*173+t*(17+i%24))%w,b=h-(i*83+t*(30+i%51))%h;
+    plot(a,b,2+i%4,2,i%5?"#fd214887":"#ffa050");
+  }
+  ctx.translate(cx,cy);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.globalAlpha*=ease(t/.28);
+  const len=span*.49*ease(t/.55);
+  for(const sign of [-1,1])plot(sign*(len*.5+size*.1),size*1.12,len,2,"#e32a42");
+  ctx.font="bold "+size*.51+"px serif";ctx.fillStyle="#ffc980";
+  ctx.fillText("伝 説 の 剣 士",0,-size*.83);
+  ctx.fillText("★",0,size*1.12);
+  const impact=ease((t-.57)/.17);
+  ctx.globalAlpha*=impact;
+  ctx.font="900 "+size+"px serif";
+  ctx.shadowColor="#ed1537";ctx.shadowBlur=12;
+  ctx.fillStyle="#fff2da";ctx.fillText("ヨシフ・スターリン",0,size*.22,span);
   ctx.restore();
 }
