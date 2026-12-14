@@ -25,12 +25,37 @@ function polarDash(e,p,c,i){
   c.move=q;
   Object.assign(e,from);e.aim=a;
 }
+const blossomRadius=160,blossomSpeed=500;
+function blossomAxes(n){
+  return [0,1,2,3].map(i=>i*Math.PI/2+(n%2)*Math.PI/4);
+}
+function blossomHit(q,h,prev){
+  const a=wyrmAim(q,h)-q.aim,d=distance(q,h),cross=d*Math.sin(a);
+  if(Math.abs(cross)>48)return false;
+  const along=d*Math.cos(a)+cross*cross/96;
+  return along>=54+prev*blossomSpeed-13&&along<=54+q.t*blossomSpeed+13;
+}
+function blossomBlade(q){
+  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.aim);
+  ctx.translate(54+q.t*blossomSpeed,0);
+  for(let i=-44;i<=44;i+=2){
+    const x=-i*i/96,w=1-Math.abs(i)/46;
+    plot(x-19*w,i,46*w+2,4,"#be15497d");
+    plot(x-4*w,i,17*w+2,4,"#ff244a");
+    plot(x,i,7*w+2,3,"#fff3dd");
+  }
+  for(let j=0;j<9;j++){
+    const f=(q.t*4+j*.37)%1;
+    plot(-24-52*f,Math.sin(j*19+f)*39,6,3,j%2?"#ff759a":"#ffda90");
+  }
+  ctx.restore();
+}
 function polarCast(e,p,k){
   const c=e.art={k,t:0,x:p.x,y:p.y,n:0,end:[2.68,4.32,2.48,1.52,3.25,3.36,2.2][k]};
   announce(polarArts[k],1.02);
   const a=wyrmAim(e,p);
   if(k===1){
-    Object.assign(e,polarPoint(p,a+Math.PI,102));
+    Object.assign(e,polarPoint(p,a+Math.PI,146));
     c.x=e.x;c.y=e.y;
   }
   if(k===3){
@@ -112,8 +137,9 @@ function tickPolar(e,p,dt){
       Object.assign(e,polarPoint(m,m.aim,m.length*clamp(m.t/.115,0,1)));
     }
     if(k===1&&c.n<6&&c.t>=.85+c.n*.57){
+      for(const aim of blossomAxes(c.n))e.fx.push({kind:"blossom",x:c.x,y:c.y,aim,t:0,life:1.8});
       const outer=c.n++%2===0;
-      areaHurt(19,h=>outer?distance(h,c)>112:distance(h,c)<=112);
+      areaHurt(19,h=>outer?distance(h,c)>blossomRadius:distance(h,c)<=blossomRadius);
       sample("shock",.14);
     }
     if(k===2&&c.n<3&&c.t>=.68*c.n){e.aim=wyrmAim(e,p);polarWave(e,e,p);c.n++}
@@ -130,7 +156,9 @@ function tickPolar(e,p,dt){
     q.t+=q.kind==="fire"||q.kind==="star"||q.kind==="rain"?dt:step;
     if(q.t<0)continue;
     if(was<0&&q.kind!=="fire"&&!born.sound){sample(q.kind==="star"?"boom":"cut",.16);born.sound=true}
-    if(q.kind==="fire"){
+    if(q.kind==="blossom"){
+      areaHurt(18,h=>blossomHit(q,h,was));
+    }else if(q.kind==="fire"){
       areaHurt(10,h=>distance(h,q)<22);
     }else if(q.kind==="dragon"){
       const tip=polarPoint(q,q.aim,q.t*515);
@@ -227,14 +255,17 @@ function drawPolar(e){
     ctx.globalAlpha=1;
   }
   polarBackdrop(e,c);
-  if(c?.k===1){
+  if(c?.k===1&&c.n<6){
     const outside=c.n%2===0;
     ctx.save();ctx.fillStyle="#298dfe42";ctx.beginPath();
     if(outside)ctx.rect(p.x-width,p.y-height,width*2,height*2);
-    ctx.arc(c.x,c.y,112,0,Math.PI*2);ctx.fill("evenodd");
-    polarRing(c,112,"#aeffff");
+    ctx.arc(c.x,c.y,blossomRadius,0,Math.PI*2);ctx.fill("evenodd");
+    polarRing(c,blossomRadius,"#aeffff");
     const phase=clamp((c.t-.85-(c.n-1)*.57)/.57,0,1);
-    polarRing(c,outside?194-82*phase:28+84*phase,"#428eff");
+    polarRing(c,blossomRadius+(outside?108:-120)*(1-phase),"#428eff");
+    for(const aim of blossomAxes(c.n)){
+      polarBeam(polarTrack(polarPoint(c,aim,54),aim,900),0,false);
+    }
     for(let i=0;i<56;i++){
       const a=i*2.4+run.t*1.8,v=polarPoint(c,a,44+(i*13+run.t*51)%160);
       plot(v.x,v.y,5,3,i%2?"#97dfff":"#fcfdff");plot(v.x+2,v.y-2,3,3,"#53aaff");
@@ -243,7 +274,7 @@ function drawPolar(e){
   }
   for(const q of e.fx){
     const {t,x,y,kind}=q;
-    if(kind==="rain"){
+    if(kind==="blossom"){blossomBlade(q)}else if(kind==="rain"){
       if(Math.abs(x-p.x)>width/2+40||Math.abs(y-p.y)>height/2+50)continue;
       if(t<0)pixelRing(x,y,24,"#77efff",3);
       const h=y+Math.min(0,t/(1-q.offset))*355;
@@ -392,7 +423,7 @@ function polarBackdrop(e,c){
     const age=t-.85-(c.n-1)*.57;
     if(c.n&&age<.34){
       ctx.globalAlpha=1-age/.34;
-      const r=c.n%2?112+age*390:112-age*285;
+      const r=blossomRadius+age*(c.n%2?390:-400);
       redCrescent(x,y,r,t*12,3.14);redCrescent(x,y,r,t*12+Math.PI,3.14);
       for(let j=0;j<25;j++){
         const a=j*2.4,u=x+r*Math.cos(a),v=y+r*Math.sin(a);
