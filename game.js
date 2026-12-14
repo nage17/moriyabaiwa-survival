@@ -894,11 +894,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
-  // Compare to the same build at the hard finale, without the extra EX multiplier.
-  if(type.skill==="mince"){
-    tuning.health=enemyDifficulty(p,run.lab?run.t:900,false,true).health*tier.boss;
-  }
-  const hp = type.skill==="mince" ? Math.round(Math.round(enemyTypes[17].hp*tuning.health)*1.5) : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
+  const hp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
@@ -2188,6 +2184,17 @@ async function continueRun(limit) {
     for (const e of run.enemies) {
       if (e.type.boss && !e.split && e.role==null && !(run.ex&&e.type.skill==="naito")) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
+    const core=run.guard||run.enemies.find(e=>e.type.skill==="mince");
+    if(core&&core.total&&core.total!==enemyTypes[23].hp){
+      const total=enemyTypes[23].hp,shield=Math.round(total*2/7);
+      core.total=total;
+      core.hp*= (total-shield)/core.maxHp;
+      core.maxHp=total-shield;
+      if(run.guard)for(const arm of run.enemies){
+        const hp=Math.floor(shield/6)+(arm.slot<shield%6?1:0);
+        arm.hp*=hp/arm.maxHp;arm.maxHp=hp;
+      }
+    }
     if(!run.rush)refreshChests();
     updateSkillBar();
     run.noticeTime = 0;
@@ -2553,7 +2560,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
     }
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
-  if(run?.difficulty==="hard" && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro){
+  if(run?.difficulty==="hard" && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro && !run.morph){
     if(run.labRuins)drawLabRuins();
     else if(run.severed)severedLab(time,run.intercept?run.intercept.t-2.28:9);
     else drawLaboratory(time);
@@ -2869,7 +2876,7 @@ function pixelPass(camera,w,h,paint){
   main.restore();
 }
 function drawWorld(time,camera,viewWidth,viewHeight){
-  if(run?.morph)return drawMorph(viewWidth,viewHeight);
+  if(run?.morph)return drawAwakening(camera,viewWidth,viewHeight);
   if(run?.intercept)return drawInterception(viewWidth,viewHeight);
   ctx.save();
   if(run?.labIntro>0){

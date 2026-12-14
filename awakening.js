@@ -17,8 +17,18 @@ function awakenEase(t){
   const u=clamp(t,0,1);
   return u*u*(3-2*u);
 }
-let facade;
+let facade,cutFacade;
 function buildingSprite(){
+  if(run?.severed){
+    if(!cutFacade){
+      cutFacade=document.createElement("canvas");
+      cutFacade.width=180;cutFacade.height=132;
+      const main=ctx;
+      ctx=cutFacade.getContext("2d");ctx.translate(90,110);ctx.scale(1/3,1/3);
+      try{severedLab(0)}finally{ctx=main}
+    }
+    return cutFacade;
+  }
   if(facade)return facade;
   facade=document.createElement("canvas");
   facade.width=180;facade.height=132;
@@ -90,8 +100,8 @@ function purpleStorm(t,x,y,k){
   }
 }
 function drawAwakening(camera,w,h){
-  const t=awakeningLength-run.labIntro;
-  const back=awakenEase((t-4.32)/.68);
+  const t=run.morph?8-run.morph:awakeningLength-run.labIntro;
+  const back=awakenEase((t-(run.morph?7.32:4.32))/.68);
   const rise=awakenEase((t-1.8)/2);
   const burst=Math.max(0,t-3.94);
   const shake=stillCamera.matches?0:t<1.8?4+8*t/1.8:t<3.94?3:23*Math.exp(-burst*4.9);
@@ -130,9 +140,9 @@ function drawAwakening(camera,w,h){
     purpleStorm(t,0,y,k);
     ctx.restore();
     ctx.save();ctx.translate(0,y);ctx.scale(k,k);
-    ctx.globalAlpha=awakenEase((t-1.8)/.6);
+    ctx.globalAlpha=awakenEase((t-1.8)/.6)*(run.morph?1-awakenEase((t-5)/1.65):1);
     ctx.drawImage(art.shadow,-96,-140,192,256);
-    ctx.globalAlpha=reveal;
+    ctx.globalAlpha=reveal*(run.morph?1-awakenEase((t-5)/1.65):1);
     ctx.drawImage(art.image,-96,-140,192,256);
     if(t>=3.8){
       ctx.globalAlpha=(1-awakenEase((t-4.12)/.35))*clamp((t-3.8)*16,0,1);
@@ -142,7 +152,8 @@ function drawAwakening(camera,w,h){
       }
     }
     ctx.restore();
-    if(burst>0){
+    if(run.morph&&t>=4.25)drawFusionReveal(t,back);
+    if(burst>0&&burst<1){
       const r=Math.hypot(ww,hh)*.75*(1-(1-burst)**3);
       for(const [offset,size,color] of [[0,25,"#7024bd99"],[0,12,"#bc63ff"],[0,5,"#fff7ff"],[35,4,"#d995ff"]])
         if(r>offset)pixelRing(0,y,r-offset,color,size);
@@ -157,7 +168,7 @@ function drawAwakening(camera,w,h){
   ctx.fillStyle="rgba(241,215,255,"+flash*(stillCamera.matches?.18:1)+")";
   ctx.fillRect(0,0,w,h);
   if(t<1.8){
-    ctx.save();ctx.translate(w/2,h/2);
+    ctx.save();ctx.translate(w/2,run.morph?h*.78:h/2);
     const span=Math.min(w-26,426);
     ctx.globalAlpha=clamp((1.8-t)*7,0,1);
     plot(0,0,span,74,"#150e1bea");

@@ -91,6 +91,12 @@ function fusionStart(e){
   run.player.fusionBleed=0;
   run.enemies=[e];run.threats=[];run.waves=[];run.cue=null;
   Object.assign(e,{x:run.player.x,y:run.player.y-170,fx:[],fire:1,normal:1.65,hammer:0,fallIn:0,combo:0});
+  run.severed=true;
+  if(!run.lab||run.lab.preview){
+    openLaboratory(e);
+    run.labIntro=0;
+    run.morph=8;
+  }else run.labRuins=true;
   const shield=Math.round(e.maxHp*2/7);
   e.total=e.maxHp;e.hp=e.maxHp=e.total-shield;
   if(run.lab?.awaken)e.units=makeArms(e);
@@ -101,15 +107,13 @@ function fusionStart(e){
       return {...w,hp,maxHp:hp,hit:0,tuning:{...e.tuning},type:{skill:"guardArm",name:fusionMoves[w.slot],boss:true,size:55,ink:"#cd7cff"}};
     });
   }
-  if(!run.lab||run.lab.preview){
-    run.morph=4.8;ui.notice.hidden=true;run.noticeTime=0;
-    sample("open",.3);
-  }
+
   syncMusic();
 }
 function advanceMorph(dt){
   const old=run.morph;
   run.morph=Math.max(0,old-dt);
+  awakeningSound(8-old,8-run.morph);
   if(old>3&&run.morph<=3)sample("cut",.36);
   if(old>1.35&&run.morph<=1.35){sample("boom",.45);syncMusic()}
   if(!run.morph){run.player.hurt=1;bossCue(run.guard||run.enemies[0],"enter");updateHud()}
@@ -129,28 +133,24 @@ function fusionIcon(id,x,y,a,size){
   ctx.drawImage(img,-w/2,-size/2,w,size);
   ctx.restore();
 }
-function drawMorph(w,h){
-  const t=4.8-run.morph,u=clamp((t-1.8)/1.65,0,1),r=Math.min(w,h)*.36;
-  ctx.save();ctx.translate(w/2-run.player.x,h/2-run.player.y);
-  drawGround(run.player.x,run.player.y,false,run.t,w,h);
-  ctx.restore();
-  ctx.save();ctx.translate(w/2,h*.47);
-  for(let i=0;i<3;i++)pixelRing(0,0,r*(.82+i*.06+.04*Math.sin(t*4+i)),"#8126cb",3);
-  ctx.save();ctx.filter=t<3.45?"brightness(0)":"none";
-  ctx.globalAlpha=1-u;
-  ctx.drawImage(enemyArt.naito.image,-r*.56,-r*.8,r*1.12,r*1.6);
+function drawFusionReveal(t,back){
+  const u=awakenEase((t-5)/1.65);
+  const k=194+38*Math.sin(u*Math.PI);
+  ctx.save();ctx.translate(0,-104);
   ctx.globalAlpha=u;
-  const k=r*(.7+.22*u);
+  if(t<6.65)ctx.filter="brightness(0)";
   ctx.drawImage(enemyArt.fusion0.image,-k,-k*.74,2*k,1.83*k);
-  ctx.restore();
-  if(u>0)for(let i=0;i<6;i++){
-    const a=i*Math.PI/3+u*2+t*.24,d=r*(2-u);
-    fusionIcon([7,5,2,4,3,6][i],Math.cos(a)*d,Math.sin(a)*d,a,r*.52);
-    if(u<1)pixelLine(-r,(i-3)*r*.23,r,(i-3)*r*.23-10,"#e9c3ff",3);
+  ctx.filter="none";
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3+(1-u)*3,d=195+(1-u)*205;
+    fusionIcon(fusionGear[i],Math.cos(a)*d,Math.sin(a)*d,a,132);
+    if(u<1)pixelLine(-k,(i-3)*37,k,(i-3)*37-10,"#e9c3ff",3);
   }
-  ctx.textAlign="center";ctx.font="bold "+Math.round(r*.14)+"px sans-serif";
-  plot(0,h*.39,w,r*.25,"#110b20ed");ctx.fillStyle="#fff1cc";
-  ctx.fillText(t<1.8?"最終古代兵器 たいT Naito":u<1?"ERROR  //  融合反応を検出":"科学部の合挽肉",0,h*.39+r*.05,w*.9);
+  ctx.restore();
+  ctx.save();ctx.globalAlpha=1-back;
+  ctx.textAlign="center";ctx.font="bold 22px sans-serif";
+  plot(0,89,360,42,"#110b20ed");ctx.fillStyle="#fff1cc";
+  ctx.fillText(t<5?"最終古代兵器 たいT Naito":u<1?"ERROR  //  融合反応を検出":"科学部の合挽肉",0,96,345);
   ctx.restore();
 }
 function fusionFx(e,kind,o,delay,life,props={}){
