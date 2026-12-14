@@ -9,7 +9,12 @@ function stageBudget(t){
   if(!total)return;
   const count=run.ex?50000:Math.round(total*balance().density*(run.partner?1.08:1))+6;
   // Integrate exponential arrivals; never iterate over missed frames.
-  const k=run.ex?3:1.85;
+  if(run.ex){
+    const early=timedSpawnTotals.get(900)*tiers.hard.density*Math.expm1(1.85*clamp(t,0,120)/900)/Math.expm1(1.85);
+    const late=Math.expm1(2.7*clamp((t-120)/1080,0,1))/Math.expm1(2.7);
+    return 6+Math.floor(early+(count-6-early)*late+1e-8);
+  }
+  const k=1.85;
   return 6+Math.floor((count-6)*Math.expm1(k*clamp(t/run.limit,0,1))/Math.expm1(k)+1e-8);
 }
 function queueStage(dt){

@@ -5,7 +5,7 @@ for(const [id,name] of Object.entries(starterLabels)) if(id!=="random") labWeapo
 labEnemy.add(new Option("固定ダミー 1体","dummy"));
 labEnemy.add(new Option("雑魚ランダム","mix"));
 const localLab=location.protocol==="file:" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
-const reservedLab=["legend","naito","polar"];
+const reservedLab=["legend","naito","polar","mince"];
 let labAccess=localLab,labDigits="";
 function addLabEnemies(hidden){
   enemyTypes.forEach((type,i)=>{
@@ -99,10 +99,11 @@ ui["lab-help"].before(awaken,preview);
 function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   const naito=labEnemy.value==="17";
-  preview.hidden=!naito&&labEnemy.value!=="22";
-  awaken.hidden=!warrior&&!naito;
-  awaken.textContent=naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
-  const front=["15","16","17","18","19","21","22"].includes(labEnemy.value);
+  const fusion=labEnemy.value==="23";
+  preview.hidden=!fusion&&!naito&&labEnemy.value!=="22";
+  awaken.hidden=!fusion&&!warrior&&!naito;
+  awaken.textContent=fusion?"HP40％・激昂から開始":naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
+  const front=["15","16","17","18","19","21","22","23"].includes(labEnemy.value);
   const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
@@ -170,14 +171,14 @@ ui["lab-start"].onclick=()=>{
     if(!input.reportValidity())return;
   }
   const type=labEnemy.value, weapon=labWeapon.value;
-  const config={weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:(type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
-    count:["dummy","13","15","16","17","18","19","21","22"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+  const config={weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+    count:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
 };
 
 function initLab(config){
-  if(config.type==="22")run.difficulty="hard";
+  if(config.type==="22"||config.type==="23")run.difficulty="hard";
   if(config.type==="17"){run.finale=true;run.difficulty="hard"}
   const p=run.player;
   run.chests=[];
@@ -212,7 +213,7 @@ function labSpawn(angle,radius){
     e.fire=2.5;
     if(run.lab.preview && !run.labRuins)openLaboratory(e);
   }
-  if(run.lab.awaken)e.hp=e.maxHp*(type==="17"?.4:.5);
+  if(run.lab.awaken)e.hp=e.maxHp*(["17","23"].includes(type)?.4:.5);
 }
 function tickLab(dt){
   if(run.wyrms||run.exam)return;

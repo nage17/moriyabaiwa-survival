@@ -11,7 +11,7 @@ const swordArts={
 // Lock timing at wind-up so changes in movement never shift a visible warning.
 function legendWarningScale(p){
   const speed=p.speed*(p.frost>0?.61:1);
-  return clamp(90/Math.max(1,speed),.3,.9);
+  return clamp(120/Math.max(1,speed),.48,1.1);
 }
 function castLegend(e,choice){
   const p=leadHero(),d=distance(p,e);

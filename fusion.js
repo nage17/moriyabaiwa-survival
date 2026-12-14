@@ -1,0 +1,236 @@
+"use strict";
+const fusionMoves=["魔剣 伊豆ミート","魔弓 フセボウ","魔斧 ナゲェックス","魔槍 シミランス","魔鎚 ナイテウンマー","魔鎌 ヨシセクル","まじきち砲","まじきち爆弾"];
+const fusionFaces=[[315,198,72],[590,190,82],[302,423,86],[465,478,87],[624,414,90]];
+function fusionStart(e){
+  run.player.fusionBleed=0;
+  run.enemies=[e];run.threats=[];run.waves=[];run.cue=null;
+  Object.assign(e,{x:run.player.x,y:run.player.y-170,fx:[],fire:1,normal:1.65,hammer:0,fallIn:0,combo:0});
+  if(!run.lab||run.lab.preview){
+    run.morph=4.8;ui.notice.hidden=true;run.noticeTime=0;
+    sample("open",.3);
+  }
+  syncMusic();
+}
+function advanceMorph(dt){
+  const old=run.morph;
+  run.morph=Math.max(0,old-dt);
+  if(old>3&&run.morph<=3)sample("cut",.36);
+  if(old>1.35&&run.morph<=1.35)sample("boom",.45);
+  if(!run.morph){run.player.hurt=1;bossCue(run.enemies[0],"enter");updateHud()}
+}
+function fusionFace(id,x,y,r){
+  const [a,b,s]=fusionFaces[id];
+  ctx.save();ctx.translate(x,y);
+  pixelRing(0,0,r+1,"#c16bff",3);
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.clip();
+  ctx.drawImage(enemyArt.fusion0.image,a-s,b-s,s*2,s*2,-r,-r,2*r,2*r);ctx.restore();
+}
+function fusionIcon(id,x,y,a,size){
+  ctx.save();ctx.translate(x,y);ctx.rotate(a);
+  const img=enemyArt["fusion"+id].image,w=size*img.width/img.height;
+  ctx.rotate(id===1||id===7?-2.14:id===5?0:1);
+  ctx.drawImage(img,-w/2,-size/2,w,size);
+  ctx.restore();
+}
+function drawMorph(w,h){
+  const t=4.8-run.morph,u=clamp((t-1.8)/1.65,0,1),r=Math.min(w,h)*.36;
+  ctx.save();ctx.translate(w/2-run.player.x,h/2-run.player.y);
+  drawGround(run.player.x,run.player.y,false,run.t,w,h);
+  ctx.restore();
+  ctx.save();ctx.translate(w/2,h*.47);
+  for(let i=0;i<3;i++)pixelRing(0,0,r*(.82+i*.06+.04*Math.sin(t*4+i)),"#8126cb",3);
+  ctx.save();ctx.filter=t<3.45?"brightness(0)":"none";
+  ctx.globalAlpha=1-u;
+  ctx.drawImage(enemyArt.naito.image,-r*.56,-r*.8,r*1.12,r*1.6);
+  ctx.globalAlpha=u;
+  const k=r*(.7+.22*u);
+  ctx.drawImage(enemyArt.fusion0.image,-k,-k*.74,2*k,1.83*k);
+  ctx.restore();
+  if(u>0)for(let i=0;i<6;i++){
+    const a=i*Math.PI/3+u*2+t*.24,d=r*(2-u);
+    fusionIcon([7,5,2,4,3,6][i],Math.cos(a)*d,Math.sin(a)*d,a,r*.52);
+    if(u<1)pixelLine(-r,(i-3)*r*.23,r,(i-3)*r*.23-10,"#e9c3ff",3);
+  }
+  ctx.textAlign="center";ctx.font="bold "+Math.round(r*.14)+"px sans-serif";
+  plot(0,h*.39,w,r*.25,"#110b20ed");ctx.fillStyle="#fff1cc";
+  ctx.fillText(t<1.8?"最終古代兵器 たいT Naito":u<1?"ERROR  //  融合反応を検出":"科学部の合挽肉",0,h*.39+r*.05,w*.9);
+  ctx.restore();
+}
+function fusionFx(e,kind,o,delay,life,props={}){
+  e.fx.push({kind,x:o.x,y:o.y,t:-delay,life,...props});
+}
+function fusionCast(e,p,i){
+  const rage=e.enraged,a=wyrmAim(e,p);
+  sample("open",.16);
+  switch(i){
+    case 0:e.dashes=rage?3:1;e.nextDash=0;break;
+    case 1:e.arrows=rage?22:7;e.nextArrow=0;break;
+    case 2:fusionFx(e,"axe",e,rage?1.55:1,.38,{r:rage?244:126});break;
+    case 3:fusionFx(e,"spear",e,.7,2,{a,v:rage?900:455,r:16});break;
+    case 4:e.hammer=rage?-1:6;e.fallIn=0;break;
+    case 5:
+      if(rage&&!e.sickle)e.sickle={x:e.x,y:e.y,fire:.5,back:2,melee:0};
+      fusionFx(e,"arc",e,.46,3,{a,v:294,r:32});break;
+    case 6:fusionFx(e,"beam",e,1.22,1.48,{a,r:64,len:Math.max(920,distance(e,p)+400),faces:Array.from({length:48},()=>Math.floor(Math.random()*5))});break;
+    case 7:
+      for(let j=0;j<20;j++){
+        const target=polarPoint(p,j*2.4+Math.random()*.42,j?75+Math.random()*268:0);
+        fusionFx(e,"bomb",target,1.45+j*.126,.32,{r:84,id:Math.floor(Math.random()*5),fromX:e.x,fromY:e.y});
+      }
+  }
+}
+function fusionHit(p,d){
+  if(hurt(d,undefined,p,true)){p.fusionBleed=3;p.bleedTick=1}
+}
+function tickFusion(e,p,dt){
+  checkBossPhase(e);
+  if(e.enraged&&e.hammer>0)e.hammer=-1;
+  if(p.fusionBleed>0){
+    p.fusionBleed=Math.max(0,p.fusionBleed-dt);
+    if((p.bleedTick-=dt)<=0){p.hp=Math.max(0,p.hp-p.maxHp*.012);p.bleedTick+=1}
+  }
+  if((e.fire-=dt)<=0){
+    const i=e.phase++%8;
+    fusionCast(e,p,i);
+    let title=fusionMoves[i];
+    if(e.enraged&&i%2===0){
+      const j=(i+1)%8;fusionCast(e,p,j);title+=" ＋ "+fusionMoves[j];
+    }
+    announce(title,1.25);e.fire=e.enraged?3.12:3.85;
+  }
+  if((e.normal-=dt)<=0){
+    fusionFx(e,"orb",e,.33,3,{a:wyrmAim(e,p),v:245,r:10});e.normal=2.15;
+  }
+  if(e.arrows>0&&(e.nextArrow-=dt)<=0){
+    fusionFx(e,"arrow",e,.19,3,{a:wyrmAim(e,p)+Math.sin(e.arrows*2)*.22,v:e.enraged?512:335,r:10});
+    e.arrows--;e.nextArrow=e.enraged?.145:.28;
+  }
+  if(e.hammer){
+    if(e.hammer>0)e.hammer=Math.max(0,e.hammer-dt);
+    if((e.fallIn-=dt)<=0){fusionFx(e,"hammer",p,.96,.3,{r:76});e.fallIn=e.enraged?1.62:1.18}
+  }
+  const m=e.sickle;
+  if(m){
+    const a=wyrmAim(m,p);
+    if((m.fire-=dt)<=0){fusionFx(e,"arc",m,.39,3,{a,v:270,r:27});m.fire=2.6}
+    if((m.back-=dt)<=0){m.retreat=.32;m.back=4.4}
+    const v=m.retreat>0?-580:distance(m,p)>30?143:0;
+    m.retreat=Math.max(0,(m.retreat||0)-dt);
+    Object.assign(m,polarPoint(m,a,v*dt));
+    if((m.melee-=dt)<=0&&distance(m,p)<55){fusionHit(p,7);m.melee=1}
+  }
+  if(e.dashes>0&&(e.nextDash-=dt)<=0){
+    fusionFx(e,"dash",e,.64,.42,{a:wyrmAim(e,p),len:Math.min(680,distance(e,p)+105),r:39});
+    e.nextDash=1.07;e.dashes--;
+  }
+  if(!e.fx.some(q=>["dash","axe","beam","burst"].includes(q.kind))&&distance(e,p)>145)
+    Object.assign(e,polarPoint(e,wyrmAim(e,p),98*dt));
+  const active=e.fx;e.fx=[];
+  for(const q of active){
+    const before=q.t;q.t+=dt;
+    if(q.t>=q.life)continue;
+    if(q.t>=0){
+      let hit=false,dmg=10;
+      if(q.v){
+        const step=Math.min(dt,q.t)*q.v;
+        Object.assign(q,polarPoint(q,q.a,step));
+        hit=distance(q,p)<q.r+10;
+        if(q.kind==="spear"&&(hit||q.v*q.t>=430)){
+          if(hit)fusionHit(p,10);
+          e.x=q.x;e.y=q.y;fusionFx(e,"burst",e,.91,.34,{r:122});continue;
+        }
+        if(q.kind==="orb")dmg=6;
+      }else if(q.len){
+        const proj=(p.x-q.x)*Math.cos(q.a)+(p.y-q.y)*Math.sin(q.a);
+        const end=q.kind==="dash"?q.len*Math.min(1,q.t/.26):q.len;
+        if(q.kind==="dash")Object.assign(e,polarPoint(q,q.a,end));
+        hit=distance(p,polarPoint(q,q.a,clamp(proj,0,end)))<q.r+8;
+        dmg=q.kind==="beam"?13:10;
+      }else{
+        hit=distance(q,p)<q.r+8;dmg=q.kind==="axe"?15:10;
+      }
+      if(before<0&&!q.v)sample(q.kind==="dash"?"cut":"boom",.19);
+      if(hit){fusionHit(p,dmg);if(q.v)continue}
+    }
+    e.fx.push(q);
+  }
+}
+
+function drawFusion(e){
+  const t=run.t,p=run.player;
+  ctx.save();
+  const r=97+3*Math.sin(t*4);
+  ctx.drawImage(enemyArt.fusion0.image,e.x-r,e.y-r*.74,2*r,1.83*r);
+  const gear=[7,5,2,4,3,6];
+  for(let j=0;j<6;j++){
+    const a=t*.64+j*Math.PI/3,o=polarPoint(e,a,105);
+    if(j!==5||!e.sickle)fusionIcon(gear[j],o.x,o.y,a,66);
+  }
+  if(e.sickle){
+    const m=e.sickle;
+    fusionIcon(6,m.x,m.y,m.melee>.7?t*15:wyrmAim(m,p),100);
+  }
+  for(const q of e.fx){
+    const {kind,x,y,r,t:u}=q;
+    ctx.save();ctx.translate(x,y);
+    if(q.len){
+      ctx.rotate(q.a);
+      const beam=kind==="beam";
+      if(u<0){
+        for(const s of [-1,1])pixelLine(0,s*r,q.len,s*r,"#ff5670",3);
+        plot(q.len/2,0,q.len,2*r,"#ff40661f");
+        if(!beam)fusionIcon(7,55,0,-1,138);
+        else for(let i=0;i<5;i++)fusionFace(i,Math.cos(i*1.257+t*4)*58,Math.sin(i*1.257+t*4)*58,19);
+      }else if(beam){
+        for(const [n,c] of [[128,"#5c0caeae"],[94,"#c53cffa0"],[34,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
+        q.faces.forEach((id,i)=>fusionFace(id,(i*q.len/48+u*640)%q.len,Math.sin(i*13+u*5)*46,12+i%7));
+      }else{
+        const d=q.len*Math.min(1,u/.26);
+        pixelLine(0,0,d,0,"#d08fff",6);
+        for(let i=0;i<d;i+=44)redCrescent(i,0,38,i%3+u*11,2.6);
+        fusionIcon(7,d,0,u*18-1,150);
+      }
+    }else if(q.v){
+      if(u<0){
+        const tip=polarPoint({x:0,y:0},q.a,kind==="spear"?430:95);
+        pixelLine(0,0,tip.x,tip.y,"#ff748a",3);
+        if(kind==="arrow")fusionIcon(5,0,0,q.a,118);
+      }else if(kind==="orb"){
+        pixelRing(0,0,10,"#e569ff",5);plot(0,0,10,10,"#fff6eb");
+      }else if(kind==="arc")redCrescent(0,0,34,q.a+1,2.4);
+      else fusionIcon(kind==="spear"?4:1,0,0,q.a,kind==="spear"?115:79);
+    }else{
+      if(kind==="bomb"&&u<-.98){
+        const f=clamp((u+1.45)/.47,0,1);
+        fusionFace(q.id,(q.fromX-x)*(1-f),(q.fromY-y)*(1-f)-85*Math.sin(f*Math.PI),23);
+      }else{
+        pixelRing(0,0,r,u<0?"#ff667d":"#fff8ca",4);
+        if(u<0){
+          pixelRing(0,0,r*Math.min(1,-u),"#ffc77c",2);
+          if(kind==="bomb")fusionFace(q.id,0,0,26);
+        }else{
+          const f=u/q.life;
+          ctx.globalAlpha=1-f*.74;
+          for(let i=0;i<23;i++){
+            const a=i*2.4,d=r*(.45+f*.55);
+            pixelLine(Math.cos(a)*d*.32,Math.sin(a)*d*.32,Math.cos(a)*d,Math.sin(a)*d,i%2?"#ca5fff":"#fff2be",6);
+          }
+          pixelRing(0,0,r*f,"#e37aff",11);
+        }
+        if(kind==="hammer")fusionIcon(3,-18,Math.min(0,u)*200+25,-1,142);
+        if(kind==="axe"){
+          const a=u<0?t*3:u*19;
+          fusionIcon(2,r*.63*Math.cos(a),r*.63*Math.sin(a),a,153);
+          if(u>=0)redCrescent(0,0,r*.92,a,4);
+        }
+      }
+    }
+    ctx.restore();
+  }
+  if(p.fusionBleed>0){
+    plot(p.x,p.y-62,74,18,"#490f20");
+    ctx.fillStyle="#ffb9af";ctx.font="bold 13px sans-serif";ctx.textAlign="center";
+    ctx.fillText("出血 "+Math.ceil(p.fusionBleed)+"秒",p.x,p.y-57);
+  }
+  ctx.restore();
+}
