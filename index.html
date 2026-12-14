@@ -26,10 +26,10 @@
 <script src="finale.js?v=18" defer></script>
 <script src="dragons.js?v=9" defer></script>
 <script src="victory.js?v=1" defer></script>
-<script src="protocol.js?v=3" defer></script>
+<script src="protocol.js?v=4" defer></script>
 <script src="polar.js?v=7" defer></script>
-<script src="game.js?v=118" defer></script>
-<script src="lab.js?v=19" defer></script>
+<script src="game.js?v=119" defer></script>
+<script src="lab.js?v=20" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -125,6 +125,14 @@
 <dialog id="lab" aria-labelledby="lab-title">
   <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-reset">初期化</button></header>
   <div class="lab-body">
+    <section id="lab-seal" hidden style="border:1px solid #a27abc;padding:9px;margin-bottom:12px;background:#231932">
+      <strong style="color:#e7beff">EXモード・BOSSラッシュ</strong>
+      <div id="seal-state" aria-live="polite" style="font-size:13px;margin:5px 0"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button class="tool" id="seal-switch"></button>
+        <button class="tool" id="seal-test">封印解除演出をテスト</button>
+      </div>
+    </section>
     <div class="lab-grid">
       <label>初期武器<select id="lab-weapon"></select></label>
       <label>プレイヤーLv<input type="number" min="1" max="999" value="1" id="lab-level"></label>

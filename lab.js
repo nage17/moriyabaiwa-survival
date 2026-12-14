@@ -18,8 +18,7 @@ function secretLab(){
   if(mode!=="intro"||ui.lab.open||protocolPlaying)return;
   if(!labAccess){addLabEnemies(true);labAccess=true}
   labDigits="";
-  ui["lab-title"].textContent="デバッグモード・全ボス";
-  openLab();
+  openLab(true);
   labEnemy.value="22";labFields();labEnemy.focus();
 }
 function labCode(text){
@@ -111,7 +110,29 @@ function labFields(){
   }
   ui["lab-help"].textContent=labEnemy.value==="22"?"EX 18分の剣士。HP40%で覚醒、25%で秘奥義解禁。":labEnemy.value==="21"?"部員18体を召喚。HP・移動速度・攻撃力が通常の3倍。":labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
-function openLab(){
+const sealPanel=document.getElementById("lab-seal");
+const sealSwitch=document.getElementById("seal-switch");
+function showSealState(saved=true){
+  document.getElementById("seal-state").textContent=(protocolOpen?"解放済み":"ロック中")+
+    (saved?"":"（保存できないため今回のみ）");
+  sealSwitch.textContent=protocolOpen?"両方を再ロック":"両方を解放";
+}
+sealSwitch.onclick=()=>{
+  protocolOpen=!protocolOpen;
+  let saved=true;
+  try{localStorage.setItem(sealKey,protocolOpen?"1":"0")}catch{saved=false}
+  showSealState(saved);
+  refreshProtocol();
+};
+document.getElementById("seal-test").onclick=()=>{
+  ui.lab.close();
+  intro();
+  playProtocol(false);
+};
+function openLab(secret=false){
+  ui["lab-title"].textContent=secret?"デバッグモード・全ボス":"デバッグモード";
+  sealPanel.hidden=!secret;
+  if(secret)showSealState();
   const current=run?.lab;
   if(current) setMode("pause");
   labWeapon.value=current?.weapon || resolveStarter();
@@ -141,7 +162,7 @@ ui["lab-reset"].onclick=()=>{
 };
 ui["lab-exit"].onclick=()=>{ui.lab.close();intro()};
 ui["lab-back"].onclick=()=>{ui.lab.close();setMode("playing")};
-ui.lab.oncancel=()=>{if(run?.lab)setMode("playing")};
+ui.lab.oncancel=()=>{if(run?.lab)setMode("playing");else if(!sealPanel.hidden)intro()};
 ui["lab-start"].onclick=()=>{
   for(const input of ui.lab.querySelectorAll("input")){
     if(input.disabled)continue;

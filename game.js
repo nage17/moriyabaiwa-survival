@@ -2089,6 +2089,7 @@ async function showSavedRun() {
     if(mode!=="intro")return;
     saveSlots.forEach((limit,index)=>{
       const saved=saves[index];
+      if(!protocolOpen&&(limit===1200||limit===-1))return;
       if(saved)list.append(button("続きから "+(limit===180?"3分モード":limit?modeLabel(limit):"エンドレス")+" "+clock(Math.floor(stageClock(saved))), "primary",()=>continueRun(limit)));
     });
   } catch {

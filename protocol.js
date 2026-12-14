@@ -279,6 +279,3 @@ function playProtocol(real=false){
   root.onclick=close;
   requestAnimationFrame(tick);
 }
-window.addEventListener("keydown",e=>{
-  if(e.code==="KeyU"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&["intro","result"].includes(mode))playProtocol();
-});
