@@ -1,5 +1,5 @@
 "use strict";
-const fusionMoves=["魔剣 伊豆ミート","魔弓 フセボウ","魔斧 ナゲェックス","魔槍 シミランス","魔鎚 ナイテウンマー","魔鎌 ヨシセクル","まじきち砲","まじきち爆弾"];
+const fusionMoves=["魔剣 イズミート","魔弓 フセボウ","魔斧 ナゲェックス","魔槍 シミランス","魔鎚 ナイテウンマー","魔鎌 ヨシセクル","まじきち砲","まじきち爆弾"];
 const fusionFaces=[[315,198,72],[590,190,82],[302,423,86],[465,478,87],[624,414,90]];
 const fusionGear=[7,5,2,4,3,6];
 function livingArms(){
@@ -41,6 +41,9 @@ function detachFusion(e){
   updateHud();
   sample("boom",.35);announce("第二形態　六魔装・自律解放",2);
 }
+function axeReach(e,w){
+  return (e.enraged?111:83)*(1+.3*(w.turns||0));
+}
 function fusionWeapons(e,p,dt){
   const guarded=run.guard===e;
   const arms=fusionUnits(e);
@@ -59,12 +62,16 @@ function fusionWeapons(e,p,dt){
     }
     if(i===2&&w.orbit>0){
       w.orbit=Math.max(0,w.orbit-dt);
-      Object.assign(w,polarPoint(e,w.start+(1-w.orbit/1.8)*Math.PI*4,195));
-      w.angle=run.t*18;
+      const progress=1-w.orbit/1.8;
+      // Two revolutions. The second takes half as long as the first.
+      const turns=guarded?progress*2:progress<2/3?progress*1.5:1+(progress-2/3)*3;
+      w.turns=guarded?0:Math.min(2,Math.floor(turns+1e-6));
+      Object.assign(w,polarPoint(e,w.start+turns*Math.PI*2,195));
+      w.angle=turns*Math.PI*6;
       if(!w.orbit){w.launch=1.9;w.path=wyrmAim(w,p)}
     }else if(i===2&&w.launch>0){
-      w.launch-=dt;w.angle=run.t*18;
-      if(w.launch<1.28)Object.assign(w,polarPoint(w,w.path,625*dt));
+      w.launch-=dt;w.angle=(1.9-w.launch)*(guarded?18:34);
+      if(w.launch<1.28)Object.assign(w,polarPoint(w,w.path,(guarded?625:1000)*dt));
     }else if(guarded){
       const a=run.t*.7+i*Math.PI/3;
       Object.assign(w,polarPoint(e,a,195));w.angle=a;
@@ -79,18 +86,25 @@ function fusionWeapons(e,p,dt){
       const goal=polarPoint(p,a,[139,288,215,231,176][i]);
       Object.assign(w,polarPoint(w,wyrmAim(w,goal),Math.min(distance(w,goal),(165+i*21)*dt)));
     }
-    if(i===2&&(w.orbit>0||w.launch>0&&w.launch<1.28)&&distance(p,w)<(e.enraged?111:83))fusionHit(p,14);
+    if(i===2&&(w.orbit>0||w.launch>0&&w.launch<1.28)&&distance(p,w)<axeReach(e,w))fusionHit(p,14);
   }
   const arm=i=>arms.find(w=>w.slot===i&&(!guarded||w.hp>0));
   if(arm(1)&&e.arrows>0&&(e.nextArrow-=dt)<=0){
     const w=arm(1);
-    fusionFx(e,"arrow",w,.19,3,{a:wyrmAim(w,p)+Math.sin(e.arrows*2)*.22,v:e.enraged?512:335,r:20});
+    const n=guarded?1:1+Math.floor(Math.random()*3);
+    const aim=wyrmAim(w,p)+Math.sin(e.arrows*2)*.22;
+    for(let i=0;i<n;i++)fusionFx(e,"arrow",w,.19,3,{a:aim+(i-(n-1)/2)*.29,v:e.enraged?512:335,r:20,side:i>0});
     e.arrows--;e.nextArrow=e.enraged?.145:.28;
   }
   if(arm(0)&&e.dashes>0&&(e.nextDash-=dt)<=0){
     const w=arm(0);
-    fusionFx(e,"dash",w,.64,.42,{a:wyrmAim(w,p),len:Math.min(960,distance(w,p)+204),r:78});
-    e.nextDash=1.07;e.dashes--;
+    if(!guarded&&distance(w,p)>425)Object.assign(w,polarPoint(p,wyrmAim(p,w),325));
+    const aim=wyrmAim(w,p),len=Math.min(960,distance(w,p)+204)*(guarded?1:2.5);
+    for(const offset of guarded?[0]:[0,-.52,.52]){
+      const o=offset?polarPoint(p,aim+Math.PI+offset,Math.min(distance(w,p)+125,400)):w;
+      fusionFx(e,"dash",o,guarded?.64:.94,.42,{a:aim+offset,len,r:guarded?78:117,clone:offset!==0});
+    }
+    e.nextDash=guarded?1.07:1.38;e.dashes--;
   }
   if(arm(3)&&e.spears>0&&(e.nextSpear-=dt)<=0&&!e.fx.some(q=>q.kind==="spear")){
     const w=arm(3);
@@ -103,9 +117,14 @@ function fusionWeapons(e,p,dt){
     e.fallIn=1.23-j*.053;
   }
   if(e.beams>0&&(e.nextBeam-=dt)<=0){
-    const o=polarPoint(p,Math.random()*Math.PI*2,Math.min(315,Math.min(width,height)*.39));
-    const faces=Array.from({length:48},()=>({id:Math.floor(Math.random()*5),x:Math.random(),y:Math.random()*2-1}));
-    fusionFx(e,"beam",o,1.12,.61,{a:wyrmAim(o,p),r:128,len:1450,faces});
+    const count=guarded?1:2+Math.floor(Math.random()*3),base=Math.random()*Math.PI*2;
+    // Leave a lateral escape route perpendicular to the volley.
+    for(let i=0;i<count;i++){
+      const angle=base+(i-(count-1)/2)*.34;
+      const o=polarPoint(p,angle,Math.min(315,Math.min(width,height)*.39));
+      const faces=Array.from({length:guarded?48:24},()=>({id:Math.floor(Math.random()*5),x:Math.random(),y:Math.random()*2-1}));
+      fusionFx(e,"beam",o,1.12,.61,{a:wyrmAim(o,p),r:128,len:1450,faces});
+    }
     e.beams--;e.nextBeam=1.37;
   }
 }
@@ -185,15 +204,19 @@ function fusionCast(e,p,i){
   switch(i){
     case 0:e.dashes=rage?3:1;e.nextDash=0;break;
     case 1:e.arrows=rage?22:7;e.nextArrow=0;break;
-    case 2:w.start=wyrmAim(e,w);w.orbit=1.8;break;
+    case 2:w.start=wyrmAim(e,w);w.orbit=1.8;w.turns=0;break;
     case 3:e.spears=rage?5:3;e.nextSpear=0;break;
     case 4:e.hammer=10;e.fallIn=0;break;
-    case 5:fusionFx(e,"arc",w,.46,3,{a:wyrmAim(w,p),v:294,r:64});break;
-    case 6:e.beams=4+Math.floor(Math.random()*4);e.nextBeam=0;break;
+    case 5:
+      for(const offset of run.guard?[0]:[-.43,0,.43]){
+        fusionFx(e,"arc",w,.46,3,{a:wyrmAim(w,p)+offset,v:run.guard?294:588,r:64});
+      }
+      break;
+    case 6:e.beams=run.guard?4+Math.floor(Math.random()*4):5+Math.floor(Math.random()*3);e.nextBeam=0;break;
     case 7:
-      for(let j=0;j<20;j++){
+      for(let j=0;j<(run.guard?20:45);j++){
         const target=polarPoint(p,j*2.4+Math.random()*.42,j?120+Math.random()*385:0);
-        fusionFx(e,"bomb",target,1.45+j*.126,.32,{r:148,id:Math.floor(Math.random()*5),fromX:e.x,fromY:e.y});
+        fusionFx(e,"bomb",target,1.45+j*(run.guard?.126:.088),.32,{r:148,id:Math.floor(Math.random()*5),fromX:e.x,fromY:e.y});
       }
   }
 }
@@ -239,13 +262,21 @@ function tickFusion(e,p,dt){
           lance.x=q.x;lance.y=q.y;
           if(!hit&&q.v*q.t<q.range){e.fx.push(q);continue}
           if(hit)fusionHit(p,10);
-          fusionFx(e,"burst",q,1.15,.34,{r:164});continue;
+          fusionFx(e,"burst",q,1.15,.34,{r:164});
+          if(!run.guard){
+            const n=4+Math.floor(Math.random()*3),base=Math.random()*Math.PI*2;
+            for(let i=0;i<n;i++){
+              const a=base+(i+Math.random()*.44)*Math.PI*2/n;
+              fusionFx(e,"shock",q,.46,2.4,{a,v:335,r:34});
+            }
+          }
+          continue;
         }
         if(q.kind==="orb")dmg=6;
       }else if(q.len){
         const proj=(p.x-q.x)*Math.cos(q.a)+(p.y-q.y)*Math.sin(q.a);
         const end=q.kind==="dash"?q.len*Math.min(1,q.t/.26):q.len;
-        if(q.kind==="dash"){const blade=fusionUnits(e).find(w=>w.slot===0);if(blade)Object.assign(blade,polarPoint(q,q.a,end))}
+        if(q.kind==="dash"&&!q.clone){const blade=fusionUnits(e).find(w=>w.slot===0);if(blade)Object.assign(blade,polarPoint(q,q.a,end))}
         hit=distance(p,polarPoint(q,q.a,clamp(proj,0,end)))<q.r+8;
         dmg=q.kind==="beam"?13:10;
       }else{
@@ -282,10 +313,10 @@ function drawFusion(e){
   for(const w of fusionUnits(e)||[]){
     const axe=w.slot===2&&(w.orbit>0||w.launch>0);
     if(w.launch>=1.28&&w.slot===2){
-      const end=polarPoint(w,w.path,800);
+      const end=polarPoint(w,w.path,run.guard?800:1280);
       pixelLine(w.x,w.y,end.x,end.y,"#ff866c",4);
     }
-    if(axe)redCrescent(w.x,w.y,e.enraged?111:83,t*18,4.8);
+    if(axe)redCrescent(w.x,w.y,axeReach(e,w),w.angle,4.8);
     const moving=e.fx.some(q=>(w.slot===3&&q.kind==="spear"&&q.t>=0)||(w.slot===0&&q.kind==="dash"));
     if(!moving)fusionIcon(w.id,w.x,w.y,w.angle,axe||w.slot===5?100:66);
     if(run.guard){
@@ -300,6 +331,7 @@ function drawFusion(e){
     if(q.len){
       ctx.rotate(q.a);
       const beam=kind==="beam";
+      if(q.clone)ctx.globalAlpha=.72;
       if(beam){
         ctx.fillStyle="#150523";
         ctx.beginPath();ctx.ellipse(0,0,68,87,0,0,Math.PI*2);ctx.fill();
@@ -318,20 +350,29 @@ function drawFusion(e){
         if(!beam)fusionIcon(7,55,0,-1,138);
       }else if(beam){
         for(const [n,c] of [[2*r,"#5c0caeae"],[1.47*r,"#c53cffa0"],[.54*r,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
-        q.faces.forEach((f,i)=>fusionFace(f.id,(f.x*q.len+u*920)%q.len,f.y*(r-30),21+i%9));
+        q.faces.forEach((f,i)=>{
+          const d=(f.x*q.len+u*920)%q.len;
+          if(d<Math.hypot(width,height)+80)fusionFace(f.id,d,f.y*(r-30),21+i%9);
+        });
       }else{
         const d=q.len*Math.min(1,u/.26);
         pixelLine(0,0,d,0,"#d08fff",6);
-        for(let i=0;i<d;i+=44)redCrescent(i,0,r,i%3+u*11,2.6);
+        for(let i=0;i<d;i+=q.clone?136:72)redCrescent(i,0,r,i%3+u*11,2.6);
         fusionIcon(7,d,0,u*18-1,150);
       }
     }else if(q.v){
       if(u<0){
-        const tip=polarPoint({x:0,y:0},q.a,kind==="spear"?430:95);
+        const tip=polarPoint({x:0,y:0},q.a,kind==="spear"?q.range:kind==="shock"||kind==="arc"?255:95);
         pixelLine(0,0,tip.x,tip.y,"#ff748a",3);
-        if(kind==="arrow")fusionIcon(5,0,0,q.a,118);
+        if(kind==="arrow"&&!q.side)fusionIcon(5,0,0,q.a,118);
       }else if(kind==="orb"){
         pixelRing(0,0,r,"#e569ff",7);plot(0,0,r,r,"#fff6eb");
+      }else if(kind==="shock"){
+        ctx.rotate(q.a);
+        for(let i=-32;i<=32;i+=3){
+          const u=-i*i/56;
+          plot(u-10,i,23,5,"#812ee0");plot(u,i,8,4,"#ffefff");
+        }
       }else if(kind==="arc")redCrescent(0,0,r,q.a+1,2.4);
       else fusionIcon(kind==="spear"?4:1,0,0,q.a,kind==="spear"?115:79);
     }else{

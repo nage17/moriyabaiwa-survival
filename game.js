@@ -1986,7 +1986,7 @@ function updateHud() {
       const core=run.guard||boss;
       const arms=run.guard?livingArms():[];
       const extra=run.guard?arms.reduce((sum,w)=>sum+Math.max(0,w.hp),0):0;
-      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【第一形態・残り"+arms.length+"本】":core.enraged?"【第二形態・激昂】":"【第二形態】"));
+      hudValue(ui["boss-name"],"textContent",core.type.name+(run.guard?"【第一形態・残り"+arms.length+"本】":core.enraged?"【第二形態・激昂】":"【第二形態】")+" 再生阻害");
       hudValue(ui["boss-hp"],"max",core.total||core.maxHp);
       hudValue(ui["boss-hp"],"value",core.hp+extra);return;
     }

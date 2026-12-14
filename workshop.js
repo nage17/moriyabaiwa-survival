@@ -31,7 +31,7 @@ function initWorkshop(p) {
 }
 
 function restoreHp(p, amount, limit = Infinity, item = false) {
-  if (p.hp<=0 || (!item && (run.finale || legendActive()))) return;
+  if (p.hp<=0 || (!item && (run.finale || run.guard || run.enemies.some(e=>e.type.skill==="mince"&&e.hp>0) || legendActive()))) return;
   const support = p.gear.union.support;
   const multiplier = support === 5 ? 2 : 1 + Math.max(0, support - 1) * .2;
   p.hp = Math.min(p.maxHp, p.hp + Math.min(limit, amount * multiplier));
