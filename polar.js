@@ -18,10 +18,13 @@ function polarRay(e,o,a,delay,length,kind="cut"){
   e.fx.push(q);return q;
 }
 function polarDash(e,p,c,i){
-  const from=i===0?e:polarPoint(p,wyrmAim(p,e)+(i===1?-.91:1.22),165);
+  const from=i===0?e:polarPoint(p,wyrmAim(p,e)+(i===1?-.91:1.22),230);
   const a=wyrmAim(from,p),d=distance(from,p);
-  const q=polarRay(e,from,a,.55,d+142,"dash");
-  if(i===2)polarRay(e,polarPoint(p,a-Math.PI/2,166),a+Math.PI/2,.55,332);
+  const q=polarRay(e,from,a,.55,d+260,"dash");
+  q.scatter=true;
+  if(i===2){
+    c.cross=polarRay(e,polarPoint(p,a-Math.PI/2,230),a+Math.PI/2,.55,490,"clone");
+  }
   c.move=q;
   Object.assign(e,from);e.aim=a;
 }
@@ -156,7 +159,23 @@ function tickPolar(e,p,dt){
     q.t+=q.kind==="fire"||q.kind==="star"||q.kind==="rain"?dt:step;
     if(q.t<0)continue;
     if(was<0&&q.kind!=="fire"&&!born.sound){sample(q.kind==="star"?"boom":"cut",.16);born.sound=true}
-    if(q.kind==="blossom"){
+    if(q.scatter&&was<.16&&q.t>=.16){
+      const tip=polarPoint(q,q.aim,q.length);
+      // Randomize inside separate sectors so waves leave readable escape lanes.
+      const count=e.enraged?6:4,base=q.aim+Math.PI-1.45;
+      for(let j=0;j<count;j++){
+        const aim=base+(j+.18+.64*Math.random())*2.9/count;
+        born.push({...polarTrack(tip,aim,680),kind:"scarlet",t:-.26,life:1.5});
+      }
+    }
+    if(q.kind==="scarlet"){
+      const tip=polarPoint(q,q.aim,460*q.t);
+      areaHurt(16,h=>{
+        const u=(h.x-tip.x)*Math.cos(q.aim)+(h.y-tip.y)*Math.sin(q.aim);
+        const v=(h.y-tip.y)*Math.cos(q.aim)-(h.x-tip.x)*Math.sin(q.aim);
+        return Math.abs(v)<41&&Math.abs(u+v*v/78)<15;
+      });
+    }else if(q.kind==="blossom"){
       areaHurt(18,h=>blossomHit(q,h,was));
     }else if(q.kind==="fire"){
       areaHurt(10,h=>distance(h,q)<22);
@@ -226,12 +245,12 @@ function polarKnight(pos,a,pose,ghost=1,up=false){
   ctx.scale(Math.cos(a)<0?-1.5525:1.5525,1.5525);ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha*=ghost;
   if(up||ghost<1){
-    frame.ice??=flashSprite(tile,ghost<1?"#49cfffde":"#b8f4ffaf");
+    const tint=ghost<1?(frame.shadow??=flashSprite(tile,"#ee022cd9")):(frame.aura??=flashSprite(tile,"#ffb416de"));
     for(let i=0;i<12;i++){
       const z=(run.t*74+11*i)%81;
-      plot(26*Math.sin(i*4),-z,3,6+z%7,i%2?"#71dcff":"#e6ffff");
+      plot(26*Math.sin(i*4),-z,3,6+z%7,i%2?"#ff2335":"#ffe95c");
     }
-    ctx.drawImage(frame.ice,x-2,y-2,w+4,h+4);
+    ctx.drawImage(tint,x-2,y-2,w+4,h+4);
   }
   if(walking)polarWalk(frame,pos.stride);
   else if(ghost===1)ctx.drawImage(tile,x,y,w,h);
@@ -251,37 +270,44 @@ function drawPolar(e){
   ctx.save();
   if(e.flashTime>0||c?.k===6&&c.t<1.2){
     ctx.globalAlpha=e.flashTime>0?e.flashTime*.8:.37;
-    plot(p.x,p.y,width+8,height+8,e.flashTime>0?"#e1fbff":"#060619");
+    plot(p.x,p.y,width+8,height+8,e.flashTime>0?"#ffdc65":"#060619");
     ctx.globalAlpha=1;
   }
   polarBackdrop(e,c);
   if(c?.k===1&&c.n<6){
     const outside=c.n%2===0;
-    ctx.save();ctx.fillStyle="#298dfe42";ctx.beginPath();
+    ctx.save();ctx.fillStyle="#de142433";ctx.beginPath();
     if(outside)ctx.rect(p.x-width,p.y-height,width*2,height*2);
     ctx.arc(c.x,c.y,blossomRadius,0,Math.PI*2);ctx.fill("evenodd");
-    polarRing(c,blossomRadius,"#aeffff");
+    polarRing(c,blossomRadius,"#ffdf46");
     const phase=clamp((c.t-.85-(c.n-1)*.57)/.57,0,1);
-    polarRing(c,blossomRadius+(outside?108:-120)*(1-phase),"#428eff");
+    polarRing(c,blossomRadius+(outside?108:-120)*(1-phase),"#ff3944");
     for(const aim of blossomAxes(c.n)){
       polarBeam(polarTrack(polarPoint(c,aim,54),aim,900),0,false);
     }
     for(let i=0;i<56;i++){
       const a=i*2.4+run.t*1.8,v=polarPoint(c,a,44+(i*13+run.t*51)%160);
-      plot(v.x,v.y,5,3,i%2?"#97dfff":"#fcfdff");plot(v.x+2,v.y-2,3,3,"#53aaff");
+      plot(v.x,v.y,5,3,i%2?"#ffbd24":"#ffeb85");plot(v.x+2,v.y-2,3,3,"#f12a3b");
     }
     ctx.restore();
   }
   for(const q of e.fx){
     const {t,x,y,kind}=q;
-    if(kind==="blossom"){blossomBlade(q)}else if(kind==="rain"){
+    if(kind==="scarlet"){
+      if(t<0){polarBeam({...q,length:152},t,false);continue}
+      const tip=polarPoint(q,q.aim,t*460);
+      ctx.save();ctx.translate(tip.x,tip.y);ctx.rotate(q.aim);
+      redCrescent(-43,0,47,1.1,2.2);
+      for(const side of [-1,1])pixelLine(-58,side*32,-19,side*34,"#ffb82e",3);
+      ctx.restore();
+    }else if(kind==="blossom"){blossomBlade(q)}else if(kind==="rain"){
       if(Math.abs(x-p.x)>width/2+40||Math.abs(y-p.y)>height/2+50)continue;
-      if(t<0)pixelRing(x,y,24,"#77efff",3);
+      if(t<0)pixelRing(x,y,24,"#ffd444",3);
       const h=y+Math.min(0,t/(1-q.offset))*355;
       if(t<0&&t<q.offset-1)continue;
       if(t>=0&&t<.2)pixelRing(x,y,Math.ceil(5+t*95),"#ff6466",3);
-      pixelLine(x,h,x,h-40,t<0?"#2469cd":"#f3224b",7);pixelLine(x,h,x,h-40,"#eeffff",3);
-      plot(x,h-34,21,4,t<0?"#7feaff":"#ffb761");plot(x,h-45,5,8,"#ffdf88");
+      pixelLine(x,h,x,h-40,t<0?"#b51928":"#f3224b",7);pixelLine(x,h,x,h-40,"#fff097",3);
+      plot(x,h-34,21,4,t<0?"#ffd334":"#ffb761");plot(x,h-45,5,8,"#ffdf88");
       if(t>1.24){
         const active=t>=1.8;
         for(let i=0;i<2;i++)polarBeam(polarTrack({x:x-(i?0:56),y:y-(i?56:0)},i*Math.PI/2,112),t-1.8,active);
@@ -290,7 +316,7 @@ function drawPolar(e){
       ctx.save();ctx.globalAlpha=Math.min(1,3-q.t);
       for(let i=-2;i<=2;i++){
         const s=14+10*Math.sin(15*t+i*7);
-        plot(x+i*7,y-s/2,9,s+7,"#1d52d9");plot(x+i*7,y-s/4,5,s/2,"#7efcff");
+        plot(x+i*7,y-s/2,9,s+7,"#d61622");plot(x+i*7,y-s/4,5,s/2,"#ffb817");
       }
       ctx.restore();
     }else if(kind==="dragon"){
@@ -299,15 +325,15 @@ function drawPolar(e){
       redCrescent(-54,0,67,1.32,2.64,1.05);
       for(let i=-20;i<=20;i++){
         const v=i*3,u=-v*v/90;
-        plot(u,v,17,7,"#1248c1");plot(u+5,v,10,5,"#47eeff");plot(u+9,v,4,5,"white");
+        plot(u,v,17,7,"#be1024");plot(u+5,v,10,5,"#ffb21c");plot(u+9,v,4,5,"white");
       }
       for(let j=0;j<22;j++){
         const u=-5*j,v=10*Math.sin(j*.44-t*15);
-        plot(u,v,10,23-j,"#3083ed");plot(u,v,7,13-j*.5,"#bbffff");
+        plot(u,v,10,23-j,"#ed201f");plot(u,v,7,13-j*.5,"#ffd644");
       }
       for(const s of [-1,1]){
-        pixelLine(-4,0,-31,s*23,"#c5fcff",4);
-        pixelLine(-5,s*5,24,s*8,"#68dcff",6);
+        pixelLine(-4,0,-31,s*23,"#ffe95c",4);
+        pixelLine(-5,s*5,24,s*8,"#ffac12",6);
         plot(0,5*s,7,4,"white");
       }
       ctx.restore();
@@ -327,7 +353,7 @@ function drawPolar(e){
   }
   if(!e.air){
     for(const o of e.trail)polarKnight(o,o.aim,4,o.life*1.9,true);
-    if(e.enraged)polarRing(e,43,"#78dafa");
+    if(e.enraged)polarRing(e,43,"#ffc120");
     polarKnight(e,c?.k===1?c.t*11:e.aim,polarPose(e),1,e.enraged);
   }
   polarFinish(e,c);
@@ -349,12 +375,12 @@ function polarBeam(q,t,strong){
       pixelLine(x,0,x+12,s,"#ff8c6c",3);
       plot(x+12,s,5,3,"#fff4d9");
     }
-    plot(length/2,0,length,5,"#ffffff");
-    for(let x=11;x<length;x+=47)plot(x,Math.sin(x)*t*115,10,3,"#efffff");
+    plot(length/2,0,length,5,"#ffdf55");
+    for(let x=11;x<length;x+=47)plot(x,Math.sin(x)*t*115,10,3,"#ffdc63");
   }else{
-    plot(length/2,0,length,5,"#051b44");plot(length/2,0,length,2,"#8df4ff");
+    plot(length/2,0,length,5,"#521121");plot(length/2,0,length,2,"#ffd03d");
     for(let x=20+(run.t*128)%64;x<length;x+=64)
-      for(const s of [-1,1])pixelLine(x-7,s*5,x,0,"#eefaff",2);
+      for(const s of [-1,1])pixelLine(x-7,s*5,x,0,"#fff2b4",2);
   }
   ctx.restore();
 }
@@ -363,11 +389,11 @@ function polarRing(p,r,col){
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4+run.t*.6,b=polarPoint(p,a,r),d=polarPoint(p,a+Math.PI/4,r);
     pixelLine(b.x,b.y,d.x,d.y,col,2);
-    plot(b.x,b.y,6,6,"#fffaff");
+    plot(b.x,b.y,6,6,"#fff496");
   }
 }
 
-// Render on the combat pixel grid. Blue marks anticipation, scarlet the active edge.
+// Render on the combat pixel grid. Gold marks anticipation, scarlet the active edge.
 function redCrescent(x,y,r,angle,span,flat=1,ice=false){
   const steps=Math.ceil(r*span/3);
   for(let layer=0;layer<3;layer++)for(let i=0;i<=steps;i++){
@@ -375,12 +401,12 @@ function redCrescent(x,y,r,angle,span,flat=1,ice=false){
     const dx=Math.cos(a),dy=Math.sin(a)*flat;
     const d=r*(.82+.18*u),thick=Math.max(2,w*Math.min(21,r*.16));
     const px=x+d*dx,py=y+d*dy;
-    if(!layer)plot(px,py,thick+4,thick+4,ice?"#205cea":"#9e072c");
-    if(layer===1)plot(px,py,thick,thick,ice?"#43e4ff":"#ff1a3e");
+    if(!layer)plot(px,py,thick+4,thick+4,ice?"#ad0b14":"#9e072c");
+    if(layer===1)plot(px,py,thick,thick,ice?"#ff8416":"#ff1a3e");
     if(layer===2)plot(px+dx*thick*.24,py+dy*thick*.24,2+thick*.34,2+thick*.34,"#fff6d9");
     if(layer===2&&i%4===0){
       const k=thick*(1+.45*Math.sin(i*37));
-      plot(px-dx*k,py-dy*k,4,3,ice?"#aaffff":"#ff4056");
+      plot(px-dx*k,py-dy*k,4,3,ice?"#ffcb22":"#ff4056");
     }
   }
 }
@@ -402,16 +428,16 @@ function polarRupture(x,y,t,ice=false){
   for(let i=0;i<16;i++){
     const k=i*2.4,l=(24+28*Math.sin(i*48)**2)*Math.min(1,f*5);
     const u=Math.cos(k)*l,v=Math.sin(k)*l*.45;
-    const col=ice?"#46caff":"#fe2240";
+    const col=ice?"#ff5909":"#fe2240";
     pixelLine(x,y,x+u,y+v,col,4);
     if(ice){
       const h=l*(1-f)*(.6+i%3*.35);
-      pixelLine(x+u*.56,y+v*.58,x+u,y+v-h,"#1869bf",9);
-      pixelLine(x+u*.61,y+v*.6,x+u,y+v-h,"#a9ffff",4);
+      pixelLine(x+u*.56,y+v*.58,x+u,y+v-h,"#cc1129",9);
+      pixelLine(x+u*.61,y+v*.6,x+u,y+v-h,"#ffdb27",4);
     }
     const dx=x+u*(.6+f),dy=y+v-f*(1-f)*l*5;
-    plot(dx,dy,6,7,ice?"#259cff":"#381334");
-    plot(dx,dy-3,5,2,ice?"#c2ffff":"#ffa369");
+    plot(dx,dy,6,7,ice?"#fa4d0d":"#381334");
+    plot(dx,dy-3,5,2,ice?"#ffef85":"#ffa369");
   }
   ctx.restore();
 }
@@ -484,7 +510,7 @@ function polarFinish(e,c){
     redCrescent(e.x,e.y-18,42,3+t*9,2.9,.36);
   }
   if(k===0||k===5){
-    for(const q of k===5?c.clones:[c.move]){
+    for(const q of k===5?c.clones:[c.move,c.cross]){
       if(!q||q.t<0||q.t>.4)continue;
       const tip=polarPoint(q,q.aim,q.length*Math.min(1,q.t/.115));
       if(q.t<.2)redCrescent(tip.x,tip.y,65,q.aim-1.8+q.t*16,2.45);
