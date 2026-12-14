@@ -29,7 +29,7 @@ const enemyTypes = [
   {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"},
   {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"},
   {name:"伝説の剣士 ヨシフ・スターリン",sprite:"polar",hp:640000,speed:168,size:32,ink:"#ff3530",skill:"polar",boss:true},
-  {name:"科学部の合挽肉",sprite:"fusion0",hp:940000,speed:98,size:81,ink:"#d688ff",skill:"mince",boss:true}
+  {name:"科学部の合挽肉",sprite:"fusion0",hp:1170000,speed:98,size:162,ink:"#d688ff",skill:"mince",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -624,7 +624,7 @@ function playTone(freq, length = .1, type = "triangle") {
 }
 
 let musicEnabled = true;
-let musicUrl,polarUrl;
+let musicUrl,polarUrl,minceUrl;
 let musicSession = 0;
 const music = new Audio();
 music.loop = true;
@@ -635,7 +635,10 @@ function shouldPlayMusic() {
 }
 
 function syncMusic() {
-  const desired=run?.polarMusic==='battle' && polarUrl || (coop.watching?coop.finale:run?.finale||run?.ex&&run?.finalBattle||run?.lab?.type==="23") && finaleUrl || musicUrl;
+  const science=run?.enemies?.some(e=>e.type.skill==="mince"&&e.hp>0);
+  const desired=run?.polarMusic==="battle" && polarUrl ||
+    science && !(run.morph>1.35) && minceUrl ||
+    (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired)music.src=desired;
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
@@ -891,7 +894,11 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
-  const hp = Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
+  // Compare to the same build at the hard finale, without the extra EX multiplier.
+  if(type.skill==="mince"){
+    tuning.health=enemyDifficulty(p,run.lab?run.t:900,false,true).health*tier.boss;
+  }
+  const hp = type.skill==="mince" ? Math.round(Math.round(enemyTypes[17].hp*tuning.health)*1.5) : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
@@ -1357,7 +1364,7 @@ function releaseGems() {
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
     const { x, y, type } = enemy;
-    if(type.skill==="mince")run.player.fusionBleed=0;
+    if(type.skill==="mince"){run.player.fusionBleed=0;syncMusic()}
     if(type.skill==="polar"){delete run.polarMusic;syncMusic()}
     if(type.skill==="polar"&&run.polarStop!=null){run.polarDelay=run.t-run.polarStop;delete run.polarStop}
     if (!run.lab && !run.rush && (type.boss || Math.random() < .8)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
@@ -3033,6 +3040,9 @@ async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
   coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
+  if(minceUrl)URL.revokeObjectURL(minceUrl);
+  minceUrl=URL.createObjectURL(new Blob([fromBase64(artwork.minceTrack)],{type:"audio/mpeg"}));
+  delete artwork.minceTrack;
   if(polarUrl)URL.revokeObjectURL(polarUrl);
   polarUrl=URL.createObjectURL(new Blob([fromBase64(artwork.polarTrack)],{type:"audio/mpeg"}));
   delete artwork.polarTrack;

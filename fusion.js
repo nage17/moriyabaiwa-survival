@@ -15,7 +15,7 @@ function advanceMorph(dt){
   const old=run.morph;
   run.morph=Math.max(0,old-dt);
   if(old>3&&run.morph<=3)sample("cut",.36);
-  if(old>1.35&&run.morph<=1.35)sample("boom",.45);
+  if(old>1.35&&run.morph<=1.35){sample("boom",.45);syncMusic()}
   if(!run.morph){run.player.hurt=1;bossCue(run.enemies[0],"enter");updateHud()}
 }
 function fusionFace(id,x,y,r){
@@ -27,6 +27,7 @@ function fusionFace(id,x,y,r){
 }
 function fusionIcon(id,x,y,a,size){
   ctx.save();ctx.translate(x,y);ctx.rotate(a);
+  if(!run.morph)size*=2;
   const img=enemyArt["fusion"+id].image,w=size*img.width/img.height;
   ctx.rotate(id===1||id===7?-2.14:id===5?0:1);
   ctx.drawImage(img,-w/2,-size/2,w,size);
@@ -65,17 +66,17 @@ function fusionCast(e,p,i){
   switch(i){
     case 0:e.dashes=rage?3:1;e.nextDash=0;break;
     case 1:e.arrows=rage?22:7;e.nextArrow=0;break;
-    case 2:fusionFx(e,"axe",e,rage?1.55:1,.38,{r:rage?244:126});break;
-    case 3:fusionFx(e,"spear",e,.7,2,{a,v:rage?900:455,r:16});break;
+    case 2:fusionFx(e,"axe",e,rage?2.6:1.58,.38,{r:rage?420:235});break;
+    case 3:fusionFx(e,"spear",e,.7,2,{a,v:rage?900:455,r:32});break;
     case 4:e.hammer=rage?-1:6;e.fallIn=0;break;
     case 5:
       if(rage&&!e.sickle)e.sickle={x:e.x,y:e.y,fire:.5,back:2,melee:0};
-      fusionFx(e,"arc",e,.46,3,{a,v:294,r:32});break;
-    case 6:fusionFx(e,"beam",e,1.22,1.48,{a,r:64,len:Math.max(920,distance(e,p)+400),faces:Array.from({length:48},()=>Math.floor(Math.random()*5))});break;
+      fusionFx(e,"arc",e,.46,3,{a,v:294,r:64});break;
+    case 6:fusionFx(e,"beam",e,1.22,1.48,{a,r:128,len:Math.max(1450,distance(e,p)+400),faces:Array.from({length:48},()=>Math.floor(Math.random()*5))});break;
     case 7:
       for(let j=0;j<20;j++){
-        const target=polarPoint(p,j*2.4+Math.random()*.42,j?75+Math.random()*268:0);
-        fusionFx(e,"bomb",target,1.45+j*.126,.32,{r:84,id:Math.floor(Math.random()*5),fromX:e.x,fromY:e.y});
+        const target=polarPoint(p,j*2.4+Math.random()*.42,j?120+Math.random()*385:0);
+        fusionFx(e,"bomb",target,1.45+j*.126,.32,{r:148,id:Math.floor(Math.random()*5),fromX:e.x,fromY:e.y});
       }
   }
 }
@@ -99,28 +100,28 @@ function tickFusion(e,p,dt){
     announce(title,1.25);e.fire=e.enraged?3.12:3.85;
   }
   if((e.normal-=dt)<=0){
-    fusionFx(e,"orb",e,.33,3,{a:wyrmAim(e,p),v:245,r:10});e.normal=2.15;
+    fusionFx(e,"orb",e,.33,3,{a:wyrmAim(e,p),v:245,r:20});e.normal=2.15;
   }
   if(e.arrows>0&&(e.nextArrow-=dt)<=0){
-    fusionFx(e,"arrow",e,.19,3,{a:wyrmAim(e,p)+Math.sin(e.arrows*2)*.22,v:e.enraged?512:335,r:10});
+    fusionFx(e,"arrow",e,.19,3,{a:wyrmAim(e,p)+Math.sin(e.arrows*2)*.22,v:e.enraged?512:335,r:20});
     e.arrows--;e.nextArrow=e.enraged?.145:.28;
   }
   if(e.hammer){
     if(e.hammer>0)e.hammer=Math.max(0,e.hammer-dt);
-    if((e.fallIn-=dt)<=0){fusionFx(e,"hammer",p,.96,.3,{r:76});e.fallIn=e.enraged?1.62:1.18}
+    if((e.fallIn-=dt)<=0){fusionFx(e,"hammer",p,1.15,.3,{r:142});e.fallIn=e.enraged?1.62:1.18}
   }
   const m=e.sickle;
   if(m){
     const a=wyrmAim(m,p);
-    if((m.fire-=dt)<=0){fusionFx(e,"arc",m,.39,3,{a,v:270,r:27});m.fire=2.6}
+    if((m.fire-=dt)<=0){fusionFx(e,"arc",m,.39,3,{a,v:270,r:54});m.fire=2.6}
     if((m.back-=dt)<=0){m.retreat=.32;m.back=4.4}
     const v=m.retreat>0?-580:distance(m,p)>30?143:0;
     m.retreat=Math.max(0,(m.retreat||0)-dt);
     Object.assign(m,polarPoint(m,a,v*dt));
-    if((m.melee-=dt)<=0&&distance(m,p)<55){fusionHit(p,7);m.melee=1}
+    if((m.melee-=dt)<=0&&distance(m,p)<100){fusionHit(p,7);m.melee=1}
   }
   if(e.dashes>0&&(e.nextDash-=dt)<=0){
-    fusionFx(e,"dash",e,.64,.42,{a:wyrmAim(e,p),len:Math.min(680,distance(e,p)+105),r:39});
+    fusionFx(e,"dash",e,.64,.42,{a:wyrmAim(e,p),len:Math.min(960,distance(e,p)+204),r:78});
     e.nextDash=1.07;e.dashes--;
   }
   if(!e.fx.some(q=>["dash","axe","beam","burst"].includes(q.kind))&&distance(e,p)>145)
@@ -137,7 +138,7 @@ function tickFusion(e,p,dt){
         hit=distance(q,p)<q.r+10;
         if(q.kind==="spear"&&(hit||q.v*q.t>=430)){
           if(hit)fusionHit(p,10);
-          e.x=q.x;e.y=q.y;fusionFx(e,"burst",e,.91,.34,{r:122});continue;
+          e.x=q.x;e.y=q.y;fusionFx(e,"burst",e,1.55,.34,{r:225});continue;
         }
         if(q.kind==="orb")dmg=6;
       }else if(q.len){
@@ -159,13 +160,16 @@ function tickFusion(e,p,dt){
 function drawFusion(e){
   const t=run.t,p=run.player;
   ctx.save();
-  const r=97+3*Math.sin(t*4);
+  const r=194+6*Math.sin(t*4);
+  ctx.save();
+  if(distance(e,p)<180)ctx.globalAlpha=.62;
   ctx.drawImage(enemyArt.fusion0.image,e.x-r,e.y-r*.74,2*r,1.83*r);
   const gear=[7,5,2,4,3,6];
   for(let j=0;j<6;j++){
-    const a=t*.64+j*Math.PI/3,o=polarPoint(e,a,105);
+    const a=t*.64+j*Math.PI/3,o=polarPoint(e,a,195);
     if(j!==5||!e.sickle)fusionIcon(gear[j],o.x,o.y,a,66);
   }
+  ctx.restore();
   if(e.sickle){
     const m=e.sickle;
     fusionIcon(6,m.x,m.y,m.melee>.7?t*15:wyrmAim(m,p),100);
@@ -182,12 +186,12 @@ function drawFusion(e){
         if(!beam)fusionIcon(7,55,0,-1,138);
         else for(let i=0;i<5;i++)fusionFace(i,Math.cos(i*1.257+t*4)*58,Math.sin(i*1.257+t*4)*58,19);
       }else if(beam){
-        for(const [n,c] of [[128,"#5c0caeae"],[94,"#c53cffa0"],[34,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
-        q.faces.forEach((id,i)=>fusionFace(id,(i*q.len/48+u*640)%q.len,Math.sin(i*13+u*5)*46,12+i%7));
+        for(const [n,c] of [[2*r,"#5c0caeae"],[1.47*r,"#c53cffa0"],[.54*r,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
+        q.faces.forEach((id,i)=>fusionFace(id,(i*q.len/48+u*640)%q.len,Math.sin(i*13+u*5)*(r-30),21+i%9));
       }else{
         const d=q.len*Math.min(1,u/.26);
         pixelLine(0,0,d,0,"#d08fff",6);
-        for(let i=0;i<d;i+=44)redCrescent(i,0,38,i%3+u*11,2.6);
+        for(let i=0;i<d;i+=44)redCrescent(i,0,r,i%3+u*11,2.6);
         fusionIcon(7,d,0,u*18-1,150);
       }
     }else if(q.v){
@@ -196,18 +200,18 @@ function drawFusion(e){
         pixelLine(0,0,tip.x,tip.y,"#ff748a",3);
         if(kind==="arrow")fusionIcon(5,0,0,q.a,118);
       }else if(kind==="orb"){
-        pixelRing(0,0,10,"#e569ff",5);plot(0,0,10,10,"#fff6eb");
-      }else if(kind==="arc")redCrescent(0,0,34,q.a+1,2.4);
+        pixelRing(0,0,r,"#e569ff",7);plot(0,0,r,r,"#fff6eb");
+      }else if(kind==="arc")redCrescent(0,0,r,q.a+1,2.4);
       else fusionIcon(kind==="spear"?4:1,0,0,q.a,kind==="spear"?115:79);
     }else{
       if(kind==="bomb"&&u<-.98){
         const f=clamp((u+1.45)/.47,0,1);
-        fusionFace(q.id,(q.fromX-x)*(1-f),(q.fromY-y)*(1-f)-85*Math.sin(f*Math.PI),23);
+        fusionFace(q.id,(q.fromX-x)*(1-f),(q.fromY-y)*(1-f)-85*Math.sin(f*Math.PI),40);
       }else{
         pixelRing(0,0,r,u<0?"#ff667d":"#fff8ca",4);
         if(u<0){
           pixelRing(0,0,r*Math.min(1,-u),"#ffc77c",2);
-          if(kind==="bomb")fusionFace(q.id,0,0,26);
+          if(kind==="bomb")fusionFace(q.id,0,0,43);
         }else{
           const f=u/q.life;
           ctx.globalAlpha=1-f*.74;
