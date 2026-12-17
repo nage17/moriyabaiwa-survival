@@ -2279,7 +2279,9 @@ function finish(cleared) {
   if(!sample(cleared?"win":"fail",.21))playTone(cleared ? 910 : 145, .4);
   run.sealVictory=!!(cleared&&!run.lab&&run.limit===900&&run.difficulty==="hard"&&run.finale);
   if(run.sealVictory&&!protocolOpen)playProtocol(true);
-  modal("result", run.rush?"BOSS RUSH":run.ex?"EX MODE":run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", cleared ? (run.finalBattle?(run.ex?"真・最終古代兵器たいT Naito":enemyTypes[run.finale?17:timedFinalBoss.get(run.limit)].name)+" 撃破":"生存成功") : "生存失敗",
+  const finalBoss = run.finalBattle && enemyTypes[run.finale ? 17 : timedFinalBoss.get(run.limit)];
+  const result = cleared ? (finalBoss ? finalBoss.name + "撃破" : "生存成功") : "生存失敗";
+  modal("result", run.rush?"BOSS RUSH":run.ex?"EX MODE":run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", result,
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
   ui.actions.firstElementChild.focus();
