@@ -90,7 +90,25 @@ function tickPart(e,p,dt){
     }
   }
 }
+function tickMasterLeap(e,p,dt){
+  const c=e.cast;
+  if(!c.landing){
+    c.landing={x:p.x,y:p.y};
+    c.start={x:e.x,y:e.y};
+  }
+  c.age+=dt;
+  const progress=clamp(c.age/1.18,0,1);
+  e.x=c.start.x+(c.landing.x-c.start.x)*progress;
+  e.y=c.start.y+(c.landing.y-c.start.y)*progress;
+  c.lift=210*Math.sin(progress*Math.PI);
+  if(c.age<1.55)return;
+  masterBurst(e,194,26);
+  e.leaps=(e.leaps||0)+1;
+  if(e.leaps<3)e.cast={kind:"doom",age:0};
+  else {e.detonated=true;e.hp=0}
+}
 function masterBurst(e,r,damage){
+  if(run.ex)run.waves.push({x:e.x,y:e.y,r,limit:r+240,delay:.18});
   areaHurt(damage*e.tuning.damage,h=>distance(e,h)<r+10);
   run.spells.push({x:e.x,y:e.y,radius:r,life:.32});
   playTone(74,.24,"sawtooth");
@@ -107,7 +125,7 @@ function settleMasters(){
     const hp=parts.reduce((n,e)=>n+Math.max(0,e.hp),0);
     if(hp>s.max*.2 && run.t-s.start<3.12)continue;
     const main=parts[0];
-    Object.assign(main,{hp,maxHp:s.max,x:s.x,y:s.y,type:enemyTypes[11],cast:null,split:null,fire:2.1});
+    Object.assign(main,{hp,maxHp:s.max,x:s.x,y:s.y,type:run.ex?{...main.type,size:87}:enemyTypes[11],cast:null,split:null,fire:2.1});
     run.enemies=run.enemies.filter(e=>e.split!==s);
   }
   for(const e of run.enemies){
@@ -119,6 +137,15 @@ function settleMasters(){
   }
 }
 function drawDanger(e){
+  if(run.ex){
+    const point=e.cast.landing||e;
+    ctx.save();ctx.translate(point.x,point.y);
+    ctx.fillStyle="#ff332331";
+    ctx.beginPath();ctx.arc(0,0,194,0,Math.PI*2);ctx.fill();
+    pixelRing(0,0,194,"#ff453a",5);
+    pixelRing(0,0,194*Math.max(0,1-e.cast.age/1.55),"#ffe374",3);
+    ctx.restore();return;
+  }
   const t=e.cast.age/2.8;
   ctx.save();ctx.translate(e.x,e.y);
   ctx.fillStyle="rgba(225,33,28,"+(.10+.08*t)+")";
@@ -140,14 +167,14 @@ function drawMaster(e){
     pixelLine(e.x,e.y,c.target.x,c.target.y,"#ffba69",3);
     pixelRing(c.target.x,c.target.y,70,"#ff6046",2);
   }
-  const w=e.split?141:Math.min(565,width*1.41),h=w*375/666;
+  const w=run.ex?(e.split?99:256):(e.split?141:Math.min(565,width*1.41)),h=run.ex?w:w*375/666;
   ctx.save();ctx.globalAlpha=e.hit>0?.7:1;
-  ctx.drawImage(enemyArt.master.image,e.x-w/2,e.y-h/2,w,h);
+  ctx.drawImage(enemyArt[e.type.sprite].image,e.x-w/2,e.y-h/2-(c?.lift||0),w,h);
   if(c?.kind==="doom"){
     ctx.translate(0,-h*.36);
     ctx.fillStyle="#331b28";ctx.fillRect(e.x-65,e.y-23,130,30);
     ctx.fillStyle="#fff6ba";ctx.font="bold 16px sans-serif";ctx.textAlign="center";
-    ctx.fillText("自爆 "+(2.8-c.age).toFixed(1)+"秒",e.x,e.y-2);
+    ctx.fillText("自爆 "+((run.ex?1.55:2.8)-c.age).toFixed(1)+"秒",e.x,e.y-2);
   }
   ctx.restore();
 }

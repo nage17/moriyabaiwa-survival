@@ -163,6 +163,9 @@ function stoneMove(e,dt){
       e.x=c.x;e.y=c.y;
       areaHurt(24,h=>distance(h,e)<121);
       run.spells.push({x:e.x,y:e.y,radius:112,life:.32});
+      if(run.ex){
+        for(let i=0;i<3;i++)run.waves.push({x:e.x,y:e.y,r:0,limit:250+i*75,delay:i*.54});
+      }
       for(let i=0;i<8;i++)leaveOre(e.group,e.x+85*Math.cos(i*Math.PI/4),e.y+85*Math.sin(i*Math.PI/4));
     }
   }else if(t>.6){

@@ -39,19 +39,31 @@ function tickRock(e,p,dt){
   const phase=e.phase++%4;
   e.fire=e.enraged?2.65:3.35;
   if(phase===0){
+    if(run.ex){
+      for(let i=0;i<25;i++){
+        g.falls.push({x:p.x+(Math.random()-.5)*width*.92,y:p.y+(Math.random()-.5)*height*.92,
+          time:.85+Math.random()*1.1,color:oreColors[i%oreColors.length]});
+      }
+      return;
+    }
     for(let i=0;i<5;i++){
       const a=i*Math.PI/2+e.roll,d=i?85:0;
       g.falls.push({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a),time:.85+i*.1,color:oreColors[i]});
     }
   }else if(phase===1){
     const a=Math.atan2(p.y-e.y,p.x-e.x);
-    addShot(e.x,e.y,a,275,16*e.tuning.damage,"ore",15);
-    Object.assign(run.threats.at(-1),{group:g,life:Math.max(.18,distance(p,e)/275)});
+    for(const offset of run.ex?[-.38,0,.38]:[0]){
+      addShot(e.x,e.y,a+offset,275,16*e.tuning.damage,"ore",15);
+      const flight=Math.max(.18,distance(p,e)/275);
+      Object.assign(run.threats.at(-1),{group:g,life:run.ex?clamp(flight,.45,1.42):flight});
+    }
   }else if(phase===3){
     announce(e.brother?"鉱石泉　上空落下":"鉱石吉永　突進",.85);
     startStoneMove(e,p);
   }else if(!g.warning){
-    g.warning=1.25;
+    if(run.ex){
+      for(const ore of g.ores)ore.fuse=.85+Math.random()*1.8;
+    }else g.warning=1.25;
     announce("鉱石爆発　赤い範囲から離れろ",1.1);
   }
 }
@@ -75,6 +87,14 @@ function tickOre(p,dt){
       areaHurt(16,h=>distance(h,m)<37);
       return false;
     });
+    if(run.ex){
+      g.ores=g.ores.filter(ore=>{
+        if(ore.fuse==null || (ore.fuse-=dt)>0)return true;
+        areaHurt(20,h=>distance(h,ore)<52);
+        run.spells.push({x:ore.x,y:ore.y,radius:52,life:.32});
+        return false;
+      });
+    }
     if(g.warning>0){
       g.warning=Math.max(0,g.warning-dt);
       if(!g.warning){
@@ -102,6 +122,10 @@ function drawOreField(){
   for(const g of rockGroups()){
     for(const m of g.ores){
       if(!run.partner && (Math.abs(m.x-run.player.x)>width/2+50||Math.abs(m.y-run.player.y)>height/2+50))continue;
+      if(m.fuse>0){
+        pixelRing(m.x,m.y,52,"#fa4242",2);
+        pixelRing(m.x,m.y,52*Math.min(1,m.fuse),"#ffcb51",2);
+      }
       if(g.warning){
         pixelRing(m.x,m.y,44,"#ff483d",3);
         pixelRing(m.x,m.y,34*g.warning,"#ffba51",2);
@@ -121,7 +145,7 @@ function drawRock(e){
   if(e.special&&e.brother)ctx.translate(e.special.x,e.special.y-480*(1-e.special.t**3));
   else ctx.translate(e.x,e.y);
   ctx.rotate(e.roll);
-  const img=enemyArt["rock"+e.brother].image;
+  const img=enemyArt["rock"+e.brother+(run.ex?"Ex":"")].image;
   ctx.globalAlpha=e.hit>0?.68:1;
   ctx.drawImage(img,-53,-58,106,116);
   ctx.restore();

@@ -852,7 +852,9 @@ function enemyDifficulty(p, seconds, endless, boss) {
 
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && (run.limit===900||run.ex||run.rush) && run.finalBattle))) return;
-  const type = enemyTypes[index];
+  const base = enemyTypes[index];
+  const variant = run.ex && [7,11,13].includes(index);
+  const type = variant ? {...base, name:base.name+"EX", sprite:base.sprite+"Ex"} : base;
   const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
     distance(run.player,run.partner)>Math.min(width,height)*.5;
   const p = splitSpawn && Math.random()<.5 ? run.partner : leadHero();
@@ -860,8 +862,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
   const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
   // Stop stacking a second time multiplier on ordinary enemies after minute five.
-  const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, run.t) / 40) * 5);
-  const tuning = enemyDifficulty(p, run.t, run.endless, type.boss);
+  const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, stageClock()) / 40) * 5);
+  const tuning = enemyDifficulty(p, stageClock(), run.endless, type.boss);
   if (type.skill === "legend") {
     const evolved = p.skills.slice(0,extraStart).filter(skill => skill.evolved).length / extraStart;
     tuning.duel = clamp((evolved - .5) * 2, 0, 1);
@@ -894,6 +896,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
+  if(variant)tuning.health*={7:2.35,11:9.7,13:7.6}[index];
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   const hp=run.ex&&type.boss?Math.round(rawHp*1.5):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
@@ -1135,7 +1138,7 @@ function fireEnemy(e, angle) {
           for (let i=-spread; i<=spread; i++) {
             const x = e.x + i*55/spread, y = e.y-77;
             const a = aim + i*.31 + (j===1 ? .15 : 0);
-            run.threats.push({kind:"head", face:(i+3+1)%3, x, y, vx:Math.cos(a)*260,
+            run.threats.push({kind:"head", homing:run.ex&&i===0, hatch:run.ex&&i===-spread, face:(i+3+1)%3, x, y, vx:Math.cos(a)*260,
               vy:Math.sin(a)*260, radius:21, damage:15, life:3.5, delay:j*.28});
           }
         }
@@ -1268,6 +1271,7 @@ function drawDamage() {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
+  if(run.ex && ["trinity","master","rocks"].includes(enemy.type.skill))return enemy.maxHp*.095;
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(["naito","guardArm","mince"].includes(enemy.type.skill))return enemy.maxHp*.035;
   if(enemy.type.skill==="polar")return enemy.maxHp*.045;
@@ -1513,7 +1517,7 @@ function spawnWave(p,dt) {
       run.waves=[];
       run.finalBattle=true;
       run.exam=null;
-      if(run.ex){spawnEnemy(finalBoss,170);updateHud();return}
+      if(run.ex){run.polarStop=run.limit;spawnEnemy(finalBoss,170);updateHud();return}
       spawnEnemy(finalBoss,270);
       if(finalBoss!==14)bossCue(run.enemies.at(-1),"enter");
       updateHud();
@@ -1528,15 +1532,16 @@ function spawnWave(p,dt) {
     const index=run.ex?exList[minute-1]:special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
     if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
+    if(run.ex)run.polarStop=bossTime;
     spawnEnemy(index, 270);
 
     if(!run.intercept)bossCue(run.enemies.at(-1),"enter");
     if(run.wyrms||legendActive())return;
   }
-  if(!run.captainSeen && run.t>=(run.endless?300:run.limit/2) && reserveEnemySlots(1)){
+  if(!run.captainSeen && stageClock()>=(run.endless?300:run.limit/2) && reserveEnemySlots(1)){
     run.captainSeen=true;spawnEnemy(21,270);
   }
-  const density = crowdProgress(run.t, run.endless);
+  const density = crowdProgress(stageClock(), run.endless);
   const limit = crowdLimit(density);
   if(!run.endless)return fillCrowd(limit);
   run.spawn -= dt;
@@ -1660,6 +1665,14 @@ function update(dt) {
   if(run.finale&&enterRelease(run.enemies.find(e=>e.type.skill==="naito")))return;
   if (run.duelIntro > 0) { run.duelIntro=Math.max(0,run.duelIntro-dt); return; }
   run.t += dt;
+  if(run.ex && run.polarStop==null && run.enemies.some(e=>e.type.boss)){
+    run.polarStop=stageClock();
+  }
+  if(run.ex && run.polarStop!=null && !run.wyrms && !run.exam && !run.guard &&
+     !run.enemies.some(e=>e.type.boss)){
+    run.polarDelay=run.t-run.polarStop;
+    delete run.polarStop;
+  }
   run.numbers = run.numbers.filter(n => run.t-n.start < n.life);
   run.noticeTime -= dt;
   ui.notice.hidden = run.noticeTime <= 0;
@@ -1698,6 +1711,7 @@ function update(dt) {
     const target=enemy.type.boss?p:closestHero(enemy);
     const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
     if(enemy.cast?.kind==="doom"){
+      if(run.ex){tickMasterLeap(enemy,target,dt);continue}
       enemy.cast.age+=dt;
       if(enemy.cast.age>=2.8){masterBurst(enemy,275,42);enemy.detonated=true;enemy.hp=0}
       continue;
@@ -1849,6 +1863,23 @@ function update(dt) {
   run.threats = run.threats.filter(shot => {
     if(shot.life<=0)return false;
     if (shot.delay > 0) { shot.delay -= dt; return true; }
+    if(shot.homing && shot.life>2.35){
+      const aim=wyrmAim(shot,closestHero(shot));
+      const angle=Math.atan2(shot.vy,shot.vx);
+      const turn=Math.atan2(Math.sin(aim-angle),Math.cos(aim-angle));
+      const next=angle+clamp(turn,-2.3*dt,2.3*dt);
+      shot.vx=260*Math.cos(next);
+      shot.vy=260*Math.sin(next);
+    }
+    if(shot.hatch && (shot.life<2.87 || distance(shot,closestHero(shot))<48)){
+      if(run.enemies.some(e=>e.type.skill==="trinity") && reserveEnemySlots(1)){
+        spawnEnemy(0,100);
+        const head=run.enemies.at(-1);
+        Object.assign(head,{x:shot.x,y:shot.y,face:shot.face,hp:head.hp*3,maxHp:head.hp*3,
+          type:{...head.type,name:"巨像の頭",size:18,speed:125}});
+      }
+      return false;
+    }
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
     if (shot.kind === "antler") bounceAntler(shot, leadHero(), dt);
@@ -1898,7 +1929,7 @@ function update(dt) {
   releaseGems();
   if(run.fall)return;
   if(!run.wyrms && !run.lab && !run.finalBattle && !legendActive() && (run.waiting || run.summons)){
-    fillCrowd(crowdLimit(crowdProgress(run.t,run.endless)));
+    fillCrowd(crowdLimit(crowdProgress(stageClock(),run.endless)));
   }
   run.gems = run.gems.filter(gem => {
     const collector=closestHero(gem);
@@ -2616,6 +2647,10 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.face!=null){
+    ctx.drawImage(enemyArt.trinityEx.image,[136,371,645][enemy.face],278,246,337,enemy.x-22,enemy.y-26,44,52);
+    return;
+  }
   if(enemy.role!=null)return drawWyrm(enemy);
   if(enemy.type.skill==="intelli")return drawIntelli(enemy);
   if(enemy.expire){
@@ -2988,7 +3023,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
         ctx.beginPath();
         ctx.ellipse(0,0,22,26,0,0,Math.PI*2);
         ctx.clip();
-        ctx.drawImage(enemyArt.trinity.image,sx,278,246,337,-22,-26,44,52);
+        ctx.drawImage((run.ex?enemyArt.trinityEx:enemyArt.trinity).image,sx,278,246,337,-22,-26,44,52);
         ctx.restore();
         pixelRing(shot.x,shot.y,24,"#ffab49",3);
         continue;
