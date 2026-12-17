@@ -116,7 +116,7 @@ function phaseChoices(type){
   };
   return special[type.skill]||[[["trinity","sovereign"].includes(type.skill)?50:40,"激昂"]];
 }
-const exPractice = new Map([["7",120],["11",240],["13",360],["16",480]]);
+const exPractice = new Map([["7",120],["11",240],["13",360],["16",480],["15",600]]);
 const exGroup=document.createElement("optgroup");
 exGroup.label="EX MODE";
 for(const [id,seconds] of exPractice){

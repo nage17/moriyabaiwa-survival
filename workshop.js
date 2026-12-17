@@ -107,7 +107,7 @@ function cancelWithGear(item,wheel,index,dt){
   const bit=1<<index;
   for(let i=run.threats.length-1;i>=0;i--){
     const shot=run.threats[i];
-    if(shot.delay>0 || shot.life<=0 || (shot.gearChecks & bit))continue;
+    if(shot.piercing || shot.delay>0 || shot.life<=0 || (shot.gearChecks & bit))continue;
     const x=shot.x-item.x,y=shot.y-item.y;
     const dx=shot.vx-vx,dy=shot.vy-vy;
     const t=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,dt);

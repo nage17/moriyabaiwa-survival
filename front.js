@@ -22,12 +22,18 @@ function tankSalvo(e,p,dt){
   const x=e.x+(e.right?1:-1)*78,y=e.y+43;
   addShot(x,y,Math.atan2(p.y-y,p.x-x)+.095*Math.sin(run.t*17),345,10,"basic",7);
   run.threats.at(-1).tint="#ff8029";
+  if(run.ex)run.threats.at(-1).piercing=true;
 }
 function scatterBombs(e){
   for(let i=0;i<10;i++){
     const a=i*Math.PI/5+run.t,r=155+(i%2)*45;
-    e.bombs.push({x:e.x+r*Math.cos(a),y:e.y+r*Math.sin(a),sx:e.x,sy:e.y,t:-.55,tear:run.ex&&e.enraged});
+    e.bombs.push({x:e.x+r*Math.cos(a),y:e.y+r*Math.sin(a),sx:e.x,sy:e.y,t:-.55,tear:run.ex});
   }
+}
+function hydraMove(e){
+  if(!e.venomActive)return "aura";
+  const cycle=run.ex?["beam","breath","spin"]:["beam","spin"];
+  return cycle[e.phase++%cycle.length];
 }
 function tickFront(e,p,dt){
   const tank=e.type.skill==="tank",rage=e.enraged||(tank&&run.ex);
@@ -38,9 +44,9 @@ function tickFront(e,p,dt){
   e.bombs??=[];
   e.bombs=e.bombs.filter(b=>{
     b.t+=dt;
-    if(b.tear && b.t>=0 && b.t<1){
+    if(b.tear && b.t>=0 && b.t<1.9){
       for(const piece of paperShards(b)){
-        areaHurt(6,h=>distance(h,piece)<10+piece.width/2);
+        areaHurt(9,h=>distance(h,piece)<10+Math.min(piece.width,piece.height)/2);
       }
     }else if(b.t>.09 && b.t<.94){
       for(const side of [-1,1]){
@@ -62,7 +68,7 @@ function tickFront(e,p,dt){
     if(e.fire>0)return;
     const cycle=laser?["naga","bomb","track","salvo"]:["salvo","bomb","track"];
     if(laser&&!e.laserStarted){e.phase=0;e.laserStarted=true}
-    const kind=tank?cycle[e.phase++%cycle.length]:!e.venomActive?"aura":e.phase++%2?"spin":"beam";
+    const kind=tank?cycle[e.phase++%cycle.length]:hydraMove(e);
     const c=e.action={kind,t:0,aim,length:Math.min(750,d+135)};
     if(kind==="naga"){
       c.x=e.x+(e.right?-32:32);
@@ -73,7 +79,12 @@ function tickFront(e,p,dt){
     }
     if(kind==="beam")c.rays=mouths.map(([u,v],i)=>{
       const x=e.x+(u-160)*.56,y=e.y+(v-160)*.56;
-      return {x,y,aim:Math.atan2(p.y-y,p.x-x)+[0,-.28,.28,.55,-.55,.13][i],length:1150};
+      const aim=Math.atan2(p.y-y,p.x-x);
+      if(run.ex){
+        const track=i%2===0;
+        return {x,y,track,aim:track?aim+(i-2)*.23:Math.random()*2*Math.PI,length:1150};
+      }
+      return {x,y,aim:aim+[0,-.28,.28,.55,-.55,.13][i],length:1150};
     });
     if(kind==="bomb")scatterBombs(e);
     playTone(190,.22);return;
@@ -86,8 +97,27 @@ function tickFront(e,p,dt){
         e.venomActive=true;
         announce("毒覇気　ヒュドラを倒して猛毒を解除せよ");
       }break;
+    case "breath":
+      end=1.8;
+      if((c.volley||0)<3 && t>=.3+(c.volley||0)*.55){
+        const start=Math.random()*Math.PI*2;
+        for(let i=0;i<7;i++){
+          const angle=start+(i+Math.random()*.58)*Math.PI*2/7;
+          const [u,v]=mouths[(i+(c.volley||0))%6];
+          addShot(e.x+(u-160)*.56,e.y+(v-160)*.56,angle,234,13,"poison",11);
+        }
+        c.volley=(c.volley||0)+1;
+        playTone(145,.16,"sawtooth");
+      }
+      break;
     case "beam":
-      end=1.5;
+      end=run.ex?3.15:1.5;
+      if(t>.95)for(const ray of c.rays){
+        if(!ray.track)continue;
+        const delta=wyrmAim(ray,p)-ray.aim;
+        const turn=dt*.72;
+        ray.aim+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-turn,turn);
+      }
       if(t>.95)areaHurt(19,h=>c.rays.some(r=>lineGap(h,r)<20));
       break;
     case "spin":
@@ -131,6 +161,16 @@ function frontLine(c,active,color){
 function drawFront(e){
   const c=e.action,t=c?.t,tank=e.type.skill==="tank";
   for(const b of e.bombs||[]){
+    if(b.tear && b.t>=0 && b.t<1.9){
+      const sheet=paperSprites().whole;
+      for(const piece of paperShards(b)){
+        ctx.save();ctx.translate(piece.x,piece.y);ctx.rotate(piece.angle);
+        const w=piece.width,h=piece.height;
+        ctx.fillStyle="#a1223d";ctx.fillRect(-w/2-2,-h/2-2,w+4,h+4);
+        ctx.drawImage(sheet,piece.u,piece.v,w*4,h*4,-w/2,-h/2,w,h);
+        ctx.restore();
+      }
+    }
     if(b.t<1){
       pixelRing(b.x,b.y,55,"#ff5433",3);
       pixelRing(b.x,b.y,55*(1-Math.max(0,b.t)),"#ffcd58",3);
@@ -139,14 +179,7 @@ function drawFront(e){
       if(b.t<0){
         ctx.save();ctx.translate(x,y);ctx.rotate(-f*6.28+.22*Math.sin(f*12));
         ctx.drawImage(sheets.whole,-20,-24,40,48);ctx.restore();
-      }else if(b.tear){
-        for(const piece of paperShards(b)){
-          ctx.save();ctx.translate(piece.x,piece.y);ctx.rotate(piece.angle);
-          ctx.drawImage(sheets.whole,piece.u,piece.v,piece.width*4,piece.height*4,
-            -piece.width/2,-piece.height/2,piece.width,piece.height);
-          ctx.restore();
-        }
-      }else{
+      }else if(!b.tear){
         for(const side of [-1,1]){
           const piece=paperFlight(b,side);
           ctx.save();ctx.translate(piece.x,piece.y);ctx.rotate(side*b.t*8);
@@ -177,7 +210,7 @@ function drawFront(e){
     plot(c.x,c.y,13,13,"#fffbea");
   }
   if(c?.rays)for(const r of c.rays){
-    frontLine(r,t>.95,"#9def41");plot(r.x,r.y,10,10,"#edff85");
+    frontLine(r,t>.95,r.track?"#df52ff":"#9def41");plot(r.x,r.y,10,10,"#edff85");
   }
 }
 
@@ -216,7 +249,7 @@ function drawStoneMove(e){
 
 // The same path drives the paper fragments and their hit tests on both clients.
 function* paperShards(b){
-  const count=2**Math.min(4,1+Math.floor(b.t*4));
+  const count=2**Math.min(4,1+Math.floor(b.t/.38));
   const cols=count<=4?2:4, rows=count/cols;
   const width=40/cols,height=48/rows;
   const base=Math.atan2(b.y-b.sy,b.x-b.sx);
@@ -225,12 +258,12 @@ function* paperShards(b){
     for(let level=0;level<Math.log2(count);level++){
       const side=(i>>level)&1?1:-1;
       angle+=side*(.73+level*.22);
-      const travel=Math.min(.25,b.t-level*.25)*182;
+      const travel=Math.min(level===3?.76:.38,b.t-level*.38)*255;
       x+=Math.cos(angle)*travel;
       y+=Math.sin(angle)*travel;
     }
     const col=(i&1)+((i&4)>>1),row=((i&2)>>1)+((i&8)>>2);
-    yield {x,y:y-54*Math.sin(Math.PI*b.t),angle:angle+b.t*5,
+    yield {x,y:y-54*Math.sin(Math.PI*b.t/1.9),angle:angle+b.t*5,
       u:col*width*4,v:row*height*4,width,height};
   }
 }

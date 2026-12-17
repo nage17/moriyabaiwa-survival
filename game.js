@@ -853,7 +853,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && (run.limit===900||run.ex||run.rush) && run.finalBattle))) return;
   const base = enemyTypes[index];
-  const variant = run.ex && [7,11,13,16].includes(index);
+  const variant = run.ex && [7,11,13,15,16].includes(index);
   const type = variant ? {...base, name:base.name+(index===16?" EX":"EX"), sprite:base.sprite+"Ex"} : base;
   const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
     distance(run.player,run.partner)>Math.min(width,height)*.5;
@@ -896,7 +896,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
-  if(variant)tuning.health*={7:2.35,11:9.7,13:7.6,16:8}[index];
+  if(variant)tuning.health*={7:2.35,11:9.7,13:7.6,15:10,16:8}[index];
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   const hp=run.ex&&type.boss?Math.round(rawHp*1.5):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
@@ -1083,6 +1083,7 @@ function tickBossBasic(e,p,dt){
   const a=Math.atan2(p.y-e.y,p.x-e.x);
   addShot(e.x,e.y,a,speed,8*e.tuning.damage,"basic",6);
   run.threats.at(-1).tint=color;
+  if(run.ex&&e.type.skill==="tank")run.threats.at(-1).piercing=true;
   if(e.type.skill==="legend")run.threats.at(-1).duel=duelPower(e);
   e.basicTimer=period;
 }
@@ -1281,7 +1282,7 @@ function drawDamage() {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
-  if(run.ex && ["trinity","master","rocks","tank"].includes(enemy.type.skill))return enemy.maxHp*.095;
+  if(run.ex && ["trinity","master","rocks","tank","hydra"].includes(enemy.type.skill))return enemy.maxHp*.095;
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(["naito","guardArm","mince"].includes(enemy.type.skill))return enemy.maxHp*.035;
   if(enemy.type.skill==="polar")return enemy.maxHp*.045;
@@ -1619,7 +1620,7 @@ function heroAttacks(p,dt,distanceMoved){
   if (p.aura && p.pulse <= 0) {
     p.pulse = .62;
     cancelSmallShots({},shot=>distance(p,shot)<=auraRadius(p)+shot.radius);
-    if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.delay > 0 || distance(p, shot) > 122);
+    if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.piercing || shot.delay > 0 || distance(p, shot) > 122);
     for (const enemy of run.enemies) {
       if (distance(p, enemy) < auraRadius(p) + enemy.type.size) {
         hitEnemy(enemy, (32 + 24 * p.aura) * (p.buff > 0 ? 1.5 : 1));
