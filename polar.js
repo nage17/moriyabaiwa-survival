@@ -61,7 +61,7 @@ function blossomBlade(q){
 }
 function polarCast(e,p,k){
   const c=e.art={k,t:0,x:p.x,y:p.y,n:0,end:[2.68,4.32,2.48,1.52,3.25,3.36,2.2][k]};
-  announce(polarArts[k],1.02);
+  if(!e.echo)announce(polarArts[k],1.02);
   const a=wyrmAim(e,p);
   if(k===1){
     Object.assign(e,polarPoint(p,a+Math.PI,146));
@@ -121,6 +121,32 @@ function polarWave(e,o,p,offset=0){
   e.fx.push({...polarTrack(o,wyrmAim(o,p)+offset,950),kind:"dragon",seek:e.enraged&&e.art?.k===2,t:-.38,life:1.85});
 }
 function tickPolar(e,p,dt){
+  if(e.hp<=e.maxHp*.25&&!e.escorts){
+    e.escorts=[-1,1].map(side=>{
+      const pos=polarPoint(p,wyrmAim(p,e)+side*2.09,175);
+      return {...pos,prev:{...pos},echo:side,aim:wyrmAim(pos,p),trail:[],fx:[],
+        hit:0,enraged:true,turn:side<0?0:2,fire:side<0?1.1:2.1};
+    });
+    sample("rush",.16);
+  }
+  const wasUltimate=e.art?.k===6;
+  tickPolarActor(e,p,dt);
+  for(const shade of e.escorts||[]){
+    if(e.art?.k===6||wasUltimate){
+      if(!shade.resting){
+        shade.art=null;shade.fx=[];shade.trail=[];shade.walking=shade.air=false;
+        shade.resting=true;shade.fire=shade.echo<0?1.1:2.1;
+      }
+      Object.assign(shade,polarPoint(e,e.aim+shade.echo*Math.PI/2,112));
+      shade.prev={x:shade.x,y:shade.y};
+      shade.aim=wyrmAim(shade,p);
+      continue;
+    }
+    shade.resting=false;
+    tickPolarActor(shade,p,dt);
+  }
+}
+function tickPolarActor(e,p,dt){
   e.hit-=dt;e.walking=false;
   if(!e.enraged&&e.hp<=e.maxHp*.4){
     e.enraged=true;e.flashTime=.55;e.fx=[];e.art=null;e.air=false;e.turn=5;e.fire=.25;
@@ -136,14 +162,15 @@ function tickPolar(e,p,dt){
   const step=dt*speed;
   if(!e.art){
     if((e.fire-=step)<=0){
-      const max=e.hp<=e.maxHp*.25?7:e.enraged?6:5;
+      const max=!e.echo&&e.hp<=e.maxHp*.25?7:e.enraged?6:5;
       const k=max===7&&!e.ultimate&&e.turn!==5?6:e.turn%max;
       if(k===6)e.ultimate=true;
       e.turn=k+1;
       polarCast(e,p,k);
     }else{
       e.aim=wyrmAim(e,p);
-      const travel=Math.min(255*step,Math.max(0,distance(e,p)-110));
+      const travel=Math.min(255*step,Math.max(0,distance(e,p)-(e.echo?170:110)));
+      if(e.echo)e.aim+=e.echo*.42;
       e.walking=travel>0; e.stride=(e.stride||0)+travel*.11;
       Object.assign(e,polarPoint(e,e.aim,travel));
     }
@@ -179,7 +206,7 @@ function tickPolar(e,p,dt){
       const clone=c.clones[c.n++];
       polarWave(e,polarPoint(clone,clone.aim,clone.length),p);
     }
-    if(c.t>=c.end){e.art=null;e.fire=k===6?0:.51;e.air=false}
+    if(c.t>=c.end){e.art=null;e.fire=e.echo?1.55:k===6?0:.51;e.air=false}
   }
   const born=[];
   for(const q of e.fx){
@@ -282,6 +309,15 @@ function polarKnight(pos,a,pose,ghost=1,up=false){
   ctx.save();ctx.translate(Math.round(pos.x),Math.round(pos.y+52+bob));
   ctx.scale(Math.cos(a)<0?-1.5525:1.5525,1.5525);ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha*=ghost;
+  if(pos.echo){
+    const silver=frame.silver??=flashSprite(tile,"#92eaffaa");
+    ctx.globalAlpha=pos.resting?.35:.84;
+    ctx.scale(.86,.86);
+    ctx.drawImage(frame.edge??=flashSprite(tile,"#e0fbff"),x-2,y-2,w+4,h+4);
+    ctx.drawImage(silver,x,y,w,h);
+    ctx.restore();
+    return;
+  }
   if(up||ghost<1){
     const tint=ghost<1?(frame.shadow??=flashSprite(tile,"#ee022cd9")):(frame.aura??=flashSprite(tile,"#ffb416de"));
     for(let i=0;i<12;i++){
@@ -304,6 +340,10 @@ function polarPose(e){
   return t<-.22?2:t<0?3:t<.08?4:t<.19?5:6;
 }
 function drawPolar(e){
+  for(const shade of e.escorts||[])drawPolarActor(shade);
+  drawPolarActor(e);
+}
+function drawPolarActor(e){
   const c=e.art,p=run.player;
   ctx.save();
   if(e.flashTime>0||c?.k===6&&c.t<1.2){
@@ -402,7 +442,13 @@ function drawPolar(e){
   }
   if(!e.air){
     for(const o of e.trail)polarKnight(o,o.aim,4,o.life*1.9,true);
-    if(e.enraged)polarRing(e,43,"#ffc120");
+    if(e.echo){
+      const y=e.y-75+Math.sin(run.t*4)*3;
+      for(const dx of e.echo<0?[0]:[-7,7]){
+        diamond(e.x+dx,y,7,"#122440");diamond(e.x+dx,y,5,"#89efff");
+        diamond(e.x+dx,y,2,"#ffffff");
+      }
+    }else if(e.enraged)polarRing(e,43,"#ffc120");
     polarKnight(e,c?.k===1?c.t*11:e.aim,polarPose(e),1,e.enraged);
   }
   polarFinish(e,c);
