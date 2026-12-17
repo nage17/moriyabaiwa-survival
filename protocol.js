@@ -1,5 +1,5 @@
 "use strict";
-const rushList=[3,4,8,21,5,6,9,7,10,11,13,15,16,19,12,18,14,17];
+const rushList=[3,4,8,21,5,6,9,7,10,11,13,15,16,19,12,18,14,17,22,23];
 const exList=[7,11,13,16,15,19,12,18,22];
 function extraId(index,weapon){
   return Object.keys(starterLabels).filter(id=>id!=="random"&&id!==weapon)[index-extraStart];
@@ -42,7 +42,9 @@ function rushSpawn(){
     run.finalBattle=true;
     beginFinale();
   }else{
+    if(id===22||id===23){run.finalBattle=false;run.finale=false;run.labRuins=false}
     spawnEnemy(id,230);
+    if(run.intercept||run.morph)return;
     if(enemyTypes[id].boss&&id!==14)bossCue(run.enemies.at(-1),"enter");
   }
   announce("BOSS RUSH　"+(run.round+1)+" / "+rushList.length+"　"+enemyTypes[id].name,2);
@@ -98,7 +100,7 @@ function refreshProtocol(){
   protocolNames.forEach((name,i)=>{
     const b=button(protocolOpen?name:"???","protocol",()=>startGame(false,resolveStarter(),null,i?-1:1200));
     const sub=document.createElement("small");
-    sub.textContent=protocolOpen?(i?"全18戦・進化装備":"20分・全武器解禁"):"[ LOCKED ]";
+    sub.textContent=protocolOpen?(i?"全"+rushList.length+"戦・進化装備":"20分・全武器解禁"):"[ LOCKED ]";
     b.append(sub);b.disabled=!protocolOpen;
     b.title=protocolOpen?protocolInfo[i]:"ハード15分をクリアして解放";
     b.onmouseenter=b.onfocus=()=>{if(protocolOpen)warnProtocol(i)};

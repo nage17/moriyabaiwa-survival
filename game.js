@@ -747,7 +747,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
   initWorkshop(run.player);
-  if(ex)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
+  if(ex||lab?.allWeapons)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
   if(coop.hosting)initPartner();
   if (lab) initLab(lab);
   else if(rush){run.chests=[];rushSkill(0)}
@@ -894,7 +894,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
-  const hp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
+  const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
+  const hp=run.ex&&type.boss?Math.round(rawHp*1.5):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
@@ -2197,8 +2198,8 @@ async function continueRun(limit) {
       if (e.type.boss && !e.split && e.role==null && !(run.ex&&e.type.skill==="naito")) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
     const core=run.guard||run.enemies.find(e=>e.type.skill==="mince");
-    if(core&&core.total&&core.total!==enemyTypes[23].hp){
-      const total=enemyTypes[23].hp,shield=Math.round(total*2/7);
+    if(core&&core.total&&core.total!==Math.round(enemyTypes[23].hp*(run.ex?1.5:1))){
+      const total=Math.round(enemyTypes[23].hp*(run.ex?1.5:1)),shield=Math.round(total*2/7);
       core.total=total;
       core.hp*= (total-shield)/core.maxHp;
       core.maxHp=total-shield;
