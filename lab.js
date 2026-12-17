@@ -100,13 +100,35 @@ const preview=button("出現演出 ON","tool",()=>{
   preview.setAttribute("aria-pressed",String(on));
   preview.textContent=on?"出現演出 ON":"出現演出 OFF";
 });
-ui["lab-help"].before(awaken,preview);
+const labPhase=document.createElement("select");
+labPhase.id="lab-phase";
+labPhase.setAttribute("aria-label","開始形態");
+ui["lab-help"].before(awaken,labPhase,preview);
+function phaseChoices(type){
+  if(!type?.boss)return [];
+  const special={
+    polar:[[40,"覚醒"],[25,"星砕き解禁"]],
+    naito:[[40,"排除"],[15,"複合攻撃"]],
+    mince:[[100,"第二形態"],[40,"第二形態・激昂"],[30,"臨界暴走"]],
+    fusion:[[40,"三竜・激昂"],["merge","完全形態"],["rage","完全形態・激昂"]],
+    master:[[40,"激昂"],[20,"自爆"]],
+    legend:[[50,"仮面解除"]]
+  };
+  return special[type.skill]||[[["trinity","sovereign"].includes(type.skill)?50:40,"激昂"]];
+}
 function labFields(){
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   const naito=labEnemy.value==="17";
   const fusion=labEnemy.value==="23";
   preview.hidden=!fusion&&!naito&&labEnemy.value!=="22";
-  awaken.hidden=!fusion&&!warrior&&!naito;
+  const options=phaseChoices(enemyTypes[+labEnemy.value]);
+  labPhase.hidden=!labAllWeapons||!options.length;
+  labPhase.replaceChildren(new Option("通常開始",""));
+  for(const [value,name] of options){
+    const hp=value==="merge"?100:value==="rage"?40:value;
+    labPhase.add(new Option(name+"（HP"+hp+"%）",value));
+  }
+  awaken.hidden=labAllWeapons||(!fusion&&!warrior&&!naito);
   awaken.textContent=fusion?"HP40％・激昂から開始":naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17","18","19","21","22","23"].includes(labEnemy.value);
   const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
@@ -154,6 +176,7 @@ function openLab(secret=false){
   preview.setAttribute("aria-pressed",String(current?.preview!==false));
   preview.textContent=current?.preview===false?"出現演出 OFF":"出現演出 ON";
   labFields();
+  if(current?.phase)labPhase.value=current.phase;
   labRows(current?.levels);
   ui.lab.showModal();
   ui.lab.querySelector(".lab-body").scrollTop=0;
@@ -178,7 +201,8 @@ ui["lab-start"].onclick=()=>{
     if(!input.reportValidity())return;
   }
   const type=labEnemy.value, weapon=labWeapon.value;
-  const config={allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+  const phase=labPhase.hidden?"":labPhase.value;
+  const config={phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
     count:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   ui.lab.close();
   startGame(true,weapon,config);
@@ -213,14 +237,21 @@ function initLab(config){
   }
 }
 function labSpawn(angle,radius){
-  const type=run.lab.type;
+  const type=run.lab.type,first=run.enemies.length;
   spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
   const e=run.enemies.at(-1);
   if(type==="17"){
     e.fire=2.5;
     if(run.lab.preview && !run.labRuins)openLaboratory(e);
   }
-  if(run.lab.awaken)e.hp=e.maxHp*(["17","23"].includes(type)?.4:.5);
+  if(run.lab.phase){
+    const phase=run.lab.phase;
+    if(phase==="merge"||phase==="rage"){
+      run.enemies=[];run.wyrms.merge=3.6;mergeWyrms(0);
+    }
+    const fraction=phase==="merge"?1:phase==="rage"?.4:Number(phase)/100;
+    for(const unit of run.enemies.slice(first))unit.hp=unit.maxHp*fraction;
+  }else if(run.lab.awaken)e.hp=e.maxHp*(["17","23"].includes(type)?.4:.5);
 }
 function tickLab(dt){
   if(run.wyrms||run.exam)return;

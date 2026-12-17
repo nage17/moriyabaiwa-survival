@@ -34,7 +34,8 @@ function blossomZone(h,c,outer){
   const d=distance(h,c);
   return outer?d>blossomRadius*(c.scale||1)&&d<=blossomEdge*(c.scale||1):d<=blossomRadius*(c.scale||1);
 }
-function blossomAxes(n){
+function blossomAxes(n,c){
+  if(c.axes)return c.axes[n]||[];
   return [0,1,2,3].map(i=>i*Math.PI/2+(n%2)*Math.PI/4);
 }
 function blossomHit(q,h,prev){
@@ -65,6 +66,7 @@ function polarCast(e,p,k){
   if(k===1){
     Object.assign(e,polarPoint(p,a+Math.PI,146));
     c.x=e.x;c.y=e.y;
+    if(e.enraged)c.axes=Array.from({length:6},()=>Array.from({length:4},(_,i)=>(i+Math.random())*Math.PI/2));
     c.scale=e.enraged?2:1;c.reach=e.enraged?1000:blossomReach;
   }
   if(k===3){
@@ -76,12 +78,11 @@ function polarCast(e,p,k){
     }
   }
   if(k===4&&e.enraged){
-    e.air=true;c.end=1.85;
-    const count=13+Math.floor(Math.random()*8);
-    for(let i=0;i<count;i++){
-      const x=p.x+(Math.random()-.5)*width*.92;
-      const y=p.y+(Math.random()-.5)*height*.92;
-      e.fx.push({x,y,kind:"rain",t:-1,life:.32,offset:0,reach:500});
+    e.air=true;c.end=6.15;
+    c.rain=Array(12).fill(1);
+    for(let left=1+Math.floor(Math.random()*8);left>0;left--){
+      const available=c.rain.flatMap((v,i)=>v<3?[i]:[]);
+      c.rain[available[Math.floor(Math.random()*available.length)]]++;
     }
   }else if(k===4){
     e.air=true;
@@ -117,7 +118,7 @@ function polarStar(e,p){
     sample("rush",.14);
 }
 function polarWave(e,o,p,offset=0){
-  e.fx.push({...polarTrack(o,wyrmAim(o,p)+offset,950),kind:"dragon",t:-.38,life:1.85});
+  e.fx.push({...polarTrack(o,wyrmAim(o,p)+offset,950),kind:"dragon",seek:e.enraged&&e.art?.k===2,t:-.38,life:1.85});
 }
 function tickPolar(e,p,dt){
   e.hit-=dt;e.walking=false;
@@ -158,13 +159,21 @@ function tickPolar(e,p,dt){
       Object.assign(e,polarPoint(m,m.aim,m.length*clamp(m.t/.115,0,1)));
     }
     if(k===1&&c.n<6&&c.t>=.85+c.n*.57){
-      for(const aim of blossomAxes(c.n))e.fx.push({kind:"blossom",reach:c.reach,x:c.x,y:c.y,aim,t:0,life:((c.reach??blossomReach)-54)/blossomSpeed});
+      for(const aim of blossomAxes(c.n,c))e.fx.push({kind:"blossom",reach:c.reach,x:c.x,y:c.y,aim,t:0,life:((c.reach??blossomReach)-54)/blossomSpeed});
       const outer=c.n++%2===0;
       areaHurt(19,h=>blossomZone(h,c,outer));
       sample("shock",.14);
     }
     if(k===2&&c.n<3&&c.t>=.68*c.n){e.aim=wyrmAim(e,p);for(const offset of e.enraged?[-.35,0,.35]:[0])polarWave(e,e,p,offset);c.n++}
     if(k===6&&c.end>5&&c.n<3&&c.t>=1.5*c.n){polarStar(e,p);c.n++}
+    if(c.rain&&c.n<c.rain.length&&c.t>=c.n*.42){
+      const count=c.rain[c.n++];
+      for(let i=0;i<count;i++){
+        const x=p.x+(Math.random()-.5)*width*.92;
+        const y=p.y+(Math.random()-.5)*height*.92;
+        e.fx.push({x,y,kind:"rain",t:-1,life:.32,offset:0,reach:500});
+      }
+    }
     if(k===4&&c.t>c.end-.26)e.air=false;
     if(k===5&&c.n<3&&c.t>=.86+c.n*.66){
       const clone=c.clones[c.n++];
@@ -199,7 +208,13 @@ function tickPolar(e,p,dt){
     }else if(q.kind==="fire"){
       areaHurt(10,h=>distance(h,q)<22);
     }else if(q.kind==="dragon"){
-      const tip=polarPoint(q,q.aim,q.t*515);
+      const prev=Math.max(0,was);
+      if(q.seek&&q.t>.22&&prev<.81){
+        const target=wyrmAim(q,p)-q.aim,turn=4.6*(Math.min(q.t,.81)-Math.max(prev,.22));
+        q.aim+=clamp(Math.atan2(Math.sin(target),Math.cos(target)),-turn,turn);
+      }
+      const tip=polarPoint(q,q.aim,(q.t-prev)*515);
+      q.x=tip.x;q.y=tip.y;
       if(!q.last||distance(tip,q.last)>24){
         q.last=tip;born.push({...tip,kind:"fire",t:0,life:3});
       }
@@ -309,7 +324,7 @@ function drawPolar(e){
     pixelRing(c.x,c.y,blossomRadius*(c.scale||1),"#ffdf46",3);
     const phase=clamp((c.t-.85-(c.n-1)*.57)/.57,0,1);
     polarRing(c,blossomRadius*(c.scale||1)+(outside?blossomEdge*(c.scale||1)-blossomRadius*(c.scale||1):-blossomRadius*(c.scale||1))*(1-phase),"#ff3944");
-    for(const aim of blossomAxes(c.n)){
+    for(const aim of blossomAxes(c.n,c)){
       polarBeam(polarTrack(polarPoint(c,aim,54),aim,(c.reach??blossomReach)-54),0,false);
     }
     for(let i=0;i<56;i++){
@@ -355,7 +370,7 @@ function drawPolar(e){
       ctx.restore();
     }else if(kind==="dragon"){
       if(t<0){polarBeam(q,t,false);continue}
-      ctx.save();ctx.translate(x,y);ctx.rotate(q.aim);ctx.translate(t*515,0);
+      ctx.save();ctx.translate(x,y);ctx.rotate(q.aim);
       redCrescent(-54,0,67,1.32,2.64,1.05);
       for(let i=-20;i<=20;i++){
         const v=i*3,u=-v*v/90;

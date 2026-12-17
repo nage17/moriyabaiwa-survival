@@ -596,7 +596,7 @@ function resize() {
   const bounds = ui.field.getBoundingClientRect();
   width = bounds.width;
   height = bounds.height;
-  scale = Math.min(window.devicePixelRatio || 1, 2);
+  scale = Math.min(Math.max(window.devicePixelRatio || 1,1), 2);
   ui.field.width = Math.round(width * scale);
   ui.field.height = Math.round(height * scale);
 
@@ -2944,7 +2944,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     });
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage();
-    effectsPass(()=>{
+    ctx.save();
     if(run.guard)drawFusion(run.guard);
     for(const boss of run.enemies){
       if(!boss.type.boss||boss.type.skill==="guardArm")continue;
@@ -2957,6 +2957,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.fillRect(boss.x-r,boss.y-r,2*r,2*r);
       drawEnemy(boss,run.t);
     }
+    ctx.restore();
+    effectsPass(()=>{
     drawWyrmField(camera,viewWidth,viewHeight);
     for (const wave of run.waves) {
       if (wave.delay > 0) continue;
@@ -3285,6 +3287,13 @@ for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
   });
 }
 window.addEventListener("resize", resize);
+if(window.ResizeObserver)new ResizeObserver(resize).observe(ui.field);
+function trackDisplayScale(){
+  matchMedia("(resolution: "+window.devicePixelRatio+"dppx)").addEventListener("change",()=>{
+    resize();trackDisplayScale();
+  },{once:true});
+}
+trackDisplayScale();
 resize();
 requestAnimationFrame(frame);
 setupCoop();
