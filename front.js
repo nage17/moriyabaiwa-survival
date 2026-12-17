@@ -18,7 +18,7 @@ function frontMove(e,a,d){
 function tankSalvo(e,p,dt){
   e.reload=(e.reload||0)-dt;
   if(e.reload>0)return;
-  e.reload=e.enraged?.075:.25;
+  e.reload=(run.ex||e.enraged)?.075:.25;
   const x=e.x+(e.right?1:-1)*78,y=e.y+43;
   addShot(x,y,Math.atan2(p.y-y,p.x-x)+.095*Math.sin(run.t*17),345,10,"basic",7);
   run.threats.at(-1).tint="#ff8029";
@@ -26,18 +26,23 @@ function tankSalvo(e,p,dt){
 function scatterBombs(e){
   for(let i=0;i<10;i++){
     const a=i*Math.PI/5+run.t,r=155+(i%2)*45;
-    e.bombs.push({x:e.x+r*Math.cos(a),y:e.y+r*Math.sin(a),sx:e.x,sy:e.y,t:-.55});
+    e.bombs.push({x:e.x+r*Math.cos(a),y:e.y+r*Math.sin(a),sx:e.x,sy:e.y,t:-.55,tear:run.ex&&e.enraged});
   }
 }
 function tickFront(e,p,dt){
-  const tank=e.type.skill==="tank",rage=e.enraged;
+  const tank=e.type.skill==="tank",rage=e.enraged||(tank&&run.ex);
+  const laser=tank&&run.ex&&e.enraged;
   e.hit-=dt;e.slow=Math.max(0,(e.slow||0)-dt);
   const aim=Math.atan2(p.y-e.y,p.x-e.x),d=distance(e,p);
-  e.right=p.x>e.x;
+  if(e.action?.kind!=="naga")e.right=p.x>e.x;
   e.bombs??=[];
   e.bombs=e.bombs.filter(b=>{
     b.t+=dt;
-    if(b.t>.09 && b.t<.94){
+    if(b.tear && b.t>=0 && b.t<1){
+      for(const piece of paperShards(b)){
+        areaHurt(6,h=>distance(h,piece)<10+piece.width/2);
+      }
+    }else if(b.t>.09 && b.t<.94){
       for(const side of [-1,1]){
         const piece=paperFlight(b,side);
         areaHurt(6,h=>distance(h,piece)<19);
@@ -55,8 +60,17 @@ function tickFront(e,p,dt){
     if(d>(tank?245:155))frontMove(e,aim,dt*e.type.speed*(e.slow ? .5 : 1)*(d>450?3:1));
     e.fire-=dt*e.tuning.tempo;
     if(e.fire>0)return;
-    const kind=tank?["salvo","bomb","track"][e.phase++%3]:!e.venomActive?"aura":e.phase++%2?"spin":"beam";
+    const cycle=laser?["naga","bomb","track","salvo"]:["salvo","bomb","track"];
+    if(laser&&!e.laserStarted){e.phase=0;e.laserStarted=true}
+    const kind=tank?cycle[e.phase++%cycle.length]:!e.venomActive?"aura":e.phase++%2?"spin":"beam";
     const c=e.action={kind,t:0,aim,length:Math.min(750,d+135)};
+    if(kind==="naga"){
+      c.x=e.x+(e.right?-32:32);
+      c.y=e.y-16;
+      c.start=c.aim=wyrmAim(c,p);
+      c.length=Math.max(950,Math.hypot(width,height));
+      announce("なが砲",1);
+    }
     if(kind==="beam")c.rays=mouths.map(([u,v],i)=>{
       const x=e.x+(u-160)*.56,y=e.y+(v-160)*.56;
       return {x,y,aim:Math.atan2(p.y-y,p.x-x)+[0,-.28,.28,.55,-.55,.13][i],length:1150};
@@ -83,6 +97,11 @@ function tickFront(e,p,dt){
         e.spin=(t-.65)*Math.PI*10;
         areaHurt(22,h=>distance(h,e)<93);
       }break;
+    case "naga":
+      end=5.2;
+      c.aim=c.start+2*Math.PI*clamp((t-1)/4.2,0,1);
+      if(t>=1)areaHurt(19,h=>lineGap(h,c)<21);
+      break;
     case "salvo":end=2.2;tankSalvo(e,p,dt);break;
     case "track":{
       end=rage?2.7:1.05;
@@ -120,6 +139,13 @@ function drawFront(e){
       if(b.t<0){
         ctx.save();ctx.translate(x,y);ctx.rotate(-f*6.28+.22*Math.sin(f*12));
         ctx.drawImage(sheets.whole,-20,-24,40,48);ctx.restore();
+      }else if(b.tear){
+        for(const piece of paperShards(b)){
+          ctx.save();ctx.translate(piece.x,piece.y);ctx.rotate(piece.angle);
+          ctx.drawImage(sheets.whole,piece.u,piece.v,piece.width*4,piece.height*4,
+            -piece.width/2,-piece.height/2,piece.width,piece.height);
+          ctx.restore();
+        }
       }else{
         for(const side of [-1,1]){
           const piece=paperFlight(b,side);
@@ -145,6 +171,11 @@ function drawFront(e){
   const size=tank?160:179.2;
   ctx.drawImage(enemyArt[e.type.sprite].image,-size/2,-size/2,size,size);
   ctx.restore();
+  if(c?.kind==="naga"){
+    frontLine(c,t>=1,"#ffd233");
+    pixelRing(c.x,c.y,t<1?24-14*t:14,"#ffbd24",3);
+    plot(c.x,c.y,13,13,"#fffbea");
+  }
   if(c?.rays)for(const r of c.rays){
     frontLine(r,t>.95,"#9def41");plot(r.x,r.y,10,10,"#edff85");
   }
@@ -184,6 +215,25 @@ function drawStoneMove(e){
 }
 
 // The same path drives the paper fragments and their hit tests on both clients.
+function* paperShards(b){
+  const count=2**Math.min(4,1+Math.floor(b.t*4));
+  const cols=count<=4?2:4, rows=count/cols;
+  const width=40/cols,height=48/rows;
+  const base=Math.atan2(b.y-b.sy,b.x-b.sx);
+  for(let i=0;i<count;i++){
+    let x=b.x,y=b.y,angle=base;
+    for(let level=0;level<Math.log2(count);level++){
+      const side=(i>>level)&1?1:-1;
+      angle+=side*(.73+level*.22);
+      const travel=Math.min(.25,b.t-level*.25)*182;
+      x+=Math.cos(angle)*travel;
+      y+=Math.sin(angle)*travel;
+    }
+    const col=(i&1)+((i&4)>>1),row=((i&2)>>1)+((i&8)>>2);
+    yield {x,y:y-54*Math.sin(Math.PI*b.t),angle:angle+b.t*5,
+      u:col*width*4,v:row*height*4,width,height};
+  }
+}
 function paperFlight(b,side){
   const angle=Math.atan2(b.y-b.sy,b.x-b.sx)+side*.73;
   const reach=172*b.t;

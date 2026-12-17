@@ -116,11 +116,11 @@ function phaseChoices(type){
   };
   return special[type.skill]||[[["trinity","sovereign"].includes(type.skill)?50:40,"激昂"]];
 }
-const exPractice = new Map([["7",120],["11",240],["13",360]]);
+const exPractice = new Map([["7",120],["11",240],["13",360],["16",480]]);
 const exGroup=document.createElement("optgroup");
 exGroup.label="EX MODE";
 for(const [id,seconds] of exPractice){
-  exGroup.append(new Option(enemyTypes[id].name+"EX ("+seconds/60+":00)", "ex-"+id));
+  exGroup.append(new Option(enemyTypes[id].name+" EX ("+seconds/60+":00)", "ex-"+id));
 }
 function labFields(){
   const isEx=labEnemy.value.startsWith("ex-");
@@ -145,7 +145,7 @@ function labFields(){
     field.parentElement.hidden=dummy;
   }
   if(isEx){
-    ui["lab-help"].textContent=enemyTypes[id].name+"EX   "+exPractice.get(id)/60+":00";
+    ui["lab-help"].textContent=enemyTypes[id].name+" EX   "+exPractice.get(id)/60+":00";
     return;
   }
   ui["lab-help"].textContent=labEnemy.value==="22"?"EX 18分の剣士。HP40%で覚醒、25%で秘奥義解禁。":labEnemy.value==="21"?"部員18体を召喚。HP・移動速度・攻撃力が通常の3倍。":labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
