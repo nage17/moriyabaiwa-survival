@@ -116,12 +116,20 @@ function phaseChoices(type){
   };
   return special[type.skill]||[[["trinity","sovereign"].includes(type.skill)?50:40,"激昂"]];
 }
+const exPractice = new Map([["7",120],["11",240],["13",360]]);
+const exGroup=document.createElement("optgroup");
+exGroup.label="EX MODE";
+for(const [id,seconds] of exPractice){
+  exGroup.append(new Option(enemyTypes[id].name+"EX ("+seconds/60+":00)", "ex-"+id));
+}
 function labFields(){
+  const isEx=labEnemy.value.startsWith("ex-");
+  const id=labEnemy.value.replace(/^ex-/,"");
   const warrior=enemyTypes[+labEnemy.value]?.skill==="legend";
   const naito=labEnemy.value==="17";
   const fusion=labEnemy.value==="23";
   preview.hidden=!fusion&&!naito&&labEnemy.value!=="22";
-  const options=phaseChoices(enemyTypes[+labEnemy.value]);
+  const options=phaseChoices(enemyTypes[+id]);
   labPhase.hidden=!labAllWeapons||!options.length;
   labPhase.replaceChildren(new Option("通常開始",""));
   for(const [value,name] of options){
@@ -131,10 +139,14 @@ function labFields(){
   awaken.hidden=labAllWeapons||(!fusion&&!warrior&&!naito);
   awaken.textContent=fusion?"HP40％・激昂から開始":naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17","18","19","21","22","23"].includes(labEnemy.value);
-  const dummy=front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
+  const dummy=isEx || front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
+  }
+  if(isEx){
+    ui["lab-help"].textContent=enemyTypes[id].name+"EX   "+exPractice.get(id)/60+":00";
+    return;
   }
   ui["lab-help"].textContent=labEnemy.value==="22"?"EX 18分の剣士。HP40%で覚醒、25%で秘奥義解禁。":labEnemy.value==="21"?"部員18体を召喚。HP・移動速度・攻撃力が通常の3倍。":labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
@@ -166,7 +178,9 @@ function openLab(secret=false){
   const current=run?.lab;
   if(current) setMode("pause");
   labWeapon.value=current?.weapon || resolveStarter();
-  labEnemy.value=current?.type ?? "dummy";
+  if(secret)labEnemy.append(exGroup);
+  else exGroup.remove();
+  labEnemy.value=current?.exPractice ? "ex-"+current.type : current?.type ?? "dummy";
   ui["lab-count"].value=current?.count ?? 10;
   ui["lab-delay"].value=current?.delay ?? 1;
   ui["lab-level"].value=current?.level ?? 1;
@@ -200,15 +214,21 @@ ui["lab-start"].onclick=()=>{
     input.required=true;
     if(!input.reportValidity())return;
   }
-  const type=labEnemy.value, weapon=labWeapon.value;
+  const type=labEnemy.value.replace(/^ex-/,""), weapon=labWeapon.value;
+  const practice=labAllWeapons && labEnemy.value.startsWith("ex-");
   const phase=labPhase.hidden?"":labPhase.value;
-  const config={phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+  const config={exPractice:practice,phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
     count:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+  if(practice){config.count=1;config.delay=1}
   ui.lab.close();
   startGame(true,weapon,config);
 };
 
 function initLab(config){
+  if(config.exPractice){
+    const time=exPractice.get(config.type);
+    Object.assign(run,{ex:true,endless:false,difficulty:"hard",limit:1200,t:time,polarStop:time});
+  }
   if(config.type==="22"||config.type==="23")run.difficulty="hard";
   if(config.type==="17"){run.finale=true;run.difficulty="hard"}
   const p=run.player;
@@ -257,7 +277,8 @@ function tickLab(dt){
   if(run.wyrms||run.exam)return;
   if(run.lab.type==="dummy")return;
   recycleDistantEnemies(run.player);
-  if(run.enemies.length>=run.lab.count){run.spawn=run.lab.delay;return}
+  const count=run.lab.exPractice ? run.enemies.filter(e=>e.type.boss).length : run.enemies.length;
+  if(count>=run.lab.count){run.spawn=run.lab.delay;return}
   run.spawn-=dt;
   if(run.spawn<=0){
     labSpawn(Math.random()*Math.PI*2,160);
