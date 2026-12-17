@@ -938,6 +938,16 @@ function addShot(x, y, angle, speed, damage, kind, radius = 5) {
   run.threats.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, damage, kind, radius, life: 4 });
 }
 
+function scatterBossShots(enemy){
+  const step=Math.PI/4;
+  const start=Math.random()*step;
+  for(let i=0;i<8;i++){
+    const angle=start+(i+Math.random()*.45)*step;
+    addShot(enemy.x,enemy.y,angle,245,15*enemy.tuning.damage,"basic",8);
+    run.threats.at(-1).tint=enemy.type.ink;
+  }
+}
+
 function bounceAntler(shot, p, dt) {
   shot.spin += dt * 7 * shot.side;
   const limitX = Math.max(1, width / 2 - 24);
@@ -1875,7 +1885,7 @@ function update(dt) {
       if(run.enemies.some(e=>e.type.skill==="trinity") && reserveEnemySlots(1)){
         spawnEnemy(0,100);
         const head=run.enemies.at(-1);
-        Object.assign(head,{x:shot.x,y:shot.y,face:shot.face,hp:head.hp*3,maxHp:head.hp*3,
+        Object.assign(head,{x:shot.x,y:shot.y,face:shot.face,hp:head.hp*30,maxHp:head.hp*30,
           type:{...head.type,name:"巨像の頭",size:18,speed:125}});
       }
       return false;

@@ -108,7 +108,10 @@ function tickMasterLeap(e,p,dt){
   else {e.detonated=true;e.hp=0}
 }
 function masterBurst(e,r,damage){
-  if(run.ex)run.waves.push({x:e.x,y:e.y,r,limit:r+240,delay:.18});
+  if(run.ex){
+    if(e.split)scatterBossShots(e);
+    else run.waves.push({x:e.x,y:e.y,r,limit:r+240,delay:.18});
+  }
   areaHurt(damage*e.tuning.damage,h=>distance(e,h)<r+10);
   run.spells.push({x:e.x,y:e.y,radius:r,life:.32});
   playTone(74,.24,"sawtooth");

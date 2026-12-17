@@ -426,14 +426,16 @@ function swingStarter(p,enemies,ready,haste){
   const reach={axe:97+10*lv,bow:900,scythe:115+10*lv,hammer:125+10*lv}[id];
   const cooldown={axe:.9,bow:1.06,scythe:1.04,hammer:1.18}[id];
   const targets=enemies.filter(e=>e.hp>0&&distance(e,p)<=reach+e.type.size).sort(byDistance);
-  if (!targets.length || !ready("starter",cooldown*haste*(id==="bow"?p.rate/.71:1))) return;
+  const interval=id==="bow"?Math.max(.38,cooldown*haste*p.rate/.71):cooldown*haste;
+  if (!targets.length || !ready("starter",interval)) return;
   const extra=ration.support===5?7:ration.support;
   const power=(p.power+1.4*p.level)*(p.buff>0?1.5:1);
   const hit=new Set();
   for(const target of targets.slice(0,1+extra)){
     const aim=Math.atan2(target.y-p.y,target.x-p.x);
     if(id==="bow"){
-      for(let i=up?-2:0;i<=(up?2:0);i++){
+      const spread=up && target===targets[0]?2:0;
+      for(let i=-spread;i<=spread;i++){
         const a=aim+i*.18;
         run.bullets.push({arrow:true,gold:up,x:p.x,y:p.y,vx:680*Math.cos(a),vy:680*Math.sin(a),
           life:1.6,damage:power*1.55,struck:new Set()});
