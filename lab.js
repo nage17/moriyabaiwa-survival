@@ -57,7 +57,7 @@ function labRows(levels=[]){
   route.value=String(run?.lab?.weapon===weapon?run.lab.route??orders.routes[weapon]:orders.routes[weapon]);
   Array.from({length:extraStart+(labAllWeapons?7:0)},(_,i)=>skillPair(i,{weapon,orders:{routes:{[weapon]:+route.value}}})).forEach((pair,i)=>{
     const row=document.createElement("div");
-    const levelsHere=levels[i] || {attack:i&&i<extraStart?0:1,support:0};
+    const levelsHere=levels[i] || {attack:0,support:0};
     const picks=[];
     for(const kind of ["attack","support"]){
       const label=document.createElement("label");
@@ -247,7 +247,6 @@ function startLabTest(tree){
   if(config.full)for(const [i,s] of config.levels.entries())if(!i||i>=extraStart)s.attack=s.support=5;
   if(practice){config.count=1;config.delay=1}
   config.tree=tree;
-  if(tree)config.levels[0].attack=Math.max(1,config.levels[0].attack);
   ui.lab.close();
   startGame(true,weapon,config);
   if(tree)ui.rp.click();

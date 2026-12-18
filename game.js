@@ -626,9 +626,10 @@ function pixelLine(x, y, endX, endY, color, size) {
   }
 }
 
-function drawBolt({ points, x, y, life, evolved }) {
+function drawBolt({ points, x, y, life, evolved, branch }) {
+  if(branch&&!branchOpacity)return;
   ctx.save();
-  ctx.globalAlpha = Math.min(1, life * 6);
+  ctx.globalAlpha = Math.min(1, life * 6)*(branch?branchOpacity:1);
   const glow = evolved ? "#db91ff" : "#57c4ff";
   if(evolved){
     for(let i=0;i<5;i++) forkFlash(x,y,i*1.257-.3,32+(.32-life)*95,"#aa52ff");

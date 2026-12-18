@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 <script src="enemy-art.js?v=23" defer></script>
 <script src="workshop.js?v=44" defer></script>
 <script src="arsenal.js?v=24" defer></script>
@@ -29,10 +29,10 @@
 <script src="victory.js?v=2" defer></script>
 <script src="protocol.js?v=8" defer></script>
 <script src="polar.js?v=13" defer></script>
-<script src="orders.js?v=8" defer></script>
-<script src="research.js?v=6" defer></script>
-<script src="game.js?v=139" defer></script>
-<script src="lab.js?v=29" defer></script>
+<script src="orders.js?v=9" defer></script>
+<script src="research.js?v=7" defer></script>
+<script src="game.js?v=140" defer></script>
+<script src="lab.js?v=30" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -127,7 +127,7 @@
       <div id="actions"></div>
     </div>
   </section>
-<dialog id="research" aria-label="武器研究"><header>兵器研究局　<b id="research-amount"></b><button class="tool" id="research-close">戻る R</button></header><section id="research-body"></section></dialog>
+<dialog id="research" aria-label="武器研究"><header>兵器研究局<label class="branch-opacity">追加攻撃の不透明度<input type="range" id="branch-opacity" min="0" max="100" step="1" value="100"><output id="branch-percent" for="branch-opacity">100%</output></label><b id="research-amount"></b><button class="tool" id="research-close">戻る R</button></header><section id="research-body"></section></dialog>
 <dialog id="orders" aria-labelledby="order-title"><header><strong id="order-title"></strong><button class="tool" id="orders-close">閉じる</button></header><section id="order-content"></section></dialog>
 <dialog id="lab" aria-labelledby="lab-title">
   <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-reset">初期化</button></header>
@@ -141,7 +141,7 @@
       </div>
     </section>
     <div class="lab-grid">
-      <label>初期武器<select id="lab-weapon"></select></label>
+      <label>先頭の武器枠（初期Lv.0）<select id="lab-weapon"></select></label>
       <label>プレイヤーLv<input type="number" min="1" max="999" value="1" id="lab-level"></label>
       <label class="lab-wide">出現する敵<select id="lab-enemy"></select></label>
       <label>同時出現上限<input type="number" min="1" max="100" value="10" id="lab-count"></label>

@@ -263,7 +263,7 @@ function initResearch(){
     }
     const tabs=el("nav","rt-tabs",body);
     for(const k of Object.keys(schools)){
-      if(!p.skills[treeIndex(p,k)]?.attack)continue;
+      if(!debug&&!p.skills[treeIndex(p,k)]?.attack)continue;
       const b=button(starterLabels[k],"tool",()=>{id=k;selected=null;render()});
       b.dataset.weapon=k;b.insertAdjacentHTML("afterbegin",insignia(k));
       b.setAttribute("aria-pressed",String(k===id));tabs.append(b);
@@ -342,6 +342,15 @@ function initResearch(){
     function grid(){const tools=el("div","rt-tools",body);body.insertBefore(tools,map);return tools}
     if(debug){
       const tools=grid();
+      if(!equipped.attack){
+        const equip=button(starterLabels[id]+"を取得（Lv.1）","primary",()=>{
+          applySkill(p,{index:treeIndex(p,id),kind:"attack"});
+          updateSkillBar();selected=null;render();
+        });
+        tools.append(equip);
+        note.textContent="未装備　／　上のタブで武器を選んで取得できます";
+        copy.textContent="先に武器を取得してください";
+      }
       function evolve(){
           const index=treeIndex(p,id),s=p.skills[index];
           for(const kind of ["attack","support"])while(s[kind]<5)applySkill(p,{index,kind,evolves:s[kind]===4&&s[kind==="attack"?"support":"attack"]===5});
