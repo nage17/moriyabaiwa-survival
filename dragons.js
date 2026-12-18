@@ -27,7 +27,7 @@ function resolveWyrms(){
     if(e.role==null||e.hp>0)return true;
     if(e.role===3){w.done=true;return true}
     w.bodies.push({x:e.x,y:e.y,role:e.role});
-    run.kills++;sample("boom",.17,.2,.76);
+    run.kills++;earnResearch(100);sample("boom",.17,.2,.76);
     return false;
   });
   if(w.done){

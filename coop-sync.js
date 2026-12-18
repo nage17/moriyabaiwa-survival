@@ -182,6 +182,7 @@ async function openRoom(host){
       if(!live()||!msg)return;
       if(!host && msg.frame){receiveWorld(msg,conn).catch(()=>fail("同期データを受信できませんでした。再接続してください。"));return}
       if(!host && msg.start && !coop.watching){joinWorld();return}
+      if(host&&coop.hosting&&Number.isInteger(msg.study)&&typeof msg.weapon==="string"&&run?.partner){study(run.partner,msg.weapon,msg.study);return}
       if(host && msg.ready && !coop.hosting){
         clearTimeout(coop.timeout);
         coop.hosting=true;coop.lastHud=-Infinity;

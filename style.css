@@ -456,3 +456,17 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #orders button[aria-pressed=true],#lab-presets button[aria-pressed=true]{background:#ffd27a;color:#331816;box-shadow:inset 0 -3px #bf7c32}
 #lab-route{max-width:100%}
 @media(max-width:480px){#lab-presets{--cols:2}.order-bar button,#orders button{font-size:11px}}
+
+#research{width:min(560px,94vw);max-height:89dvh;color:#f9e9ca;background:#211b1b;border:2px solid #ce9656;padding:0 14px 14px;font:inherit}
+#research::backdrop{background:#080609b8}
+#research header{display:flex;position:sticky;top:0;z-index:1;justify-content:space-between;align-items:center;background:#321f20;padding:10px;border-bottom:1px solid #b38044}
+#research-amount,#rp{color:#ffdb7c}
+#research-body p{font-size:14px;line-height:1.6;text-align:center;margin:12px 0 7px}
+#research-body>div{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#research-body>div:first-of-type{display:flex;flex-wrap:wrap;justify-content:center}
+#research-body button{white-space:pre-line;font-size:13px;line-height:1.55;padding:6px;height:auto}
+#research-body button[aria-pressed=true]{background:#ffd482;color:#361c16;opacity:1}
+#research-body button:disabled:not([aria-pressed=true]){opacity:.58}
+#lab-research:not([hidden]){display:flex;gap:10px;flex-wrap:wrap;padding:10px 0}
+#lab-research input{width:auto}
+@media(max-width:570px){.tools #rp{position:fixed;right:9px;bottom:22px;background:#321f20}}

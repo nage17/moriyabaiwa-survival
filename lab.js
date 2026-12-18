@@ -191,6 +191,10 @@ function openLab(secret=false){
   sealPanel.hidden=!secret;
   if(secret)showSealState();
   const current=run?.lab;
+  ui["lab-research"].hidden=!secret;
+  ui["lab-rp"].value=current?.rp??1000;
+  ui["lab-free"].checked=current?.free??true;
+  ui["lab-full"].checked=!!current?.full;
   if(current) setMode("pause");
   labWeapon.value=current?.weapon || resolveStarter();
   if(secret)labEnemy.append(exGroup);
@@ -214,6 +218,7 @@ labWeapon.onchange=()=>labRows(labLevels());
 labEnemy.onchange=labFields;
 ui["debug-mode"].onclick=()=>{if(mode==="intro"&&!ui.lab.open)openLab()};
 ui["lab-reset"].onclick=()=>{
+  ui["lab-rp"].value=1000;ui["lab-free"].checked=true;ui["lab-full"].checked=false;
   labEnemy.value="dummy";
   ui["lab-level"].value=1;
   ui["lab-count"].value=10;
@@ -234,6 +239,10 @@ ui["lab-start"].onclick=()=>{
   const phase=labPhase.hidden?"":labPhase.value;
   const config={route:+ui["lab-route"].value,exPractice:practice,phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
     count:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+  config.free=labAllWeapons&&ui["lab-free"].checked;
+  config.full=labAllWeapons&&ui["lab-full"].checked;
+  config.rp=labAllWeapons?+ui["lab-rp"].value:0;
+  if(config.full)for(const [i,s] of config.levels.entries())if(!i||i>=extraStart)s.attack=s.support=5;
   if(practice){config.count=1;config.delay=1}
   ui.lab.close();
   startGame(true,weapon,config);
@@ -259,6 +268,11 @@ function initLab(config){
       }
     }
   });
+  researchData(p).points=config.rp;
+  if(config.full||p.skills[0].evolved)presetResearch(p,p.weapon,config.route,config.full);
+  if(config.full)for(let i=extraStart;i<p.skills.length;i++){
+    const id=extraId(i,p.weapon);presetResearch(p,id,p.orders.routes[id],true);
+  }
   p.power=20+7*Math.max(0,p.skills[0].attack-1);
   p.hp=p.maxHp;
   run.effects=[];

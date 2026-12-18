@@ -49,11 +49,11 @@ const skillPairs = [
 
 // Special resonance recipes use skill indices, including the three base spells.
 const resonances = [
-  [2,"cold","極北雷葬",4,"最寄りの敵を中心に氷雷を落とし、範囲内を減速","#76eaff"],
-  [3,"coal","紅蓮の再臨",5,"最寄りの敵の足元で3連爆発","#ff843b"],
-  [1,"field","星環防衛線",4,"周囲の雑魚を押し戻し、敵弾を相殺判定","#92ffc6"],
-  ["rail","coil","シベリア超電導鉄道",3,"自分から十字に貫通電撃を放つ","#ffdb64"],
-  ["flare","siren","赤都大空襲",6,"ボスを優先して最大5体を同時爆撃","#ff6788"]
+  [2,"cold","極北雷葬",4,"氷雷で減速し、周囲の最大6体へ追撃雷","#76eaff"],
+  [3,"coal","紅蓮の再臨",5,"不死鳥の翼が3度爆発し、段階的に威力上昇","#ff843b"],
+  [1,"field","星環防衛線",4,"雑魚を吹き飛ばし、相殺可能な雑魚弾を消去","#92ffc6"],
+  ["rail","coil","シベリア超電導鉄道",3,"十字の電撃列車。減速中の敵には2倍","#ffdb64"],
+  ["flare","siren","赤都大空襲",6,"最大5体を同時爆撃。ボスへの直撃は3倍","#ff6788"]
 ].map(([a,b,name,cd,desc,color])=>({
   ids:[a,b].map(k=>typeof k==="number"?k:skillPairs.findIndex(pair=>pair.id===k)),
   name,cd,desc,color
@@ -89,68 +89,117 @@ function tickResonance(p,dt){
     targets.sort((a,b)=>(k===4?(+!!b.type.boss)-(+!!a.type.boss):0)||distance(p,a)-distance(p,b));
     state.cd[k]=r.cd;
     const damage=(100+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
-    function strike({x,y},radius,scale){
-      fx.push({k,x,y,radius,life:.42});
+    function strike(center,radius,scale){
+      const {x,y}=center;
+      fx.push({k,x,y,radius,life:.68});
       if(k===0)run.spells.push(makeBolt(p,{x,y},true));
-      if(k===2)cancelSmallShots({},s=>distance(p,s)<=radius+s.radius);
+      if(k===2)for(const s of run.threats){
+        if(s.life>0&&!(s.delay>0)&&["orb","poison","water"].includes(s.kind)&&distance(p,s)<=radius+s.radius)s.life=0;
+      }
+      let bolts=0;
       for(const e of targets){
         const dx=e.x-x,dy=e.y-y,d=Math.hypot(dx,dy);
         if(k===3?Math.max(Math.abs(dx),Math.abs(dy))>radius+e.type.size||Math.min(Math.abs(dx),Math.abs(dy))>20+e.type.size:d>radius+e.type.size)continue;
         if(k===0)e.slow=Math.max(e.slow||0,2);
         if(k===2&&!e.type.boss&&d>0){
-          e.x=fieldBound(e.x+dx/d*95,arena.x);
-          e.y=fieldBound(e.y+dy/d*95,arena.y);
+          e.x=fieldBound(e.x+dx/d*150,arena.x);
+          e.y=fieldBound(e.y+dy/d*150,arena.y);
         }
-        hitEnemy(e,damage*scale);
+        hitEnemy(e,damage*scale*(k===3&&e.slow>0?2:k===4&&e===center&&e.type.boss?3:1));
+        if(k===0&&bolts++<6){
+          run.spells.push(makeBolt({x:e.x+30,y:e.y-220},e,true));
+          hitEnemy(e,damage);
+        }
       }
     }
-    if(k===0)strike(targets[0],165,1.6);
+    if(k===0)strike(targets[0],190,1.6);
     if(k===1){
       const {x,y}=targets[0];
       strike({x,y},95,1);
       state.echo={x,y,time:.24,left:2};
     }
     if(k===2)strike(p,205,1);
-    if(k===3)strike(p,490,1.65);
+    if(k===3)strike(p,570,1.65);
     if(k===4)for(const e of targets.slice(0,5))strike(e,108,.85);
-    sample(k===0||k===3?"shock":"beam",.13,.25,.8);
+    sample(["shock","nova","ring","rail","raid"][k],.21,.2);
   }
   if(unlocked.length)announce("◆ 特殊共鳴　"+unlocked.join(" ／ "),3);
   const echo=state.echo;
   if(echo&&(echo.time-=dt)<=0){
     echo.time+=.24;
-    const radius=echo.left===2?145:195;
-    fx.push({k:1,x:echo.x,y:echo.y,radius,life:.42});
-    for(const e of run.enemies)if(distance(e,echo)<=radius+e.type.size)hitEnemy(e,100+Math.min(100,p.level)*2);
+    const radius=echo.left===2?155:215;
+    fx.push({k:1,x:echo.x,y:echo.y,radius,life:.68});
+    for(const e of run.enemies)if(distance(e,echo)<=radius+e.type.size)hitEnemy(e,(100+Math.min(100,p.level)*2)*(2-echo.left*.5)*(p.buff>0?1.5:1));
     if(!--echo.left)state.echo=null;
   }
 }
 function drawResonance(p){
-  if(!p.resonance?.fx.length)return;
-  for(const {x,y,radius,k,life} of p.resonance.fx){
-    const t=1-life/.42,c=resonances[k].color;
-    ctx.save();
-    ctx.globalAlpha*=1-t*t;
+  for(const {x,y,radius:r,k,life} of p.resonance?.fx||[]){
+    const u=life/.68,t=1-u,c=resonances[k].color;
+    ctx.save();ctx.translate(x,y);ctx.globalAlpha*=Math.min(1,u*2)*.85;
+    function line(a,b,d,e,color=c,w=3){pixelLine(a,b,d,e,color,w)}
+    function ray(a,start,end,color,w){
+      const dx=Math.cos(a),dy=Math.sin(a);
+      line(dx*start,dy*start,dx*end,dy*end,color,w);
+    }
+    function ring(size,n,rotation,color,w){
+      for(let i=0;i<n;i++){
+        const a=i*2*Math.PI/n+rotation,b=a+2*Math.PI/n;
+        line(size*Math.cos(a),size*Math.sin(a),size*Math.cos(b),size*Math.sin(b),color,w);
+      }
+    }
+    const size=r*(1-u**5);
     if(k===3){
-      for(const [dx,dy] of [[radius,0],[0,radius]]){
-        for(const offset of [-17,0,17]){
-          const a=x+(dy?offset:0),b=y+(dx?offset:0);
-          pixelLine(a-dx,b-dy,a+dx,b+dy,offset?c:"#fffddd",offset?3:7);
+      for(let axis=0;axis<2;axis++){
+        for(const h of [-19,19])line(-r,h,r,h,c,4);
+        for(let j=-r;j<r;j+=38)line(j,-19,j,19,"#ef8b5377",4);
+        for(const sign of [-1,1]){
+          for(let i=0;i<8;i++){
+            const j=sign*Math.max(0,r*(1-u*u)-i*29);
+            ctx.fillStyle=i?"#fba636":"#fffad0";
+            ctx.fillRect(j-12,-12,24,24);
+            ctx.fillStyle="#592f43";ctx.fillRect(j-8,-8,16,7);
+          }
         }
+        ctx.rotate(Math.PI/2);
       }
     }else{
-      if(k===4)pixelLine(x-30,y-180,x,y,c,6);
-      const size=radius*(1-Math.pow(1-t,5));
-      for(let i=0;i<32;i++){
-        const a=i*Math.PI/16+t*.45,b=a+.17;
-        const u=Math.cos(a),v=Math.sin(a);
-        pixelLine(x+size*u,y+size*v,x+size*Math.cos(b),y+size*Math.sin(b),c,4);
-        if(i%2===0)pixelLine(x+size*u,y+size*v,x+(size+16)*u,y+(size+16)*v,"#fff8da",3);
+      ring(size,32,t,c,4);
+      if(k===0){
+        ring(size*.73,6,t,"#d7feff",3);
+        for(let i=0;i<6;i++){
+          ctx.rotate(Math.PI/3);
+          line(0,0,size,0,c,6);
+          for(const h of [-1,1])line(size*.48,0,size*.68,h*size*.21,"#efffff",4);
+          line(size,0,size-18,-9,"white",4);
+        }
+      }else if(k===1){
+        for(const side of [-1,1]){
+          ctx.save();ctx.scale(side,1);
+          for(let i=0;i<9;i++){
+            const a=size*(1-i*.075),b=-size*(.45-i*.105+Math.sin(t*6)*.25);
+            line(0,8,a,b,c,9);line(a*.55,b*.55,a,b,"#ffdf64",4);
+          }
+          ctx.restore();
+        }
+        line(0,40,0,-45,"#fffabc",10);
+      }else if(k===2){
+        ring(size,8,-t,"#efffff",4);
+        ring(size*.8,8,t,c,3);
+        for(let i=0;i<8;i++){
+          ctx.rotate(Math.PI/4);
+          line(size-11,-10,size+11,0,c,6);line(size+11,0,size-11,10,"white",4);
+        }
+      }else{
+        for(let i=0;i<4;i++)ray(i*Math.PI/2,size*.56,size+12,"#ffe9a1",3);
+        if(t<.45)line(90*u,-300*u,0,0,"#fffacc",6);
+        for(let i=0;i<12;i++)ray(i*Math.PI/6+t,size*.37,size*.9,i%2?c:"#ffcf75",5);
       }
     }
     ctx.restore();
   }
 }
+
 
 const swordPair = {
   attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
@@ -651,7 +700,7 @@ function enableSamples(){
   if(!sound||sampleLoad)return;
   const script=document.createElement("script");
   sampleLoad=script;
-  script.src="sound-bank.js?v=1";
+  script.src="sound-bank.js?v=2";
   script.onerror=()=>{sampleLoad=null;script.remove()};
   script.onload=()=>{
     for(const [id,data] of Object.entries(combatSamples)){
@@ -716,16 +765,7 @@ function clock(seconds) {
 
 function playTone(freq, length = .1, type = "triangle") {
   if (!sound || !audio || audio.state !== "running") return;
-  const voice = audio.createOscillator();
-  const gain = audio.createGain();
-  voice.type = type;
-  voice.frequency.setValueAtTime(freq, audio.currentTime);
-  voice.frequency.exponentialRampToValueAtTime(freq * .72, audio.currentTime + length);
-  gain.gain.setValueAtTime(.06, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + length);
-  voice.connect(gain).connect(audio.destination);
-  voice.start();
-  voice.stop(audio.currentTime + length);
+  sample(freq<100?"boom":freq<220?"hit":freq<450?"click":freq<800?"gem":"level",length<.1?.048:.14,.09,clamp(freq/260,.65,1.65));
 }
 
 let musicEnabled = true;
@@ -1485,6 +1525,7 @@ function releaseGems() {
     if (enemy.hp > 0) return true;
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
+    earnResearch(enemy.type.boss||run.rush?100:1);
     run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
     run.chainUntil=run.t+1.4;
     sample("kill",.095,.105,.87+Math.min(12,run.chain)*.045);
@@ -2389,7 +2430,7 @@ async function clearFinishedRun(id, limit) {
 }
 
 function pauseGame() {
-  if (ui.lab.open) return;
+  if (ui.lab.open||ui.research.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
   if (mode === "pause") {
@@ -3202,7 +3243,7 @@ function drawFrameEdges(camera){
 function frame(now) {
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
-  if (mode === "playing") update(dt);
+  if (mode === "playing" && (!ui.research.open||run.partner)) update(dt);
   if(coop.watching)drawRemote(now);
   else draw(now/1000);
   if(coop.hosting){sendTeamHud(now);sendWorld(now)}
@@ -3396,6 +3437,7 @@ ui["forget-entry"].addEventListener("click", async () => {
 ui.start.addEventListener("click", () => startGame(false));
 prepareStarters();
 initOrders();
+initResearch();
 chooseTier("normal");
 for(const b of ui.difficulty.children)b.onclick=()=>{chooseTier(b.value);intro()};
 ui.five.addEventListener("click",()=>startGame(false,resolveStarter(),null,300));

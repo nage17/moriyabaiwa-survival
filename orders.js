@@ -38,8 +38,11 @@ function technique(o,id){
 }
 function branchPair(pair,p,id){
   if(!schools[id])return pair;
-  const t=technique(p.orders||orders,id);
-  return {...pair,evolution:pair.evolution+"【"+t.name+"】",effect:pair.effect+" ＋ "+t.desc};
+  const tree=p.research?.trees[id];
+  if(tree?.form==null)return pair;
+  const t=technique(p.orders,id);
+  t.desc=forms[t.f]+" ／ "+seals[t.m][1];
+  return {...pair,evolution:pair.evolution+"【"+(tree.seal==null?schools[id][0][tree.form]:t.name)+"】",effect:pair.effect+" ＋ "+(tree.seal==null?forms[tree.form]:t.desc)};
 }
 function orderDamage(p,boss){
   switch(p.orders?.policy){
@@ -54,11 +57,17 @@ function tickBranches(p,dt){
   for(let i=fx.length-1;i>=0;i--)if((fx[i].life-=dt)<=0)fx.splice(i,1);
   for(let i=0;i<p.skills.length;i=i===0?extraStart:i+1){
     const s=p.skills[i];
-    if(!s.evolved)continue;
+    const id=i?extraId(i,p.weapon):p.weapon;
+    const tree=p.research?.trees[id];
+    if(!s.attack||tree?.form==null)continue;
     s.branchTime=(s.branchTime||0)-dt;
     if(s.branchTime>0)continue;
-    const id=i?extraId(i,p.weapon):p.weapon;
-    const {f,m,r,w,power,cd}=technique(p.orders,id);
+    const {f,w}=technique(p.orders,id);
+    const m=tree.seal??-1;
+    const [,baseR,,basePower,period]=schools[id];
+    const r=baseR*(tree[0]===9?1.35:1)*(tree[2]===12&&f>1?1.5:1);
+    const power=basePower*(m===0?1.4:1)*(tree[0]===8?1.3:1)*(tree[1]===11?1.8:1)*(s.evolved?1:.55);
+    const cd=period*(m===3?.68:1)*(tree[1]===10?.75:tree[1]===11?1.2:1);
     const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
     if(!candidates.length)continue;
     const target=candidates.reduce((a,b)=>{
@@ -69,7 +78,9 @@ function tickBranches(p,dt){
     s.branchTime=cd;
     const angle=Math.atan2(target.y-p.y,target.x-p.x);
     const rays=f===0?[0,Math.PI/2,Math.PI,Math.PI*1.5]:f===1?[angle-.48,angle,angle+.48]:[];
-    const center=f===3?target:p, radius=f===2?r*.72:f===3?55+w:r;
+    if(tree[2]===12&&f===1)rays.push(...rays.map(a=>a+Math.PI));
+    if(tree[2]===12&&f===0)rays.push(...rays.map(a=>a+Math.PI/4));
+    const center=f===3?target:p,radius=f===2?r*.72:f===3?(55+w)*r/baseR:r;
     const {x,y}=center;
     fx.push({x,y,radius,rays,m,w,life:.3});
     const struck=new Set();
@@ -80,7 +91,7 @@ function tickBranches(p,dt){
       if(rays.length&&!rays.some(a=>dx*Math.cos(a)+dy*Math.sin(a)>=0&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<=w+e.type.size))continue;
       struck.add(e);
       if(m===1)e.slow=Math.max(e.slow||0,2);
-      hitEnemy(e,dmg);
+      hitEnemy(e,dmg*(tree[2]===13&&e.type.boss?2:1));
     }
     if(m===2){
       let from=struck.values().next().value;
@@ -96,7 +107,7 @@ function tickBranches(p,dt){
 }
 function drawBranches(p){
   for(const {x,y,radius,rays,m,w,life} of p.branchFx||[]){
-    const c=seals[m][2],u=life/.3;
+    const c=seals[m]?.[2]||"#fff3c6",u=life/.3;
     ctx.save();
     ctx.globalAlpha*=u*.8;
     if(rays.length){
@@ -150,24 +161,22 @@ function initOrders(){
     group(doctrines.map(d=>d.join("　")),orders.policy,i=>{orders.policy=i;policy()},1);
   }
   function routes(){
-    show("武器分岐　／　"+starterLabels[id]);
-    const ids=Object.keys(schools),t=technique(orders,id);
-    group(ids.map(k=>starterLabels[k]),ids.indexOf(id),i=>{id=ids[i];routes()},4);
-    note("攻撃とサポートが両方Lv.5になると、通常進化に次の技が加わります。");
-    note("Ⅰ　攻撃型");
-    group(schools[id][0].map((s,i)=>s+"\n"+forms[i]),t.f,i=>{orders.routes[id]=i*4+t.m;routes()});
-    note("Ⅱ　追加効果");
-    group(seals.map(s=>s[0]+"\n"+s[1]),t.m,i=>{orders.routes[id]=t.f*4+i;routes()});
-    note("◆ "+t.name+"　"+t.desc+"\n武器ごとに自動保存 ・ 次の出撃から適用");
+    show("武器研究　／　試合中に R キー");
+    note("敵1体で1 RP、ボスは100 RP。協力時は2人それぞれに加算。試合ごとにリセットされます。");
+    note("Ⅰ　25 RPで攻撃型を選び、追加技を解禁。\nⅡ　45 RPで追加効果を選び、組み合わせ進化。");
+    note("武器とサポートを両方Lv.5にすると追加技が本来の威力になり、組み合わせ進化済みなら上位3段階に進めます。");
+    note("Ⅲ　威力 ／ 範囲　→　Ⅳ　速度 ／ 過負荷　→　Ⅴ　二重展開 ／ 対ボス特化");
   }
   policyBtn.onclick=policy;
   branchBtn.onclick=()=>{id=schools[starterChoice]?starterChoice:id;routes()};
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　国家方針と武器分岐",
-      "全8武器に各16ルートを追加。出撃前に攻撃型と追加効果を選択。国家方針は5種類から選べます。",
-      "デバッグに特殊共鳴の一括設定と武器分岐の試着を追加。",
+      "★ 最新　武器研究所",
+      "Stable Audioで生成した素材を使い、戦闘と操作の効果音を更新。",
+      "撃破で研究ポイントを獲得。戦闘中の研究ボタンから武器ごとに5段階の進化を選べます。特殊共鳴5種の効果と演出を刷新。",
+      "◆ 国家方針と武器分岐",
+      "全8武器に各16ルートを追加。国家方針は5種類から選べます。",
       "◆ 特殊共鳴　第一弾",
       "進化スキル2つで自動発動する共鳴を5種類追加。一時停止から条件を確認できます。",
       "◆ EXボス強化",

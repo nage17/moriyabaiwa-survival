@@ -579,15 +579,9 @@ function drawChain(){
 // Pitch contours follow the actual hit frames, independent of rendering speed.
 function naitoNote(from,to,duration,type="triangle",delay=0,volume=.065){
   if(!sound||!audio||audio.state!=="running")return;
-  const at=audio.currentTime+delay,v=audio.createOscillator(),g=audio.createGain();
-  v.type=type;
-  v.frequency.setValueAtTime(from,at);
-  v.frequency.exponentialRampToValueAtTime(to,at+duration);
-  g.gain.setValueAtTime(.0001,at);
-  g.gain.linearRampToValueAtTime(volume,at+.006);
-  g.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  v.connect(g).connect(audio.destination);
-  v.start(at);v.stop(at+duration);
+  const id=from<110?"boom":from<350?"shock":"ring",state=run;
+  const play=()=>{if(state===run&&mode==="playing")sample(id,volume*1.6,.065,clamp(Math.sqrt(from*to)/210,.52,1.9))};
+  if(delay)setTimeout(play,delay*1000);else play();
 }
 function naitoBeat(e,pos,kind,pitch=1){
   const heavy=["hand","stomp","echo","flare"].includes(kind);
