@@ -54,6 +54,7 @@ function rushReward(){
   if(run.round===rushList.length-1)return finish(true);
   for(const k of ["threats","waves","bullets","effects","spells","tools","embers","decals","gems"])run[k]=[];
   run.dive=null;
+  if(p.resonance)p.resonance.fx=[];
   p.level++;
   const pool=p.skills.flatMap((s,i)=>s.evolved?[]:[i]);
   run.offer=[];

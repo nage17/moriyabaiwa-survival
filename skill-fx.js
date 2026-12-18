@@ -159,7 +159,7 @@ function tickBraziers(p,enemies,nearest,ready,dt){
   });
 }
 function drawSkillGround(){
-  if(run.player.gear.field.attack)drawPressure(run.player);
+  if(run.player.gear.field.attack&&!resonating(run.player,2))drawPressure(run.player);
   for(const e of run.effects){
     if(e.move==="cold")drawIce(e);
     if(e.move==="eruption")drawEruption(e);

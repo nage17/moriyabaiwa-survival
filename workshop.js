@@ -215,7 +215,7 @@ function tickWorkshop(p, dt, moved) {
     restoreHp(p, (p.maxHp - p.hp) * .01 * factor, p.maxHp * .04);
     blast(p, 70, p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d");
   }
-  if (g.field.attack && ready("field", 1)) {
+  if (g.field.attack && !resonating(p,2) && ready("field", 1)) {
     const up=g.field.evolved, radius=85*(up?1.25:1);
     cancelSmallShots({},shot=>distance(p,shot)<=radius+shot.radius);
 
@@ -247,8 +247,8 @@ function tickWorkshop(p, dt, moved) {
     }
   }
   if (nearest && g.steel.attack && ready("steel", 1.45)) launch("steel", 0, 390, 10 * g.steel.attack, nearest);
-  tickBraziers(p,enemies,nearest,ready,dt);
-  if (g.rail.attack && ready("rail", 1.6)) {
+  if(!resonating(p,1))tickBraziers(p,enemies,nearest,ready,dt);
+  if (g.rail.attack && !resonating(p,3) && ready("rail", 1.6)) {
     const directions = g.rail.evolved ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : [0, Math.PI];
     for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 40 * g.rail.attack);
   }

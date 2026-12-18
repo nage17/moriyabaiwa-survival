@@ -49,11 +49,11 @@ const skillPairs = [
 
 // Special resonance recipes use skill indices, including the three base spells.
 const resonances = [
-  [2,"cold","極北雷葬",4,"氷雷で減速し、周囲の最大6体へ追撃雷","#76eaff"],
-  [3,"coal","紅蓮の再臨",5,"不死鳥の翼が3度爆発し、段階的に威力上昇","#ff843b"],
-  [1,"field","星環防衛線",4,"雑魚を吹き飛ばし、相殺可能な雑魚弾を消去","#92ffc6"],
-  ["rail","coil","シベリア超電導鉄道",3,"十字の電撃列車。減速中の敵には2倍","#ffdb64"],
-  ["flare","siren","赤都大空襲",6,"最大5体を同時爆撃。ボスへの直撃は3倍","#ff6788"]
+  [2,"cold","極北雷葬",1.6,"氷雷で減速し、周囲の最大6体へ追撃雷","#76eaff"],
+  [3,"coal","紅蓮の再臨",2.3,"不死鳥が降下し3連爆発。初撃でHP回復、最後に炎上","#ff843b"],
+  [1,"field","星環防衛線",.72,"常時展開の星環で敵弾を防ぎ、波動で雑魚を押し戻す","#92ffc6"],
+  ["rail","coil","シベリア超電導鉄道",1.65,"最寄りの敵に向けて十字に走る電撃列車。減速中の敵には2倍","#ffdb64"],
+  ["flare","siren","赤都大空襲",2.5,"最大5体を連続爆撃し減速。ボスへの直撃は3倍","#ff6788"]
 ].map(([a,b,name,cd,desc,color])=>({
   ids:[a,b].map(k=>typeof k==="number"?k:skillPairs.findIndex(pair=>pair.id===k)),
   name,cd,desc,color
@@ -65,141 +65,250 @@ function resonanceHint(index,p,finishing){
   return "　◆ "+(p.skills[other].evolved?(finishing?"共鳴発動！":"進化で共鳴！"):skillPairs[other].evolution+" と共鳴 → ")+r.name;
 }
 function resonanceGuide(p){
-  return "◆ 特殊共鳴　進化スキルを2つ揃えると自動発動\n"+resonances.map(r=>{
+  return "◆ 特殊共鳴　進化した2つの攻撃が共鳴技に変化。サポートは継続\n"+resonances.map(r=>{
     const ready=r.ids.every(i=>p.skills[i].evolved);
     return "\n"+(ready?"【発動中】":"◇ ")+r.name+"　"+r.cd+"秒ごと\n"+
       r.ids.map(i=>(p.skills[i].evolved?"★":"☆")+skillPairs[i].evolution+"（"+skillPairs[i].attack+"）").join(" × ")+"\n"+r.desc;
   }).join("\n");
 }
+function resonating(p,k){
+  const [a,b]=resonances[k].ids;
+  return !!(p.skills[a]?.evolved&&p.skills[b]?.evolved);
+}
 function tickResonance(p,dt){
-  const state=p.resonance??={cd:[],fx:[]};
-  const fx=state.fx;
-  for(let j=fx.length-1;j>=0;j--)if((fx[j].life-=dt)<=0)fx.splice(j,1);
+  const state=p.resonance??={cd:[],fx:[]},fx=state.fx;
+  if(!state.version){
+    state.version=2;fx.length=0;state.cd=[];delete state.echo;
+  }
   const unlocked=[];
-  for(let k=0;k<resonances.length;k++){
+  for(let k=0;k<5;k++){
+    if(!resonating(p,k))continue;
     const r=resonances[k];
-    if(!r.ids.every(i=>p.skills[i].evolved))continue;
     if(state.cd[k]==null){
       unlocked.push(r.name);
-      state.cd[k]=0;
+      state.cd[k]=unlocked.length*.12-.12;
+      if(k===0)run.effects=run.effects.filter(e=>e.move!=="cold");
+      if(k===1){run.dive=null;run.braziers=[]}
+      if(k===3){
+        run.tools=run.tools.filter(e=>e.id!=="rail");
+        run.effects=run.effects.filter(e=>e.move!=="coil");
+      }
+    }
+    if(k===2){
+      state.angle=((state.angle||0)+dt)%(Math.PI*2);
+      for(const s of run.threats){
+        if(!s.piercing&&s.life>0&&!(s.delay>0)&&distance(p,s)<140+(s.radius||0)){
+          s.life=0;
+          if(run.particles.length<180)run.particles.push({x:s.x,y:s.y,vx:0,vy:-48,life:.24,color:"#98ffcb"});
+        }
+      }
     }
     if((state.cd[k]-=dt)>0)continue;
     const targets=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
-    if(!targets.length)continue;
-    targets.sort((a,b)=>(k===4?(+!!b.type.boss)-(+!!a.type.boss):0)||distance(p,a)-distance(p,b));
+    if(!targets.length){state.cd[k]=.1;continue}
+    targets.sort((a,b)=>((k===4||k===1)?Number(!!b.type.boss)-Number(!!a.type.boss):0)||distance(p,a)-distance(p,b));
     state.cd[k]=r.cd;
-    const damage=(100+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
-    function strike(center,radius,scale){
-      const {x,y}=center;
-      fx.push({k,x,y,radius,life:.68});
-      if(k===0)run.spells.push(makeBolt(p,{x,y},true));
-      if(k===2)for(const s of run.threats){
-        if(s.life>0&&!(s.delay>0)&&["orb","poison","water"].includes(s.kind)&&distance(p,s)<=radius+s.radius)s.life=0;
-      }
-      let bolts=0;
-      for(const e of targets){
-        const dx=e.x-x,dy=e.y-y,d=Math.hypot(dx,dy);
-        if(k===3?Math.max(Math.abs(dx),Math.abs(dy))>radius+e.type.size||Math.min(Math.abs(dx),Math.abs(dy))>20+e.type.size:d>radius+e.type.size)continue;
-        if(k===0)e.slow=Math.max(e.slow||0,2);
-        if(k===2&&!e.type.boss&&d>0){
-          e.x=fieldBound(e.x+dx/d*150,arena.x);
-          e.y=fieldBound(e.y+dy/d*150,arena.y);
-        }
-        hitEnemy(e,damage*scale*(k===3&&e.slow>0?2:k===4&&e===center&&e.type.boss?3:1));
-        if(k===0&&bolts++<6){
-          run.spells.push(makeBolt({x:e.x+30,y:e.y-220},e,true));
-          hitEnemy(e,damage);
-        }
-      }
+    const dmg=(160+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
+    function add(center,radius,delay,scale,step=0){
+      fx.push({k,x:center.x,y:center.y,radius,age:-delay,dmg:dmg*scale,step});
     }
-    if(k===0)strike(targets[0],190,1.6);
-    if(k===1){
-      const {x,y}=targets[0];
-      strike({x,y},95,1);
-      state.echo={x,y,time:.24,left:2};
+    if(k===0)add(targets[0],218,.21,1.45*(1+.1*p.gear.coil.support));
+    if(k===1)for(let i=0;i<3;i++)add(targets[0],112+i*60,.31+i*.24,1+i*.55,i);
+    if(k===2)add(p,202,0,1.45+p.level*.015);
+    if(k===3){
+      add(p,615,0,2.4);
+      fx.at(-1).angle=Math.atan2(targets[0].y-p.y,targets[0].x-p.x);
     }
-    if(k===2)strike(p,205,1);
-    if(k===3)strike(p,570,1.65);
-    if(k===4)for(const e of targets.slice(0,5))strike(e,108,.85);
-    sample(["shock","nova","ring","rail","raid"][k],.21,.2);
+    if(k===4)for(const [i,e] of targets.slice(0,5).entries())add(e,105+p.gear.flare.support*12,.35+i*.115,1.65,i);
+    sample(["shock","nova","ring","rail","raid"][k],k===2?.09:.2,.35);
   }
   if(unlocked.length)announce("◆ 特殊共鳴　"+unlocked.join(" ／ "),3);
-  const echo=state.echo;
-  if(echo&&(echo.time-=dt)<=0){
-    echo.time+=.24;
-    const radius=echo.left===2?155:215;
-    fx.push({k:1,x:echo.x,y:echo.y,radius,life:.68});
-    for(const e of run.enemies)if(distance(e,echo)<=radius+e.type.size)hitEnemy(e,(100+Math.min(100,p.level)*2)*(2-echo.left*.5)*(p.buff>0?1.5:1));
-    if(!--echo.left)state.echo=null;
+  for(let i=fx.length-1;i>=0;i--){
+    const f=fx[i],{k,radius:r}=f;
+    f.age+=dt;
+    if(f.age>.62){fx.splice(i,1);continue}
+    if(f.age<0)continue;
+    if(k===2){f.x=p.x;f.y=p.y}
+    if(f.done)continue;
+    const front=r*Math.min(1,f.age/.36);
+    const cos=Math.cos(f.angle||0),sin=Math.sin(f.angle||0);
+    if(k===3)f.hits??=new Set();
+    let hit=false,bolts=0;
+    for(const e of run.enemies){
+      if(e.hp<=0||e.air||e.reveal>0)continue;
+      const ax=e.x-f.x,ay=e.y-f.y,dx=ax*cos+ay*sin,dy=ay*cos-ax*sin,d=Math.hypot(dx,dy);
+      if(k===3){
+        if(Math.max(Math.abs(dx),Math.abs(dy))>front+e.type.size||Math.min(Math.abs(dx),Math.abs(dy))>25+e.type.size||f.hits.has(e))continue;
+        f.hits.add(e);
+        if(bolts++<4)run.spells.push(makeBolt({x:e.x-32,y:e.y-44},e,true));
+      }else if(d>r+e.type.size)continue;
+      hit=true;
+      if(k===0||k===4)e.slow=Math.max(e.slow||0,2);
+      if(k===2&&!e.type.boss&&!e.dummy&&d>0){
+        e.x=fieldBound(e.x+dx/d*74,arena.x);
+        e.y=fieldBound(e.y+dy/d*74,arena.y);
+      }
+      hitEnemy(e,f.dmg*(k===3&&e.slow>0?2:k===4&&e.type.boss&&d<=e.type.size+36?3:1));
+      if(k===0&&bolts++<6){
+        run.spells.push(makeBolt({x:e.x+30,y:e.y-210},e,true));
+        hitEnemy(e,f.dmg*.85);
+      }
+      if(k===1&&f.step===2)e.burn=Math.max(e.burn||0,3);
+    }
+    if(k===1&&hit&&f.step===0)restoreHp(p,3);
+    if(k===1||k===4)sample("boom",.13,.1,.88+.1*f.step);
+    f.done=k!==3||front>=r;
+    if(f.done)delete f.hits;
   }
 }
+const resonanceArt=new Map();
+function resonanceSprite(key){
+  if(resonanceArt.has(key))return resonanceArt.get(key);
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=128;
+  const g=tile.getContext("2d");
+  g.translate(64,64);
+  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  const poly=(c,...a)=>{
+    g.fillStyle=c;g.beginPath();
+    for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);
+    g.closePath();g.fill();
+  };
+  const gold="#ffdc6c",white="#fffce1",red="#d52d27",dark="#211326";
+  if(key==="train"){
+    for(let x=-61;x<10;x+=23){
+      box(x,-9,21,18,dark);box(x+1,-7,19,14,"#993341");
+      box(x+2,-5,17,10,"#344059");box(x+3,-4,15,2,"#a7c6ca");
+      for(let y of [-9,7])box(x+2,y,17,2,gold);
+    }
+    box(8,-13,18,26,dark);box(10,-11,14,22,red);box(13,-8,8,16,"#ffd475");
+    box(25,-9,25,18,dark);box(26,-6,22,12,"#42597a");box(26,-4,22,3,"#95caff");
+    for(let i=29;i<48;i+=7)box(i,-8,2,16,gold);
+    poly(red,48,-13,62,0,48,13);box(48,-4,7,8,white);
+    for(let i=0;i<4;i++)box(-63,-3+i*2,9+i*3,1,"#b0f6ff");
+  }else if(key==="plane"){
+    for(const s of [-1,1]){
+      g.save();g.scale(1,s);
+      poly(dark,-56,0,-61,25,-48,25,-31,8,-19,9,-28,57,-8,57,25,9,46,7,58,0);
+      poly("#8296a6",-54,0,-58,21,-49,21,-34,5,-13,6,-24,53,-10,53,24,6,46,4,54,0);
+      box(0,14,9,14,dark);box(1,14,7,6,gold);
+      poly(red,-15,30,-12,35,-6,35,-11,39,-10,45,-15,42,-21,45,-19,39,-24,35,-17,35);
+      box(-61,5,13,3,red);g.restore();
+    }
+    box(16,-4,15,8,"#102438");box(23,-3,7,6,"#9dfbff");
+  }else if(key==="ice"){
+    for(let i=0;i<6;i++){
+      g.rotate(Math.PI/3);
+      poly("#336affbb",0,0,41,-9,63,0,41,9);
+      poly("#78eaff",5,0,41,-6,63,0,41,6);
+      poly(white,7,0,41,-5,63,0);
+      for(const side of [-1,1])poly("#bcffff",15,0,35,side*17,30,side*6);
+    }
+  }else if(key==="crest"){
+    for(let i=0;i<10;i++){
+      g.rotate(Math.PI/5);
+      poly("#2ba99080",48,-14,58,-15,63,0,58,15,48,14,53,0);
+      poly("#a6ffcd",57,-14,63,0,57,14,60,0);
+      poly(gold,50,-3,56,0,50,3,47,0);
+    }
+  }else if(key==="phoenix"){
+    for(const side of [-1,1]){
+      g.save();g.scale(side,1);
+      poly(red,0,10,62,-56,47,0,12,22,22,53);
+      poly("#ff7926",0,12,59,-46,38,-6,54,-21,39,10,6,16);
+      poly(gold,0,13,44,-25,23,5,45,-6,12,21);
+      g.restore();
+    }
+    poly(white,-9,3,-5,-29,12,-20,5,-16,9,6,0,58);
+  }else if(key==="star"){
+    for(let i=0;i<5;i++){
+      g.rotate(Math.PI*2/5);
+      poly(gold,-14,-16,0,-58,14,-16,0,0);
+      poly(white,0,-16,0,-53,11,-16);
+    }
+  }
+  resonanceArt.set(key,tile);return tile;
+}
 function drawResonance(p){
-  for(const {x,y,radius:r,k,life} of p.resonance?.fx||[]){
-    const u=life/.68,t=1-u,c=resonances[k].color;
-    ctx.save();ctx.translate(x,y);ctx.globalAlpha*=Math.min(1,u*2)*.85;
-    function line(a,b,d,e,color=c,w=3){pixelLine(a,b,d,e,color,w)}
-    function ray(a,start,end,color,w){
-      const dx=Math.cos(a),dy=Math.sin(a);
-      line(dx*start,dy*start,dx*end,dy*end,color,w);
-    }
-    function ring(size,n,rotation,color,w){
-      for(let i=0;i<n;i++){
-        const a=i*2*Math.PI/n+rotation,b=a+2*Math.PI/n;
-        line(size*Math.cos(a),size*Math.sin(a),size*Math.cos(b),size*Math.sin(b),color,w);
-      }
-    }
-    const size=r*(1-u**5);
-    if(k===3){
-      for(let axis=0;axis<2;axis++){
-        for(const h of [-19,19])line(-r,h,r,h,c,4);
-        for(let j=-r;j<r;j+=38)line(j,-19,j,19,"#ef8b5377",4);
-        for(const sign of [-1,1]){
-          for(let i=0;i<8;i++){
-            const j=sign*Math.max(0,r*(1-u*u)-i*29);
-            ctx.fillStyle=i?"#fba636":"#fffad0";
-            ctx.fillRect(j-12,-12,24,24);
-            ctx.fillStyle="#592f43";ctx.fillRect(j-8,-8,16,7);
-          }
+  if(!p.resonance?.version)return;
+  const sprite=(key,x,y,size)=>ctx.drawImage(resonanceSprite(key),x-size/2,y-size/2,size,size);
+  const line=(x,y,a,b,c,w)=>pixelLine(x,y,a,b,c,w);
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  if(resonating(p,2)){
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.resonance.angle||0);
+    ctx.globalAlpha*=.69;sprite("crest",0,0,284);ctx.restore();
+  }
+  for(const {x,y,radius:r,k,age,step,angle} of p.resonance.fx){
+    const t=Math.max(0,age/.62),u=1-t,c=resonances[k].color;
+    ctx.save();ctx.translate(x,y);
+    ctx.globalAlpha*=Math.min(1,u*2.8)*.9;
+    if(age<0){
+      if(k===1&&step===0){
+        const a=1+age/.31;
+        drawFireDive({elapsed:a,duration:1,drift:90,altitude:275,x:0,y:0,evolved:true});
+      }else if(k===4){
+        pixelRing(0,0,26-age*42,c,3);
+        for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);line(16,0,48,0,"#ffdc84",3)}
+        if(step===0||step===3){
+          ctx.rotate(-.54);sprite("plane",age*990+90,-82,132);
         }
+        line(-age*300,age*590,-age*300+9,age*590-18,"#fff2a8",6);
+      }else if(k===0){
+        ctx.rotate(age*4);sprite("ice",0,0,60-age*420);
+      }
+      ctx.restore();continue;
+    }
+    const s=r*(1-u**5);
+    if(k===3){
+      ctx.rotate(angle||0);
+      const front=r*Math.min(1,age/.36);
+      for(let i=0;i<4;i++){
         ctx.rotate(Math.PI/2);
+        for(const h of [-19,19]){
+          ctx.fillStyle="#f6b648";ctx.fillRect(0,h,front,3);
+          ctx.fillStyle="#daffff";ctx.fillRect(0,h+3,front,2);
+        }
+        for(let j=10;j<front;j+=28){
+          ctx.fillStyle="#f4c76575";ctx.fillRect(j,-18,4,38);
+        }
+        for(let j=16;j<front;j+=54)line(j-12,0,j,Math.sin(j+t*30)*17,"#70eaff",3);
+        sprite("train",Math.max(0,front-92),0,192);
       }
     }else{
-      ring(size,32,t,c,4);
+      pixelRing(0,0,s,c,4);
       if(k===0){
-        ring(size*.73,6,t,"#d7feff",3);
-        for(let i=0;i<6;i++){
-          ctx.rotate(Math.PI/3);
-          line(0,0,size,0,c,6);
-          for(const h of [-1,1])line(size*.48,0,size*.68,h*size*.21,"#efffff",4);
-          line(size,0,size-18,-9,"white",4);
-        }
+        ctx.rotate(t*.55);sprite("ice",0,0,s*1.98);
+        sprite("star",0,0,73*u);
       }else if(k===1){
-        for(const side of [-1,1]){
-          ctx.save();ctx.scale(side,1);
-          for(let i=0;i<9;i++){
-            const a=size*(1-i*.075),b=-size*(.45-i*.105+Math.sin(t*6)*.25);
-            line(0,8,a,b,c,9);line(a*.55,b*.55,a,b,"#ffdf64",4);
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8,h=s*(.18+.11*Math.sin(5*i));
+          line(s*.76*Math.cos(a),s*.76*Math.sin(a),s*Math.cos(a),s*Math.sin(a)-h,"#ff541d",7);
+          line(s*.8*Math.cos(a),s*.8*Math.sin(a),s*Math.cos(a),s*Math.sin(a)-h,"#ffdf57",3);
+        }
+        if(step===2){
+          ctx.translate(0,-t*130);ctx.scale(2.4,2.4);
+          for(const d of [-1,1]){
+            ctx.save();ctx.scale(d,1);ctx.rotate(.65*Math.sin(t*5));
+            flamePixels(phoenixWing,-48,-28,3);ctx.restore();
           }
-          ctx.restore();
+          flamePixels(phoenixBody,-10,-21,3);
         }
-        line(0,40,0,-45,"#fffabc",10);
       }else if(k===2){
-        ring(size,8,-t,"#efffff",4);
-        ring(size*.8,8,t,c,3);
-        for(let i=0;i<8;i++){
-          ctx.rotate(Math.PI/4);
-          line(size-11,-10,size+11,0,c,6);line(size+11,0,size-11,10,"white",4);
-        }
+        ctx.rotate(-t);sprite("crest",0,0,s*2);
+        for(let i=0;i<5;i++){ctx.rotate(Math.PI*2/5);sprite("star",0,s*.78,32)}
       }else{
-        for(let i=0;i<4;i++)ray(i*Math.PI/2,size*.56,size+12,"#ffe9a1",3);
-        if(t<.45)line(90*u,-300*u,0,0,"#fffacc",6);
-        for(let i=0;i<12;i++)ray(i*Math.PI/6+t,size*.37,size*.9,i%2?c:"#ffcf75",5);
+        for(let i=0;i<12;i++){
+          const a=i*2.4,d=s*(.38+(i%5)*.14);
+          line(d*.33*Math.cos(a),d*.33*Math.sin(a),d*Math.cos(a),d*Math.sin(a),i%2?"#ffac39":c,5);
+          plot(d*Math.cos(a),d*Math.sin(a),8,8,"#fff6ae");
+        }
+        sprite("star",0,0,122*u);
       }
     }
     ctx.restore();
   }
+  ctx.restore();
 }
-
 
 const swordPair = {
   attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
@@ -247,13 +356,16 @@ function updateSkillBar(player=run.player) {
   for (const kind of ["attack", "support"]) {
     player.skills.forEach((skill, index) => {
       if (!skill[kind]) return;
+      const rk=kind==="attack"?resonances.findIndex((r,k)=>r.ids.includes(index)&&resonating(player,k)):-1;
+      const fusion=resonances[rk];
+      if(fusion&&fusion.ids[1]===index)return;
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
       const pair = skillPair(index,player);
       const maximum = 5;
-      const title = pair[iconKind] + "  " + level + "/" + maximum;
-      const effect = iconKind === "evolution" ? pair.effect : pair[kind + "Effect"];
+      const title = fusion?"◆ "+fusion.name:pair[iconKind] + "  " + level + "/" + maximum;
+      const effect = fusion?fusion.desc+"（"+fusion.cd+"秒ごと）":iconKind === "evolution" ? pair.effect : pair[kind + "Effect"];
       slot.tabIndex = 0;
       slot.setAttribute("aria-label", title + "　" + effect);
       function showTip() {
@@ -274,7 +386,12 @@ function updateSkillBar(player=run.player) {
       slot.addEventListener("focus", showTip);
       slot.addEventListener("blur", () => { if (inspectedSkill === slot) hideSkillTip(); });
       slot.addEventListener("click", showTip);
-      slot.append(skillIcon(index, iconKind,player.weapon), level);
+      if(fusion){
+        const seal=document.createElement("canvas");
+        seal.width=seal.height=24;seal.className="skill-icon evolution";
+        seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
+        slot.style.color=fusion.color;slot.append(seal,"◆");
+      }else slot.append(skillIcon(index, iconKind,player.weapon), level);
       bar.append(slot);
     });
   }
@@ -640,7 +757,7 @@ function castSpells(p, dt) {
   p.lightning -= dt;
   p.fire -= dt;
   updateFireDive(p, dt);
-  if (lightning.attack && p.lightning <= 0 && run.enemies.length) {
+  if (lightning.attack && !resonating(p,0) && p.lightning <= 0 && run.enemies.length) {
     sample("shock",.105,.25,1.4);
     p.lightning = 1.5 - .2 * lightning.attack;
     let origin = p;
@@ -660,7 +777,7 @@ function castSpells(p, dt) {
       origin = target;
     }
   }
-  if (fire.attack && p.fire <= 0) {
+  if (fire.attack && !resonating(p,1) && p.fire <= 0) {
     const target = run.enemies.filter(e => e.hp > 0).sort(byDistance)[0];
     if (!target) return;
     p.fire = 2.2 - .25 * fire.attack;
@@ -1760,13 +1877,13 @@ function shootCrystal(p,dt){
   }
 }
 function heroAttacks(p,dt,distanceMoved){
+  tickResonance(p,dt);
   tickWorkshop(p, dt, distanceMoved);
   tickBranches(p,dt);
-  tickResonance(p,dt);
   castSpells(p, dt);
   shootCrystal(p,dt);
   p.pulse -= dt;
-  if (p.aura && p.pulse <= 0) {
+  if (p.aura && !resonating(p,2) && p.pulse <= 0) {
     p.pulse = .62;
     cancelSmallShots({},shot=>distance(p,shot)<=auraRadius(p)+shot.radius);
     if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.piercing || shot.delay > 0 || distance(p, shot) > 122);
@@ -2443,6 +2560,8 @@ function pauseGame() {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
     if (!skill.attack && !skill.support) return "";
+    const fusion=resonances.find((r,k)=>r.ids.includes(i)&&resonating(run.player,k));
+    if(fusion)return fusion.ids[0]===i?"◆ "+fusion.name+"　"+fusion.desc+"（"+fusion.cd+"秒ごと）":"";
     return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
       pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
   }).filter(Boolean).join("\n");
@@ -3053,7 +3172,7 @@ function drawPlayer(p) {
 }
 
 function drawHeroSkills(){
-    if (run.player.aura) drawAura(run.player);
+    if (run.player.aura&&!resonating(run.player,2)) drawAura(run.player);
     drawWorkshop();
     drawBranches(run.player);
     drawResonance(run.player);

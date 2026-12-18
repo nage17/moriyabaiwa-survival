@@ -374,7 +374,7 @@ function resolveStarter(){
 
 function tickArsenal(p, enemies, nearest, ready, haste) {
   const {cold,coil,ration}=p.gear;
-  if(cold.attack && ready("cold",3.2-.2*cold.attack)){
+  if(cold.attack && !resonating(p,0) && ready("cold",3.2-.2*cold.attack)){
     run.effects.push({move:"cold",up:cold.evolved,x:p.x,y:p.y,radius:cold.evolved?210:95+cold.attack*9,life:.65,hits:new Set()});
   }
   for(const wave of run.effects) if(wave.move==="cold"){
@@ -395,7 +395,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
   if (!nearest) return;
   tickExtras(p,enemies,nearest,ready,haste);
   const range=coil.evolved?260:165+coil.attack*9;
-  if(coil.attack && distance(p,nearest)<=range && ready("coil",2.25)){
+  if(coil.attack && !resonating(p,3) && distance(p,nearest)<=range && ready("coil",2.25)){
     const targets=enemies.filter(e=>e.hp>0 && distance(e,p)<=range)
       .sort(byDistance).slice(0,coil.evolved?10:coil.attack+1);
     const discharge={};
@@ -605,7 +605,7 @@ function drawArsenal(e) {
 function fistMultiplier(kills){return Math.min(3,1+kills/100000)}
 function tickExtras(p,enemies,target,ready,haste){
   const {flare,siren,ration}=p.gear;
-  if(flare.attack&&ready("flare",2.75)){
+  if(flare.attack&&!resonating(p,4)&&ready("flare",2.75)){
     const list=enemies.slice().sort(byDistance);
     for(const aim of flare.evolved?[list[0],list[Math.floor(list.length/2)],list.at(-1)].filter((v,i,a)=>a.indexOf(v)===i):[target]){
       const radius=55+12*flare.support;
@@ -613,7 +613,7 @@ function tickExtras(p,enemies,target,ready,haste){
       blast(aim,radius,27*flare.attack);
     }
   }
-  if(siren.attack&&ready("siren",4-.3*siren.support)){
+  if(siren.attack&&!resonating(p,4)&&ready("siren",4-.3*siren.support)){
     const radius=siren.evolved?300:150;
     run.effects.push({move:"siren",x:p.x,y:p.y,radius,life:.36});
     for(const e of enemies)if(distance(e,p)<=radius+e.type.size)e.slow=Math.max(e.slow||0,siren.evolved?2:1);

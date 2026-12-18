@@ -14,7 +14,7 @@ function areaHurt(damage,inside){
 function leadHero(){return run.player.hp<=0 && run.partner ? run.partner:run.player}
 
 // Each player owns their projectiles, timers, pets and effects. The world stays shared.
-const personalKeys=["effects","embers","tools","decals","spells","bullets","dive"];
+const personalKeys=["effects","embers","tools","decals","spells","bullets","dive","braziers"];
 function asPartner(fn){
   const primary=run.player,kit=run.kit;
   run.player=run.partner;
