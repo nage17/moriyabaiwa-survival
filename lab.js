@@ -228,9 +228,11 @@ ui["lab-reset"].onclick=()=>{
 ui["lab-exit"].onclick=()=>{ui.lab.close();intro()};
 ui["lab-back"].onclick=()=>{ui.lab.close();setMode("playing")};
 ui.lab.oncancel=()=>{if(run?.lab)setMode("playing");else if(!sealPanel.hidden)intro()};
-ui["lab-start"].onclick=()=>{
+ui["lab-start"].onclick=()=>startLabTest(false);
+ui["lab-tree"].onclick=()=>startLabTest(true);
+function startLabTest(tree){
   for(const input of ui.lab.querySelectorAll("input")){
-    if(input.disabled)continue;
+    if(input.disabled||input.type==="checkbox"||input.closest("[hidden]"))continue;
     input.required=true;
     if(!input.reportValidity())return;
   }
@@ -244,8 +246,11 @@ ui["lab-start"].onclick=()=>{
   config.rp=labAllWeapons?+ui["lab-rp"].value:0;
   if(config.full)for(const [i,s] of config.levels.entries())if(!i||i>=extraStart)s.attack=s.support=5;
   if(practice){config.count=1;config.delay=1}
+  config.tree=tree;
+  if(tree)config.levels[0].attack=Math.max(1,config.levels[0].attack);
   ui.lab.close();
   startGame(true,weapon,config);
+  if(tree)ui.rp.click();
 };
 
 function initLab(config){
@@ -269,7 +274,7 @@ function initLab(config){
     }
   });
   researchData(p).points=config.rp;
-  if(config.full||p.skills[0].evolved)presetResearch(p,p.weapon,config.route,config.full);
+  if(config.full||(!config.tree&&p.skills[0].evolved))presetResearch(p,p.weapon,config.route,config.full);
   if(config.full)for(let i=extraStart;i<p.skills.length;i++){
     const id=extraId(i,p.weapon);presetResearch(p,id,p.orders.routes[id],true);
   }

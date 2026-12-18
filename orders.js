@@ -41,7 +41,7 @@ function branchPair(pair,p,id){
   const tree=p.research?.trees[id];
   if(tree?.form==null)return pair;
   const t=technique(p.orders,id);
-  t.desc=forms[t.f]+" ／ "+seals[t.m][1];
+  t.desc=rankEffect(t.f,rankOf(tree,t.f))+" ／ "+rankEffect(t.m+4,rankOf(tree,t.m+4));
   return {...pair,evolution:pair.evolution+"【"+(tree.seal==null?schools[id][0][tree.form]:t.name)+"】",effect:pair.effect+" ＋ "+(tree.seal==null?forms[tree.form]:t.desc)};
 }
 function orderDamage(p,boss){
@@ -65,9 +65,10 @@ function tickBranches(p,dt){
     const {f,w}=technique(p.orders,id);
     const m=tree.seal??-1;
     const [,baseR,,basePower,period]=schools[id];
-    const r=baseR*(tree[0]===9?1.35:1)*(tree[2]===12&&f>1?1.5:1);
-    const power=basePower*(m===0?1.4:1)*(tree[0]===8?1.3:1)*(tree[1]===11?1.8:1)*(s.evolved?1:.55);
-    const cd=period*(m===3?.68:1)*(tree[1]===10?.75:tree[1]===11?1.2:1);
+    const lv=n=>rankOf(tree,n);
+    const r=baseR*(1+(lv(9)?.25+.1*lv(9):0))*(1+.1*Math.max(0,lv(12)-1))*(lv(12)&&f>1?1.5:1);
+    const power=basePower*(1+.2*(lv(f)-1))*(lv(4)?1.3+.1*lv(4):1)*(lv(8)?1.2+.1*lv(8):1)*(lv(11)?1.6+.2*lv(11):1)*(s.evolved?1:.55);
+    const cd=period*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.8-.05*lv(10):1)*(lv(11)?1.2:1);
     const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
     if(!candidates.length)continue;
     const target=candidates.reduce((a,b)=>{
@@ -91,12 +92,12 @@ function tickBranches(p,dt){
       if(Math.hypot(dx,dy)>radius+e.type.size)continue;
       if(rays.length&&!rays.some(a=>dx*Math.cos(a)+dy*Math.sin(a)>=0&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<=w+e.type.size))continue;
       struck.add(e);
-      if(m===1)e.slow=Math.max(e.slow||0,2);
-      hitEnemy(e,dmg*(tree[2]===13&&e.type.boss?2:1));
+      if(m===1)e.slow=Math.max(e.slow||0,1.5+.5*lv(5));
+      hitEnemy(e,dmg*(lv(13)&&e.type.boss?1.75+.25*lv(13):1));
     }
     if(m===2){
       let from=struck.values().next().value;
-      for(let j=0;from&&j<4;j++){
+      for(let j=0;from&&j<3+lv(6);j++){
         const next=candidates.find(e=>e.hp>0&&!struck.has(e)&&distance(e,from)<200);
         if(!next)break;
         run.spells.push(makeBolt(from,next,true));
@@ -226,7 +227,7 @@ function initOrders(){
     show("武器研究　／　試合中に R キー");
     note("敵1体で1 RP、ボスは100 RP。協力時は2人それぞれに加算。試合ごとにリセットされます。");
     note("Ⅰ　25 RPで攻撃型を選び、追加技を解禁。\nⅡ　45 RPで追加効果を選び、組み合わせ進化。");
-    note("武器とサポートを両方Lv.5にすると追加技が本来の威力になり、組み合わせ進化済みなら上位3段階に進めます。");
+    note("各研究はLv.2で次の枝へ、最大Lv.4。武器とサポートを両方Lv.5にすると追加技が本来の威力になり、組み合わせ進化済みなら上位3段階に進めます。");
     note("Ⅲ　威力 ／ 範囲　→　Ⅳ　速度 ／ 過負荷　→　Ⅴ　二重展開 ／ 対ボス特化");
   }
   policyBtn.onclick=policy;
@@ -234,8 +235,8 @@ function initOrders(){
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　星図式スキルツリー",
-      "研究の横に、今選べる候補数を表示。金の経路で研究状況を確認できます。武器と属性、上位研究によって追加技の見た目が変わります。",
+      "★ 最新　兵器研究局",
+      "各研究は最大Lv.4。Lv.2から次の枝が開きます。研究の横に、今選べる候補数を表示。金の経路で研究状況を確認できます。武器と属性、上位研究によって追加技の見た目が変わります。",
       "◆ 武器研究所",
       "Stable Audioで生成した素材を使い、戦闘と操作の効果音を更新。",
       "撃破で研究ポイントを獲得。戦闘中の研究ボタンから武器ごとに5段階の進化を選べます。特殊共鳴5種の効果と演出を刷新。",

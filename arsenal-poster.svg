@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 530" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#301a20"/><stop offset=".6" stop-color="#913024"/><stop offset="1" stop-color="#d87740"/></linearGradient>
+<pattern id="print" width="5" height="5" patternUnits="userSpaceOnUse"><circle r="1" fill="#160d13" opacity=".33"/></pattern>
+<g id="works" fill="#2b1920"><path d="M0 530V386L80 348V382L170 348V426H229V375L270 350V433H365V530M37 377L42 231H64L72 377M114 390L120 285H142L149 376M195 434L200 315H219L226 434"/><path stroke="#281720" stroke-width="8" d="M35 254H70M117 306H147M198 333H222"/><path stroke="#ffba6d" stroke-width="10" stroke-dasharray="5 9" d="M0 405H161M0 427H167M230 454H353"/><path fill="#1b151a" d="M0 530V477H70V451H123L168 480H233V470H305L390 502V530"/></g>
+<path id="ray" d="M550 323L445 -390H649Z" fill="#fcca75" opacity=".11"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H1100V530H0Z"/>
+<use href="#ray" transform="rotate(0 550 323)"/><use href="#ray" transform="rotate(22.5 550 323)"/><use href="#ray" transform="rotate(45 550 323)"/><use href="#ray" transform="rotate(67.5 550 323)"/><use href="#ray" transform="rotate(90 550 323)"/><use href="#ray" transform="rotate(112.5 550 323)"/><use href="#ray" transform="rotate(135 550 323)"/><use href="#ray" transform="rotate(157.5 550 323)"/><use href="#ray" transform="rotate(180 550 323)"/><use href="#ray" transform="rotate(202.5 550 323)"/><use href="#ray" transform="rotate(225 550 323)"/><use href="#ray" transform="rotate(247.5 550 323)"/><use href="#ray" transform="rotate(270 550 323)"/><use href="#ray" transform="rotate(292.5 550 323)"/><use href="#ray" transform="rotate(315 550 323)"/><use href="#ray" transform="rotate(337.5 550 323)"/>
+<circle cx="550" cy="323" r="193" fill="#ffb754" opacity=".14"/>
+<path d="M550 75L594 204H729L620 288L659 422L550 343L441 422L480 288L371 204H506Z" fill="#9b231d" stroke="#ffa950" stroke-width="6" opacity=".6"/>
+<use href="#works"/><use href="#works" transform="translate(1100 0) scale(-1 1)"/>
+<path fill="#24151b" d="M270 530V486H404V460H466V440H505V388H528L550 312L572 388H595V440H634V460H696V486H830V530Z"/>
+<path fill="#130f14" d="M0 530V510H210V502H405V484H695V502H890V510H1100V530Z"/>
+<path fill="url(#print)" d="M0 0H1100V530H0Z"/>
+</svg>

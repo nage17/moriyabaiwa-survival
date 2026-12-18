@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 <script src="enemy-art.js?v=23" defer></script>
 <script src="workshop.js?v=43" defer></script>
 <script src="arsenal.js?v=23" defer></script>
@@ -29,10 +29,10 @@
 <script src="victory.js?v=2" defer></script>
 <script src="protocol.js?v=R1-7" defer></script>
 <script src="polar.js?v=13" defer></script>
-<script src="orders.js?v=3" defer></script>
-<script src="research.js?v=2" defer></script>
+<script src="orders.js?v=4" defer></script>
+<script src="research.js?v=3" defer></script>
 <script src="game.js?v=137" defer></script>
-<script src="lab.js?v=28" defer></script>
+<script src="lab.js?v=29" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -127,7 +127,7 @@
       <div id="actions"></div>
     </div>
   </section>
-<dialog id="research" aria-label="武器研究"><header>武器研究　<b id="research-amount"></b><button class="tool" id="research-close">戻る R</button></header><section id="research-body"></section></dialog>
+<dialog id="research" aria-label="武器研究"><header>兵器研究局　<b id="research-amount"></b><button class="tool" id="research-close">戻る R</button></header><section id="research-body"></section></dialog>
 <dialog id="orders" aria-labelledby="order-title"><header><strong id="order-title"></strong><button class="tool" id="orders-close">閉じる</button></header><section id="order-content"></section></dialog>
 <dialog id="lab" aria-labelledby="lab-title">
   <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-reset">初期化</button></header>
@@ -148,7 +148,7 @@
       <label>補充間隔（秒）<input type="number" min="0.1" max="10" step="0.1" value="1" id="lab-delay"></label>
     </div>
     <p id="lab-help"></p>
-    <section id="lab-research" hidden><label>研究ポイント<input id="lab-rp" type="number" min="0" max="999999" value="1000"></label><label><input type="checkbox" id="lab-free" checked> 消費なし</label><label><input type="checkbox" id="lab-full"> 全武器を最終研究まで強化</label></section><label>初期武器の分岐<select id="lab-route"></select></label><p>特殊共鳴 ・ タップで必要なスキルを一括進化／解除</p><div id="lab-presets"></div>
+    <section id="lab-research" hidden><button type="button" class="tool" id="lab-tree">★ 研究ツリーで強化</button><label>研究ポイント<input id="lab-rp" type="number" min="0" max="999999" value="1000"></label><label><input type="checkbox" id="lab-free" checked> 消費なし</label><label><input type="checkbox" id="lab-full"> 全武器を最終研究まで強化</label></section><label>初期武器の分岐<select id="lab-route"></select></label><p>特殊共鳴 ・ タップで必要なスキルを一括進化／解除</p><div id="lab-presets"></div>
     <div class="lab-head"><span>攻撃</span><span>サポート</span><span>両方最大</span></div>
     <div id="lab-skills"></div>
   </div>
