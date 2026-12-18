@@ -8,16 +8,61 @@ const doctrines=[
 ];
 // Names, base reach, width, power and period of each weapon's additional technique.
 const schools={
- sword:[["十文字斬","三日月乱舞","円月斬","居合抜き"],235,30,170,1.6],
- crystal:[["星十字","流星扇","結晶星環","彗星核"],430,16,110,1.25],
- axe:[["十字断層","裂地三斧","断層環","大地崩壊"],260,42,260,2.3],
- bow:[["四方射","三連斉射","円陣射","鷹の目"],570,14,115,1.3],
- scythe:[["十字刈り","三日月刈り","輪廻の鎌","死神の印"],310,29,185,1.95],
- hammer:[["四方震","三連震","大地震","隕石落とし"],210,55,290,2.5],
- spear:[["四方突き","三叉突き","旋風槍","一騎討ち"],395,23,165,1.65],
- fist:[["四神拳","三連拳","旋風拳","破城拳"],158,38,125,1.05]
+ sword:[[],235,30,170,1.6],
+ crystal:[[],430,16,110,1.25],
+ axe:[[],260,42,260,2.3],
+ bow:[[],570,14,115,1.3],
+ scythe:[[],310,29,185,1.95],
+ hammer:[[],210,55,290,2.5],
+ spear:[[],395,23,165,1.65],
+ fist:[[],158,38,125,1.05]
 };
-const forms=["十字に貫通","敵へ扇状に3本","自分の周囲を一掃","ボス優先で一点爆撃"];
+// Each row defines the base attack, its specialist upgrade and its cast parameters.
+const weaponPaths={
+ sword:[
+ ["飛燕","射程補完","遠くまで貫く剣気","長剣身","射程がさらに伸びる",{reach:2.1,extend:1.45}],
+ ["返し刃","背後防衛","正面と背後を斬り、再度斬り返す","残心","斬り返しを1回追加",{angles:[0,Math.PI],hits:2,more:1,power:.72}],
+ ["紅蓮円舞","近接特化","自分の周囲を二度薙ぎ払う","大旋風","回転半径＋40%",{area:"self",hits:2,reach:.76,extend:1.4,power:.7}],
+ ["斬首","決着","ボス優先の居合。残りHP30%以下に威力2倍","断罪","処刑ラインを50%に拡大",{area:"lock",execute:.3,power:1.65}]],
+ crystal:[
+ ["氷晶盾","近接防衛","周囲を減速し雑魚弾を相殺判定","凍結障壁","減速を1秒から3秒に延長",{area:"self",reach:.42,slow:1,guard:true}],
+ ["分光","多目標","近い敵3体へ個別に貫通光を放つ","七光","最大7体を狙う",{targets:3,extra:4}],
+ ["連星","散開対策","近い敵から順に3体へ結晶を落とす","星団","落下を2回追加",{area:"lock",hop:true,hits:3,more:2,power:.57}],
+ ["超新星","集中砲火","ボスに結晶を3連続で落とす","圧縮核","最後の一撃が2倍",{area:"lock",hits:3,finish:true,power:.66}]],
+ axe:[
+ ["大投擲","射程補完","遠投した斧が往復して2回攻撃","遠心力","往復の射程＋50%",{reach:1.9,extend:1.5,hits:2,power:.75}],
+ ["山割り","正面特化","正面に幅広い3本の亀裂","大断層","さらに外側へ2本",{angles:[0,-.42,.42],spread:.84,wide:1.4}],
+ ["背水斧","包囲対策","周囲を一掃し雑魚を押し出す","排撃","押し出す距離が2倍",{area:"self",push:38,reach:.82}],
+ ["鉄塊断ち","重撃","ボス優先。中心への直撃が強い","鋼鉄破砕","直撃倍率を1.5倍から2倍へ",{area:"lock",direct:true,power:1.5}]],
+ bow:[
+ ["退避射","近接防衛","近くの敵を押し返し雑魚弾を相殺判定","強弓","押し出す距離が2倍",{area:"self",reach:.3,push:45,guard:true}],
+ ["追い矢","多目標","近い4体へ再照準して2連射","矢筒拡張","最大6体を狙う",{targets:4,extra:2,hits:2,power:.59}],
+ ["矢の雨","集団制圧","密集地へ3回の範囲射撃","豪雨","着弾半径＋40%",{area:"crowd",hits:3,power:.58,blast:106,extend:1.4}],
+ ["鷹の目","遠撃特化","ボス優先。遠いほど威力増加、最大2倍","狙撃眼","威力上限が3倍に",{rangeBonus:true,reach:1.7,power:1.25}]],
+ scythe:[
+ ["引き鎌","射程補完","離れた雑魚を引き寄せて再攻撃","鉤爪","引き寄せる距離が2倍",{reach:1.65,push:-52,hits:2,power:.68}],
+ ["双月","側面防衛","前方と左右を刈り、敵を減速","月蝕","減速を1秒から3秒に延長",{angles:[0,-1.57,1.57],slow:1}],
+ ["刈り尽くし","群れ特化","周囲の敵1体につき威力＋10%（上限10体）","豊穣","上限を18体に拡大",{area:"self",harvest:true,reach:.8}],
+ ["死の宣告","決着","ボス優先で2回攻撃。残りHP25%以下に2倍","黄泉路","処刑ラインを45%に拡大",{area:"lock",execute:.25,hits:2,power:.88}]],
+ hammer:[
+ ["衝撃伝播","射程補完","直線上を貫く地震波","深層震","地震波の幅＋70%",{reach:2.6,widen:1.7}],
+ ["速打ち","隙の補完","近くの敵を狙う高速二連打","返し鎚","三連打に強化",{area:"lock",hits:2,more:1,interval:.11,power:.74}],
+ ["地盤沈下","集団制圧","密集地に落下し、減速と余震を与える","大陥没","着弾半径＋50%",{area:"crowd",hits:2,slow:1.6,blast:129,extend:1.5,power:.81}],
+ ["重力圧壊","追撃特化","ボスを狙い、減速中の敵に威力2倍","超重量","減速中の敵に威力3倍",{area:"lock",crush:true,power:1.53}]],
+ spear:[
+ ["側衛槍","側面防衛","正面と両脇へ同時に突く","後衛槍","背後にも槍を追加",{angles:[0,-Math.PI/2,Math.PI/2],rear:true}],
+ ["穿龍","貫通特化","正面を長距離貫通する二段突き","延長穂","貫通距離＋40%",{hits:2,reach:1.65,extend:1.4,power:.78}],
+ ["槍衾","包囲対策","全周囲を突いて雑魚を押し戻す","陣形拡大","防衛半径＋50%",{area:"self",reach:.52,push:38,extend:1.5}],
+ ["急所突き","集中砲火","ボスを再照準しながら3連突き","貫心","最後の突きが2倍",{hits:3,finish:true,power:.65,reach:1.45}]],
+ fist:[
+ ["空圧拳","射程補完","離れた敵まで届く拳圧","波動拳","飛距離＋50%",{reach:2.8,extend:1.5}],
+ ["鉄拳連打","連撃特化","近い敵へ高速4連打","六連撃","さらに2発追加",{hits:4,more:2,interval:.1,power:.44}],
+ ["受け流し","近接防衛","足元を守り雑魚弾を相殺判定。通常拳の自傷半減","無傷の拳","通常拳の自傷を無効化",{area:"self",guard:true,reach:.92}],
+ ["破城拳","決着","ボス優先。撃破数による威力ボーナスを追加適用","闘争心","追加分を倍増",{area:"lock",kills:true,power:1.72}]]
+};
+for(const [id,rows] of Object.entries(weaponPaths))schools[id][0]=rows.map(row=>row[0]);
+function pathText(id,f){const row=weaponPaths[id][f];return row[1]+"・"+row[2]}
+
 const seals=[["紅蓮","威力＋40%","#ff674c"],["氷河","2秒減速","#69eaff"],["雷鳴","近くの別の敵へ最大4回連鎖","#ffe164"],["白夜","再発動までの時間−32%","#d6a0ff"]];
 function validOrders(o){
   const routes={};
@@ -34,7 +79,7 @@ function technique(o,id){
   const [names,r,w,power,period]=schools[id];
   const cd=period*(m===3?.68:1);
   return {f,m,r,w,cd,power:power*(m===0?1.4:1),name:seals[m][0]+"・"+names[f],
-    desc:forms[f]+" ／ "+seals[m][1]+" ／ "+(+cd.toFixed(2))+"秒ごと"};
+    desc:pathText(id,f)+" ／ "+seals[m][1]+" ／ "+(+cd.toFixed(2))+"秒ごと"};
 }
 function branchPair(pair,p,id){
   if(!schools[id])return pair;
@@ -43,8 +88,8 @@ function branchPair(pair,p,id){
   const types=[0,1,2,3].filter(n=>rankOf(tree,n)),mods=[4,5,6,7].filter(n=>rankOf(tree,n));
   if(types.length>1||mods.length>1)return {...pair,evolution:pair.evolution+"【複合兵装】",effect:pair.effect+" ＋ "+types.map(n=>schools[id][0][n]).join(" → ")+(mods.length?" ／ "+mods.map(n=>seals[n-4][0]).join("・"):"")};
   const t=technique(p.orders,id);
-  t.desc=rankEffect(t.f,rankOf(tree,t.f))+" ／ "+rankEffect(t.m+4,rankOf(tree,t.m+4));
-  return {...pair,evolution:pair.evolution+"【"+(tree.seal==null?schools[id][0][tree.form]:t.name)+"】",effect:pair.effect+" ＋ "+(tree.seal==null?forms[tree.form]:t.desc)};
+  t.desc=rankEffect(t.f,rankOf(tree,t.f),id)+" ／ "+rankEffect(t.m+4,rankOf(tree,t.m+4));
+  return {...pair,evolution:pair.evolution+"【"+(tree.seal==null?schools[id][0][tree.form]:t.name)+"】",effect:pair.effect+" ＋ "+(tree.seal==null?pathText(id,tree.form):t.desc)};
 }
 function orderDamage(p,boss){
   switch(p.orders?.policy){
@@ -66,31 +111,65 @@ function tickBranches(p,dt){
     if(s.branchTime>0)continue;
     const lv=n=>rankOf(tree,n)*(n>=8&&n<14?4:1);
     const cycle=s.formCycle||0,owned=[0,1,2,3].filter(n=>lv(n)),attributes=[0,1,2,3].filter(n=>lv(n+4));
-    const f=owned[cycle%owned.length],m=attributes[cycle%attributes.length]??-1;
-    const [,baseR,width,basePower,period]=schools[id],w=width*(f===0&&lv(14)?1.5:1);
-    const r=baseR*(1+(lv(9)?.25+.1*lv(9):0))*(1+.1*Math.max(0,lv(12)-1))*(lv(12)&&f>1?1.5:1);
+    const [,baseR,width,basePower,period]=schools[id];
+    const scale=(1+(lv(9)?.25+.1*lv(9):0))*(lv(12)?1.3:1);
+    const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
+    if(!candidates.length){s.volley=null;s.branchTime=.08;continue}
+    const nearest=candidates.reduce((a,b)=>distance(p,b)<distance(p,a)?b:a);
+    // Skip out-of-range styles without stalling the other learned attacks.
+    let cast;
+    for(let skip=0;skip<owned.length;skip++){
+      const f=s.volley?.f??owned[(cycle+skip)%owned.length];
+      const cfg=weaponPaths[id][f][5],up=!!lv(14+f);
+      const reach=baseR*scale*(cfg.reach||1)*(up&&cfg.extend&&!cfg.blast?cfg.extend:1);
+      if(!cfg.area||cfg.area==="self"){
+        if(distance(p,nearest)>reach+nearest.type.size){s.volley=null;continue}
+      }
+      cast={f,cfg,up,reach};break;
+    }
+    if(!cast){s.branchTime=.06;continue}
+    const {f,cfg,up,reach}=cast;
+    const m=attributes[cycle%attributes.length]??-1;
+    const total=(cfg.hits||1)+(up?cfg.more||0:0);
+    const beat=s.volley?.beat||0;
+    const last=beat+1>=total;
+    const w=width*(cfg.wide||1)*(up?cfg.widen||1:1);
     const power=basePower*(1+.2*(lv(f)-1))*(lv(4)?1.3+.1*lv(4):1)*(lv(8)?1.2+.1*lv(8):1)*(lv(11)?1.6+.2*lv(11):1)*(s.evolved?1:.55);
     const cd=period*(lv(21)?.88:1)/Math.sqrt(owned.length)*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.8-.05*lv(10):1)*(lv(11)?1.2:1);
-    const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
-    if(!candidates.length)continue;
-    const target=candidates.reduce((a,b)=>{
-      if(f===3&&!!a.type.boss!==!!b.type.boss)return b.type.boss?b:a;
-      return distance(p,b)<distance(p,a)?b:a;
-    });
-    if(f!==3&&distance(target,p)>r+target.type.size)continue;
-    s.branchTime=cd;s.formCycle=cycle+1;
-    const angle=Math.atan2(target.y-p.y,target.x-p.x);
-    const rays=f===0?[0,Math.PI/2,Math.PI,Math.PI*1.5]:f===1?[angle-.48,angle,angle+.48]:[];
-    if(f===1&&lv(15))rays.push(angle-.96,angle+.96);
-    if(lv(12)&&f===1)rays.push(...rays.map(a=>a+Math.PI));
-    if(lv(12)&&f===0)rays.push(...rays.map(a=>a+Math.PI/4));
-    const center=f===3?target:p,radius=f===2?r*.72*(lv(16)?1.25:1):f===3?(55+w)*r/baseR:r;
-    const {x,y}=center;
+    const interval=cfg.interval||.18;
+    s.branchTime=last?Math.max(.14,cd-beat*interval):interval;
+    s.volley=last?null:{f,beat:beat+1};
+    if(last)s.formCycle=cycle+(owned.indexOf(f)-cycle%owned.length+owned.length)%owned.length+1;
+    let target=nearest;
+    if(f===3)for(const e of candidates){
+      if(e.type.boss&&(cfg.area||distance(p,e)<=reach+e.type.size)&&(!target.type.boss||distance(p,e)<distance(p,target)))target=e;
+    }
+    const radius=cfg.area&&cfg.area!=="self"?(cfg.blast||55+w)*scale*(cfg.blast&&up?cfg.extend:1):reach;
+    if(cfg.targets||cfg.hop||cfg.area==="crowd")candidates.sort((a,b)=>distance(p,a)-distance(p,b));
+    if(cfg.hop)target=candidates[beat%candidates.length];
+    if(cfg.area==="crowd"){
+      let best=0;
+      for(const e of candidates.slice(0,12)){
+        let score=0;
+        for(const other of candidates)if(distance(e,other)<=radius)score++;
+        if(score>best){target=e;best=score}
+      }
+    }
+    const aim=e=>Math.atan2(e.y-p.y,e.x-p.x);
+    const angle=aim(target),offsets=[...(cfg.angles||[0])];
+    if(up&&cfg.spread)offsets.push(-cfg.spread,cfg.spread);
+    if(up&&cfg.rear)offsets.push(Math.PI);
+    const rays=cfg.area?[]:cfg.targets?candidates.slice(0,cfg.targets+(up?cfg.extra:0)).map(aim):offsets.map(a=>angle+a);
+    const {x,y}=cfg.area&&cfg.area!=="self"?target:p;
     const flags=[8,9,10,11,12,13].reduce((bits,n,i)=>bits|(lv(n)?1<<i:0),0);
     const impacts=[];
-    fx.push({x,y,radius,rays,m,w,id,form:f,flags,impacts,life:.42});
+    const form=cfg.area==="self"?2:cfg.area?3:rays.length>1?1:0;
+    fx.push({x,y,radius,rays,m,w,id,form,flags,impacts,life:.42});
+    if(cfg.guard)cancelSmallShots({},shot=>Math.hypot(x-shot.x,y-shot.y)<=radius+shot.radius);
     const struck=new Set();
-    const dmg=power*(f===3?1.85:f===2?.8:1)*(id==="fist"?fistMultiplier(run.kills):1);
+    const harvest=cfg.harvest?1+.1*Math.min(up?18:10,candidates.filter(e=>distance(p,e)<=radius).length):1;
+    const fists=id==="fist"?fistMultiplier(run.kills):1;
+    const dmg=power*(cfg.power||1)*harvest*(cfg.finish&&last&&up?2:1)*(fists+(cfg.kills?(fists-1)*(up?2:1):0));
     for(const e of candidates){
       const dx=e.x-x,dy=e.y-y;
       if(Math.hypot(dx,dy)>radius+e.type.size)continue;
@@ -99,7 +178,16 @@ function tickBranches(p,dt){
       struck.add(e);
       if(lv(18))e.burn=Math.max(e.burn||0,2);
       if(lv(5))e.slow=Math.max(e.slow||0,1.5+.5*lv(5));
-      hitEnemy(e,dmg*(lv(19)&&e.slow>0?1.25:1)*(lv(17)&&f===3&&e===target?1.5:1)*(lv(13)&&e.type.boss?1.75+.25*lv(13):1));
+      if(cfg.slow)e.slow=Math.max(e.slow||0,up&&cfg.slow===1?3:cfg.slow);
+      const d=Math.hypot(dx,dy);
+      if(cfg.push&&!e.type.boss&&!e.dummy&&d>0){
+        const shift=Math.max(-Math.max(0,d-42),cfg.push*(up&&id!=="spear"?2:1));
+        e.x+=dx/d*shift;e.y+=dy/d*shift;
+      }
+      const execute=cfg.execute&&e.hp<=e.maxHp*(cfg.execute+(up?.2:0))?2:1;
+      const far=cfg.rangeBonus?1+Math.min(1,d/baseR)*(up?2:1):1;
+      const direct=cfg.direct&&e===target?(up?2:1.5):cfg.crush&&e.slow>0?(up?3:2):1;
+      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.25:1)*(lv(13)&&e.type.boss?1.75+.25*lv(13):1));
     }
     if(lv(6)){
       let from=struck.values().next().value;
@@ -469,14 +557,16 @@ function initOrders(){
     note("敵1体で1 RP、ボスは100 RP。協力時は2人それぞれに加算。試合ごとにリセットされます。");
     note("Ⅰ　25 RPで攻撃型を選び、追加技を解禁。\nⅡ　45 RPで追加効果を選び、組み合わせ進化。");
     note("各枝は取得した瞬間に次が開きます。攻撃型は順番に発動し、属性は併用できます。");
-    note("Ⅲ　威力 ／ 範囲　→　Ⅳ　速度 ／ 過負荷　→　Ⅴ　二重展開 ／ 対ボス特化");
+    note("Ⅲ　威力 ／ 範囲　→　Ⅳ　速度 ／ 過負荷　→　Ⅴ　戦域拡張 ／ 対ボス特化");
   }
   policyBtn.onclick=policy;
   branchBtn.onclick=()=>{id=schools[starterChoice]?starterChoice:id;routes()};
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　特殊共鳴の再設計",
+      "★ 最新　武器別の専用研究",
+      "8武器に各4つの追加技と専用派生を追加。武器の弱点を補うか、得意な距離で火力を伸ばすかを選べます。複数取得すると射程内の技を順番に使います。",
+      "◆ 特殊共鳴の再設計",
       "指定の2技が進化すると攻撃が合体。サポート効果は残り、装備欄の◆で共鳴技を確認できます。",
       "◆ 兵器研究局",
       "全武器で22項目を同時に取得可能。攻撃型と属性の追加強化は任意です。研究の横に、今選べる候補数を表示。金の経路で研究状況を確認できます。武器と属性、上位研究によって追加技の見た目が変わります。",

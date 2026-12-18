@@ -649,7 +649,9 @@ function strikeStarter(p,enemies,target,ready,haste){
   }
   strike.landed=landed;
   if(!spear&&landed){
-    p.hp=Math.max(Math.min(1,p.hp),p.hp-1*(1-.15*skill.support));
+    const tree=p.research?.trees?.fist||{};
+    const recoil=rankOf(tree,16)?0:rankOf(tree,2)?.5:1;
+    p.hp=Math.max(Math.min(1,p.hp),p.hp-recoil*(1-.15*skill.support));
     if(up)blast(target,78,power*.5,0,"#ffc253");
   }
 }

@@ -17,7 +17,7 @@ const studies=[
  ["長距離化","射程・範囲＋35%",65],
  ["高速機関","間隔を25%短縮",110],
  ["過負荷","威力＋80%・間隔＋20%",110],
- ["二重展開","十字は8方向、扇は前後、円と爆撃は範囲＋50%",160],
+ ["戦域拡張","射程・範囲＋30%",160],
  ["終端増幅","ボスに追加技の威力2倍",160]
 ];
 const researchWeapons=Object.keys(starterLabels).filter(k=>k!=="random");
@@ -27,8 +27,7 @@ function branchChoice(t,j){
   return j===0?t.form:j===1?(t.seal==null?null:t.seal+4):t[j-2];
 }
 const researchRoutes=[
- ["広角十字","十字の判定幅＋50%",85,0],["五連射","扇状攻撃を5方向に",95,1],
- ["環状拡張","円形攻撃の半径＋25%",95,2],["徹甲弾","一点攻撃の直撃威力＋50%",115,3],
+ ...[85,95,95,115].map((price,i)=>[null,null,price,i]),
  ["焦熱","命中時に2秒炎上",135,4],["氷砕","減速中の敵に威力＋25%",140,5],
  ["高圧伝導","連鎖距離＋100・連鎖威力＋25%",145,6],["極夜駆動","発動間隔をさらに12%短縮",150,7]
 ];
@@ -70,6 +69,7 @@ function study(p,id,n,free=false){
   else if(n<14)t[Math.floor(n/2)-4]=n;
   p.orders.routes[id]=t.form*4+(t.seal??0);
   p.skills[treeIndex(p,id)].branchTime=0;
+  p.skills[treeIndex(p,id)].volley=null;
   return true;
 }
 function maxResearch(p,id,n){
@@ -90,13 +90,14 @@ function researchCount(p,id,free){
   for(let n=0;n<researchTotal;n++)if(canStudy(p,id,n)&&(free||treePrice(n,t)<=(p.research?.points||0)))count++;
   return count;
 }
-function rankEffect(n,l){
+function rankEffect(n,l,id){
+  if(n>=14&&n<18)return weaponPaths[id][n-14][0]+"・"+weaponPaths[id][n-14][4];
   if(n>=14)return researchRoutes[n-14][1];
   if(n>=8)l=4;
-  if(n<4)return forms[n]+"・威力 "+(100+20*(l-1))+"%";
+  if(n<4)return pathText(id,n)+"・威力 "+(100+20*(l-1))+"%";
   return ["威力＋"+(30+l*10)+"%","減速 "+(1.5+.5*l)+"秒","連鎖 最大"+(3+l)+"回","間隔−"+(28+l*4)+"%",
     "威力＋"+(20+l*10)+"%","範囲＋"+(25+l*10)+"%","間隔−"+(20+l*5)+"%","威力＋"+(60+l*20)+"%・間隔＋20%",
-    "二重展開・範囲＋"+((l-1)*10)+"%","対ボス "+(1.75+l*.25)+"倍"][n-4];
+    "戦域拡張・範囲＋"+((l-1)*10)+"%","対ボス "+(1.75+l*.25)+"倍"][n-4];
 }
 // Pixel art is rasterized once, with a fixed light source at the top left.
 const labArt=new Map();
@@ -272,7 +273,7 @@ function initResearch(){
     const levels=Array.from({length:researchTotal},(_,n)=>rankOf(t,n));
     el("strong","rt-rank",tabs,"研究等級　"+levels.reduce((a,b)=>a+b,0)+" / 46");
     const map=el("div","rt-map",body);
-    const names=[...schools[id][0],...seals.map(a=>a[0]),...studies.map(a=>a[0]),...researchRoutes.map(a=>a[0])];
+    const names=[...schools[id][0],...seals.map(a=>a[0]),...studies.map(a=>a[0]),...researchRoutes.map((a,i)=>i<4?weaponPaths[id][i][3]:a[0])];
     const nodes=[],lines=[];
     const mobile=matchMedia("(max-width:680px)").matches;
     drawResearchFoundry(map,mobile);
@@ -303,10 +304,16 @@ function initResearch(){
         event.preventDefault();
         if(b.dataset.state==="ready")send(n);
       });
-      b.title="ダブルクリックで取得　"+names[n]+"　"+rankEffect(n,Math.min(l+1,4));
+      b.title="ダブルクリックで取得　"+names[n]+"　"+rankEffect(n,Math.min(l+1,4),id);
       b.setAttribute("aria-label",names[n]+" Lv."+l+" "+b.title);
       if(n>=14)b.classList.add("rt-side");
-      const icon=el("span","rt-medal",b);icon.innerHTML=insignia(n);
+      const icon=el("span","rt-medal",b);
+      const pathIndex=n<4?n:n>=14&&n<18?n-14:-1;
+      const spec=weaponPaths[id][pathIndex];
+      const badge=spec?.[5];
+      const emblem=!badge?n:badge.guard?5:badge.execute?13:badge.targets?15:badge.area==="crowd"?16:badge.push?9:badge.area==="self"?2:badge.direct||badge.rangeBonus?17:badge.finish||badge.crush?3:badge.hop?20:badge.angles?1:badge.hits?10:14;
+      icon.innerHTML=insignia(emblem);
+      if(n<4)el("span","rt-role",b,spec[1]);
       el("span","rt-stars4",b,"★".repeat(l)+"☆".repeat(maxRank(n)-l));
       el("strong","",b,names[n]+(n<8?" Lv."+l:""));
       b.style.setProperty("--ink",seals[n-4]?.[2]||["#ffdf94","","#b0f7d2","#ff9e65","#ffde71"][j]||"#ffcb78");
@@ -333,8 +340,8 @@ function initResearch(){
       });
       for(const {path,n,lit} of lines)path.setAttribute("class",lit?"lit":levels[n]?"":states[n]==="ready"?"next":"");
       const l=levels[selected],cost=treePrice(selected,t),state=states[selected],j=tierOf(selected);
-      title.textContent=names[selected]+(selected<8?"　Lv."+l+(l<4?" → "+(l+1):" MAX"):"")+"　／　"+rankEffect(selected,Math.min(l+1,4));
-      copy.textContent=state==="owned"?"研究完了":state==="locked"?"必要な研究　"+prerequisites(selected).map(i=>names[i]).join(" または "):state==="poor"?"あと "+(cost-cash)+" RP":l?"追加強化は任意です":"同じ段階のどれか1つで次へ進めます";
+      title.textContent=names[selected]+(selected<8?"　Lv."+l+(l<4?" → "+(l+1):" MAX"):"")+"　／　"+rankEffect(selected,Math.min(l+1,4),id);
+      copy.textContent=state==="owned"?"研究完了":state==="locked"?"必要な研究　"+prerequisites(selected).map(i=>names[i]).join(" または "):state==="poor"?"あと "+(cost-cash)+" RP":l?"追加強化は任意です":"取得後も他の枝を研究できます";
       buy.disabled=state!=="ready";buy.textContent=state==="owned"?"最大強化":state==="locked"?"未解放":(l?"強化する":"研究する")+(free?"":"　"+cost+" RP");
     }
     paint();panel.refresh=paint;
