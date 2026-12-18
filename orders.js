@@ -164,7 +164,7 @@ function tickBranches(p,dt){
     const flags=[8,9,10,11,12,13].reduce((bits,n,i)=>bits|(lv(n)?1<<i:0),0);
     const impacts=[];
     const form=cfg.area==="self"?2:cfg.area?3:rays.length>1?1:0;
-    fx.push({x,y,radius,rays,m,w,id,form,flags,impacts,life:.42});
+    fx.push({x,y,fromX:p.x,fromY:p.y,aim:angle,radius,rays,m,w,id,form,flags,impacts,life:.42});
     if(cfg.guard)cancelSmallShots({},shot=>Math.hypot(x-shot.x,y-shot.y)<=radius+shot.radius);
     const struck=new Set();
     const harvest=cfg.harvest?1+.1*Math.min(up?18:10,candidates.filter(e=>distance(p,e)<=radius).length):1;
@@ -380,7 +380,137 @@ function forgeImpact(id,m,frame){
   branchTiles.set(key,tile);return tile;
 }
 // Local X follows the attack. Only the visual timeline changes, never damage.
-function drawBranchMotion(fx,t){
+// Travelling energy is separate from the player's weapon. Local +X is forward.
+function branchWave(id,m){
+  const key="wave/"+id+"/"+m;
+  if(branchTiles.has(key))return branchTiles.get(key);
+  const c=document.createElement("canvas");c.width=80;c.height=96;
+  const g=c.getContext("2d");
+  g.translate(0,48);
+  const palette=[
+    ["#ad1832","#ff5728","#ffc94f"],["#263eaf","#299cff","#92fcff"],
+    ["#bb3a1e","#ffa620","#fff251"],["#592299","#ae53ff","#f4beff"]
+  ];
+  const [shadow,body,edge]=palette[m]||({
+    sword:palette[0],scythe:palette[3],spear:palette[1],
+    hammer:palette[2],axe:palette[0],fist:palette[2]
+  })[id];
+  const white="#fffde6";
+  function stroke(x,y,w,h,color){
+    g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));
+  }
+  function arc(front,depth,height,width,color,tilt=0){
+    for(let y=-height;y<=height;y++){
+      const u=y/height,x=front-u*u*depth+tilt*u;
+      const weight=width*(1-u*u);
+      stroke(x-weight,y,weight+1,1,color);
+    }
+  }
+  if(id==="sword"||id==="scythe"){
+    const deep=id==="scythe",slope=deep?-7:12;
+    arc(69,deep?50:40,46,23,shadow+"85",slope);
+    arc(68,deep?49:40,46,16,body,slope);
+    arc(66,deep?49:40,46,9,edge,slope);
+    arc(64,deep?49:40,45,4,white,slope);
+    arc(55,44,39,3,edge,slope);
+    arc(73,31,33,1,edge,slope);
+    if(deep){arc(39,36,37,8,body,-4);arc(38,36,37,3,white,-4)}
+  }else if(id==="spear"){
+    for(let x=0;x<79;x++){
+      const h=Math.min(1+x*.28,(79-x)*.68);
+      stroke(x,-h,1,h*2,shadow);
+      stroke(x,-h*.7,1,h*1.4,body);
+      stroke(x,-h*.31,1,h*.62,white);
+    }
+    for(const d of [-1,1]){
+      for(let x=3;x<65;x++)stroke(x,d*(65-x)*.57,3,2,edge);
+      for(let x=1;x<43;x++)stroke(x,d*(43-x)*.91,2,2,body);
+    }
+    arc(34,12,34,3,edge);
+  }else if(id==="axe"){
+    for(let y=-44;y<=44;y++){
+      const u=Math.abs(y),x=74-u*.84-(u%11)*.5;
+      stroke(x-23,y,23,1,shadow);stroke(x-17,y,17,1,body);
+      stroke(x-10,y,9,1,edge);stroke(x-4,y,3,1,white);
+      if(u%9<6)stroke(x-34,y,9,1,edge);
+    }
+  }else{
+    const punch=id==="fist";
+    for(let j=2;j>=0;j--){
+      const x=70-j*22,h=(punch?40:46)-j*8,d=punch?14:22;
+      arc(x,d,h,10,shadow);arc(x-1,d,h,7,body);arc(x-1,d,h,3,j?edge:white);
+      if(punch)arc(x-2*d,-d,h,2,edge);
+      else for(let i=-3;i<=3;i++)stroke(x-d-6+Math.abs(i)*3,i*10,4,4,body);
+    }
+  }
+  for(let j=0;j<19;j++){
+    const x=(j*17)%43,y=(j*31)%74-37;
+    stroke(x,y,2+j%6,1+j%2,j%3?edge:body);
+  }
+  branchTiles.set(key,c);return c;
+}
+function drawMeleeWave(fx,t,p){
+  const {id,m,rays,form,radius:r,w,flags}=fx;
+  const focus=form===3,sweep=form===2;
+  const dx=fx.x-(fx.fromX??fx.x),dy=fx.y-(fx.fromY??fx.y);
+  const aim=fx.aim??rays[0]??0;
+  const wave=branchWave(id,m);
+  const boost=(flags&1?1.12:1)*(flags&4?1.06:1);
+  const height=Math.min(152,Math.max(52,w*2.7))*boost;
+  const length=height*(id==="spear"?1.65:id==="hammer"?1.08:.84);
+  const turn=id==="hammer"?-1.9:id==="axe"?-1.38:id==="scythe"?1.68:-1.18;
+  const h=Math.min(1,t/.32);
+  // One grip follows the live hero, even when the hit is centered on a distant boss.
+  if(h<1&&fx.fromX!=null){
+    ctx.save();ctx.translate(p.x-fx.x,p.y-fx.y);
+    ctx.rotate(aim);ctx.globalAlpha*=Math.min(1,(1-h)*3);
+    if(id==="fist"){
+      const x=10+17*Math.sin(h*Math.PI);
+      ctx.drawImage(branchWeapon(id),55,0,41,48,x-10,-10,21,22);
+    }else{
+      const spear=id==="spear";
+      ctx.translate(10,2);ctx.rotate(spear?0:turn*(1-1.24*Math.sin(h*2.15)));
+      const len=spear?77:55;
+      ctx.drawImage(branchWeapon(id),spear?-34+24*Math.sin(h*Math.PI):-9,-len/4,len,len/2);
+    }
+    ctx.restore();
+  }
+  const travel=Math.min(1,t/.81);
+  if(focus){
+    const f=Math.min(1,t/.33);
+    if(f<1){
+      ctx.save();ctx.rotate(aim);
+      const d=Math.hypot(dx,dy)*(f-1);
+      ctx.drawImage(wave,d-length*.85,-height/2,length,height);ctx.restore();
+    }
+    if(t<.33)return;
+  }
+  const n=sweep||focus?8:rays.length;
+  for(let j=0;j<n;j++){
+    const radial=focus||sweep;
+    const angle=radial?aim+j*Math.PI*2/n:rays[j];
+    const v=focus?Math.min(1,(t-.33)/.57):travel;
+    const progress=1-(1-v)**1.55;
+    const d=r*progress;
+    const size=radial?Math.max(10,d*.86):height*(.5+.5*Math.min(1,t*5));
+    const len=Math.min(radial?size*.68:length,d+8);
+    ctx.save();ctx.rotate(angle);
+    const bend=id==="scythe"&&!radial?Math.sin(v*Math.PI)*w*.6:0;
+    ctx.translate(d,bend);
+    if(id==="scythe")ctx.rotate(.28*Math.cos(v*Math.PI));
+    if(j%2)ctx.scale(1,-1);
+    if(!radial){
+      const tail=Math.min(d*.65,len*1.9);
+      ctx.save();ctx.globalAlpha*=.38;
+      ctx.drawImage(forgedTrail(id,m),-tail-len*.38,-size*.19,tail,size*.38);
+      ctx.restore();
+    }
+    ctx.drawImage(wave,-len*.9,-size/2,len,size);
+    ctx.restore();
+  }
+}
+function drawBranchMotion(fx,t,p){
+  if(fx.id!=="bow"&&fx.id!=="crystal")return drawMeleeWave(fx,t,p);
   const {id,radius:r,rays,m,w,form,flags}=fx;
   const art=branchWeapon(id),trail=forgedTrail(id,m),ink=seals[m]?.[2]||"#ffd452";
   const sweep=form===2,focus=form===3;
@@ -397,85 +527,33 @@ function drawBranchMotion(fx,t){
   function streak(start,end,y,width){
     if(end>start)ctx.drawImage(trail,start,y-width,end-start,width*2);
   }
-  function crescent(x,radius,angle,length){
-    // A tapered blade made of stepped pixels.
-    for(let i=0;i<38;i++){
-      const a=angle-length*(1-i/38),d=radius*(.84+.16*i/38);
-      const x1=x+d*Math.cos(a),y1=d*Math.sin(a);
-      const s=Math.ceil((3+Math.min(radius/14,8))*Math.sin(Math.PI*(i+1)/40));
-      ctx.fillStyle=ink;ctx.fillRect(Math.round(x1)-s/2,Math.round(y1)-s/2,s,s);
-      if(i>10){ctx.fillStyle="#fffce5";ctx.fillRect(Math.round(x1),Math.round(y1),3,3)}
-    }
-  }
   for(let j=0;j<count;j++){
     ctx.save();
     const a=focus?(id==="hammer"?Math.PI/2:.86):sweep?j*Math.PI/3:rays[j];
     ctx.rotate(a);
     if(focus)ctx.translate(-r,0);
     const q=clamp((t-(form===1?j%3*.035:0))*1.1);
-    const reach=r*ease(q*2.1),side=j%2?-1:1;
+
     switch(id){
-      case "sword":{
-        const turn=side*(-1.52+2.5*ease(q*1.65));
-        const pivot=Math.max(0,reach-size*.76);
-        streak(0,reach,0,h*.63);
-        ctx.translate(pivot,0);ctx.scale(1,side);
-        crescent(0,size,turn*side,1.95);
-        weapon(size*Math.cos(turn),size*Math.sin(turn*side),turn*side,size);
-        break;
-      }
-      case "spear":{
-        const thrust=clamp((q-.11)*3.7),pull=ease((q-.54)*2.2);
-        const tip=r*(.17-.08*clamp(q/.11)+.91*ease(thrust)-.74*pull);
-        streak(0,tip,0,h*(1-.55*pull));
-        weapon(tip,0,0,Math.min(160*scale,tip+15));
-        break;
-      }
       case "bow":{
         const draw=clamp(q*6),flight=clamp((q-.16)*1.75);
-        const tip=r*(.14+.86*flight)-draw*8*(1-flight);
-        if(q<.5){
-          const bend=draw*(1-clamp(flight*5)),x=r*.08;
+        const tip=40+(r-40)*flight-draw*8*(1-flight);
+        if(q<.5&&!focus&&!sweep&&j===0){
+          ctx.save();
+          if(fx.fromX!=null){
+            const dx=p.x-fx.x,dy=p.y-fx.y;
+            ctx.translate(dx*Math.cos(a)+dy*Math.sin(a),dy*Math.cos(a)-dx*Math.sin(a));
+          }
+          const bend=draw*(1-clamp(flight*5)),x=19;
           for(const d of [-1,1]){
             pixelLine(x-10,26*d,x+6,12*d,ink,4);
             pixelLine(x+6,12*d,x+9,0,"#fff5be",4);
             pixelLine(x-10,26*d,x-10-bend*17,0,"#ffeabc",2);
           }
+          ctx.restore();
         }
         streak(Math.max(0,tip-r*.52),tip-26,0,h*.64);
         weapon(tip,0,0,Math.min(size,74));break;
-      }
-      case "axe":{
-        const d=r*(.17+.83*Math.sin(Math.PI*clamp(q*.93))),rot=q*12.56;
-        streak(0,d,0,h*.55);
-        crescent(d,size*.51,rot,2.4);
-        weapon(d+Math.cos(rot)*size*.48,Math.sin(rot)*size*.48,rot,size);
-        break;
-      }
-      case "hammer":{
-        const drop=clamp(q*2.6)**2,angle=-1.68*(1-drop)+.25*Math.sin(clamp((q-.39)*3.2)*Math.PI);
-        const x=r-size*.77,y=-size*.4*(1-drop);
-        if(drop===1)streak(0,r,0,h*(1-q*.55));
-        crescent(x,size*.8,angle,1.25*(1-q));
-        weapon(x+Math.cos(angle)*size*.8,y+Math.sin(angle)*size*.8,angle,size);
-        break;
-      }
-      case "fist":{
-        for(let i=0;i<3;i++){
-          const phase=(q-i*.21)*2.35;
-          if(phase<0||phase>1)continue;
-          const d=r*(.14+.86*Math.sin(phase*Math.PI)),y=(i-1)*h*.52;
-          streak(d*.15,d-12,y,h*.48);
-          weapon(d,y,0,size*.8,1-phase*.42);
-        }break;
-      }
-      case "scythe":{
-        const d=r*(.25+.75*Math.sin(q*2.78)),turn=q*4.8;
-        const y=Math.sin(q*Math.PI*2)*Math.min(h,24);
-        ctx.translate(0,y);
-        crescent(d-size*.5,size*.59,turn,3.1);
-        weapon(d-size*.5+size*.53*Math.cos(turn),size*.53*Math.sin(turn),turn,size);
-        break;
       }
       case "crystal":{
         for(let i=-1;i<=1;i++){
@@ -497,10 +575,15 @@ function drawBranches(p){
     const t=Math.max(0,1-life/.42);
     ctx.save();ctx.translate(x,y);
     ctx.globalAlpha*=Math.min(1,(1-t)*3)*.88;
-    drawBranchMotion(fx,t);
-    const frame=Math.max(0,Math.min(9,Math.floor(t*10)));
-    const burst=forgeImpact(id,m,frame);
+    drawBranchMotion(fx,t,p);
     function strike(dx,dy,d){
+      // Inverse of the travelling front's easing. Never defer combat damage.
+      const fraction=Math.min(1,Math.hypot(dx,dy)/r);
+      const arrival=id==="bow"||id==="crystal"?0:form===3?.33:.81*(1-(1-fraction)**(1/1.55));
+      if(t<arrival)return;
+      const frame=Math.min(9,Math.floor((t-arrival)/Math.min(.64,1-arrival)*10));
+      if(frame===9&&t-arrival>.64)return;
+      const burst=forgeImpact(id,m,frame);
       ctx.save();ctx.translate(dx,dy);
       if(id==="spear"||id==="bow")ctx.rotate(Math.atan2(dy,dx));
       ctx.drawImage(burst,-d/2,-d/2,d,d);ctx.restore();
@@ -564,7 +647,9 @@ function initOrders(){
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　戦闘の手応え",
+      "★ 最新　飛ぶ斬撃と衝撃波",
+      "近接武器の追加攻撃は手元で振り抜き、離れた敵に斬撃や衝撃波を飛ばします。",
+      "◆ 戦闘の手応え",
       "会心・大爆発・ボス撃破に一瞬の停止を追加。白は通常、黄は会心、赤金は1,000以上、深紅は出血、紫は毒、水色は凍結破壊。1万以上は専用のドット数字で表示します。",
       "連続撃破で音程が上がり、大量撃破で重低音が響きます。大技直前の静寂とボス撃破時の残響も追加しました。",
       "◆ 武器別の専用研究",
