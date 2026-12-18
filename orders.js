@@ -178,7 +178,7 @@ function tickBranches(p,dt){
     const aftershock=id==="hammer"&&f===2&&beat>0;
     const drop=aftershock?0:cfg.drop||0;
     const duration=drop+.46;
-    const effect={x,y,fromX:p.x,fromY:p.y,aim:angle,radius,rays,m,w,id,form,flags,impacts,life:duration,duration,dmg,drop,f,up,aftershock};
+    const effect={x,y,fromX:p.x,fromY:p.y,aim:angle,radius,rays,m,w,id,form,flags,impacts,life:duration,duration,dmg,drop,f,up,evolved:!!s.evolved,aftershock};
     fx.push(effect);
     if(id==="hammer"||form===2)advanceBranch(p,effect,-.01,0);
     else applyBranchHits(effect,cfg,lv,candidates,candidates,target);
@@ -556,33 +556,57 @@ function drawMeleeWave(fx,t,p){
     ctx.restore();
   }
 }
+// Irregular, shared stone plates. Lift each slab only when the impact reaches it.
+const impactSlabs=(()=>{
+  const plates=[];
+  let seed=812;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  const rings=[.13,.33,.62,1].map((radius,j)=>Array.from({length:13},(_,i)=>{
+    const angle=(i+rand()*.57+j*.26)*Math.PI*2/13,d=radius*(.76+.32*rand());
+    return [Math.cos(angle)*d,Math.sin(angle)*d];
+  }));
+  for(let j=0;j<3;j++)for(let i=0;i<13;i++){
+    const n=(i+1)%13,a=rings[j],b=rings[j+1];
+    const pts=[a[i],b[i],b[n],a[n]];
+    const x=(a[i][0]+b[n][0])/2,y=(a[i][1]+b[n][1])/2;
+    plates.push({pts,x,y,j,lift:rand(),shade:Math.floor(rand()*4)});
+  }
+  return plates;
+})();
 function faultStrike(fx,t){
-  const r=fx.radius,ink=seals[fx.m]?.[2]||"#ff9629",axe=fx.id==="axe";
-  const count=axe?6:fx.aftershock?14:10;
-  ctx.save();ctx.globalAlpha*=Math.min(1,Math.max(0,(.46-t)*5));
-  for(let i=0;i<count;i++){
-    ctx.save();ctx.rotate(fx.aim+i*6.283/count+.11*Math.sin(i*17)+(fx.aftershock?.3:0));
-    const span=r*(.78+.22*Math.cos(i*7)**2),step=span/7;
-    let y=0;
-    for(let j=0;j<7;j++){
-      const u=t/(fx.id==="fist"||axe?.29:.13)*7-j;
-      if(u<=0)break;
-      const x=j*step,b=Math.min(1,u),xx=x+b*step,yy=y+(Math.sin(i*61+j*13.7)*step*.55-y)*b;
-      const thick=8-j*.8;
-      pixelLine(x,y,xx,yy,"#291e30",Math.ceil(thick)+2);
-      pixelLine(x,y,xx,yy,u<2?"#fff4b1":ink,Math.ceil(thick*.48));
-      if(j%3===2){
-        const side=(i%2?1:-1)*step*b;
-        pixelLine(x,y,xx+.45*step*b,yy+side,"#301e26",4);
-        pixelLine(x,y,xx+.45*step*b,yy+side,ink,2);
-      }
-      y=yy;
-    }
-    ctx.restore();
-    const a=fx.aim+i*2.4,h=Math.min(1,t*2.8),d=(.22+.08*(i%5))*r*h;
-    const x=Math.round(Math.cos(a)*d);y=Math.round(Math.sin(a)*d-h*(1-h)*(110+i%4*60));
-    ctx.fillStyle="#382738";ctx.fillRect(x,y,8,7);
-    ctx.fillStyle=h<.4?"#fff8cb":ink;ctx.fillRect(x,y,6,3);
+  const r=fx.radius,ink=seals[fx.m]?.[2]||"#ff982b";
+  const front=t/(fx.id==="fist"||fx.id==="axe"?.29:.13);
+  ctx.save();
+  ctx.rotate((fx.aim||0)*.17+(fx.aftershock?.39:0));
+  ctx.globalAlpha*=Math.min(1,Math.max(0,(.46-t)*6));
+  ctx.fillStyle="#211b29";ctx.beginPath();
+  for(const {pts,j} of impactSlabs)if(!j)ctx.lineTo(pts[0][0]*r*1.8,pts[0][1]*r*1.8);
+  ctx.closePath();ctx.fill();
+  const alpha=ctx.globalAlpha;
+  for(const {pts,x,y,j,lift,shade} of impactSlabs){
+    const u=Math.min(1,(front-[0,.21,.49][j]-lift*.08)*2.6);
+    if(u<=0)continue;
+    const h=Math.sin(Math.min(1,u*.7+t*1.5)*Math.PI);
+    const gap=.05+.14*h,dy=Math.round(h*(3+lift*9));
+    const px=i=>Math.round((pts[i][0]*(1-gap)+x*gap)*r/2)*2;
+    const py=i=>Math.round((pts[i][1]*(1-gap)+y*gap)*r/2)*2;
+    ctx.globalAlpha=alpha*(j===2?.24+lift*.42:1)*Math.min(1,u*4);
+    ctx.beginPath();
+    for(const [a,b] of pts)ctx.lineTo(Math.round(a*r),Math.round(b*r));
+    ctx.closePath();ctx.fillStyle="#171523";ctx.fill();
+    ctx.beginPath();
+    for(let i=0;i<4;i++)ctx.lineTo(px(i),py(i)-dy);
+    ctx.closePath();ctx.fillStyle=["#47505c","#3a434f","#56606b","#303445"][shade];ctx.fill();
+    pixelLine(px(0),py(0)-dy,px(3),py(3)-dy,t<.1?"#fff6bd":ink,j?3:4);
+    pixelLine(px(0),py(0)-dy,px(1),py(1)-dy,"#85909a",3);
+  }
+  ctx.globalAlpha=alpha;
+  for(let i=0;i<18;i++){
+    const a=i*2.4,h=Math.min(1,t*(2.3+i%4*.3)),d=(.18+.13*(i%7))*r*h;
+    const x=Math.round(Math.cos(a)*d),y=Math.round(Math.sin(a)*d-h*(1-h)*(95+i%5*44)),s=3+i%6;
+    ctx.fillStyle="#221d2a";ctx.fillRect(x,y,s,s);
+    ctx.fillStyle=h<.38?"#fff5bd":"#848991";ctx.fillRect(x,y,s-1,2);
+    ctx.fillStyle=ink;ctx.fillRect(x+3,y-5,2,3);
   }
   ctx.restore();
 }
@@ -599,8 +623,8 @@ function drawFallingHammer(fx,age){
     ctx.fillRect(j*7,-18,2,-Math.round(15+fall*(67-j*j*6)));
   }
   ctx.globalAlpha*=Math.min(1,(.2-t)*8);
-  ctx.rotate(Math.PI/2-.48*(1-fall)+Math.max(0,t)*1.6);
-  ctx.drawImage(branchWeapon("hammer"),-size,-size/4,size,size/2);
+  ctx.rotate(-Math.PI*.75-.48*(1-fall)+Math.max(0,t)*1.6);
+  ctx.translate(size*.33,size*.33);drawWeapon("hammer",fx.evolved??fx.up,size);
   ctx.restore();
 }
 function drawWeaponSweep(fx,age){
