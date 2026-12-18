@@ -3,7 +3,7 @@ function researchData(p){
   return p.research??={points:0,trees:{}};
 }
 function earnResearch(amount){
-  for(const p of [run.player,run.partner])if(p)researchData(p).points+=amount;
+  for(const p of [run.player,run.partner])if(p)researchData(p).points+=amount*(run.ex&&amount===1?2:10);
 }
 function treeIndex(p,id){
   if(id===p.weapon)return 0;
@@ -13,12 +13,12 @@ function treeIndex(p,id){
   return -1;
 }
 const studies=[
- ["強化鋼","追加技の威力＋30%",60],
- ["長距離化","射程・範囲＋35%",65],
- ["高速機関","間隔を25%短縮",110],
- ["過負荷","威力＋80%・間隔＋20%",110],
- ["戦域拡張","射程・範囲＋30%",160],
- ["終端増幅","ボスに追加技の威力2倍",160]
+ ["強化鋼","追加技の威力＋45%",1250],
+ ["長距離化","射程・範囲＋40%",1750],
+ ["高速機関","間隔を25%短縮",3000],
+ ["過負荷","威力＋80%・間隔＋20%",4000],
+ ["戦域拡張","射程・範囲＋25%",5500],
+ ["終端増幅","ボスに追加技の威力2倍",6500]
 ];
 const researchWeapons=Object.keys(starterLabels).filter(k=>k!=="random");
 const stages=[[0,1,2,3],[4,5,6,7],[8,9],[10,11],[12,13]];
@@ -27,9 +27,9 @@ function branchChoice(t,j){
   return j===0?t.form:j===1?(t.seal==null?null:t.seal+4):t[j-2];
 }
 const researchRoutes=[
- ...[85,95,95,115].map((price,i)=>[null,null,price,i]),
- ["焦熱","命中時に2秒炎上",135,4],["氷砕","減速中の敵に威力＋25%",140,5],
- ["高圧伝導","連鎖距離＋100・連鎖威力＋25%",145,6],["極夜駆動","発動間隔をさらに12%短縮",150,7]
+ ...[2500,2500,2500,2500].map((price,i)=>[null,null,price,i]),
+ ["焦熱","命中時に2秒炎上",3500,4],["氷砕","減速中の敵に威力＋25%",3500,5],
+ ["高圧伝導","連鎖距離＋100・連鎖威力＋25%",3500,6],["極夜駆動","発動間隔をさらに12%短縮",3500,7]
 ];
 const researchTotal=14+researchRoutes.length;
 const maxRank=n=>n<8?4:1;
@@ -38,9 +38,15 @@ function rankOf(t,n){
   if(n>=14||branchChoice(t,tierOf(n))!==n)return 0;
   return n<8&&branchChoice(t,tierOf(n)+1)!=null?2:1;
 }
-function treePrice(n,t={}){
-  const base=n<4?25:n<8?45:n<14?studies[n-8][2]:researchRoutes[n-14][2];
-  return Math.ceil(base*(1+.5*rankOf(t,n)));
+const rankCosts=[[250,750,1500,3500],[450,1050,2000,4000]];
+function rankCost(n,rank){
+  return n<8?rankCosts[n<4?0:1][rank]??0:n<14?studies[n-8][2]:researchRoutes[n-14][2];
+}
+function treePrice(n,t={}){return rankCost(n,rankOf(t,n))}
+function remainingResearch(levels){
+  let cost=0;
+  levels.forEach((level,n)=>{for(let j=level;j<maxRank(n);j++)cost+=rankCost(n,j)});
+  return cost;
 }
 function prerequisites(n){
   if(n>=14)return [researchRoutes[n-14][3]];
@@ -93,11 +99,10 @@ function researchCount(p,id,free){
 function rankEffect(n,l,id){
   if(n>=14&&n<18)return weaponPaths[id][n-14][0]+"・"+weaponPaths[id][n-14][4];
   if(n>=14)return researchRoutes[n-14][1];
-  if(n>=8)l=4;
+  if(n>=8)return studies[n-8][1];
   if(n<4)return pathText(id,n)+"・威力 "+(100+20*(l-1))+"%";
   return ["威力＋"+(30+l*10)+"%","減速 "+(1.5+.5*l)+"秒","連鎖 最大"+(3+l)+"回","間隔−"+(28+l*4)+"%",
-    "威力＋"+(20+l*10)+"%","範囲＋"+(25+l*10)+"%","間隔−"+(20+l*5)+"%","威力＋"+(60+l*20)+"%・間隔＋20%",
-    "戦域拡張・範囲＋"+((l-1)*10)+"%","対ボス "+(1.75+l*.25)+"倍"][n-4];
+    ][n-4];
 }
 // Pixel art is rasterized once, with a fixed light source at the top left.
 const labArt=new Map();
@@ -266,12 +271,12 @@ function initResearch(){
     for(const k of Object.keys(schools)){
       if(!debug&&!p.skills[treeIndex(p,k)]?.attack)continue;
       const b=button(starterLabels[k],"tool",()=>{id=k;selected=null;render()});
-      b.dataset.weapon=k;b.insertAdjacentHTML("afterbegin",insignia(k));
+      b.dataset.weapon=k;b.prepend(skillIcon(0,"attack",k));
       b.setAttribute("aria-pressed",String(k===id));tabs.append(b);
     }
     const equipped=p.skills[treeIndex(p,id)];
     const levels=Array.from({length:researchTotal},(_,n)=>rankOf(t,n));
-    el("strong","rt-rank",tabs,"研究等級　"+levels.reduce((a,b)=>a+b,0)+" / 46");
+    el("strong","rt-rank",tabs,"研究等級　"+levels.reduce((a,b)=>a+b,0)+" / 46　残り "+remainingResearch(levels).toLocaleString("ja-JP")+" RP");
     const map=el("div","rt-map",body);
     const names=[...schools[id][0],...seals.map(a=>a[0]),...studies.map(a=>a[0]),...researchRoutes.map((a,i)=>i<4?weaponPaths[id][i][3]:a[0])];
     const nodes=[],lines=[];
@@ -284,7 +289,7 @@ function initResearch(){
     svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("preserveAspectRatio","none");map.append(svg);
     function place(b,[x,y]){b.style.left=x+"%";b.style.top=y+"%"}
     const core=el("div","rt-core",map);
-    core.innerHTML=insignia(id);
+    core.append(skillIcon(0,"attack",id));
     el("strong","",core,starterLabels[id]+"兵装");place(core,[50,50]);
     for(let n=0;n<researchTotal;n++){
       const j=tierOf(n),l=levels[n];
@@ -369,7 +374,7 @@ function initResearch(){
       }));
       tools.append(button(free?"消費なし ON":"消費なし OFF","tool",()=>{run.lab.free=!free;render()}),
         button("この武器を進化","tool",()=>{evolve();render()}));
-      tools.append(button("全方向を最大化","tool",()=>{evolve();presetResearch(p,id,0,true);updateSkillBar();render()}),button("＋1000 RP","tool",()=>{data.points+=1000;render()}),
+      tools.append(button("全方向を最大化","tool",()=>{evolve();presetResearch(p,id,0,true);updateSkillBar();render()}),button("＋10万 RP","tool",()=>{data.points+=100000;render()}),
         button("この武器を初期化","tool",()=>{delete data.trees[id];updateSkillBar();render()}));
     }
   }

@@ -327,7 +327,7 @@ const starterPairs = {
     attackEffect:"広く薙ぎ払い、命中した敵を2秒間出血させる",
     supportEffect:"出血の威力が30%ずつ上がる",effect:"全方向を刈り取り、出血が4秒続く"},
   hammer: {attack:"鍛造槌",support:"鋳鉄の柄",evolution:"大地の鼓動",
-    attackEffect:"敵のいる地点に重い円形の打撃。Lvで範囲と威力が上昇",
+    attackEffect:"敵のいる地点に槌を落とし、着弾時に地面を砕く。Lvで範囲と威力が上昇",
     supportEffect:"槌の打撃半径が12ずつ広がる",effect:"広範囲に衝撃波を放ち敵を減速させる"}
 };
 
@@ -446,6 +446,10 @@ function swingStarter(p,enemies,ready,haste){
     const half=axe ? .48 : up ? Math.PI : 1.82;
     const center=hammer?target:p;
     const radius=hammer?48+lv*7+skill.support*12+(up?32:0):reach;
+    if(hammer){
+      run.effects.push({move:id,x:center.x,y:center.y,aim,radius,up,drop:.16,duration:.57,life:.57,damage:power*2.15,m:up?2:0});
+      continue;
+    }
     run.effects.push({move:id,x:center.x,y:center.y,aim,half,radius,up,life:axe&&up?riftLife:.34});
     cancelSmallShots(hit,shot=>{
       const d=distance(center,shot),dx=shot.x-p.x,dy=shot.y-p.y;
@@ -554,20 +558,7 @@ function drawArsenal(e) {
   ctx.translate(Math.round(e.x),Math.round(e.y));
   ctx.globalAlpha=Math.min(1,e.life*6);
   if(e.move==="hammer"){
-    const edge=e.up?"#ffcc32":"#c42c31";
-    const d=r*(1-(1-t)**3);
-    impactRays(0,0,d,t,edge,12,.26);
-    pixelRing(0,0,d,edge,5);
-    pixelRing(0,0,d*.78,"#ffcf42",3);
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6,x=Math.cos(a)*d,y=Math.sin(a)*d;
-      if(e.up && i%2===0) forkFlash(x*.3,y*.3,a,d*.7,"#ff982f");
-      pixelLine(x*.24,y*.24,x*.82,y*.82,"#493345",5);
-      pixelLine(x*.44,y*.44,x*.7,y*.7,edge,2);
-    }
-    ctx.translate(0,-30*Math.max(0,1-6*t));
-    ctx.rotate(-.65*Math.max(0,1-6*t));
-    drawWeapon("hammer",e.up,e.up?60:48);
+    drawFallingHammer(e,(e.duration||.57)-e.life);
   } else {
     const axe=e.move==="axe";
     const edge=axe?"#ff742f":"#cb202f";

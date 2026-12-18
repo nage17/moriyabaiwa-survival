@@ -22,7 +22,7 @@ const weaponPaths={
  sword:[
  ["飛燕","射程補完","遠くまで貫く剣気","長剣身","射程がさらに伸びる",{reach:2.1,extend:1.45}],
  ["返し刃","背後防衛","正面と背後を斬り、再度斬り返す","残心","斬り返しを1回追加",{angles:[0,Math.PI],hits:2,more:1,power:.72}],
- ["紅蓮円舞","近接特化","自分の周囲を二度薙ぎ払う","大旋風","回転半径＋40%",{area:"self",hits:2,reach:.76,extend:1.4,power:.7}],
+ ["紅蓮円舞","近接特化","体を軸に刃を一周させる","大旋風","回転半径＋40%",{area:"self",reach:.86,extend:1.4,power:1.48}],
  ["斬首","決着","ボス優先の居合。残りHP30%以下に威力2倍","断罪","処刑ラインを50%に拡大",{area:"lock",execute:.3,power:1.65}]],
  crystal:[
  ["氷晶盾","近接防衛","周囲を減速し雑魚弾を相殺判定","凍結障壁","減速を1秒から3秒に延長",{area:"self",reach:.42,slow:1,guard:true}],
@@ -45,19 +45,19 @@ const weaponPaths={
  ["刈り尽くし","群れ特化","周囲の敵1体につき威力＋10%（上限10体）","豊穣","上限を18体に拡大",{area:"self",harvest:true,reach:.8}],
  ["死の宣告","決着","ボス優先で2回攻撃。残りHP25%以下に2倍","黄泉路","処刑ラインを45%に拡大",{area:"lock",execute:.25,hits:2,power:.88}]],
  hammer:[
- ["衝撃伝播","射程補完","直線上を貫く地震波","深層震","地震波の幅＋70%",{reach:2.6,widen:1.7}],
- ["速打ち","隙の補完","近くの敵を狙う高速二連打","返し鎚","三連打に強化",{area:"lock",hits:2,more:1,interval:.11,power:.74}],
- ["地盤沈下","集団制圧","密集地に落下し、減速と余震を与える","大陥没","着弾半径＋50%",{area:"crowd",hits:2,slow:1.6,blast:129,extend:1.5,power:.81}],
- ["重力圧壊","追撃特化","ボスを狙い、減速中の敵に威力2倍","超重量","減速中の敵に威力3倍",{area:"lock",crush:true,power:1.53}]],
+ ["落星鎚","遠距離","最も遠い敵に鎚を落とし、破片で周囲を攻撃","飛散鋼","破片の射程＋60%",{area:"far",blast:106,extend:1.6,power:1.42,drop:.24}],
+ ["連鎖落鎚","連続落下","近い敵を狙い直し、鎚を2回落とす","三連墜","落下回数を3回に強化",{area:"lock",hits:2,more:1,interval:.19,power:.82,blast:83,drop:.14}],
+ ["大陥没","集団制圧","密集地に落下。減速させて同じ場所に余震","断層拡大","着弾・余震の半径＋40%",{area:"crowd",hits:2,interval:.51,slow:1.6,blast:125,extend:1.4,power:.82,drop:.23}],
+ ["超重落鎚","対ボス","ボス優先で巨大鎚を落とし中心部に1.6倍","圧砕核","中心部の威力を2.2倍へ",{area:"lock",blast:135,core:true,power:1.65,drop:.32}]],
  spear:[
  ["側衛槍","側面防衛","正面と両脇へ同時に突く","後衛槍","背後にも槍を追加",{angles:[0,-Math.PI/2,Math.PI/2],rear:true}],
  ["穿龍","貫通特化","正面を長距離貫通する二段突き","延長穂","貫通距離＋40%",{hits:2,reach:1.65,extend:1.4,power:.78}],
- ["槍衾","包囲対策","全周囲を突いて雑魚を押し戻す","陣形拡大","防衛半径＋50%",{area:"self",reach:.52,push:38,extend:1.5}],
+ ["槍衾","包囲対策","12方向への乱れ突きで雑魚を押し戻す","陣形拡大","防衛半径＋50%",{area:"self",reach:.52,push:38,extend:1.5}],
  ["急所突き","集中砲火","ボスを再照準しながら3連突き","貫心","最後の突きが2倍",{hits:3,finish:true,power:.65,reach:1.45}]],
  fist:[
  ["空圧拳","射程補完","離れた敵まで届く拳圧","波動拳","飛距離＋50%",{reach:2.8,extend:1.5}],
  ["鉄拳連打","連撃特化","近い敵へ高速4連打","六連撃","さらに2発追加",{hits:4,more:2,interval:.1,power:.44}],
- ["受け流し","近接防衛","足元を守り雑魚弾を相殺判定。通常拳の自傷半減","無傷の拳","通常拳の自傷を無効化",{area:"self",guard:true,reach:.92}],
+ ["受け流し","近接防衛","地割れで雑魚弾を相殺判定。通常拳の自傷半減","無傷の拳","通常拳の自傷を無効化",{area:"self",guard:true,reach:.92}],
  ["破城拳","決着","ボス優先。撃破数による威力ボーナスを追加適用","闘争心","追加分を倍増",{area:"lock",kills:true,power:1.72}]]
 };
 for(const [id,rows] of Object.entries(weaponPaths))schools[id][0]=rows.map(row=>row[0]);
@@ -101,7 +101,11 @@ function orderDamage(p,boss){
 }
 function tickBranches(p,dt){
   const fx=p.branchFx??=[];
-  for(let i=fx.length-1;i>=0;i--)if((fx[i].life-=dt)<=0)fx.splice(i,1);
+  for(let i=fx.length-1;i>=0;i--){
+    const e=fx[i],age=(e.duration||.42)-e.life;
+    if(e.duration)advanceBranch(p,e,age,age+dt);
+    if((e.life-=dt)<=0)fx.splice(i,1);
+  }
   for(let i=0;i<p.skills.length;i=i===0?extraStart:i+1){
     const s=p.skills[i];
     const id=i?extraId(i,p.weapon):p.weapon;
@@ -109,10 +113,10 @@ function tickBranches(p,dt){
     if(!s.attack||tree?.form==null)continue;
     s.branchTime=(s.branchTime||0)-dt;
     if(s.branchTime>0)continue;
-    const lv=n=>rankOf(tree,n)*(n>=8&&n<14?4:1);
+    const lv=n=>rankOf(tree,n);
     const cycle=s.formCycle||0,owned=[0,1,2,3].filter(n=>lv(n)),attributes=[0,1,2,3].filter(n=>lv(n+4));
     const [,baseR,width,basePower,period]=schools[id];
-    const scale=(1+(lv(9)?.25+.1*lv(9):0))*(lv(12)?1.3:1);
+    const scale=(1+(lv(9)?.4:0))*(lv(12)?1.25:1);
     const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
     if(!candidates.length){s.volley=null;s.branchTime=.08;continue}
     const nearest=candidates.reduce((a,b)=>distance(p,b)<distance(p,a)?b:a);
@@ -134,8 +138,8 @@ function tickBranches(p,dt){
     const beat=s.volley?.beat||0;
     const last=beat+1>=total;
     const w=width*(cfg.wide||1)*(up?cfg.widen||1:1);
-    const power=basePower*(1+.2*(lv(f)-1))*(lv(4)?1.3+.1*lv(4):1)*(lv(8)?1.2+.1*lv(8):1)*(lv(11)?1.6+.2*lv(11):1)*(s.evolved?1:.55);
-    const cd=period*(lv(21)?.88:1)/Math.sqrt(owned.length)*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.8-.05*lv(10):1)*(lv(11)?1.2:1);
+    const power=basePower*(1+.2*(lv(f)-1))*(lv(4)?1.3+.1*lv(4):1)*(lv(8)?1.45:1)*(lv(11)?1.8:1)*(s.evolved?1:.68);
+    const cd=period*(lv(21)?.88:1)/Math.sqrt(owned.length)*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.75:1)*(lv(11)?1.2:1);
     const interval=cfg.interval||.18;
     s.branchTime=last?Math.max(.14,cd-beat*interval):interval;
     s.volley=last?null:{f,beat:beat+1};
@@ -144,7 +148,7 @@ function tickBranches(p,dt){
     if(f===3)for(const e of candidates){
       if(e.type.boss&&(cfg.area||distance(p,e)<=reach+e.type.size)&&(!target.type.boss||distance(p,e)<distance(p,target)))target=e;
     }
-    const radius=cfg.area&&cfg.area!=="self"?(cfg.blast||55+w)*scale*(cfg.blast&&up?cfg.extend:1):reach;
+    const radius=cfg.area&&cfg.area!=="self"?(cfg.blast||55+w)*scale*(cfg.blast&&up?(cfg.extend||1):1):reach;
     if(cfg.targets||cfg.hop||cfg.area==="crowd")candidates.sort((a,b)=>distance(p,a)-distance(p,b));
     if(cfg.hop)target=candidates[beat%candidates.length];
     if(cfg.area==="crowd"){
@@ -160,17 +164,62 @@ function tickBranches(p,dt){
     if(up&&cfg.spread)offsets.push(-cfg.spread,cfg.spread);
     if(up&&cfg.rear)offsets.push(Math.PI);
     const rays=cfg.area?[]:cfg.targets?candidates.slice(0,cfg.targets+(up?cfg.extra:0)).map(aim):offsets.map(a=>angle+a);
+    if(cfg.area==="far")target=candidates.reduce((a,b)=>distance(p,a)>distance(p,b)?a:b);
+    if(id==="hammer"&&f===2&&beat&&s.quake)target=s.quake;
     const {x,y}=cfg.area&&cfg.area!=="self"?target:p;
+    if(id==="hammer"&&f===2)s.quake=beat?null:{x,y};
     const flags=[8,9,10,11,12,13].reduce((bits,n,i)=>bits|(lv(n)?1<<i:0),0);
     const impacts=[];
     const form=cfg.area==="self"?2:cfg.area?3:rays.length>1?1:0;
-    fx.push({x,y,fromX:p.x,fromY:p.y,aim:angle,radius,rays,m,w,id,form,flags,impacts,life:.42});
     if(cfg.guard)cancelSmallShots({},shot=>Math.hypot(x-shot.x,y-shot.y)<=radius+shot.radius);
-    const struck=new Set();
     const harvest=cfg.harvest?1+.1*Math.min(up?18:10,candidates.filter(e=>distance(p,e)<=radius).length):1;
     const fists=id==="fist"?fistMultiplier(run.kills):1;
     const dmg=power*(cfg.power||1)*harvest*(cfg.finish&&last&&up?2:1)*(fists+(cfg.kills?(fists-1)*(up?2:1):0));
-    for(const e of candidates){
+    const aftershock=id==="hammer"&&f===2&&beat>0;
+    const drop=aftershock?0:cfg.drop||0;
+    const duration=drop+.46;
+    const effect={x,y,fromX:p.x,fromY:p.y,aim:angle,radius,rays,m,w,id,form,flags,impacts,life:duration,duration,dmg,drop,f,up,aftershock};
+    fx.push(effect);
+    if(id==="hammer"||form===2)advanceBranch(p,effect,-.01,0);
+    else applyBranchHits(effect,cfg,lv,candidates,candidates,target);
+  }
+}
+// Sweep each sector once. Store contact history outside save and network data.
+const sweepVictims=new WeakMap();
+function advanceBranch(p,fx,prev,now){
+  const sweep=fx.form===2,hammer=fx.id==="hammer";
+  if(!sweep&&!hammer)return;
+  if(hammer){
+    if(fx.landed||now<fx.drop)return;
+    fx.landed=true;
+    sample("boom",fx.f===3?.2:.13,.12,fx.f===3?.67:.91);
+  }else{
+    fx.x=p.x;fx.y=p.y;
+    if(prev>.38)return;
+  }
+  const tree=p.research?.trees[fx.id];
+  if(!tree)return;
+  const lv=n=>rankOf(tree,n),cfg=weaponPaths[fx.id][fx.f][5];
+  const start=prev/.38,end=Math.min(1,now/.38);
+  let victims=sweepVictims.get(fx);
+  if(!victims){victims=new WeakSet();sweepVictims.set(fx,victims)}
+  const enemies=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
+  const contacts=enemies.filter(e=>{
+    if(victims.has(e)||distance(fx,e)>fx.radius+e.type.size)return false;
+    if(!sweep)return true;
+    const a=(Math.atan2(e.y-fx.y,e.x-fx.x)-fx.aim+Math.PI*2)%(Math.PI*2);
+    const phase=fx.id==="spear"?Math.round(a*6/Math.PI)%12/12:
+      fx.id==="fist"||fx.id==="axe"?Math.min(.96,distance(e,fx)/fx.radius)*.78:
+      fx.id==="bow"||fx.id==="crystal"?0:a/(Math.PI*2);
+    return phase>=start-1e-6&&phase<=end+1e-6;
+  });
+  for(const e of contacts)victims.add(e);
+  if(contacts.length)applyBranchHits(fx,cfg,lv,contacts,enemies,null);
+}
+function applyBranchHits(fx,cfg,lv,contacts,candidates,target){
+    const {x,y,radius,rays,w,id,impacts,dmg,up}=fx,baseR=schools[id][1];
+    const struck=new Set();
+    for(const e of contacts){
       const dx=e.x-x,dy=e.y-y;
       if(Math.hypot(dx,dy)>radius+e.type.size)continue;
       if(rays.length&&!rays.some(a=>dx*Math.cos(a)+dy*Math.sin(a)>=0&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<=w+e.type.size))continue;
@@ -186,10 +235,11 @@ function tickBranches(p,dt){
       }
       const execute=cfg.execute&&e.hp<=e.maxHp*(cfg.execute+(up?.2:0))?2:1;
       const far=cfg.rangeBonus?1+Math.min(1,d/baseR)*(up?2:1):1;
-      const direct=cfg.direct&&e===target?(up?2:1.5):cfg.crush&&e.slow>0?(up?3:2):1;
-      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.25:1)*(lv(13)&&e.type.boss?1.75+.25*lv(13):1));
+      const direct=cfg.direct&&e===target?(up?2:1.5):cfg.core&&d<=radius*.48+e.type.size?(up?2.2:1.6):1;
+      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.25:1)*(lv(13)&&e.type.boss?2:1),cfg.core?"blast":"");
     }
-    if(lv(6)){
+    if(lv(6)&&!fx.chained&&struck.size){
+      fx.chained=true;
       let from=struck.values().next().value;
       for(let j=0;from&&j<3+lv(6);j++){
         const next=candidates.find(e=>e.hp>0&&!struck.has(e)&&distance(e,from)<(lv(20)?300:200));
@@ -199,7 +249,6 @@ function tickBranches(p,dt){
         struck.add(next);from=next;
       }
     }
-  }
 }
 // Static pixel sprites, shared across players and across every research tier.
 const branchTiles=new Map();
@@ -483,23 +532,21 @@ function drawMeleeWave(fx,t,p){
       const d=Math.hypot(dx,dy)*(f-1);
       ctx.drawImage(wave,d-length*.85,-height/2,length,height);ctx.restore();
     }
-    if(t<.33)return;
+    if(t>=.33&&id==="fist")faultStrike(fx,(t-.33)*.5);
+    return;
   }
-  const n=sweep||focus?8:rays.length;
-  for(let j=0;j<n;j++){
-    const radial=focus||sweep;
-    const angle=radial?aim+j*Math.PI*2/n:rays[j];
-    const v=focus?Math.min(1,(t-.33)/.57):travel;
+  for(let j=0;j<rays.length;j++){
+    const angle=rays[j],v=travel;
     const progress=1-(1-v)**1.55;
     const d=r*progress;
-    const size=radial?Math.max(10,d*.86):height*(.5+.5*Math.min(1,t*5));
-    const len=Math.min(radial?size*.68:length,d+8);
+    const size=height*(.5+.5*Math.min(1,t*5));
+    const len=Math.min(length,d+8);
     ctx.save();ctx.rotate(angle);
-    const bend=id==="scythe"&&!radial?Math.sin(v*Math.PI)*w*.6:0;
+    const bend=id==="scythe"?Math.sin(v*Math.PI)*w*.6:0;
     ctx.translate(d,bend);
     if(id==="scythe")ctx.rotate(.28*Math.cos(v*Math.PI));
     if(j%2)ctx.scale(1,-1);
-    if(!radial){
+    {
       const tail=Math.min(d*.65,len*1.9);
       ctx.save();ctx.globalAlpha*=.38;
       ctx.drawImage(forgedTrail(id,m),-tail-len*.38,-size*.19,tail,size*.38);
@@ -508,6 +555,106 @@ function drawMeleeWave(fx,t,p){
     ctx.drawImage(wave,-len*.9,-size/2,len,size);
     ctx.restore();
   }
+}
+function faultStrike(fx,t){
+  const r=fx.radius,ink=seals[fx.m]?.[2]||"#ff9629",axe=fx.id==="axe";
+  const count=axe?6:fx.aftershock?14:10;
+  ctx.save();ctx.globalAlpha*=Math.min(1,Math.max(0,(.46-t)*5));
+  for(let i=0;i<count;i++){
+    ctx.save();ctx.rotate(fx.aim+i*6.283/count+.11*Math.sin(i*17)+(fx.aftershock?.3:0));
+    const span=r*(.78+.22*Math.cos(i*7)**2),step=span/7;
+    let y=0;
+    for(let j=0;j<7;j++){
+      const u=t/(fx.id==="fist"||axe?.29:.13)*7-j;
+      if(u<=0)break;
+      const x=j*step,b=Math.min(1,u),xx=x+b*step,yy=y+(Math.sin(i*61+j*13.7)*step*.55-y)*b;
+      const thick=8-j*.8;
+      pixelLine(x,y,xx,yy,"#291e30",Math.ceil(thick)+2);
+      pixelLine(x,y,xx,yy,u<2?"#fff4b1":ink,Math.ceil(thick*.48));
+      if(j%3===2){
+        const side=(i%2?1:-1)*step*b;
+        pixelLine(x,y,xx+.45*step*b,yy+side,"#301e26",4);
+        pixelLine(x,y,xx+.45*step*b,yy+side,ink,2);
+      }
+      y=yy;
+    }
+    ctx.restore();
+    const a=fx.aim+i*2.4,h=Math.min(1,t*2.8),d=(.22+.08*(i%5))*r*h;
+    const x=Math.round(Math.cos(a)*d);y=Math.round(Math.sin(a)*d-h*(1-h)*(110+i%4*60));
+    ctx.fillStyle="#382738";ctx.fillRect(x,y,8,7);
+    ctx.fillStyle=h<.4?"#fff8cb":ink;ctx.fillRect(x,y,6,3);
+  }
+  ctx.restore();
+}
+function drawFallingHammer(fx,age){
+  const t=age-(fx.drop??.16),heavy=fx.f===3;
+  if(t>=0)faultStrike(fx,t);
+  if(fx.aftershock||t>.2)return;
+  const fall=Math.min(1,age/(fx.drop||.16)),size=heavy?116:fx.id?90:68;
+  ctx.save();
+  ctx.fillStyle="#1a102577";ctx.fillRect(-size*.32,-4,size*.64,9);
+  ctx.translate(0,-(1-fall*fall)*195-(t>0?Math.sin(t*5*Math.PI)*14:0));
+  if(t<0)for(let j=-3;j<=3;j++){
+    ctx.fillStyle=j%2?"#ffae3b99":"#ffe5ae";
+    ctx.fillRect(j*7,-18,2,-Math.round(15+fall*(67-j*j*6)));
+  }
+  ctx.globalAlpha*=Math.min(1,(.2-t)*8);
+  ctx.rotate(Math.PI/2-.48*(1-fall)+Math.max(0,t)*1.6);
+  ctx.drawImage(branchWeapon("hammer"),-size,-size/4,size,size/2);
+  ctx.restore();
+}
+function drawWeaponSweep(fx,age){
+  const {id,aim,radius:r,m}=fx,ink=seals[m]?.[2]||"#ffad37",u=Math.min(1,age/.38);
+  if(id==="fist"||id==="axe"){
+    faultStrike(fx,age);
+    if(age<.15){
+      ctx.save();ctx.rotate(aim);ctx.translate(18,0);ctx.rotate((age/.15-1)*1.7);
+      if(id==="axe")ctx.drawImage(branchWeapon(id),-10,-15,60,30);
+      else ctx.drawImage(branchWeapon(id),55,0,41,48,-8,-12,24,26);
+      ctx.restore();
+    }
+    return;
+  }
+  if(id==="spear"||id==="crystal"||id==="bow"){
+    const spear=id==="spear",ice=id==="crystal";
+    for(let i=0;i<12;i++){
+      const h=spear?(age-i*.38/12)/.11:age/.41;
+      if(h<0||h>=1)continue;
+      ctx.save();ctx.rotate(aim+i*Math.PI/6);
+      const d=r*(1-(1-Math.min(1,h*(spear?3:1.6)))**3);
+      ctx.globalAlpha*=Math.min(1,2*(1-h));
+      if(spear){
+        const start=15+h*h*r*.78;
+        if(d>start)ctx.drawImage(branchWave(id,m),start,-22,d-start,44);
+        if(h<.38/12/.11)ctx.drawImage(branchWeapon(id),-26+24*Math.sin(h*10.9),-18,72,36);
+      }else{
+        const size=ice?d*.47:48;
+        pixelLine(10,0,d,0,ice?"#92faff":ink,2);
+        ctx.drawImage(branchWeapon(id),d-size,-size/4,size,size/2);
+      }
+      ctx.restore();
+    }
+    return;
+  }
+  const scythe=id==="scythe",head=aim+u*2*Math.PI;
+  ctx.save();ctx.rotate(head);
+  for(let i=0;i<3;i++){
+    const span=Math.min(u*6.283,2.4-i*.42),radius=r*(1-i*.135);
+    ctx.fillStyle=[ink,scythe?"#d5adff":"#ff6535","#fff1b7"][i];
+    ctx.beginPath();
+    for(let j=0;j<=64;j++){
+      const f=j/64,a=-f*span-i*.065,d=radius-(scythe?f*f*r*.43:0);
+      ctx.lineTo(Math.round(Math.cos(a)*d),Math.round(Math.sin(a)*d));
+    }
+    for(let j=64;j>=0;j--){
+      const f=j/64,a=-f*span-i*.065,d=radius-(scythe?f*f*r*.43:0)-(1-f)*(i?8:19);
+      ctx.lineTo(Math.round(Math.cos(a)*d),Math.round(Math.sin(a)*d));
+    }
+    ctx.fill();
+  }
+  pixelLine(28,0,r,0,"#fff4c3",3);
+  ctx.drawImage(branchWeapon(id),2,-16,64,32);
+  ctx.restore();
 }
 function drawBranchMotion(fx,t,p){
   if(fx.id!=="bow"&&fx.id!=="crystal")return drawMeleeWave(fx,t,p);
@@ -572,9 +719,14 @@ function drawBranches(p){
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=branchOpacity;
   for(const fx of p.branchFx){
     const {x,y,radius:r,m,life,impacts=[],form,id,flags}=fx;
-    const t=Math.max(0,1-life/.42);
+    const age=Math.max(0,(fx.duration||.42)-life),t=age/(fx.duration||.42);
     ctx.save();ctx.translate(x,y);
     ctx.globalAlpha*=Math.min(1,(1-t)*3)*.88;
+    if(id==="hammer"||form===2){
+      if(id==="hammer")drawFallingHammer(fx,age);
+      else drawWeaponSweep(fx,age);
+      ctx.restore();continue;
+    }
     drawBranchMotion(fx,t,p);
     function strike(dx,dy,d){
       // Inverse of the travelling front's easing. Never defer combat damage.
@@ -588,7 +740,7 @@ function drawBranches(p){
       if(id==="spear"||id==="bow")ctx.rotate(Math.atan2(dy,dx));
       ctx.drawImage(burst,-d/2,-d/2,d,d);ctx.restore();
     }
-    if(form===3)strike(0,0,Math.min(195,r*1.7));
+    if(form===3&&id!=="fist")strike(0,0,Math.min(195,r*1.7));
     else for(const hit of impacts)strike(hit.x,hit.y,(flags&8?111:82)+(flags&32?16:0));
     ctx.restore();
   }
@@ -637,8 +789,8 @@ function initOrders(){
   }
   function routes(){
     show("武器研究　／　試合中に R キー");
-    note("敵1体で1 RP、ボスは100 RP。協力時は2人それぞれに加算。試合ごとにリセットされます。");
-    note("Ⅰ　25 RPで攻撃型を選び、追加技を解禁。\nⅡ　45 RPで追加効果を選び、組み合わせ進化。");
+    note("敵1体で10 RP（EXは2 RP）、ボスは1,000 RP。1武器の最大強化は100,000 RP。協力時は2人それぞれに加算。試合ごとにリセットされます。");
+    note("Ⅰ　250 RPで攻撃型を選び、追加技を解禁。\nⅡ　450 RPで追加効果を選び、組み合わせ進化。");
     note("各枝は取得した瞬間に次が開きます。攻撃型は順番に発動し、属性は併用できます。");
     note("Ⅲ　威力 ／ 範囲　→　Ⅳ　速度 ／ 過負荷　→　Ⅴ　戦域拡張 ／ 対ボス特化");
   }
@@ -647,7 +799,9 @@ function initOrders(){
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　飛ぶ斬撃と衝撃波",
+      "★ 最新　武器研究と全周攻撃",
+      "武器1本の全研究に必要な費用は100,000 RP。剣は回転斬り、槍は十二連突き、拳は地割れ、槌は落下と着弾に合わせて攻撃します。",
+      "飛ぶ斬撃と衝撃波",
       "近接武器の追加攻撃は手元で振り抜き、離れた敵に斬撃や衝撃波を飛ばします。",
       "◆ 戦闘の手応え",
       "会心・大爆発・ボス撃破に一瞬の停止を追加。白は通常、黄は会心、赤金は1,000以上、深紅は出血、紫は毒、水色は凍結破壊。1万以上は専用のドット数字で表示します。",

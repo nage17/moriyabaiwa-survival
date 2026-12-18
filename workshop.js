@@ -194,7 +194,25 @@ function tickWorkshop(p, dt, moved) {
   const oldWheels=g.gear.attack ? run.decals.filter(d=>d.id==="gear") : [];
   run.decals = [];
   run.embers = run.embers.filter(patch => run.t - patch.start < 1.6);
-  run.effects = run.effects.filter(effect => (effect.life -= dt) > 0);
+  const impacts=[];
+  run.effects=run.effects.filter(effect=>{
+    effect.life-=dt;
+    if(effect.move==="hammer"&&effect.damage&&!effect.landed&&effect.duration-effect.life>=effect.drop){
+      effect.landed=true; impacts.push(effect);
+    }
+    return effect.life>0;
+  });
+  if(impacts.length){
+    sample("boom",.13,.13,.85);
+    for(const fx of impacts)cancelSmallShots(impacts,s=>distance(fx,s)<=fx.radius+s.radius);
+    for(const e of run.enemies){
+      if(e.hp<=0||e.air||e.reveal>0)continue;
+      const fx=impacts.find(a=>distance(a,e)<=a.radius+e.type.size);
+      if(!fx)continue;
+      hitEnemy(e,fx.damage,"blast");
+      if(fx.up)e.slow=Math.max(e.slow||0,1.5);
+    }
+  }
   for (const id in p.timers) p.timers[id] -= dt;
   function ready(id, seconds) {
     if (p.timers[id] > 0) return false;
