@@ -389,7 +389,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       if(wave.hits.has(e)||d>r+e.type.size||d<r-e.type.size-28)continue;
       wave.hits.add(e);
       e.slow=Math.max(e.slow||0,wave.up?3:1.25);
-      hitEnemy(e,36*cold.attack);
+      hitEnemy(e,36*cold.attack);e.chillUntil=run.t+(wave.up?3:1.25);
     }
   }
   if (!nearest) return;

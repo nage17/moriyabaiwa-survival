@@ -102,6 +102,7 @@ function tickLegend(e,p,dt){
   if(c.age>=c.duration){e.cast=null;e.fire=(e.enraged ? .32:.52)*(1-.4*(e.tuning.duel||0));return}
   if(c.kind==="break")return;
   const t=c.age-c.wind;
+  if(c.kind==="finale")suspense(-t);
   if(t<0||t>=c.action)return;
   if(!c.began){c.began=true;playTone(340,.16,"triangle")}
   if(c.kind==="blink"){

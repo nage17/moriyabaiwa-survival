@@ -59,7 +59,7 @@ function blast(center, radius, damage, burn = 0, color = "#ff9b50") {
   run.effects.push({ x: center.x, y: center.y, radius, color, burn, life: .3 });
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(center, enemy) > radius + enemy.type.size) continue;
-    hitEnemy(enemy, damage);
+    hitEnemy(enemy,damage,radius>=120?"blast":"");
     if (burn) enemy.burn = Math.max(enemy.burn || 0, burn);
   }
 }

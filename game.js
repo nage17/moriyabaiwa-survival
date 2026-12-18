@@ -148,10 +148,10 @@ function tickResonance(p,dt){
         e.x=fieldBound(e.x+dx/d*74,arena.x);
         e.y=fieldBound(e.y+dy/d*74,arena.y);
       }
-      hitEnemy(e,f.dmg*(k===3&&e.slow>0?2:k===4&&e.type.boss&&d<=e.type.size+36?3:1));
+      hitEnemy(e,f.dmg*(k===3&&e.slow>0?2:k===4&&e.type.boss&&d<=e.type.size+36?3:1),k===4||k===1&&f.step===2?"blast":"");
       if(k===0&&bolts++<6){
         run.spells.push(makeBolt({x:e.x+30,y:e.y-210},e,true));
-        hitEnemy(e,f.dmg*.85);
+        e.chillUntil=run.t+1;hitEnemy(e,f.dmg*.85);
       }
       if(k===1&&f.step===2)e.burn=Math.max(e.burn||0,3);
     }
@@ -757,7 +757,7 @@ function updateFireDive(p, dt) {
   let hit = false;
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(dive, enemy) > radius + enemy.type.size) continue;
-    hitEnemy(enemy, dive.damage);
+    hitEnemy(enemy,dive.damage,radius>=120||dive.evolved?"blast":"");
     hit = true;
   }
   if (dive.evolved && hit) restoreHp(p, 3);
@@ -834,7 +834,7 @@ function enableSamples(){
     fxBus=audio.createGain();
     fxBus.connect(audio.destination);
   }
-  fxBus.gain.setTargetAtTime(sound?1:0,audio.currentTime,.008);
+  fxBus.gain.setTargetAtTime(sound&&!silenced?1:0,audio.currentTime,.008);
   if(!sound||sampleLoad)return;
   const script=document.createElement("script");
   sampleLoad=script;
@@ -851,18 +851,81 @@ function enableSamples(){
   };
   document.head.append(script);
 }
+// Hit pauses use real milliseconds and never accumulate during a volley.
+const impactStates=new WeakMap(), sampleCounts=new Map();
+function impactState(){
+  if(!impactStates.has(run))impactStates.set(run,{until:0,rank:0,next:0,quiet:0,quietNext:0,bass:0,kills:[]});
+  return impactStates.get(run);
+}
+function impactPause(ms){
+  const state=impactState(),now=performance.now();
+  if(now<state.until&&ms<=state.rank)return;
+  if(ms<=40&&now<state.next&&!(now<state.until&&ms>state.rank))return;
+  state.until=now+ms;state.rank=ms;state.next=state.until+(ms<120?650:450);
+}
+function suspense(seconds){
+  if(seconds<=0||seconds>.14)return;
+  const state=impactState(),now=performance.now();
+  if(now<state.quietNext)return;
+  state.quietNext=now+2800;
+  state.quiet=now+seconds*1000;
+  quietMix(true);
+}
+let silenced=false;
+function quietMix(on){
+  if(silenced===on)return;
+  silenced=on;music.muted=on;
+  if(fxBus){
+    fxBus.gain.cancelScheduledValues(audio.currentTime);
+    fxBus.gain.setTargetAtTime(on||!sound?0:1,audio.currentTime,.004);
+  }
+}
+function killAccent(){
+  const now=performance.now(),s=impactState();
+  s.kills.push(now);
+  while(s.kills.length&&s.kills[0]<now-450)s.kills.shift();
+  sample("kill",.095,.09,.84+.24*Math.min(1,run.kills/1000)+.028*Math.min(18,run.chain));
+  if(s.kills.length<8||now<s.bass||!sound||!fxBus||audio.state!=="running")return;
+  s.bass=now+850;
+  const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
+  osc.frequency.setValueAtTime(118,t);osc.frequency.exponentialRampToValueAtTime(41,t+.19);
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.22,t+.008);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.36);
+  osc.connect(gain).connect(fxBus);osc.start();osc.stop(t+.38);
+  osc.onended=()=>{osc.disconnect();gain.disconnect()};
+}
+function bossImpact(e){
+  const last=run.rush?run.round===rushList.length-1:
+    ["naito","mince"].includes(e.type.skill)||run.finalBattle&&!(run.limit===900&&run.difficulty==="hard"&&!run.finale);
+  impactPause(last?500:250);
+  quietMix(false);impactState().quiet=0;
+  if(!sound||!fxBus||audio.state!=="running")return;
+  const buffer=fxBuffers.get("win")||fxBuffers.get("boom");
+  if(!buffer)return;
+  const source=audio.createBufferSource();
+  source.buffer=buffer;source.playbackRate.value=last?.74:.88;
+  const taps=[];
+  for(let i=1;i<=5;i++){
+    const delay=audio.createDelay(),gain=audio.createGain(),pan=audio.createStereoPanner();
+    delay.delayTime.value=i*.137;gain.gain.value=.12*.63**(i-1);pan.pan.value=(i%2?1:-1)*i*.18;
+    source.connect(delay).connect(gain).connect(pan).connect(fxBus);
+    taps.push(delay,gain,pan);
+  }
+  source.onended=()=>setTimeout(()=>{source.disconnect();for(const node of taps)node.disconnect()},800);
+  source.start();
+}
 function sample(id,volume=.13,interval=.12,rate=1){
   if(!sound||!audio||audio.state!=="running"||!fxBuffers.has(id))return false;
   const now=audio.currentTime;
-  if(now<(fxNext.get(id)||0)||activeSamples>=10||activeSamples>=7&&volume<.14)return true;
+  if((sampleCounts.get(id)||0)>=3||now<(fxNext.get(id)||0)||activeSamples>=10||activeSamples>=7&&volume<.14)return true;
   fxNext.set(id,now+interval);
   const voice=audio.createBufferSource(),gain=audio.createGain();
   voice.buffer=fxBuffers.get(id);
   voice.playbackRate.value=rate;
   gain.gain.value=volume;
   voice.connect(gain).connect(fxBus);
-  activeSamples++;
-  voice.onended=()=>{activeSamples--;voice.disconnect();gain.disconnect()};
+  activeSamples++;sampleCounts.set(id,(sampleCounts.get(id)||0)+1);
+  voice.onended=()=>{activeSamples--;sampleCounts.set(id,sampleCounts.get(id)-1);voice.disconnect();gain.disconnect()};
   voice.start();
   return true;
 }
@@ -1501,34 +1564,43 @@ const damageDigits = {
   8:[7,5,7,5,7], 9:[7,5,7,1,7], ".":[0,0,0,0,2], "<":[1,2,4,2,1]
 };
 
-function showDamage(enemy, amount) {
+function showDamage(enemy, amount, kind="normal") {
   if (!(amount > 0)) return;
   const value = amount < .1 ? "<0.1" : String(amount < 1 ? Math.round(amount*10)/10 : Math.round(amount));
   const rounded = Math.round(amount);
-  const tier = rounded >= 100 ? 3 : rounded >= 50 ? 2 : rounded >= 25 ? 1 : 0;
-  const label=damageSprite(value,tier);
-  placeDamage(enemy,value,tier,label);
+  const tier = rounded >= 10000 ? 4 : rounded >= 1000 ? 3 : rounded >= 100 ? 2 : rounded >= 25 ? 1 : 0;
+  const label=damageSprite(value,tier,kind);
+  placeDamage(enemy,value,tier,label,kind);
 }
-function damageSprite(value,tier){
-  const unit = [2, 3, 4, 5][tier];
-  const label = document.createElement("canvas");
-  label.width = (value.length*4-1)*unit+4;
-  label.height = 5*unit+4;
-  const brush = label.getContext("2d");
-  for (const pad of [2,0]) {
-    for (let i=0; i<value.length; i++) {
-      damageDigits[value[i]].forEach((bits,row) => {
-        brush.fillStyle = pad ? "#211628" : ["#fffdee","#ffe168","#ff9138","#ff4454"][tier];
-        if (!pad && tier && row === 0) brush.fillStyle = "#fff6c2";
-        for (let col=0; col<3; col++) if (bits & (4>>col)) {
-          brush.fillRect((i*4+col)*unit+2-pad,row*unit+2-pad,unit+pad*2,unit+pad*2);
-        }
-      });
-    }
+const heavyDigits=[
+ [14,27,27,27,27,27,14],[4,12,28,12,12,12,31],[30,3,3,14,24,24,31],
+ [30,3,3,14,3,3,30],[6,14,30,22,31,6,6],[31,24,24,30,3,3,30],
+ [14,24,24,30,27,27,14],[31,3,6,6,12,12,12],[14,27,27,14,27,27,14],[14,27,27,15,3,3,14]
+];
+const damageCache=new Map();
+function damageSprite(value,tier,kind="normal"){
+  const key=value+"/"+tier+"/"+kind;
+  if(damageCache.has(key))return damageCache.get(key);
+  const big=tier===4,unit=[2,3,4,5,5][tier],cols=big?5:3;
+  const label=document.createElement("canvas");
+  label.width=(value.length*(cols+1)-1)*unit+6;
+  label.height=(big?7:5)*unit+7;
+  const brush=label.getContext("2d");
+  const color={normal:"#ffffff",critical:"#ffdf27",bleed:"#e51a49",poison:"#ca78ff",ice:"#77eaff"}[kind];
+  const special=["ice","bleed","poison"].includes(kind);
+  for(const pad of [2,0])for(let i=0;i<value.length;i++){
+    (big?heavyDigits:damageDigits)[value[i]].forEach((bits,row)=>{
+      brush.fillStyle=pad?"#190f23":tier>=3&&!special?(row<2?"#fff295":row<4?"#ffb125":"#ff3c24"):color;
+      for(let col=0;col<cols;col++)if(bits&(1<<(cols-col-1))){
+        const shift=big?Math.floor((6-row)/2):0;
+        brush.fillRect((i*(cols+1)+col)*unit+2-pad+shift,row*unit+2-pad,unit+pad*2,unit+pad*2);
+      }
+    });
   }
-  return label;
+  if(damageCache.size>=256)damageCache.delete(damageCache.keys().next().value);
+  damageCache.set(key,label);return label;
 }
-function placeDamage(enemy,value,tier,label){
+function placeDamage(enemy,value,tier,label,kind){
   const lane = (enemy.damageLane || 0) % 3;
   enemy.damageLane = lane+1;
   const x = enemy.x + [0,-16,16][lane];
@@ -1538,7 +1610,7 @@ function placeDamage(enemy,value,tier,label){
       Math.abs(n.y-(run.t-n.start)*60-y)<(n.label.height+label.height)/2)) break;
     y -= label.height+3;
   }
-  run.numbers.push({x,y,value,label,tier,start:run.t,life:.58+tier*.07});
+  run.numbers.push({x,y,value,label,tier,kind,start:run.t,life:.58+tier*.07});
   if (run.numbers.length>90) run.numbers.shift();
 }
 
@@ -1547,11 +1619,17 @@ function drawDamage() {
   ctx.imageSmoothingEnabled = false;
   for (const n of run.numbers) {
     const age = run.t-n.start;
-    const scale = 1 + n.tier*.13*Math.max(0,1-age/.14);
+    const scale = n.tier===4?1+.72*Math.max(0,1-age/.18):1+n.tier*.13*Math.max(0,1-age/.14);
     const w = Math.round(n.label.width*scale), h = Math.round(n.label.height*scale);
     const x = Math.round(n.x), y = Math.round(n.y-age*60-n.tier*5*Math.min(1,age*9));
     ctx.globalAlpha = Math.min(1,(n.life-age)*5);
-    if (n.tier >= 2 && age < .23) {
+    if(n.tier===4&&age<.24){
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6,d=.55+age*2.5;
+        const dx=Math.cos(a)*w,dy=Math.sin(a)*h*1.6;
+        pixelLine(x+dx*d,y+dy*d,x+dx*(d+.18),y+dy*(d+.18),j%2?"#ff4526":"#ffe36a",4);
+      }
+    }else if (n.tier >= 2 && age < .23) {
       for (let i=0; i<n.tier*2; i++) {
         const a = i*Math.PI/n.tier;
         const d = w/2+4+age*48;
@@ -1611,7 +1689,7 @@ function incomingDamage(enemy, amount) {
 }
 
 let nextHitSound=0;
-function hitEnemy(enemy, amount) {
+function hitEnemy(enemy, amount, source="") {
   if(run.release||enemy.reveal>0)return;
   if (enemy.hp <= 0 || enemy.air || enemy.flashTime>0 && enemy.type.skill==="polar") return;
   const p = run.player;
@@ -1619,7 +1697,8 @@ function hitEnemy(enemy, amount) {
   if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
-  if (Math.random() < .05 + .04 * g.dice.support) {
+  const critical=Math.random() < .05 + .04 * g.dice.support;
+  if (critical) {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
     amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
   }
@@ -1634,7 +1713,10 @@ function hitEnemy(enemy, amount) {
     playTone(amount>=50?180:280,.065,"triangle");
   }
   if (g.drain.support) drainHeal(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
-  showDamage(enemy, amount);
+  const shatter=enemy.chillUntil>run.t&&amount>0;
+  if(shatter)enemy.chillUntil=0;
+  if(amount>0&&(critical||source==="blast"))impactPause(source==="blast"?40:25);
+  showDamage(enemy,amount,shatter?"ice":critical?"critical":"normal");
   if(run.partner)enemy.lastHit=p;
   enemy.hp -= amount;
   enemy.hit = .11;
@@ -1661,12 +1743,13 @@ function releaseGems() {
     }
     if(enemy.split)return enemy.hp>0;
     if (enemy.hp > 0) return true;
+    if(enemy.poisonTotal)showDamage(enemy,enemy.poisonTotal,"poison");
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
     earnResearch(enemy.type.boss||run.rush?100:1);
     run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
     run.chainUntil=run.t+1.4;
-    sample("kill",.095,.105,.87+Math.min(12,run.chain)*.045);
+    killAccent();
     if(run.chain%25===0)sample("gem",.115,.55,1.16);
     const p = enemy.lastHit || leadHero();
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
@@ -2019,7 +2102,7 @@ function update(dt) {
       enemy.bleedTick += .5;
       const bleed = incomingDamage(enemy, enemy.bleedPower);
       enemy.hp -= bleed;
-      showDamage(enemy, bleed);
+      showDamage(enemy, bleed,"bleed");
       for (let i=0;i<3;i++) run.particles.push({x:enemy.x+i*4,y:enemy.y,vx:i*9-9,vy:42+i*14,life:.28,color:"#ff4865"});
       if (enemy.hp <= 0) continue;
     }
@@ -2028,13 +2111,22 @@ function update(dt) {
       enemy.burn -= dt;
       enemy.hp -= incomingDamage(enemy, percentBase(enemy) * .03 * dt);
     }
-    if (enemy.poisonUntil > run.t) enemy.hp -= incomingDamage(enemy, percentBase(enemy) * .1 * dt);
+    const poison=enemy.poisonUntil>run.t?incomingDamage(enemy,percentBase(enemy)*.1*dt):0;
+    if(poison>0){
+      enemy.hp-=poison;
+      enemy.poisonTotal=(enemy.poisonTotal||0)+poison;
+      enemy.poisonAge=(enemy.poisonAge||0)+dt;
+    }
+    if(enemy.poisonTotal&&(enemy.poisonAge>=.4||!poison||enemy.hp<=0)){
+      showDamage(enemy,enemy.poisonTotal,"poison");
+      enemy.poisonTotal=enemy.poisonAge=0;
+    }
     if(enemy.type.skill==="naito"&&enterRelease(enemy))return;
-    if (beforeStatus > enemy.hp) {
-      enemy.pendingDamage = (enemy.pendingDamage || 0) + beforeStatus - enemy.hp;
+    if (beforeStatus - enemy.hp > poison+1e-8) {
+      enemy.pendingDamage = (enemy.pendingDamage || 0) + beforeStatus - enemy.hp - poison;
       enemy.damageTime = (enemy.damageTime || 0) + dt;
     }
-    if (enemy.pendingDamage && (enemy.damageTime >= .4 || beforeStatus === enemy.hp)) {
+    if (enemy.pendingDamage && (enemy.damageTime >= .4 || !(enemy.burn>0))) {
       showDamage(enemy, enemy.pendingDamage);
       enemy.pendingDamage = enemy.damageTime = 0;
     }
@@ -2608,6 +2700,7 @@ function pauseGame() {
 }
 
 function finish(cleared) {
+  if(cleared&&impactState().until>performance.now()&&impactState().rank>=250){impactState().finish=true;return}
   if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);
   const elapsed = run.endless||run.rush ? Math.floor(run.t) : Math.min(run.limit, stageClock());
   const best = record(run.endless,run.limit);
@@ -3383,7 +3476,13 @@ function drawFrameEdges(camera){
 function frame(now) {
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
-  if (mode === "playing" && (!ui.research.open||run.partner)) update(dt);
+  const feedback=run&&impactStates.get(run);
+  const remaining=feedback?feedback.until-now:0;
+  if(silenced&&(mode!=="playing"||!feedback||now>=feedback.quiet))quietMix(false);
+  if(mode==="playing"&&(!ui.research.open||run.partner)&&remaining<=0){
+    if(feedback?.finish){feedback.finish=false;finish(true)}
+    else update(feedback?.until?Math.min(dt,-remaining/1000):dt);
+  }
   if(coop.watching)drawRemote(now);
   else draw(now/1000);
   if(coop.hosting){sendTeamHud(now);sendWorld(now)}

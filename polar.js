@@ -180,6 +180,7 @@ function tickPolarActor(e,p,dt){
   if(c){
     const {k}=c;
     c.t+=k===6||k===4?dt:step;
+    if(k===6)suspense(1.2-c.t);
     if(k===0&&c.n<3&&c.t>=c.n*.86)polarDash(e,p,c,c.n++);
     if(c.move){
       const m=c.move;

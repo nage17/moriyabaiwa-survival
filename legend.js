@@ -4,6 +4,7 @@ function unmaskLegend(e){
   if(e.enraged||e.hp>e.maxHp/2)return;
   e.enraged=true;
   e.phase=0;e.artPool=[];
+  impactPause(120);
   e.cast={kind:"break",age:0,duration:1.55};
   e.hp=Math.max(1,e.hp);
   bossCue(e,"rage");

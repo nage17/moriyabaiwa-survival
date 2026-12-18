@@ -1,6 +1,7 @@
 "use strict";
 
 function bossCue(e,stage){
+  if(stage==="clear")bossImpact(e);
   run.cue={stage,start:run.t,name:e.type.skill==='naito'&&stage==='rage'?naitoPhase:e.type.name,ink:e.type.ink,x:e.x,y:e.y};
   if(!sample(stage==="clear"?"win":"boom",.2,.32,stage==="rage"?1.26:.87))playTone(stage==="clear"?440:128,.48,"sawtooth");
   playTone(stage==="clear"?660:192,.65);

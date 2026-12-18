@@ -88,6 +88,7 @@ function tickNaito(e,p,dt){
   c.t+=dt;
   if(c.mimic)return tickImitation(c,e,p);
   const t=c.t-c.delay;
+  if(c.kind==="eyes"||c.kind==="hand")suspense(-t);
   if(t<0)return;
   if(!c.hit){
     c.hit=true;naitoBeat(e,c,c.kind,1+c.count*.09);

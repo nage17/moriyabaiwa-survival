@@ -8,7 +8,7 @@ function livingArms(){
 function resolveFusionGuard(){
   if(!run.guard||run.morph)return;
   const arms=livingArms();
-  if(!arms.length){detachFusion(run.guard);return}
+  if(!arms.length){impactPause(120);detachFusion(run.guard);return}
   // Keep the remaining targets reachable even if the player outruns the core.
   const p=run.player,e=run.guard;
   if(distance(e,p)>Math.max(480,Math.hypot(width,height)*.62)){
@@ -287,6 +287,7 @@ function tickFusion(e,p,dt){
   const active=e.fx;e.fx=[];
   for(const q of active){
     const before=q.t;q.t+=dt;
+    if(q.kind==="beam")suspense(-q.t);
     if(q.t>=q.life)continue;
     if(q.t>=0){
       let hit=false,dmg=10;

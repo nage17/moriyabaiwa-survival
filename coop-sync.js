@@ -295,9 +295,9 @@ async function receiveWorld(msg,conn){
   }
   const state=restore(JSON.parse(text));
   for(const n of state.numbers){
-    const key=n.value+"-"+n.tier;
+    const key=n.value+"-"+n.tier+"-"+n.kind;
     if(remoteLabels.size>256)remoteLabels.clear();
-    if(!remoteLabels.has(key))remoteLabels.set(key,damageSprite(n.value,n.tier));
+    if(!remoteLabels.has(key))remoteLabels.set(key,damageSprite(n.value,n.tier,n.kind));
     n.label=remoteLabels.get(key);
   }
   const previous=coop.snapshot?.positions;
