@@ -98,26 +98,145 @@ function rankEffect(n,l){
     "威力＋"+(20+l*10)+"%","範囲＋"+(25+l*10)+"%","間隔−"+(20+l*5)+"%","威力＋"+(60+l*20)+"%・間隔＋20%",
     "二重展開・範囲＋"+((l-1)*10)+"%","対ボス "+(1.75+l*.25)+"倍"][n-4];
 }
-// Original enamel insignia. Shared 48-unit coordinate system.
+// Pixel art is rasterized once, with a fixed light source at the top left.
+const labArt=new Map();
+function forgeArt(key){
+  if(labArt.has(key))return labArt.get(key);
+  const c=document.createElement("canvas");c.width=c.height=32;
+  const g=c.getContext("2d");
+  g.translate(16,16);
+  const W="#fff8cc",Y="#ffbf39",R="#fb4827",B="#5ddfff",S="#7896cd",D="#20142b",P="#ca80ff";
+  function poly(color,...p){
+    g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.closePath();g.fillStyle=color;g.fill();
+  }
+  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+  function repeat(n,draw){g.save();for(let i=0;i<n;i++){draw(i);g.rotate(Math.PI*2/n)}g.restore()}
+  function circle(r,color,width=2,start=0,end=6.29){
+    g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(0,0,r,start,end);g.stroke();
+  }
+  function bolt(col){poly(col,-6,-13,7,-13,1,-3,10,-3,-6,14,-2,2,-10,2);poly(W,-4,-12,3,-12,-5,0,-8,0)}
+  function flame(col){poly(col,-12,4,-9,-7,-5,-2,0,-15,6,-3,10,-7,12,5,6,13,-6,13);poly(Y,-8,6,-2,-1,0,-7,7,6,4,13,-4,13);poly(W,-4,10,1,2,3,13,-3,13)}
+  function star(col){poly(col,0,-14,4,-5,15,-4,7,3,9,14,0,8,-10,14,-7,3,-15,-4,-4,-5);poly(W,0,-12,0,1,-11,-3,-3,-3)}
+  if(typeof key==="string"){
+    g.rotate(-.785);rect(-14,-1,20,3,Y);
+    if(key==="spear"||key==="bow"){
+      poly(R,-3,0,-12,-6,-7,-1,-13,5);
+      poly(S,-5,0,1,-5,16,0,1,5);poly(W,-5,0,1,-5,16,0);
+      rect(-6,-3,3,6,Y);
+    }else if(key==="axe"||key==="hammer"){
+      poly(S,1,-11,13,-14,10,0,13,14,1,11,3,0);rect(4,-11,5,22,Y);
+      if(key==="axe")repeat(2,()=>poly(W,0,-8,15,-13,7,-14,-2,-12,-8,-6));
+    }else if(key==="fist"){
+      for(let i=-2;i<2;i++){rect(-8,i*6,18,5,R);rect(-4,i*6,15,3,Y);rect(7,i*6,4,2,W)}
+      rect(-12,-9,4,18,S);
+    }else if(key==="scythe"){
+      poly(S,4,-11,11,-6,13,3,6,10,-10,12,3,5);
+      poly(W,10,-6,15,2,9,10,-10,12,6,7);
+    }else{
+      const h=key==="crystal"?10:4;
+      poly(S,-7,0,0,-h,16,0,0,h);poly(key==="crystal"?B:W,-7,0,0,-h,16,0);
+      rect(-7,-7,3,14,Y);
+    }
+  }else switch(key){
+    case 0:case 14:repeat(4,()=>{rect(-2,-10,4,10,Y);poly(W,0,-15,4,-8,-4,-8);if(key===14)rect(5,-10,3,6,R)});break;
+    case 1:case 15:g.rotate(-1);for(let i=0;i<(key===1?3:5);i++){poly(i%2?Y:W,-1,7,-1,-8,-3,-8,0,-15,3,-8,1,-8,1,7);g.rotate(key===1?1:.5)}break;
+    case 2:case 16:circle(12,B,2);repeat(3,()=>poly(W,0,-14,11,-8,13,1,8,-5));if(key===16)circle(7,Y);break;
+    case 3:circle(10,R,3);repeat(4,()=>rect(-1,-15,2,10,W));rect(-2,-2,4,4,Y);break;
+    case 4:flame(R);break;
+    case 5:repeat(6,()=>{rect(-1,-14,3,15,B);poly(W,-6,-12,0,-9,6,-12,0,-5)});break;
+    case 6:bolt(Y);break;
+    case 7:circle(10,P,3);repeat(12,()=>rect(-1,-14,2,3,W));rect(-1,-8,2,9,W);rect(0,-1,7,2,Y);break;
+    case 8:for(const y of [-7,3]){poly(S,-13,y,8,y-5,14,y,12,y+5,-11,y+7);poly(W,-13,y,7,y-5,13,y,-9,y+3)}break;
+    case 9:repeat(4,()=>poly(B,2,-4,8,-10,3,-10,13,-14,11,-3,9,-8,4,-2));circle(4,W);break;
+    case 10:for(const x of [-14,-6,2])poly(x===2?W:Y,x,-10,x+5,-10,x+13,0,x+5,10,x,10,x+8,0);break;
+    case 11:repeat(10,()=>rect(-2,-14,4,6,R));circle(9,Y,4);bolt(R);break;
+    case 12:for(const y of [5,-4]){poly(S,-14,y,0,y-8,14,y,0,y+8);poly(W,-14,y,0,y-8,14,y,0,y+4)}break;
+    case 13:star(R);circle(5,Y);break;
+    case 17:g.rotate(.7);poly(Y,-5,9,-5,-6,0,-15,5,-6,5,9);rect(-3,-6,2,13,W);rect(-7,10,14,3,R);break;
+    case 18:flame(P);rect(-12,9,24,3,R);break;
+    case 19:repeat(5,()=>poly(B,-4,-7,-2,-15,3,-10,1,-4));bolt(W);break;
+    case 20:repeat(3,()=>circle(12,B,3,0,1.4));bolt(P);break;
+    case 21:circle(10,P,5,.3,4.9);star(Y);break;
+  }
+  const im=g.getImageData(0,0,32,32),d=im.data;
+  for(let i=3;i<d.length;i+=4)d[i]=d[i]>95?255:0;
+  g.putImageData(im,0,0);labArt.set(key,c);return c;
+}
 function insignia(key){
-  const paths=[
-    "M24 4V44M4 24H44M19 10L24 4 29 10M19 38L24 44 29 38M10 19L4 24 10 29M38 19L44 24 38 29",
-    "M24 41L6 13M24 41V5M24 41L42 13M6 21V13H14M34 13H42V21M19 11L24 5 29 11",
-    "M41 20A17 17 0 1 0 40 31M33 17L41 22 45 13M34 24A10 10 0 1 0 24 34",
-    "M5 41L42 5 34 22 18 35ZM6 25L19 12M23 42L39 26",
-    "M23 43Q0 39 14 15L18 24Q28 16 23 4Q43 18 37 34Q34 42 23 43ZM22 41Q17 35 26 26L29 39",
-    "M24 4V44M7 14L41 34M7 34L41 14M18 8L24 14 30 8M18 40L24 34 30 40M7 21L15 19 13 11M35 37L33 29 41 27",
-    "M26 5H37L26 20H39L13 44 19 28H8Z",
-    "M33 5A19 19 0 1 0 43 31Q17 35 33 5ZM7 23H21M5 31H16M34 15V23M30 19H38",
-    "M6 14L24 5 42 14V34L24 43 6 34ZM6 14L24 24 42 14M24 24V43M15 10L33 19",
-    "M6 18V6H18M30 6H42V18M42 30V42H30M18 42H6V30M15 33L33 15M22 15H33V26",
-    "M5 12L18 24 5 36M18 12L31 24 18 36M31 12L44 24 31 36",
-    "M11 36A18 18 0 1 1 37 36M24 29L36 13M12 24H16M24 10V14M13 13L16 16M17 39H31",
-    "M4 18L24 6 44 18 24 30ZM5 26L24 38 43 26M10 35L24 44 38 35",
-    "M24 4V15M24 33V44M4 24H15M33 24H44M39 24A15 15 0 1 1 9 24A15 15 0 1 1 39 24M21 24H27"
-  ];
-  const arms={sword:"M8 40L16 32M10 25L23 38M14 29L34 6 42 5 41 14 20 34Z",crystal:"M24 4L40 18 24 44 8 18ZM8 18H40M24 4L18 18 24 44 30 18Z",axe:"M8 42L36 5M19 9Q24 29 43 28L38 12Z",bow:"M8 8Q40 8 40 40ZM9 39L40 8M30 8H40V18",hammer:"M8 42L27 21M15 12L23 4 43 22 35 31Z",scythe:"M12 41L24 9M6 14Q36 -5 42 30Q29 12 6 14Z",spear:"M6 42L30 18M24 17L43 4 32 24Z",fist:"M11 38L6 20 12 17 18 24V8H24V19 5H30V19 8H36V21 13H41V30L33 42H14Z"};
-  return '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="'+(arms[key]||paths[key]||paths[key-14])+'" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  const c=forgeArt(key);
+  return '<img alt="" draggable="false" src="'+(c.url??=c.toDataURL())+'">';
+}
+function drawResearchFoundry(map,mobile){
+  const c=document.createElement("canvas"),w=mobile?144:352,h=mobile?320:176;
+  c.width=w;c.height=h;c.className="foundry";map.append(c);
+  const g=c.getContext("2d"),black="#141321",metal="#38354a",edge="#726075";
+  function box(x,y,a,b,color){g.fillStyle=color;g.fillRect(x,y,a,b)}
+  function beam(x,y,len){
+    box(x,y,len,6,black);box(x,y,len,1,edge);box(x,y+2,len,2,metal);
+    for(let j=2;j<len;j+=9)box(x+j,y+2,1,1,edge);
+  }
+  box(0,0,w,h,"#534052");
+  for(let x=0;x<w;x+=24){
+    box(x,18,22,h-52,metal);
+    for(let y=23;y<h-58;y+=7)for(let i=2;i<22;i+=5)box(x+i,y,4,6,(y+x+i)%9?"#675465":"#ab6861");
+    box(x,0,3,h,black);box(x,0,1,h,edge);
+  }
+  for(let j=0;j<2;j++){
+    const y=j?h-72:0;
+    for(let x=0;x<w;x+=28)for(let i=0;i<15;i++){
+      box(x+i,y+i,3,2,black);box(x+27-i,y+i,3,2,black);
+    }
+    beam(0,y+14,w);
+  }
+  for(let x=14;x<w;x+=56){
+    box(x,0,1,26,black);box(x-4,24,9,3,black);box(x-3,27,7,2,"#ffda8c");
+    for(let i=0;i<12;i++)box(x-4-i,29+i*2,9+i*2,2,"#ffb06918");
+  }
+  for(const x of [8,w-39]){
+    box(x,14,31,5,"#b55830");box(x+4,19,1,24,black);box(x+26,19,1,24,black);
+    box(x,43,31,12,black);for(let i=1;i<27;i+=6)for(let j=0;j<5;j++)box(x+i+j,45+j,3,1,"#ffc153");
+    box(x+14,55,3,6,black);box(x+14,60,8,3,black);box(x+20,57,2,5,black);
+  }
+  for(const x of [w/2-59,w/2+45]){
+    box(x,18,15,39,"#941d2b");box(x+1,18,1,38,"#eb813b");box(x+13,18,1,38,"#eb813b");
+    g.drawImage(forgeArt(13),x+1,23,13,13);
+  }
+  for(let x=-8;x<w;x+=32){
+    const y=h-41-(x*7%19);
+    box(x,y,22,h-y,black);box(x+2,y,16,h-y,metal);beam(x-2,y,26);
+    box(x+3,y+9,12,20,"#a43a26");box(x+5,y+10,8,18,"#ff923e");
+    for(let j=0;j<3;j++)box(x+2,y+12+j*5,14,2,black);
+  }
+  for(let x=0;x<w;x+=7)box(x,h-34,1,12,black);
+  box(0,h-34,w,1,edge);beam(0,h-24,w);box(0,h-18,w,18,black);
+  for(const x of [w/2-29,19,w-77]){
+    box(x,h-15,58,8,"#7a362d");box(x,h-14,58,3,"#ff9b46");
+    for(let i=0;i<56;i+=6)box(x+i,h-12,4,5,metal);
+  }
+  for(const x of [w/2-40,w/2+33]){
+    box(x,h-28,8,18,black);box(x,h-35,7,7,black);box(x-1,h-36,9,3,"#ef912a");box(x+6,h-32,2,2,"#8fdcef");
+    box(x+6,h-25,9,3,black);box(x+14,h-24,2,6,edge);
+  }
+  box(0,0,w,h,"#100f2175");
+  const mid=w/2;
+  for(let j=0;j<6;j++)box(mid-19-j*3,h-28-j*3,38+j*6,28+j*3,"#ff65280b");
+  box(mid-18,h-27,36,23,black);
+  for(let j=0;j<7;j++)box(mid-15+j*5,h-25,4,17,metal);
+  box(mid-20,h-28,40,5,"#a94728");
+  box(mid-18,h-28,36,3,"#ff9426");box(mid-16,h-28,32,1,"#fff1a6");
+  box(mid-13,h-26,2,9,"#ffac29");box(mid+7,h-26,3,5,"#ffd643");
+  const hook=document.createElement("canvas");hook.width=32;hook.height=44;
+  const pen=hook.getContext("2d");
+  function bar(x,y,a,b,ink){pen.fillStyle=ink;pen.fillRect(x,y,a,b)}
+  for(const x of [7,24])bar(x,0,1,25,black);
+  bar(4,23,24,9,black);
+  for(let x=5;x<24;x+=6)for(let y=0;y<5;y++)bar(x+y,24+y,3,1,"#f99d2d");
+  bar(15,32,3,8,black);bar(15,38,7,3,black);bar(20,35,2,5,black);
+  hook.className="forge-hook";hook.style.width=3200/w+"%";map.append(hook);
+  for(const x of [w/2-25,w/2+48]){
+    const sparks=document.createElement("i");sparks.className="weld";sparks.style.left=x/w*100+"%";sparks.style.bottom=18/h*100+"%";map.append(sparks);
+  }
 }
 function initResearch(){
   const panel=ui.research,body=ui["research-body"];
@@ -156,6 +275,7 @@ function initResearch(){
     const names=[...schools[id][0],...seals.map(a=>a[0]),...studies.map(a=>a[0]),...researchRoutes.map(a=>a[0])];
     const nodes=[],lines=[];
     const mobile=matchMedia("(max-width:680px)").matches;
+    drawResearchFoundry(map,mobile);
     const points=mobile?
       [[12,42],[88,42],[12,58],[88,58],[17,29],[83,29],[17,71],[83,71],[50,29],[50,71],[17,17],[83,17],[17,83],[83,83],[37,39],[63,39],[37,61],[63,61],[17,6],[83,6],[17,94],[83,94]]:
       [[38,35],[62,35],[38,65],[62,65],[23,24],[77,24],[23,76],[77,76],[22,50],[78,50],[7,36],[93,36],[7,64],[93,64],[38,11],[62,11],[38,89],[62,89],[8,11],[92,11],[8,89],[92,89]];
@@ -178,7 +298,11 @@ function initResearch(){
       path.setAttribute("vector-effect","non-scaling-stroke");
       svg.append(path);lines.push({path,n,lit:l>0});
       const b=button("","rt-node",()=>{selected=n;paint()});
-      b.title=names[n]+"　"+rankEffect(n,Math.min(l+1,4));
+      b.addEventListener("dblclick",event=>{
+        event.preventDefault();
+        if(b.dataset.state==="ready")send(n);
+      });
+      b.title="ダブルクリックで取得　"+names[n]+"　"+rankEffect(n,Math.min(l+1,4));
       b.setAttribute("aria-label",names[n]+" Lv."+l+" "+b.title);
       if(n>=14)b.classList.add("rt-side");
       const icon=el("span","rt-medal",b);icon.innerHTML=insignia(n);
@@ -193,7 +317,7 @@ function initResearch(){
     const text=el("div","",info),title=el("strong","",text),copy=el("small","",text);
     const buy=button("","primary",()=>send(selected));info.append(buy);
     const note=el("div","rt-note",body);
-    note.textContent=(coop.watching||run.partner?"協力中は戦闘継続":"戦闘停止中")+"　／　取得ですぐ次の枝へ　／　攻撃型は順番に発動・属性は併用";
+    note.textContent=(coop.watching||run.partner?"協力中は戦闘継続":"戦闘停止中")+"　／　ダブルクリックで取得・強化　／　攻撃型は順番に発動・属性は併用";
     selected??=nodes.findIndex((_,i)=>canStudy(p,id,i));
     if(selected<0)selected=t[2]??0;
     function paint(){

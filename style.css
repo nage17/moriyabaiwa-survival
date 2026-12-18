@@ -545,3 +545,22 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 .rt-map{height:clamp(490px,66dvh,610px)}
 .rt-side .rt-medal{width:40px;height:40px;border-radius:28%}
 @media(max-width:680px){.rt-map{height:840px}.rt-map .rt-node{width:24%}.rt-map .rt-node strong{font-size:10px;padding:2px}.rt-side .rt-medal{width:32px;height:32px}}
+
+.rt-map{background:#161321}
+.rt-map .foundry{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.rt-node{touch-action:manipulation;user-select:none}
+.rt-map .rt-medal,.rt-map .rt-core{background:#241931;border:3px solid #d9a156;border-radius:5px;box-shadow:inset 0 0 0 2px #613439,0 3px #100e1a}
+.rt-map .rt-node[data-state=locked]{opacity:.85;filter:saturate(.43)}
+.rt-map .rt-node[data-state=ready] .rt-medal{border-color:#78ffbf;box-shadow:0 0 11px #22de94,inset 0 0 0 2px #234842}
+.rt-map .rt-node[data-state=owned] .rt-medal{background:#7a231d;border-color:#ffe589}
+.rt-medal img,.rt-core img,.rt-tabs img{image-rendering:pixelated;width:90%;height:90%;object-fit:contain;filter:drop-shadow(1px 2px #120b19);pointer-events:none}
+.rt-tabs img{width:24px;height:24px}
+.rt-core img{transform:rotate(-45deg);width:80%;height:80%}
+.rt-map .weld{position:absolute;background:#ffffda;width:3px;height:3px;box-shadow:0 0 10px 4px #69e7ff,5px -5px #fc8,-9px -4px #fb4,12px 4px #ffa436,-16px 2px #ff6c30;animation:welding 1.6s steps(6) infinite}
+.rt-map .weld:nth-of-type(2){animation-delay:-.73s}
+@keyframes welding{0%,100%{opacity:.2}45%{opacity:.95;transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.rt-map .weld{animation:none}}
+
+.forge-hook{position:absolute;top:0;left:50%;image-rendering:pixelated;transform:translateX(-50%);animation:hoist 9s steps(24) infinite;pointer-events:none}
+@keyframes hoist{0%,100%{transform:translate(-62%,-22%)}50%{transform:translate(-38%,0)}}
+@media(prefers-reduced-motion:reduce){.forge-hook{animation:none}}
