@@ -87,13 +87,15 @@ function tickBranches(p,dt){
     const center=f===3?target:p,radius=f===2?r*.72*(lv(16)?1.25:1):f===3?(55+w)*r/baseR:r;
     const {x,y}=center;
     const flags=[8,9,10,11,12,13].reduce((bits,n,i)=>bits|(lv(n)?1<<i:0),0);
-    fx.push({x,y,radius,rays,m,w,id,form:f,flags,life:.3});
+    const impacts=[];
+    fx.push({x,y,radius,rays,m,w,id,form:f,flags,impacts,life:.42});
     const struck=new Set();
     const dmg=power*(f===3?1.85:f===2?.8:1)*(id==="fist"?fistMultiplier(run.kills):1);
     for(const e of candidates){
       const dx=e.x-x,dy=e.y-y;
       if(Math.hypot(dx,dy)>radius+e.type.size)continue;
       if(rays.length&&!rays.some(a=>dx*Math.cos(a)+dy*Math.sin(a)>=0&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<=w+e.type.size))continue;
+      if(impacts.length<5&&!impacts.some(h=>Math.hypot(h.x-dx,h.y-dy)<58))impacts.push({x:dx,y:dy});
       struck.add(e);
       if(lv(18))e.burn=Math.max(e.burn||0,2);
       if(lv(5))e.slow=Math.max(e.slow||0,1.5+.5*lv(5));
@@ -248,33 +250,98 @@ function forgedTrail(id,m){
   for(let i=3;i<data.data.length;i+=4)data.data[i]=Math.round(data.data[i]/85)*85;
   g.putImageData(data,0,0);branchTiles.set(key,c);return c;
 }
+// Discrete impact frames, shared by all targets hit in one volley.
+function forgeImpact(id,m,frame){
+  const key="impact/"+id+"/"+m+"/"+frame;
+  if(branchTiles.has(key))return branchTiles.get(key);
+  const tile=document.createElement("canvas");tile.width=tile.height=72;
+  const g=tile.getContext("2d"),t=frame/9,q=1-(1-t)**3;
+  g.translate(36,36);
+  const ink=seals[m]?.[2]||"#ffba42",hot="#fffbd9",shade=["#b82134","#246bea","#ed6c17","#7535d4"][m]||"#db4327";
+  function dot(x,y,size,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),size,size)}
+  function cut(x,y,X,Y,w,c){
+    const steps=Math.ceil(Math.hypot(X-x,Y-y))||1;
+    for(let j=0;j<=steps;j++){
+      const f=j/steps,d=Math.max(1,Math.round(w*(1-f)));
+      dot(x+(X-x)*f-d/2,y+(Y-y)*f-d/2,d,c);
+    }
+  }
+  function arc(r,start,length,flat){
+    for(let i=0;i<72;i++){
+      const a=start+length*i/72,h=Math.sin(i*Math.PI/72);
+      const x=r*Math.cos(a),y=r*Math.sin(a)*flat;
+      dot(x,y,1+Math.floor(5*h),shade);dot(x,y,1+Math.floor(3*h),ink);
+      if(i>18&&i<63)dot(x,y,1,hot);
+    }
+  }
+  const r=9+21*q;
+  switch(id){
+    case "sword":case "scythe":
+      for(let i=0;i<(id==="sword"?2:3);i++){
+        g.rotate(id==="sword"?1.57:2.094);
+        arc(r*.88,q*3,2.45,1);
+        if(id==="sword"){cut(-r,0,r,0,6,ink);cut(-r,0,r,0,2,hot)}
+        else arc(r*.65,q*3+.6,1.9,1);
+      }break;
+    case "hammer":case "axe":
+      arc(r,0,6.29,.37);
+      for(let i=0;i<9;i++){
+        const x=(i-4)*6*q,y=-(8+i*13%22)*4*t*(1-t);
+        dot(x,y,5,"#322336");dot(x,y,4,shade);dot(x,y,2,ink);
+        cut(x*.35,1,x,y,3,ink);
+      }
+      if(id==="axe")cut(0,5,4,-33,10,hot);
+      break;
+    case "fist":
+      arc(r,0,6.29,.94);arc(r*.62,-q*3,4,.94);
+      for(let i=0;i<7;i++){g.rotate(.898);cut(3,0,r,0,8,shade);cut(3,0,r-3,0,5,ink)}
+      break;
+    case "spear":case "bow":
+      g.rotate(1.57);arc(r*.85,0,6.29,.29);g.rotate(-1.57);
+      for(const y of [-1,1]){
+        cut(-r,0,r,0,5,ink);cut(-r,0,r,0,2,hot);
+        cut(1,0,id==="bow"?-r:r,y*r*.48,4,ink);
+      }break;
+    case "crystal":
+      for(let i=0;i<6;i++){
+        g.rotate(Math.PI/3);cut(r*.42,0,r,0,8,shade);
+        cut(r*.42,-1,r,-1,5,ink);cut(r*.42,-2,r-3,-2,2,hot);
+      }break;
+  }
+  for(let i=0;i<14;i++){
+    const a=i*2.4,d=(12+i*17%22)*q;
+    cut(d*Math.cos(a),d*Math.sin(a),1.27*d*Math.cos(a),1.27*d*Math.sin(a),2,i%2?ink:hot);
+  }
+  if(frame<6)for(let j=0;j<4;j++){g.rotate(1.57);cut(0,0,19-frame*3,0,9-frame,hot)}
+  branchTiles.set(key,tile);return tile;
+}
 function drawBranches(p){
   if(!p.branchFx?.length)return;
   ctx.save();ctx.imageSmoothingEnabled=false;
-  for(const {x,y,radius:r,rays,m,w,life,form=0,id="sword",flags=0} of p.branchFx){
-    const t=1-life/.3,u=1-(1-t)**4,ring=!rays.length;
+  for(const {x,y,radius:r,rays,m,w,life,impacts=[],form=0,id="sword",flags=0} of p.branchFx){
+    const t=1-life/.42,u=1-Math.max(0,1-t*1.9)**3,ring=!rays.length;
     const tile=ring?branchRing(m):forgedTrail(id,m,form);
     const icon=branchWeapon(id);
     const span=r*(.32+.68*u),size=(flags&1?35:26)+(flags&4?7:0);
     ctx.save();ctx.translate(x,y);
     ctx.globalAlpha*=Math.min(1,(1-t)*1.7)*.84;
+    ctx.save();
     if(ring){
       ctx.rotate((m===3?-1:1)*t*(flags&8?2:1));
       ctx.drawImage(tile,-span,-span,2*span,2*span);
-      const count=form===3?6:8;
-      for(let j=0;j<count;j++){
-        ctx.rotate(Math.PI*2/count);
-        const l=Math.min(span*.68,form===3?72:97);
-        ctx.save();
-        ctx.translate(span*(form===3?.96:.84),0);
-        ctx.rotate(form===3?Math.PI:Math.PI*.55);
-        ctx.drawImage(icon,-l*.55,-l/4,l,l*.5);
-        ctx.restore();
-      }
       if(form===3){
-        ctx.save();ctx.rotate(-t*3);
-        const h=Math.min(62,span*.52);
-        ctx.drawImage(forgeArt(3),-h,-h,2*h,2*h);ctx.restore();
+        ctx.rotate(.42-t*(flags&8?2:1));ctx.rotate(Math.PI/2);
+        const reach=Math.min(186,span*1.35);
+        ctx.drawImage(forgedTrail(id,m),-reach-70*(1-u),-25,reach,50);
+        ctx.drawImage(icon,-94-70*(1-u),-24,96,48);
+      }else{
+        const sweep=forgedTrail(id,m);
+        for(let j=0;j<8;j++){
+          ctx.rotate(Math.PI/4);ctx.save();
+          ctx.translate(span*.8,0);ctx.rotate(Math.PI/2);
+          ctx.drawImage(sweep,-span*.38,-Math.min(40,span*.16),span*.76,Math.min(80,span*.32));
+          ctx.restore();
+        }
       }
       if(flags&2||flags&16){
         ctx.rotate(.26-t*2);ctx.drawImage(tile,-span*.71,-span*.71,span*1.42,span*1.42);
@@ -284,7 +351,8 @@ function drawBranches(p){
       ctx.save();ctx.rotate(a);
       const h=Math.max(14,w)*(flags&1?1.25:1);
       const len=Math.min(span,id==="spear"?114:id==="bow"?63:size*2.4);
-      ctx.drawImage(tile,0,-h,span-len*.36,h*2);
+      const tail=span*Math.max(0,(t-.42)*1.47);
+      ctx.drawImage(tile,tail,-h,Math.max(1,span-len*.36-tail),h*2);
       if(flags&2){
         ctx.fillStyle="#ffefd2";
         for(let j=0;j<6;j++)ctx.fillRect(span*(.1+j*.13+t*.12),h*(j%2?1:-1)*(.6+.35*t),5,2);
@@ -292,14 +360,16 @@ function drawBranches(p){
       ctx.drawImage(icon,span-len,-len/4,len,len/2);
       ctx.restore();
     }
-    if(flags&4||flags&8||flags&32){
-      const n=flags&32?5:8;
-      ctx.fillStyle=flags&32?"#ffdf56":flags&8?"#ff624d":"#fff9db";
-      for(let i=0;i<n;i++){
-        ctx.rotate(Math.PI*2/n);
-        ctx.drawImage(forgeArt(flags&32?13:flags&8?11:10),9+u*size,-8,16,16);
-      }
+    ctx.restore();
+    const frame=Math.max(0,Math.min(9,Math.floor(t*10)));
+    const burst=forgeImpact(id,m,frame);
+    function strike(dx,dy,d){
+      ctx.save();ctx.translate(dx,dy);
+      if(id==="spear"||id==="bow")ctx.rotate(Math.atan2(dy,dx));
+      ctx.drawImage(burst,-d/2,-d/2,d,d);ctx.restore();
     }
+    if(form===3)strike(0,0,Math.min(195,r*1.7));
+    else for(const hit of impacts)strike(hit.x,hit.y,(flags&8?111:82)+(flags&32?16:0));
     ctx.restore();
   }
   ctx.restore();

@@ -277,7 +277,7 @@ function initResearch(){
     const mobile=matchMedia("(max-width:680px)").matches;
     drawResearchFoundry(map,mobile);
     const points=mobile?
-      [[12,42],[88,42],[12,58],[88,58],[17,29],[83,29],[17,71],[83,71],[50,29],[50,71],[17,17],[83,17],[17,83],[83,83],[37,39],[63,39],[37,61],[63,61],[17,6],[83,6],[17,94],[83,94]]:
+      [[12,42],[88,42],[12,58],[88,58],[17,29],[83,29],[17,71],[83,71],[50,29],[50,71],[50,17],[50,83],[50,6],[50,94],[37,39],[63,39],[37,61],[63,61],[17,6],[83,6],[17,94],[83,94]]:
       [[38,35],[62,35],[38,65],[62,65],[23,24],[77,24],[23,76],[77,76],[22,50],[78,50],[7,36],[93,36],[7,64],[93,64],[38,11],[62,11],[38,89],[62,89],[8,11],[92,11],[8,89],[92,89]];
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("preserveAspectRatio","none");map.append(svg);
@@ -287,16 +287,17 @@ function initResearch(){
     el("strong","",core,starterLabels[id]+"兵装");place(core,[50,50]);
     for(let n=0;n<researchTotal;n++){
       const j=tierOf(n),l=levels[n];
-      const parent=n>=14?points[n-14]:j===0?[50,50]:points[prerequisites(n).slice().sort((a,b)=>{
-        const score=i=>(levels[i]?0:200)+Math.hypot(points[i][0]-points[n][0],points[i][1]-points[n][1]);
-        return score(a)-score(b);
-      })[0]];
-      const [x,y]=parent,[u,v]=points[n];
-      const path=document.createElementNS(svg.namespaceURI,"path");
-      const flip=!mobile&&Math.abs(x-u)>45;
-      path.setAttribute("d","M"+x+" "+y+(flip?(v>50?" Q50 105 ":" Q50 -5 "):" L")+u+" "+v);
-      path.setAttribute("vector-effect","non-scaling-stroke");
-      svg.append(path);lines.push({path,n,lit:l>0});
+      // Fixed lanes. Alternatives share a tier, so purchasing never reroutes the map.
+      const parents=mobile?[[4,5],[6,7]]:[[4,6],[5,7]];
+      const sources=n<4?[-1]:n<8?[n-4]:n<10?parents[n-8]:n<14?[n-2]:[n-14];
+      const [u,v]=points[n];
+      for(const i of sources){
+        const path=document.createElementNS(svg.namespaceURI,"path");
+        const [x,y]=i<0?[50,50]:points[i];
+        path.setAttribute("d","M"+x+" "+y+" L"+u+" "+v);
+        path.setAttribute("vector-effect","non-scaling-stroke");
+        svg.append(path);lines.push({path,n,lit:l>0&&(i<0||levels[i]>0)});
+      }
       const b=button("","rt-node",()=>{selected=n;paint()});
       b.addEventListener("dblclick",event=>{
         event.preventDefault();
@@ -317,7 +318,7 @@ function initResearch(){
     const text=el("div","",info),title=el("strong","",text),copy=el("small","",text);
     const buy=button("","primary",()=>send(selected));info.append(buy);
     const note=el("div","rt-note",body);
-    note.textContent=(coop.watching||run.partner?"協力中は戦闘継続":"戦闘停止中")+"　／　ダブルクリックで取得・強化　／　攻撃型は順番に発動・属性は併用";
+    note.textContent=(coop.watching||run.partner?"協力中は戦闘継続":"戦闘停止中")+"　／　ダブルクリックで取得・強化　／　次段は前段のどれか1つで解放・派生は直結のみ";
     selected??=nodes.findIndex((_,i)=>canStudy(p,id,i));
     if(selected<0)selected=t[2]??0;
     function paint(){
@@ -330,10 +331,10 @@ function initResearch(){
         b.dataset.state=state;b.setAttribute("aria-pressed",String(selected===n));
         return state;
       });
-      for(const {path,n,lit} of lines)path.setAttribute("class",lit?"lit":states[n]==="ready"?"next":"");
+      for(const {path,n,lit} of lines)path.setAttribute("class",lit?"lit":levels[n]?"":states[n]==="ready"?"next":"");
       const l=levels[selected],cost=treePrice(selected,t),state=states[selected],j=tierOf(selected);
       title.textContent=names[selected]+(selected<8?"　Lv."+l+(l<4?" → "+(l+1):" MAX"):"")+"　／　"+rankEffect(selected,Math.min(l+1,4));
-      copy.textContent=state==="owned"?"研究完了":state==="locked"?"必要な研究　"+prerequisites(selected).map(i=>names[i]).join(" または "):state==="poor"?"あと "+(cost-cash)+" RP":l?"追加強化は任意です":"取得後も他の枝を研究できます";
+      copy.textContent=state==="owned"?"研究完了":state==="locked"?"必要な研究　"+prerequisites(selected).map(i=>names[i]).join(" または "):state==="poor"?"あと "+(cost-cash)+" RP":l?"追加強化は任意です":"同じ段階のどれか1つで次へ進めます";
       buy.disabled=state!=="ready";buy.textContent=state==="owned"?"最大強化":state==="locked"?"未解放":(l?"強化する":"研究する")+(free?"":"　"+cost+" RP");
     }
     paint();panel.refresh=paint;
