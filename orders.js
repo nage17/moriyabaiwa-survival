@@ -40,6 +40,8 @@ function branchPair(pair,p,id){
   if(!schools[id])return pair;
   const tree=p.research?.trees[id];
   if(tree?.form==null)return pair;
+  const types=[0,1,2,3].filter(n=>rankOf(tree,n)),mods=[4,5,6,7].filter(n=>rankOf(tree,n));
+  if(types.length>1||mods.length>1)return {...pair,evolution:pair.evolution+"【複合兵装】",effect:pair.effect+" ＋ "+types.map(n=>schools[id][0][n]).join(" → ")+(mods.length?" ／ "+mods.map(n=>seals[n-4][0]).join("・"):"")};
   const t=technique(p.orders,id);
   t.desc=rankEffect(t.f,rankOf(tree,t.f))+" ／ "+rankEffect(t.m+4,rankOf(tree,t.m+4));
   return {...pair,evolution:pair.evolution+"【"+(tree.seal==null?schools[id][0][tree.form]:t.name)+"】",effect:pair.effect+" ＋ "+(tree.seal==null?forms[tree.form]:t.desc)};
@@ -62,13 +64,13 @@ function tickBranches(p,dt){
     if(!s.attack||tree?.form==null)continue;
     s.branchTime=(s.branchTime||0)-dt;
     if(s.branchTime>0)continue;
-    const {f,w}=technique(p.orders,id);
-    const m=tree.seal??-1;
-    const [,baseR,,basePower,period]=schools[id];
-    const lv=n=>rankOf(tree,n);
+    const lv=n=>rankOf(tree,n)*(n>=8&&n<14?4:1);
+    const cycle=s.formCycle||0,owned=[0,1,2,3].filter(n=>lv(n)),attributes=[0,1,2,3].filter(n=>lv(n+4));
+    const f=owned[cycle%owned.length],m=attributes[cycle%attributes.length]??-1;
+    const [,baseR,width,basePower,period]=schools[id],w=width*(f===0&&lv(14)?1.5:1);
     const r=baseR*(1+(lv(9)?.25+.1*lv(9):0))*(1+.1*Math.max(0,lv(12)-1))*(lv(12)&&f>1?1.5:1);
     const power=basePower*(1+.2*(lv(f)-1))*(lv(4)?1.3+.1*lv(4):1)*(lv(8)?1.2+.1*lv(8):1)*(lv(11)?1.6+.2*lv(11):1)*(s.evolved?1:.55);
-    const cd=period*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.8-.05*lv(10):1)*(lv(11)?1.2:1);
+    const cd=period*(lv(21)?.88:1)/Math.sqrt(owned.length)*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.8-.05*lv(10):1)*(lv(11)?1.2:1);
     const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
     if(!candidates.length)continue;
     const target=candidates.reduce((a,b)=>{
@@ -76,14 +78,15 @@ function tickBranches(p,dt){
       return distance(p,b)<distance(p,a)?b:a;
     });
     if(f!==3&&distance(target,p)>r+target.type.size)continue;
-    s.branchTime=cd;
+    s.branchTime=cd;s.formCycle=cycle+1;
     const angle=Math.atan2(target.y-p.y,target.x-p.x);
     const rays=f===0?[0,Math.PI/2,Math.PI,Math.PI*1.5]:f===1?[angle-.48,angle,angle+.48]:[];
-    if(tree[2]===12&&f===1)rays.push(...rays.map(a=>a+Math.PI));
-    if(tree[2]===12&&f===0)rays.push(...rays.map(a=>a+Math.PI/4));
-    const center=f===3?target:p,radius=f===2?r*.72:f===3?(55+w)*r/baseR:r;
+    if(f===1&&lv(15))rays.push(angle-.96,angle+.96);
+    if(lv(12)&&f===1)rays.push(...rays.map(a=>a+Math.PI));
+    if(lv(12)&&f===0)rays.push(...rays.map(a=>a+Math.PI/4));
+    const center=f===3?target:p,radius=f===2?r*.72*(lv(16)?1.25:1):f===3?(55+w)*r/baseR:r;
     const {x,y}=center;
-    const flags=(tree[0]===8?1:tree[0]===9?2:0)|(tree[1]===10?4:tree[1]===11?8:0)|(tree[2]===12?16:tree[2]===13?32:0);
+    const flags=[8,9,10,11,12,13].reduce((bits,n,i)=>bits|(lv(n)?1<<i:0),0);
     fx.push({x,y,radius,rays,m,w,id,flags,life:.3});
     const struck=new Set();
     const dmg=power*(f===3?1.85:f===2?.8:1)*(id==="fist"?fistMultiplier(run.kills):1);
@@ -92,16 +95,17 @@ function tickBranches(p,dt){
       if(Math.hypot(dx,dy)>radius+e.type.size)continue;
       if(rays.length&&!rays.some(a=>dx*Math.cos(a)+dy*Math.sin(a)>=0&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<=w+e.type.size))continue;
       struck.add(e);
-      if(m===1)e.slow=Math.max(e.slow||0,1.5+.5*lv(5));
-      hitEnemy(e,dmg*(lv(13)&&e.type.boss?1.75+.25*lv(13):1));
+      if(lv(18))e.burn=Math.max(e.burn||0,2);
+      if(lv(5))e.slow=Math.max(e.slow||0,1.5+.5*lv(5));
+      hitEnemy(e,dmg*(lv(19)&&e.slow>0?1.25:1)*(lv(17)&&f===3&&e===target?1.5:1)*(lv(13)&&e.type.boss?1.75+.25*lv(13):1));
     }
-    if(m===2){
+    if(lv(6)){
       let from=struck.values().next().value;
       for(let j=0;from&&j<3+lv(6);j++){
-        const next=candidates.find(e=>e.hp>0&&!struck.has(e)&&distance(e,from)<200);
+        const next=candidates.find(e=>e.hp>0&&!struck.has(e)&&distance(e,from)<(lv(20)?300:200));
         if(!next)break;
         run.spells.push(makeBolt(from,next,true));
-        hitEnemy(next,dmg*.75);
+        hitEnemy(next,dmg*(lv(20)?1:.75));
         struck.add(next);from=next;
       }
     }
@@ -134,19 +138,60 @@ function branchTile(m,ring){
     }
   }else{
     for(const y of [-1,1]){
-      stroke([[0,0],[74,y*7],[111,0]],glow,5);
-      stroke([[10,0],[84,y*4],[111,0]],ink,2);
-      for(let j=0;j<6;j++){
-        const x=20+j*14;
-        if(m===0)stroke([[x,0],[x-11,13*y],[x+6,0]],"#ffb332",2);
-        if(m===1)stroke([[x-9,0],[x,12*y],[x+5,0]],ink,2);
-        if(m===2)stroke([[x,4*y],[x+8,12*y],[x+5,4*y],[x+14,4*y]],ink,2);
-        if(m===3)stroke([[x-10,10*y],[x,10*y]],ink,2);
+      stroke([[0,0],[83,y*3],[105,0]],glow,4);
+      stroke([[14,0],[86,y*2],[110,0]],ink,1);
+      for(let i=0;i<6;i++){
+        const x=10+i*15,h=y*(4+(i*7%9));
+        stroke([[x,h],[x+3+i,h*.78]],i%2?ink:"#ffefaa",1);
       }
     }
-    stroke([[0,0],[110,0]],"#fffdea",2);
+    stroke([[0,0],[110,0]],"#fffdea",1);
   }
   branchTiles.set(key,tile);return tile;
+}
+// Cached silhouettes point along the local positive X axis.
+function branchWeapon(id){
+  if(branchTiles.has(id))return branchTiles.get(id);
+  const c=document.createElement("canvas");c.width=96;c.height=48;
+  const g=c.getContext("2d");
+  g.translate(96,24);
+  function plate(color,...v){
+    g.beginPath();for(let i=0;i<v.length;i+=2)g.lineTo(v[i],v[i+1]);
+    g.closePath();g.fillStyle=color;g.fill();
+  }
+  const gold="#ffcb54",white="#fffde3",steel="#7ca5c3",dark="#25192a";
+  g.fillStyle=dark;g.fillRect(-94,-3,76,6);
+  g.fillStyle=gold;g.fillRect(-94,-2,76,2);
+  g.fillStyle="#ab2c25";g.fillRect(-94,0,76,2);
+  if(id==="spear"||id==="bow"){
+    for(const d of [-1,1]){
+      plate("#e33828",-32,0,-56,12*d,-49,5*d,-69,6*d,-47,d);
+      plate(gold,-34,0,-52,6*d,-44,2*d);
+    }
+    plate(dark,-40,0,-31,-8,0,0,-31,8);
+    plate(white,-38,0,-31,-6,0,0);
+    plate(steel,-38,0,-31,6,0,0);
+    plate(gold,-41,-4,-35,-4,-35,4,-41,4);
+    plate(dark,-33,0,-30,-2,-10,0,-30,2);
+  }else if(id==="scythe"||id==="axe"){
+    plate(steel,-40,-14,-20,-11,-6,-21,0,0,-6,21,-21,12,-40,14,-32,0);
+    plate(white,-6,-21,0,0,-6,21,-4,0);
+    plate(gold,-29,-13,-20,0,-29,13,-35,0);
+    if(id==="scythe")plate(white,-4,-14,-29,-16,-69,-4,-39,-20,-17,-23);
+  }else if(id==="hammer"||id==="fist"){
+    for(let i=-2;i<=1;i++){
+      const y=i*9;
+      plate(gold,-31,y,-6,y,0,y+4,-6,y+8,-31,y+8);
+      plate(white,-20,y,-5,y,0,y+4,-7,y+2);
+    }
+    g.fillStyle=steel;g.fillRect(-34,-19,6,38);
+  }else{
+    const h=id==="crystal"?14:5;
+    plate(white,-74,0,-55,-h,0,0);
+    plate(steel,-74,0,-55,h,0,0);
+    plate(gold,-68,-14,-60,0,-68,14,-73,0);
+  }
+  branchTiles.set(id,c);return c;
 }
 function drawBranches(p){
   if(!p.branchFx?.length)return;
@@ -154,8 +199,7 @@ function drawBranches(p){
   for(const {x,y,radius:r,rays,m,w,life,id="sword",flags=0} of p.branchFx){
     const t=1-life/.3,u=1-(1-t)**4,ring=!rays.length;
     const tile=branchTile(m,ring);
-    const icon=branchTiles.get(id)||skillIcon(0,"attack",id);
-    branchTiles.set(id,icon);
+    const icon=branchWeapon(id);
     const span=r*(.32+.68*u),size=(flags&1?35:26)+(flags&4?7:0);
     ctx.save();ctx.translate(x,y);
     ctx.globalAlpha*=Math.min(1,(1-t)*1.7)*.84;
@@ -165,18 +209,13 @@ function drawBranches(p){
       if(flags&2||flags&16){
         ctx.rotate(.26-t*2);ctx.drawImage(tile,-span*.71,-span*.71,span*1.42,span*1.42);
       }
-      for(let j=0;j<4;j++){
-        ctx.rotate(Math.PI/2);
-        ctx.drawImage(icon,span*.8-size/2,-size/2,size,size);
-      }
+
     }else for(const a of rays){
       ctx.save();ctx.rotate(a);
       const h=Math.max(14,w)*(flags&1?1.25:1);
-      ctx.drawImage(tile,0,-h,span,h*2);
-      if(flags&2)ctx.drawImage(tile,0,-h*.4,span*.73,h*.8);
-      ctx.translate(span-size/2,0);
-      ctx.rotate(["axe","hammer","scythe"].includes(id)?t*6.28:-Math.PI/4);
-      ctx.drawImage(icon,-size/2,-size/2,size,size);
+      const len=Math.min(span,id==="spear"?114:id==="bow"?63:size*2.4);
+      ctx.drawImage(tile,0,-h,span-len*.36,h*2);
+      ctx.drawImage(icon,span-len,-len/4,len,len/2);
       ctx.restore();
     }
     if(flags&4||flags&8||flags&32){
@@ -227,7 +266,7 @@ function initOrders(){
     show("武器研究　／　試合中に R キー");
     note("敵1体で1 RP、ボスは100 RP。協力時は2人それぞれに加算。試合ごとにリセットされます。");
     note("Ⅰ　25 RPで攻撃型を選び、追加技を解禁。\nⅡ　45 RPで追加効果を選び、組み合わせ進化。");
-    note("各研究はLv.2で次の枝へ、最大Lv.4。武器とサポートを両方Lv.5にすると追加技が本来の威力になり、組み合わせ進化済みなら上位3段階に進めます。");
+    note("各枝は取得した瞬間に次が開きます。攻撃型は順番に発動し、属性は併用できます。");
     note("Ⅲ　威力 ／ 範囲　→　Ⅳ　速度 ／ 過負荷　→　Ⅴ　二重展開 ／ 対ボス特化");
   }
   policyBtn.onclick=policy;
@@ -238,7 +277,7 @@ function initOrders(){
       "★ 最新　特殊共鳴の再設計",
       "指定の2技が進化すると攻撃が合体。サポート効果は残り、装備欄の◆で共鳴技を確認できます。",
       "◆ 兵器研究局",
-      "各研究は最大Lv.4。Lv.2から次の枝が開きます。研究の横に、今選べる候補数を表示。金の経路で研究状況を確認できます。武器と属性、上位研究によって追加技の見た目が変わります。",
+      "全武器で22項目を同時に取得可能。攻撃型と属性の追加強化は任意です。研究の横に、今選べる候補数を表示。金の経路で研究状況を確認できます。武器と属性、上位研究によって追加技の見た目が変わります。",
       "◆ 武器研究所",
       "Stable Audioで生成した素材を使い、戦闘と操作の効果音を更新。",
       "撃破で研究ポイントを獲得。戦闘中の研究ボタンから武器ごとに5段階の進化を選べます。特殊共鳴5種の効果と演出を刷新。",

@@ -156,7 +156,7 @@ function tickResonance(p,dt){
       if(k===1&&f.step===2)e.burn=Math.max(e.burn||0,3);
     }
     if(k===1&&hit&&f.step===0)restoreHp(p,3);
-    if(k===1||k===4)sample("boom",.13,.1,.88+.1*f.step);
+    if(k===1||k===4)sample("boom",k===4?.21:.13,.1,(k===4?.68:.88)+.1*f.step);
     f.done=k!==3||front>=r;
     if(f.done)delete f.hits;
   }
@@ -229,16 +229,43 @@ function resonanceSprite(key){
   }
   resonanceArt.set(key,tile);return tile;
 }
+function raidBurst(frame){
+  const key="raid"+frame;
+  if(resonanceArt.has(key))return resonanceArt.get(key);
+  const c=document.createElement("canvas");c.width=c.height=96;
+  const g=c.getContext("2d"),t=frame/12;
+  g.translate(48,48);
+  function puff(x,y,r,color){
+    g.fillStyle=color;
+    for(let j=-Math.floor(r);j<=r;j++){
+      const w=Math.round(Math.sqrt(r*r-j*j));
+      g.fillRect(Math.round(x)-w,Math.round(y)+j,w*2,1);
+    }
+  }
+  for(let i=0;i<15;i++){
+    const a=i*2.4,d=(12+16*t)*(i%3?.95:.48),x=d*Math.cos(a),y=d*Math.sin(a)-t*9;
+    const r=(10+i%5)*(1-t*.6);
+    puff(x,y,r+1,"#361e33");puff(x,y-2,r,"#71444a");
+    puff(x,y+1,r*(1-t),"#e64318");puff(x*.86,y*.86,r*.8*(1-t),"#ffab22");
+  }
+  puff(0,0,20*(1-t),"#ff8620");puff(0,0,16*(1-t)**2,"#fffbd2");
+  for(let i=0;i<32;i++){
+    g.rotate(2.4);g.fillStyle=i%3?"#ffca44":"#fffce4";
+    g.fillRect((10+30*Math.sqrt(t))*(.68+i%5*.08),0,1+10*(1-t)**3,1+i%2);
+  }
+  resonanceArt.set(key,c);return c;
+}
 function drawResonance(p){
   if(!p.resonance?.version)return;
   const sprite=(key,x,y,size)=>ctx.drawImage(resonanceSprite(key),x-size/2,y-size/2,size,size);
   const line=(x,y,a,b,c,w)=>pixelLine(x,y,a,b,c,w);
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(resonating(p,2)){
-    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.resonance.angle||0);
-    ctx.globalAlpha*=.69;sprite("crest",0,0,284);ctx.restore();
+    ctx.save();ctx.translate(p.x,p.y);pixelRing(0,0,202,"#8ffce67a",2);
+    ctx.globalAlpha*=.32;sprite("crest",0,0,252);ctx.restore();
   }
   for(const {x,y,radius:r,k,age,step,angle} of p.resonance.fx){
+    if(k===2)continue;
     const t=Math.max(0,age/.62),u=1-t,c=resonances[k].color;
     ctx.save();ctx.translate(x,y);
     ctx.globalAlpha*=Math.min(1,u*2.8)*.9;
@@ -293,16 +320,9 @@ function drawResonance(p){
           }
           flamePixels(phoenixBody,-10,-21,3);
         }
-      }else if(k===2){
-        ctx.rotate(-t);sprite("crest",0,0,s*2);
-        for(let i=0;i<5;i++){ctx.rotate(Math.PI*2/5);sprite("star",0,s*.78,32)}
-      }else{
-        for(let i=0;i<12;i++){
-          const a=i*2.4,d=s*(.38+(i%5)*.14);
-          line(d*.33*Math.cos(a),d*.33*Math.sin(a),d*Math.cos(a),d*Math.sin(a),i%2?"#ffac39":c,5);
-          plot(d*Math.cos(a),d*Math.sin(a),8,8,"#fff6ae");
-        }
-        sprite("star",0,0,122*u);
+      }else if(k===4){
+        const size=r*(1.22+.8*Math.min(1,t*4));
+        ctx.drawImage(raidBurst(Math.min(11,Math.floor(t*12))),-size/2,-size/2,size,size);
       }
     }
     ctx.restore();
