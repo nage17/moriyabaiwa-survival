@@ -48,7 +48,14 @@ function labRows(levels=[]){
   const list=ui["lab-skills"];
   list.replaceChildren();
   const weapon=labWeapon.value;
-  Array.from({length:extraStart+(labAllWeapons?7:0)},(_,i)=>skillPair(i,{weapon})).forEach((pair,i)=>{
+  const route=ui["lab-route"];
+  route.replaceChildren();
+  for(let n=0;n<16;n++){
+    const t=technique({routes:{[weapon]:n}},weapon);
+    route.add(new Option(t.name+" ／ "+t.desc,n));
+  }
+  route.value=String(run?.lab?.weapon===weapon?run.lab.route??orders.routes[weapon]:orders.routes[weapon]);
+  Array.from({length:extraStart+(labAllWeapons?7:0)},(_,i)=>skillPair(i,{weapon,orders:{routes:{[weapon]:+route.value}}})).forEach((pair,i)=>{
     const row=document.createElement("div");
     const levelsHere=levels[i] || {attack:i&&i<extraStart?0:1,support:0};
     const picks=[];
@@ -84,6 +91,14 @@ function labRows(levels=[]){
     row.append(evolved);
     list.append(row);
   });
+  labPresets();
+  route.onchange=()=>{
+    const b=list.firstElementChild.querySelector("button");
+    const pair=skillPair(0,{weapon,orders:{routes:{[weapon]:+route.value}}});
+    b.textContent=pair.evolution;b.title=pair.effect;
+    if(b.getAttribute("aria-pressed")!=="true")b.click();
+  };
+
 }
 function labLevels(){
   return Array.from(ui["lab-skills"].children,row=>{
@@ -217,7 +232,7 @@ ui["lab-start"].onclick=()=>{
   const type=labEnemy.value.replace(/^ex-/,""), weapon=labWeapon.value;
   const practice=labAllWeapons && labEnemy.value.startsWith("ex-");
   const phase=labPhase.hidden?"":labPhase.value;
-  const config={exPractice:practice,phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
+  const config={route:+ui["lab-route"].value,exPractice:practice,phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
     count:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   if(practice){config.count=1;config.delay=1}
   ui.lab.close();

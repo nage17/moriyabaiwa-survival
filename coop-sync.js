@@ -28,7 +28,7 @@ function asPartner(fn){
 function initPartner(){
   coop.round=(coop.round||0)+1;
   run.partner=structuredClone(run.player);
-  Object.assign(run.partner,{x:48,weapon:coop.weapon||"crystal",sword:coop.weapon==="sword"});
+  Object.assign(run.partner,{orders:validOrders(coop.orders),x:48,weapon:coop.weapon||"crystal",sword:coop.weapon==="sword"});
   run.kit={bullets:[],spells:[]};
   asPartner(initWorkshop);
 }
@@ -185,6 +185,7 @@ async function openRoom(host){
       if(host && msg.ready && !coop.hosting){
         clearTimeout(coop.timeout);
         coop.hosting=true;coop.lastHud=-Infinity;
+        coop.orders=validOrders(msg.orders);
         coop.weapon=Object.hasOwn(starterLabels,msg.weapon)&&msg.weapon!=="random"?msg.weapon:"crystal";
         resize();
         ui.lobby.close();
@@ -216,7 +217,7 @@ async function openRoom(host){
   function joinWorld(){
       clearTimeout(coop.timeout);coop.watching=true;
       ui.lobby.close();ui.overlay.inert=true;ui.guestView.hidden=false;ui.game.classList.add("watching");ui.overlay.hidden=true;ui.leaveRoom.focus();
-      coop.conn.send({ready:true,weapon:resolveStarter()});
+      coop.conn.send({ready:true,weapon:resolveStarter(),orders});
       let last={},sent=0;
       coop.timer=setInterval(()=>{
         const m=movement(),now=performance.now();

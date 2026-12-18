@@ -161,9 +161,9 @@ const swordPair = {
 
 const extraStart=skillPairs.length;
 function skillPair(index,p=run.player) {
-  if(index>=extraStart){const id=extraId(index,p.weapon),pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);return {...pair,support:starterLabels[id]+"・"+pair.support}}
+  if(index>=extraStart){const id=extraId(index,p.weapon),pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);return branchPair({...pair,support:starterLabels[id]+"・"+pair.support},p,id)}
   if (index !== 0) return skillPairs[index];
-  return starterPairs[p.weapon] || (p.sword ? swordPair : skillPairs[0]);
+  return branchPair(starterPairs[p.weapon] || (p.weapon==="sword" ? swordPair : skillPairs[0]),p,p.weapon);
 }
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
@@ -843,7 +843,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
   run = {
     ex,rush,round:0,difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
-    player: { weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
+    player: { orders:validOrders(orders), weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
       skills: skillPairs.map((_, i) => ({ attack: i === 0 ? 1 : 0, support: 0, evolved: false })),
       lastPair: 0, lightning: 0, fire: 0,
@@ -851,6 +851,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
       hurt: 0, flash: 0, toxicHit: false, face: "front", walkPhase: 0 },
     bossIndex: 0, spawn: .22, noticeTime: 0, offer: []
   };
+  if(lab)run.player.orders.routes[weapon]=lab.route??orders.routes[weapon];
   initWorkshop(run.player);
   if(ex||lab?.allWeapons)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
   if(coop.hosting)initPartner();
@@ -1307,7 +1308,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss*balance().damage*(!boss && run.partner ? .95 : 1));
+  p.hp = Math.max(0, p.hp - loss*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1));
   p.hurt = .58;
   if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
   p.flash = .19;
@@ -1449,7 +1450,7 @@ function hitEnemy(enemy, amount) {
     enemy.gearBonusUntil = run.t + .5;
     amount += percentBase(enemy) * .005 * g.gear.support;
   }
-  amount = incomingDamage(enemy, amount);
+  amount = incomingDamage(enemy, amount*orderDamage(p,enemy.type.boss));
   if(performance.now()>=nextHitSound){
     nextHitSound=performance.now()+90;
     playTone(amount>=50?180:280,.065,"triangle");
@@ -1690,7 +1691,7 @@ function moveHero(p,dt,input){
   const move = p.bound||p.paralyzed>0||p.frozen>0 ? {x:0,y:0} : input;
   const oldX = p.x;
   const oldY = p.y;
-  const speed = p.speed * (p.frost > 0 ? .61 : 1);
+  const speed = p.speed * ([1,.9,1.2,.92,1][p.orders?.policy]||1) * (p.frost > 0 ? .61 : 1);
   p.x = fieldBound(p.x + move.x * speed * dt, arena.x);
   p.y = fieldBound(p.y + move.y * speed * dt, arena.y);
   const distanceMoved = Math.hypot(p.x - oldX, p.y - oldY);
@@ -1719,6 +1720,7 @@ function shootCrystal(p,dt){
 }
 function heroAttacks(p,dt,distanceMoved){
   tickWorkshop(p, dt, distanceMoved);
+  tickBranches(p,dt);
   tickResonance(p,dt);
   castSpells(p, dt);
   shootCrystal(p,dt);
@@ -2324,6 +2326,7 @@ async function continueRun(limit) {
       return;
     }
     run = saved;
+    run.player.orders=validOrders(run.player.orders);
     if(!run.ex&&run.player.skills.length>skillPairs.length)run.player.skills.length=skillPairs.length;
     if(run.player.lastPair>=run.player.skills.length)run.player.lastPair=0;
     chooseTier(saved.difficulty||"normal");
@@ -2395,7 +2398,7 @@ function pauseGame() {
   }
   if (mode !== "playing") return;
   modal("pause", "PAUSED", "一時停止", run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
-  ui["modal-copy"].textContent += "\n" + run.player.skills.map((_, i) => {
+  ui["modal-copy"].textContent += "\n国家方針　"+doctrines[run.player.orders?.policy||0].join(" ／ ")+"\n" + run.player.skills.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
     if (!skill.attack && !skill.support) return "";
@@ -3011,6 +3014,7 @@ function drawPlayer(p) {
 function drawHeroSkills(){
     if (run.player.aura) drawAura(run.player);
     drawWorkshop();
+    drawBranches(run.player);
     drawResonance(run.player);
     if (run.dive) drawFireDive(run.dive);
     for (const spell of run.spells) {
@@ -3391,6 +3395,7 @@ ui["forget-entry"].addEventListener("click", async () => {
 
 ui.start.addEventListener("click", () => startGame(false));
 prepareStarters();
+initOrders();
 chooseTier("normal");
 for(const b of ui.difficulty.children)b.onclick=()=>{chooseTier(b.value);intro()};
 ui.five.addEventListener("click",()=>startGame(false,resolveStarter(),null,300));

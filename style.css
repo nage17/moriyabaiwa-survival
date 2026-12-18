@@ -444,3 +444,15 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #breach.stamped strong{visibility:visible;animation:slam .38s steps(9) both}
 @keyframes slam{0%{opacity:0;transform:scale(2.5) translateY(-80px)}65%{opacity:1;transform:scale(.92) translateY(4px)}100%{transform:scale(1)}}
 @media(max-width:520px){.drops{grid-template-columns:1fr}#warning-line{min-height:2.8em}}
+
+.order-bar,#lab-presets,#order-content>div{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:6px;margin:8px 0}
+.order-bar{grid-template-columns:1.6fr 1fr 1fr}
+#orders{width:min(530px,94vw);max-height:90dvh;background:#201b1b;color:#ffe8bc;border:2px solid #d9ac66;padding:0 18px 14px;font:inherit}
+#orders::backdrop{background:#100b0bd9}
+#orders header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#201b1b;padding:12px 0;border-bottom:1px solid #976349}
+#order-content p{font-size:14px;white-space:pre-line;line-height:1.55;margin:12px 0;color:#e1cfb3}
+#order-content p:last-child{padding:10px;background:#392222;border-left:3px solid #dfad64;color:#ffdc92}
+.order-bar button,#orders button,#lab-presets button{font-size:13px;white-space:pre-line;padding:7px 4px;line-height:1.45;height:auto}
+#orders button[aria-pressed=true],#lab-presets button[aria-pressed=true]{background:#ffd27a;color:#331816;box-shadow:inset 0 -3px #bf7c32}
+#lab-route{max-width:100%}
+@media(max-width:480px){#lab-presets{--cols:2}.order-bar button,#orders button{font-size:11px}}
