@@ -47,6 +47,111 @@ const skillPairs = [
   ...workshop
 ];
 
+// Special resonance recipes use skill indices, including the three base spells.
+const resonances = [
+  [2,"cold","極北雷葬",4,"最寄りの敵を中心に氷雷を落とし、範囲内を減速","#76eaff"],
+  [3,"coal","紅蓮の再臨",5,"最寄りの敵の足元で3連爆発","#ff843b"],
+  [1,"field","星環防衛線",4,"周囲の雑魚を押し戻し、敵弾を相殺判定","#92ffc6"],
+  ["rail","coil","シベリア超電導鉄道",3,"自分から十字に貫通電撃を放つ","#ffdb64"],
+  ["flare","siren","赤都大空襲",6,"ボスを優先して最大5体を同時爆撃","#ff6788"]
+].map(([a,b,name,cd,desc,color])=>({
+  ids:[a,b].map(k=>typeof k==="number"?k:skillPairs.findIndex(pair=>pair.id===k)),
+  name,cd,desc,color
+}));
+function resonanceHint(index,p,finishing){
+  const r=resonances.find(r=>r.ids.includes(index));
+  if(!r)return "";
+  const other=r.ids.find(i=>i!==index);
+  return "　◆ "+(p.skills[other].evolved?(finishing?"共鳴発動！":"進化で共鳴！"):skillPairs[other].evolution+" と共鳴 → ")+r.name;
+}
+function resonanceGuide(p){
+  return "◆ 特殊共鳴　進化スキルを2つ揃えると自動発動\n"+resonances.map(r=>{
+    const ready=r.ids.every(i=>p.skills[i].evolved);
+    return "\n"+(ready?"【発動中】":"◇ ")+r.name+"　"+r.cd+"秒ごと\n"+
+      r.ids.map(i=>(p.skills[i].evolved?"★":"☆")+skillPairs[i].evolution+"（"+skillPairs[i].attack+"）").join(" × ")+"\n"+r.desc;
+  }).join("\n");
+}
+function tickResonance(p,dt){
+  const state=p.resonance??={cd:[],fx:[]};
+  const fx=state.fx;
+  for(let j=fx.length-1;j>=0;j--)if((fx[j].life-=dt)<=0)fx.splice(j,1);
+  const unlocked=[];
+  for(let k=0;k<resonances.length;k++){
+    const r=resonances[k];
+    if(!r.ids.every(i=>p.skills[i].evolved))continue;
+    if(state.cd[k]==null){
+      unlocked.push(r.name);
+      state.cd[k]=0;
+    }
+    if((state.cd[k]-=dt)>0)continue;
+    const targets=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
+    if(!targets.length)continue;
+    targets.sort((a,b)=>(k===4?(+!!b.type.boss)-(+!!a.type.boss):0)||distance(p,a)-distance(p,b));
+    state.cd[k]=r.cd;
+    const damage=(100+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
+    function strike({x,y},radius,scale){
+      fx.push({k,x,y,radius,life:.42});
+      if(k===0)run.spells.push(makeBolt(p,{x,y},true));
+      if(k===2)cancelSmallShots({},s=>distance(p,s)<=radius+s.radius);
+      for(const e of targets){
+        const dx=e.x-x,dy=e.y-y,d=Math.hypot(dx,dy);
+        if(k===3?Math.max(Math.abs(dx),Math.abs(dy))>radius+e.type.size||Math.min(Math.abs(dx),Math.abs(dy))>20+e.type.size:d>radius+e.type.size)continue;
+        if(k===0)e.slow=Math.max(e.slow||0,2);
+        if(k===2&&!e.type.boss&&d>0){
+          e.x=fieldBound(e.x+dx/d*95,arena.x);
+          e.y=fieldBound(e.y+dy/d*95,arena.y);
+        }
+        hitEnemy(e,damage*scale);
+      }
+    }
+    if(k===0)strike(targets[0],165,1.6);
+    if(k===1){
+      const {x,y}=targets[0];
+      strike({x,y},95,1);
+      state.echo={x,y,time:.24,left:2};
+    }
+    if(k===2)strike(p,205,1);
+    if(k===3)strike(p,490,1.65);
+    if(k===4)for(const e of targets.slice(0,5))strike(e,108,.85);
+    sample(k===0||k===3?"shock":"beam",.13,.25,.8);
+  }
+  if(unlocked.length)announce("◆ 特殊共鳴　"+unlocked.join(" ／ "),3);
+  const echo=state.echo;
+  if(echo&&(echo.time-=dt)<=0){
+    echo.time+=.24;
+    const radius=echo.left===2?145:195;
+    fx.push({k:1,x:echo.x,y:echo.y,radius,life:.42});
+    for(const e of run.enemies)if(distance(e,echo)<=radius+e.type.size)hitEnemy(e,100+Math.min(100,p.level)*2);
+    if(!--echo.left)state.echo=null;
+  }
+}
+function drawResonance(p){
+  if(!p.resonance?.fx.length)return;
+  for(const {x,y,radius,k,life} of p.resonance.fx){
+    const t=1-life/.42,c=resonances[k].color;
+    ctx.save();
+    ctx.globalAlpha*=1-t*t;
+    if(k===3){
+      for(const [dx,dy] of [[radius,0],[0,radius]]){
+        for(const offset of [-17,0,17]){
+          const a=x+(dy?offset:0),b=y+(dx?offset:0);
+          pixelLine(a-dx,b-dy,a+dx,b+dy,offset?c:"#fffddd",offset?3:7);
+        }
+      }
+    }else{
+      if(k===4)pixelLine(x-30,y-180,x,y,c,6);
+      const size=radius*(1-Math.pow(1-t,5));
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16+t*.45,b=a+.17;
+        const u=Math.cos(a),v=Math.sin(a);
+        pixelLine(x+size*u,y+size*v,x+size*Math.cos(b),y+size*Math.sin(b),c,4);
+        if(i%2===0)pixelLine(x+size*u,y+size*v,x+(size+16)*u,y+(size+16)*v,"#fff8da",3);
+      }
+    }
+    ctx.restore();
+  }
+}
+
 const swordPair = {
   attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
   attackEffect: "斬撃の範囲と威力が上がる", supportEffect: "斬撃の間隔が15%短くなる",
@@ -1614,6 +1719,7 @@ function shootCrystal(p,dt){
 }
 function heroAttacks(p,dt,distanceMoved){
   tickWorkshop(p, dt, distanceMoved);
+  tickResonance(p,dt);
   castSpells(p, dt);
   shootCrystal(p,dt);
   p.pulse -= dt;
@@ -2130,7 +2236,7 @@ function offerUpgrade() {
     desc.textContent = upgrade.desc;
     const link = document.createElement("small");
     link.className = "skill-link";
-    link.textContent = upgrade.link;
+    link.textContent = upgrade.link + resonanceHint(upgrade.index,p,upgrade.evolves);
     text.append(name, desc, link);
     control.append(number);
     if (!upgrade.recovery) {
@@ -2296,7 +2402,14 @@ function pauseGame() {
     return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
       pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
   }).filter(Boolean).join("\n");
+  const inventory=ui["modal-copy"].textContent;
   ui.actions.append(button("再開する", "primary", pauseGame));
+  ui.actions.append(button("特殊共鳴","tool",event=>{
+    const copy=ui["modal-copy"],show=copy.textContent===inventory;
+    copy.textContent=show?resonanceGuide(run.player):inventory;
+    copy.scrollTop=0;
+    event.currentTarget.textContent=show?"装備に戻る":"特殊共鳴";
+  }));
   if (run.partner) ui.actions.append(button("協力を終了", "tool", ()=>closeCoop()));
   if (canSuspend()){
     ui.actions.append(button("セーブ", "tool", event=>suspendRun(event,true)));
@@ -2898,6 +3011,7 @@ function drawPlayer(p) {
 function drawHeroSkills(){
     if (run.player.aura) drawAura(run.player);
     drawWorkshop();
+    drawResonance(run.player);
     if (run.dive) drawFireDive(run.dive);
     for (const spell of run.spells) {
       if (spell.radius) {

@@ -65,7 +65,7 @@ function rushReward(){
     const b=button("","choice has-icon",()=>chooseUpgrade(i));
     const label=document.createElement("span"),desc=document.createElement("small");
     label.textContent=(i+1)+"　"+pair.evolution;
-    desc.textContent=pair.attack+" ＋ "+pair.support+"　"+pair.effect;
+    desc.textContent=pair.attack+" ＋ "+pair.support+"　"+pair.effect+resonanceHint(index,p,true);
     label.append(desc);b.append(skillIcon(index,"evolution"),label);
     ui.choices.append(b);
   }
