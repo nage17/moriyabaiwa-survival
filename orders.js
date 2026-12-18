@@ -82,7 +82,8 @@ function tickBranches(p,dt){
     if(tree[2]===12&&f===0)rays.push(...rays.map(a=>a+Math.PI/4));
     const center=f===3?target:p,radius=f===2?r*.72:f===3?(55+w)*r/baseR:r;
     const {x,y}=center;
-    fx.push({x,y,radius,rays,m,w,life:.3});
+    const flags=(tree[0]===8?1:tree[0]===9?2:0)|(tree[1]===10?4:tree[1]===11?8:0)|(tree[2]===12?16:tree[2]===13?32:0);
+    fx.push({x,y,radius,rays,m,w,id,flags,life:.3});
     const struck=new Set();
     const dmg=power*(f===3?1.85:f===2?.8:1)*(id==="fist"?fistMultiplier(run.kills):1);
     for(const e of candidates){
@@ -105,28 +106,89 @@ function tickBranches(p,dt){
     }
   }
 }
-function drawBranches(p){
-  for(const {x,y,radius,rays,m,w,life} of p.branchFx||[]){
-    const c=seals[m]?.[2]||"#fff3c6",u=life/.3;
-    ctx.save();
-    ctx.globalAlpha*=u*.8;
-    if(rays.length){
-      for(const a of rays){
-        const dx=Math.cos(a),dy=Math.sin(a),b=w*u;
-        ctx.beginPath();ctx.moveTo(x,y);
-        ctx.lineTo(x+radius*.65*dx+b*dy,y+radius*.65*dy-b*dx);
-        ctx.lineTo(x+radius*dx,y+radius*dy);
-        ctx.lineTo(x+radius*.65*dx-b*dy,y+radius*.65*dy+b*dx);
-        ctx.fillStyle=c+"88";ctx.fill();
-        pixelLine(x,y,x+radius*dx,y+radius*dy,c,4);
+// Static pixel sprites, shared across players and across every research tier.
+const branchTiles=new Map();
+function branchTile(m,ring){
+  const key=m+":"+ring;
+  if(branchTiles.has(key))return branchTiles.get(key);
+  const tile=document.createElement("canvas"),s=ring?128:112;
+  tile.width=s;tile.height=ring?s:32;
+  const g=tile.getContext("2d"),ink=seals[m]?.[2]||"#ffdf9a";
+  const glow=ink+"54";
+  function stroke(path,color,width=1){
+    g.strokeStyle=color;g.lineWidth=width;g.beginPath();
+    path.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();
+  }
+  g.translate(ring?64:0,ring?64:16);
+  if(ring){
+    for(let i=0;i<12;i++){
+      g.rotate(Math.PI/6);
+      stroke([[53,-15],[56,0],[53,15]],glow,7);
+      stroke([[53,-15],[56,0],[53,15]],ink,2);
+      stroke([[48,-10],[52,-3],[60,0],[51,2],[48,10]],"#fffbe5",1);
+      if(m===0)stroke([[54,-6],[43,3],[57,2]],"#ffbe48",3);
+      if(m===1)stroke([[43,-6],[62,0],[43,6],[49,0],[43,-6]],ink,2);
+      if(m===2)stroke([[49,-13],[39,-3],[48,1],[34,10]],ink,2);
+      if(m===3)stroke([[44,-11],[42,1],[44,11]],ink,2);
+    }
+  }else{
+    for(const y of [-1,1]){
+      stroke([[0,0],[74,y*7],[111,0]],glow,5);
+      stroke([[10,0],[84,y*4],[111,0]],ink,2);
+      for(let j=0;j<6;j++){
+        const x=20+j*14;
+        if(m===0)stroke([[x,0],[x-11,13*y],[x+6,0]],"#ffb332",2);
+        if(m===1)stroke([[x-9,0],[x,12*y],[x+5,0]],ink,2);
+        if(m===2)stroke([[x,4*y],[x+8,12*y],[x+5,4*y],[x+14,4*y]],ink,2);
+        if(m===3)stroke([[x-10,10*y],[x,10*y]],ink,2);
       }
-    }else for(let j=0;j<24;j++){
-      const a=j*Math.PI/12+u,b=a+.24,r=radius*(1-u**4);
-      pixelLine(x+r*Math.cos(a),y+r*Math.sin(a),x+r*Math.cos(b),y+r*Math.sin(b),c,5);
-      if(j%3===0)pixelLine(x+r*Math.cos(a),y+r*Math.sin(a),x+radius*.65*Math.cos(b),y+radius*.65*Math.sin(b),"#fff1c0",3);
+    }
+    stroke([[0,0],[110,0]],"#fffdea",2);
+  }
+  branchTiles.set(key,tile);return tile;
+}
+function drawBranches(p){
+  if(!p.branchFx?.length)return;
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  for(const {x,y,radius:r,rays,m,w,life,id="sword",flags=0} of p.branchFx){
+    const t=1-life/.3,u=1-(1-t)**4,ring=!rays.length;
+    const tile=branchTile(m,ring);
+    const icon=branchTiles.get(id)||skillIcon(0,"attack",id);
+    branchTiles.set(id,icon);
+    const span=r*(.32+.68*u),size=(flags&1?35:26)+(flags&4?7:0);
+    ctx.save();ctx.translate(x,y);
+    ctx.globalAlpha*=Math.min(1,(1-t)*1.7)*.84;
+    if(ring){
+      ctx.rotate((m===3?-1:1)*t*(flags&8?2:1));
+      ctx.drawImage(tile,-span,-span,2*span,2*span);
+      if(flags&2||flags&16){
+        ctx.rotate(.26-t*2);ctx.drawImage(tile,-span*.71,-span*.71,span*1.42,span*1.42);
+      }
+      for(let j=0;j<4;j++){
+        ctx.rotate(Math.PI/2);
+        ctx.drawImage(icon,span*.8-size/2,-size/2,size,size);
+      }
+    }else for(const a of rays){
+      ctx.save();ctx.rotate(a);
+      const h=Math.max(14,w)*(flags&1?1.25:1);
+      ctx.drawImage(tile,0,-h,span,h*2);
+      if(flags&2)ctx.drawImage(tile,0,-h*.4,span*.73,h*.8);
+      ctx.translate(span-size/2,0);
+      ctx.rotate(["axe","hammer","scythe"].includes(id)?t*6.28:-Math.PI/4);
+      ctx.drawImage(icon,-size/2,-size/2,size,size);
+      ctx.restore();
+    }
+    if(flags&4||flags&8||flags&32){
+      const n=flags&32?5:8;
+      ctx.fillStyle=flags&32?"#ffdf56":flags&8?"#ff624d":"#fff9db";
+      for(let i=0;i<n;i++){
+        ctx.rotate(Math.PI*2/n);
+        ctx.fillRect(9+u*size,-2,flags&32?20:10,4);
+      }
     }
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function initOrders(){
@@ -172,7 +234,9 @@ function initOrders(){
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　武器研究所",
+      "★ 最新　星図式スキルツリー",
+      "研究の横に、今選べる候補数を表示。金の経路で研究状況を確認できます。武器と属性、上位研究によって追加技の見た目が変わります。",
+      "◆ 武器研究所",
       "Stable Audioで生成した素材を使い、戦闘と操作の効果音を更新。",
       "撃破で研究ポイントを獲得。戦闘中の研究ボタンから武器ごとに5段階の進化を選べます。特殊共鳴5種の効果と演出を刷新。",
       "◆ 国家方針と武器分岐",
