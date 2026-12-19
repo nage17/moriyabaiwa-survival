@@ -1227,7 +1227,9 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
   if(!type.boss && timedSpawnTotals.has(run.limit)){
     const late=clamp(stageClock()/run.limit,0,1)**1.4;
-    tuning.health*=1+.85*late;
+    const pressure=run.lab||run.rush?0:run.ex?.24:run.difficulty==="hard"?.32:run.difficulty==="easy"?.08:.22;
+    tuning.health*=(1+.85*late)*(1+pressure*late);
+    tuning.speed*=1+pressure*.25*late;
     tuning.speed*=1+.25*late;
     tuning.damage*=1+.30*late;
   }
@@ -1237,6 +1239,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.tempo*=tier.speed;
   if(type.boss&&!["legend","naito","polar","mince"].includes(type.skill)){
     tuning.health*=run.limit===180?3:2.4;
+    if(!run.lab&&!run.rush&&!run.endless&&!run.ex&&run.difficulty!=="easy")
+      tuning.health*=1+(run.difficulty==="hard"?.17:.1)*clamp(stageClock()/run.limit,0,1);
   }
   if(run.rush&&!type.boss)tuning.health*=12;
   if(run.ex){
@@ -1538,8 +1542,76 @@ function duelDamage(p, power, duel) {
   return p.maxHp * fraction * duel;
 }
 
+function perfectEvade(p){
+  p.perfectUntil=run.t+3;
+  p.evadeCD*=.5;
+  run.slowEnd=run.t+.075;
+  playTone(1175,.085,"triangle");playTone(1760,.14,"sine");
+  sample("gem",.12,.1,1.45);
+}
+const incidents=[
+  ["大粛清","増援襲来・雑魚RP×2"],
+  ["国家総動員","敵の移動＋20%・雑魚RP×2"],
+  ["物資回収","経験値を自動吸引"],
+  ["雷撃支援","敵の密集地点に落雷"],
+  ["研究所暴走","攻撃力＋40%"]
+];
+function eventActive(id){return run.incident?.id===id&&!run.incident.paused}
+function timedEvents(dt){
+  if(run.lab||run.rush||run.endless||!timedSpawnTotals.has(run.limit))return;
+  const clock=stageClock();
+  if(run.finalBattle||clock>=run.limit){run.incident=null;return}
+  const busy=run.wyrms||run.exam||run.guard||run.enemies.some(e=>e.hp>0&&e.type.boss);
+  const next=run.nextIncident??60;
+  if(!busy&&!run.incident&&clock>=next&&run.limit-clock>=20){
+    if(!run.eventBag?.length){
+      const bag=incidents.map((_,i)=>i);
+      for(let i=bag.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+      if(bag.at(-1)===run.previousEvent)bag.reverse();
+      run.eventBag=bag;
+    }
+    const id=run.eventBag.pop();
+    run.previousEvent=id;
+    run.nextIncident=Math.max(next+90,clock+45);
+    run.incident={id,left:20,pulse:0};
+    sample("level",.13,.2,.8);
+  }
+  const ev=run.incident;
+  if(!ev)return;
+  ev.paused=!!busy;
+  if(busy)return;
+  if((ev.left-=dt)<=0){run.incident=null;return}
+  if((ev.pulse-=dt)>0)return;
+  ev.pulse=ev.id===3?1.4:1;
+  if(ev.id===0)run.waiting=(run.waiting||0)+(run.ex?10:4);
+  if(ev.id===3){
+    const mobs=run.enemies.filter(e=>e.hp>0&&!e.air&&!e.reveal&&!e.type.boss);
+    let target,group=[];
+    for(const a of mobs.slice(0,8)){
+      const near=mobs.filter(b=>distance(a,b)<120);
+      if(near.length>group.length){target=a;group=near}
+    }
+    if(!target)return;
+    run.spells.push(makeBolt({x:target.x,y:target.y-320},target,true));
+    for(const e of group.slice(0,24))hitEnemy(e,e.maxHp*.75,"blast");
+    sample("boom",.1,.25,1.25);
+  }
+}
+function drawCombatBonus(p){
+  const left=(p.perfectUntil||0)-run.t;
+  if(left<=0)return;
+  ctx.save();ctx.translate(p.x,p.y);
+  ctx.fillStyle="#381e16";ctx.fillRect(-36,-43,72,14);
+  ctx.fillStyle="#ffdf65";ctx.fillRect(-36,-29,72*left/3,2);
+  ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillText(left>2.35?"JUST!":"ATK +50%",0,-32);
+  ctx.restore();
+}
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
-  if (run.release || p.evadeSafe>0 || p.hurt > 0 || p.hp <= 0) return false;
+  if(run.release||p.hurt>0||p.hp<=0)return false;
+  if(p.evadeSafe>0){
+    if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8)perfectEvade(p);
+    return false;
+  }
   if (Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
     workshopMark("cloak",p.x+22,p.y);
@@ -1702,6 +1774,8 @@ function hitEnemy(enemy, amount, source="") {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
     amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
   }
+  if(p.perfectUntil>run.t)amount*=1.5;
+  if(eventActive(4))amount*=1.4;
   amount *= 1 + .02 * g.steel.support;
   if (enemy.type.boss && g.gear.support && !(enemy.gearBonusUntil > run.t)) {
     enemy.gearBonusUntil = run.t + .5;
@@ -1747,6 +1821,7 @@ function releaseGems() {
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
     earnResearch(enemy.type.boss||run.rush?100:1);
+    if(!enemy.type.boss&&(eventActive(0)||eventActive(1)))earnResearch(1);
     run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
     run.chainUntil=run.t+1.4;
     killAccent();
@@ -2106,7 +2181,7 @@ function update(dt) {
   }
   if(run.guard)resolveFusionGuard();
   if (run.lab) tickLab(dt);
-  else spawnWave(leadHero(),dt);
+  else {spawnWave(leadHero(),dt);timedEvents(dt)}
 
   if(run.morph||run.intercept||run.duelIntro>0||run.labIntro>0)return;
   if(p.hp<=0){
@@ -2215,7 +2290,7 @@ function update(dt) {
     }
     if(enemy.type.boss)tickBossBasic(enemy,p,dt);
     const range = distance(target, enemy);
-    let speed = enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));
+    let speed = (eventActive(1)&&!enemy.type.boss?1.2:1)*enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));
     let dx = Math.cos(angle);
     let dy = Math.sin(angle);
     if (enemy.charge > 0) {
@@ -2379,7 +2454,7 @@ function update(dt) {
       }
       return false;
     }
-    if (!gem.gift && run.t < run.magnetUntil) gem.magnetized = true;
+    if (!gem.gift && (run.t < run.magnetUntil||eventActive(2))) gem.magnetized = true;
     if (gap2 < p.magnet*p.magnet || gem.pulling || gem.magnetized) {
       const gap=Math.sqrt(gap2);
       gem.pulling = true;
@@ -3282,10 +3357,11 @@ function drawPlayer(p) {
     ctx.globalAlpha*=Math.min(1,p.evadeSafe*7);
     for(let i=-3;i<=3;i++){
       const len=Math.min(1,(.26-p.evadeSafe)*12)*(64-9*Math.abs(i)+9*Math.sin(i*5));
-      pixelLine(-9-len,i*5,-7,i*4,i%2?"#5cfaff":"#fffbe1",3);
+      pixelLine(-9-len,i*5,-7,i*4,i%2?(p.perfectUntil>run.t?"#ffb723":"#5cfaff"):"#fffbe1",3);
     }
     ctx.restore();
   }
+  drawCombatBonus(p);
   drawAfflictions(p);
   const [left, frameWidth] = playerFrames[p.face];
   const art = enemyArt.player;
@@ -3522,7 +3598,16 @@ function drawFrameEdges(camera){
   if(run && (mode==="playing" || coop.watching && run.playing)){drawEncounter(camera);drawChain();if(run.duelIntro>0)drawDuelIntro(camera);}
 }
 
+const eventHud=document.getElementById("incident");
+function showIncident(ev){
+  eventHud.hidden=!ev||ev.paused;
+  if(eventHud.hidden)return;
+  const [name,desc]=incidents[ev.id];
+  const text=name+" "+Math.ceil(ev.left)+"秒 ｜ "+desc;
+  if(eventHud.textContent!==text)eventHud.textContent=text;
+}
 function frame(now) {
+  if(!coop.watching)showIncident(mode==="playing"?run?.incident:null);
   if(!coop.watching)showEvade(run?.player,mode==="playing");
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
@@ -3531,7 +3616,7 @@ function frame(now) {
   if(silenced&&(mode!=="playing"||!feedback||now>=feedback.quiet))quietMix(false);
   if(mode==="playing"&&(!ui.research.open||run.partner)&&remaining<=0){
     if(feedback?.finish){feedback.finish=false;finish(true)}
-    else update(feedback?.until?Math.min(dt,-remaining/1000):dt);
+    else update((run.slowEnd>run.t?.38:1)*(feedback?.until?Math.min(dt,-remaining/1000):dt));
   }
   if(coop.watching)drawRemote(now);
   else draw(now/1000);

@@ -578,3 +578,5 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 
 #evade{position:absolute;z-index:104;right:14px;bottom:clamp(88px,16vh,130px);width:76px;height:52px;background:#271e24e8;color:#ffdc82;border:2px solid currentColor;box-shadow:inset 0 0 0 3px #421b20;font:bold 15px monospace;touch-action:none;cursor:pointer;white-space:pre-line}
 #evade:disabled{color:#b8c3ca;cursor:default}
+
+#incident{position:absolute;z-index:103;pointer-events:none;top:16%;left:50%;transform:translateX(-50%);background:#301921dc;border-left:4px solid #f44;color:#ffe797;padding:4px 9px;font:bold clamp(10px,1.2vw,14px) monospace;white-space:nowrap}
