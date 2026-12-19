@@ -31,7 +31,7 @@ const weaponPaths={
  ["超新星","集中砲火","ボスに結晶を3連続で落とす","圧縮核","最後の一撃が2倍",{area:"lock",hits:3,finish:true,power:.66}]],
  axe:[
  ["大投擲","射程補完","遠投した斧が往復して2回攻撃","遠心力","往復の射程＋50%",{reach:1.9,extend:1.5,hits:2,power:.75}],
- ["山割り","正面特化","正面に幅広い3本の亀裂","大断層","さらに外側へ2本",{angles:[0,-.42,.42],spread:.84,wide:1.4}],
+ ["山割り","正面特化","正面に幅広い3本の衝撃波","五重衝波","さらに外側へ2本",{angles:[0,-.42,.42],spread:.84,wide:1.4}],
  ["背水斧","包囲対策","周囲を一掃し雑魚を押し出す","排撃","押し出す距離が2倍",{area:"self",push:38,reach:.82}],
  ["鉄塊断ち","重撃","ボス優先。中心への直撃が強い","鋼鉄破砕","直撃倍率を1.5倍から2倍へ",{area:"lock",direct:true,power:1.5}]],
  bow:[
@@ -556,23 +556,6 @@ function drawMeleeWave(fx,t,p){
     ctx.restore();
   }
 }
-// Irregular, shared stone plates. Lift each slab only when the impact reaches it.
-const impactSlabs=(()=>{
-  const plates=[];
-  let seed=812;
-  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  const rings=[.13,.33,.62,1].map((radius,j)=>Array.from({length:13},(_,i)=>{
-    const angle=(i+rand()*.57+j*.26)*Math.PI*2/13,d=radius*(.76+.32*rand());
-    return [Math.cos(angle)*d,Math.sin(angle)*d];
-  }));
-  for(let j=0;j<3;j++)for(let i=0;i<13;i++){
-    const n=(i+1)%13,a=rings[j],b=rings[j+1];
-    const pts=[a[i],b[i],b[n],a[n]];
-    const x=(a[i][0]+b[n][0])/2,y=(a[i][1]+b[n][1])/2;
-    plates.push({pts,x,y,j,lift:rand(),shade:Math.floor(rand()*4)});
-  }
-  return plates;
-})();
 function pressureBurst(radius,q,aim=0){
   if(q<0||q>=1)return;
   ctx.save();ctx.rotate(aim);ctx.globalAlpha*=Math.min(1,(1-q)*3);
@@ -591,61 +574,29 @@ function pressureBurst(radius,q,aim=0){
   }
   ctx.restore();
 }
-function faultStrike(fx,t){
-  const r=fx.radius,ink=seals[fx.m]?.[2]||"#ff982b";
-  const front=t/(fx.id==="fist"||fx.id==="axe"?.29:.13);
-  ctx.save();
-  ctx.rotate((fx.aim||0)*.17+(fx.aftershock?.39:0));
-  ctx.globalAlpha*=Math.min(1,Math.max(0,(.46-t)*6));
-  ctx.fillStyle="#211b29";ctx.beginPath();
-  for(const {pts,j} of impactSlabs)if(!j)ctx.lineTo(pts[0][0]*r*1.8,pts[0][1]*r*1.8);
-  ctx.closePath();ctx.fill();
-  const alpha=ctx.globalAlpha;
-  for(const {pts,x,y,j,lift,shade} of impactSlabs){
-    const u=Math.min(1,(front-[0,.21,.49][j]-lift*.08)*2.6);
-    if(u<=0)continue;
-    const h=Math.sin(Math.min(1,u*.7+t*1.5)*Math.PI);
-    const gap=.05+.14*h,dy=Math.round(h*(3+lift*9));
-    const px=i=>Math.round((pts[i][0]*(1-gap)+x*gap)*r/2)*2;
-    const py=i=>Math.round((pts[i][1]*(1-gap)+y*gap)*r/2)*2;
-    ctx.globalAlpha=alpha*(j===2?.24+lift*.42:1)*Math.min(1,u*4);
-    ctx.beginPath();
-    for(const [a,b] of pts)ctx.lineTo(Math.round(a*r),Math.round(b*r));
-    ctx.closePath();ctx.fillStyle="#171523";ctx.fill();
-    ctx.beginPath();
-    for(let i=0;i<4;i++)ctx.lineTo(px(i),py(i)-dy);
-    ctx.closePath();ctx.fillStyle=["#47505c","#3a434f","#56606b","#303445"][shade];ctx.fill();
-    pixelLine(px(0),py(0)-dy,px(3),py(3)-dy,t<.1?"#fff6bd":ink,j?3:4);
-    pixelLine(px(0),py(0)-dy,px(1),py(1)-dy,"#85909a",3);
-  }
-  ctx.globalAlpha=alpha;
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2+.62;
-    let x=0,y=0;
-    for(let j=1;j<=8&&j<=front*9;j++){
-      const u=j*r/8,v=Math.sin(j*37+i*11)*r*.072;
-      const X=u*Math.cos(a)-v*Math.sin(a),Y=u*Math.sin(a)+v*Math.cos(a);
-      pixelLine(x,y,X,Y,"#170923",8);
-      pixelLine(x,y,X,Y,front*9-j<2?"#fffacc":"#51dcff",4);
-      if(j===3||j===6){
-        ctx.save();ctx.translate(X,Y);ctx.rotate(-(fx.aim||0)*.17-(fx.aftershock?.39:0));
-        ctx.scale(.46,.46);fissureJet(0,0,i*11+j,t-j*(fx.id==="axe"?.032:.014),false,true);ctx.restore();
-      }
-      x=X;y=Y;
+function heavyWave(r,t,aim=0,fan=false,hammer=false){
+  if(t<0||t>=1)return;
+  const d=r*Math.min(1,t*1.4),n=fan?5:14;
+  ctx.save();ctx.globalAlpha*=Math.min(1,(1-t)*4);
+  for(let i=0;i<n;i++){
+    const a=aim+(fan?(i-2)*Math.PI/10:i*Math.PI/7);
+    for(let j=-8;j<=8;j++){
+      const b=a+j*(fan?.019:.027),w=1-Math.abs(j)/9;
+      const x=Math.cos(b),y=Math.sin(b),tip=d-(1-w*w)*12;
+      if(tip<6)continue;
+      const base=Math.max(0,tip-(hammer?24:16)*w);
+      pixelLine(x*base,y*base,x*tip,y*tip,hammer?"#2587da":"#df4831",5);
+      pixelLine(x*(tip-7*w),y*(tip-7*w),x*tip,y*tip,hammer?"#85f6ff":"#ffd447",4);
+      if(w>.32)pixelLine(x*tip,y*tip,x*tip,y*tip,"#fffde0",3);
     }
-  }
-  for(let i=0;i<18;i++){
-    const a=i*2.4,h=Math.min(1,t*(2.3+i%4*.3)),d=(.18+.13*(i%7))*r*h;
-    const x=Math.round(Math.cos(a)*d),y=Math.round(Math.sin(a)*d-h*(1-h)*(95+i%5*44)),s=3+i%6;
-    ctx.fillStyle="#221d2a";ctx.fillRect(x,y,s,s);
-    ctx.fillStyle=h<.38?"#fff5bd":"#848991";ctx.fillRect(x,y,s-1,2);
-    ctx.fillStyle=ink;ctx.fillRect(x+3,y-5,2,3);
+    const k=d*(.55+.09*(i%3));
+    pixelLine(k*Math.cos(a),k*Math.sin(a),d*.91*Math.cos(a),d*.91*Math.sin(a),hammer?"#aaeeff":"#ffb640",3);
   }
   ctx.restore();
 }
 function drawFallingHammer(fx,age){
   const t=age-(fx.drop??.16),heavy=fx.f===3;
-  if(t>=0)faultStrike(fx,t);
+  if(t>=0)heavyWave(fx.radius,t/.42,fx.aim,false,true);
   if(fx.aftershock||t>.2)return;
   const fall=Math.min(1,age/(fx.drop||.16)),size=heavy?116:fx.id?90:68;
   ctx.save();
@@ -663,7 +614,7 @@ function drawFallingHammer(fx,age){
 function drawWeaponSweep(fx,age){
   const {id,aim,radius:r,m}=fx,ink=seals[m]?.[2]||"#ffad37",u=Math.min(1,age/.38);
   if(id==="fist"||id==="axe"){
-    if(id==="fist")pressureBurst(r,age/.36,aim);else faultStrike(fx,age);
+    if(id==="fist")pressureBurst(r,age/.36,aim);else heavyWave(r,age/.41,aim);
     if(age<.15){
       ctx.save();ctx.rotate(aim);ctx.translate(18,0);ctx.rotate((age/.15-1)*1.7);
       if(id==="axe")ctx.drawImage(branchWeapon(id),-10,-15,60,30);
@@ -694,23 +645,22 @@ function drawWeaponSweep(fx,age){
     return;
   }
   const scythe=id==="scythe",head=aim+u*2*Math.PI;
-  ctx.save();ctx.rotate(head);
-  for(let i=0;i<3;i++){
-    const span=Math.min(u*6.283,2.4-i*.42),radius=r*(1-i*.135);
-    ctx.fillStyle=[ink,scythe?"#d5adff":"#ff6535","#fff1b7"][i];
-    ctx.beginPath();
-    for(let j=0;j<=64;j++){
-      const f=j/64,a=-f*span-i*.065,d=radius-(scythe?f*f*r*.43:0);
-      ctx.lineTo(Math.round(Math.cos(a)*d),Math.round(Math.sin(a)*d));
+  const span=Math.min(u*6.283,scythe?2.65:2.1);
+  const steps=Math.ceil(span*r/2);
+  for(let i=steps;i>=0&&steps;i--){
+    const f=i/steps,a=head-f*span,c=Math.cos(a),s=Math.sin(a);
+    const tip=r*(scythe?1-.53*f*f:1-.09*f*f);
+    const w=(scythe?29:21)*Math.sin(Math.PI*Math.pow(f,.65));
+    for(let j=0;j<=w;j+=3){
+      ctx.fillStyle=j<3?"#fffde8":j<w*.42?(scythe?"#eabaff":"#ffdf62"):j<w*.8?(scythe?"#9355eb":"#ff5032"):ink;
+      ctx.fillRect(3*Math.round(c*(tip-j)/3),3*Math.round(s*(tip-j)/3),3,3);
     }
-    for(let j=64;j>=0;j--){
-      const f=j/64,a=-f*span-i*.065,d=radius-(scythe?f*f*r*.43:0)-(1-f)*(i?8:19);
-      ctx.lineTo(Math.round(Math.cos(a)*d),Math.round(Math.sin(a)*d));
+    if(f>.12&&f<.88&&i%19<15){
+      const d=tip-w-8;
+      ctx.fillStyle=scythe?"#c39bff":"#ffb239";
+      ctx.fillRect(3*Math.round(c*d/3),3*Math.round(s*d/3),3,3);
     }
-    ctx.fill();
   }
-
-  ctx.restore();
 }
 function drawBranchMotion(fx,t,p){
   if(fx.id!=="bow"&&fx.id!=="crystal")return drawMeleeWave(fx,t,p);

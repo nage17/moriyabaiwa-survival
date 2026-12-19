@@ -319,7 +319,7 @@ const starterPairs = {
   fist:{attack:"メリケンサック",support:"拳帯",evolution:"鋼鉄の連拳",attackEffect:"命中時にHP消費。Lvで加速。1撃破ごとに威力＋0.001％（最大3倍）",supportEffect:"自傷を15%ずつ軽減",effect:"命中時に衝撃波。1撃破ごとに威力＋0.001％（最大3倍）"},
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
     attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
-    supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、地割れが扇状に広がる"},
+    supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、衝撃波が扇状に広がる"},
   bow: {attack:"狩人の弓",support:"弓弦",evolution:"白夜の斉射",
     attackEffect:"敵を貫通する矢を放つ。威力が上がるが連射は遅め",
     supportEffect:"矢を放つ間隔が15%ずつ短くなる",effect:"貫通矢を扇状に5本放つ"},
@@ -506,47 +506,10 @@ const riftLife=.62, riftLength=2.45;
 const riftHalf=Math.PI/4;
 
 function drawAxeRift(e){
-  const age=riftLife-e.life-.10;
-  if(age<=0)return;
-  const front=Math.min(1,age/.21),reach=riftLength*e.radius;
-  ctx.save();
-  ctx.translate(Math.round(e.x),Math.round(e.y));
-  const segments=[];
-  // Seven radial faults, with staggered forks between adjacent rays.
-  for(let j=-3;j<=3;j++){
-    const a=e.aim+j*riftHalf/3, u=Math.cos(a),v=Math.sin(a);
-    const point=(d,w)=>[d*u-w*v,d*v+w*u];
-    let last=point(12,0);
-    for(let k=1;k<=Math.ceil(front*14);k++){
-      const d=12+(reach-12)*Math.min(k/14,front);
-      const shift=Math.sin(k*19.4+j*8.2)*Math.min(11,d*.068);
-      const next=point(d,shift);
-      const thick=(j===0?20:14)-Math.floor(k*.4);
-      segments.push([last,next,thick]);
-      if(k>3 && (k+j)%2===0){
-        const side=j===3?-1:j===-3?1:k%4<2?1:-1;
-        const fork=point(d-6,shift+side*d*.075);
-        segments.push([next,fork,8],[fork,point(d+6,shift+side*d*.12),5]);
-      }
-      last=next;
-    }
-    if(front<1)impactRays(...last,6,front*.6,"#ff8925",4,a);
-  }
-  ctx.globalAlpha=Math.min(1,e.life/.22);
-  for(const [scale,color] of [[1.4,"#201622"],[1,"#812536"],[.66,"#ed4919"],[.35,"#ffa52f"],[.17,"#fff0a5"]]){
-    if(scale<.2&&age>.32)continue;
-    for(const [a,b,w] of segments)pixelLine(...a,...b,color,Math.max(2,Math.round(w*scale)));
-  }
-  for(let i=0;i<38;i++){
-    const f=.22+.76*((i*.618)%1),t=(age-.21*f)/.32;
-    if(t<=0||t>=1)continue;
-    const a=e.aim+riftHalf*Math.sin(i*22.7),d=reach*f+12*t;
-    const x=Math.cos(a)*d,y=Math.sin(a)*d-96*t*(1-t);
-    plot(x,y,7,7,"#312133");plot(x,y-2,5,3,"#ec732b");
-  }
+  ctx.save();ctx.translate(e.x,e.y);
+  heavyWave(e.radius*riftLength,(riftLife-e.life-.10)/.42,e.aim,true);
   ctx.restore();
 }
-
 function drawArsenal(e) {
   if(["spear","fist","flare","siren"].includes(e.move))return drawExtras(e);
   if(e.move==="axe" && e.up)return drawChop(e);
