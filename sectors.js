@@ -173,7 +173,7 @@ function drawSector(z){
 function tickDistrictVolley(o,p,dt){
   if(o.i<6)return;
   const boss=run.guard||run.enemies.find(e=>e.hp>0&&e.type.boss);
-  if(!boss||run.morph||run.intercept||run.labIntro>0||run.duelIntro>0||run.release||run.fall||run.exam?.question||run.wyrms?.merge!=null){
+  if(!boss||boss.endSignal||run.morph||run.intercept||run.labIntro>0||run.duelIntro>0||run.release||run.fall||run.exam?.question||run.wyrms?.merge!=null){
     o.volley=null;o.cooldown=3;return;
   }
   if(!o.volley){

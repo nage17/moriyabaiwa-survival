@@ -1822,11 +1822,12 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
-  if(enemy.reveal>0)return 0;
+  if(enemy.reveal>0||enemy.endSignal)return 0;
   // The six guards share incoming area attacks, so give them stronger armor.
   if(enemy.type.skill==="guardArm")return amount*.45;
   if(enemy.type.skill==="mince"){
     const hit=amount*.55;
+    if(enemy.angel&&!enemy.discharged)return Math.min(hit,Math.max(0,enemy.hp-Math.floor(enemy.maxHp*.3)));
     return enemy.overdrive?hit:Math.min(hit,Math.max(0,enemy.hp-enemy.maxHp*.3));
   }
   if(enemy.type.skill==="polar")return enemy.air||enemy.flashTime>0?0:enemy.enraged?amount:Math.min(amount,Math.max(0,enemy.hp-enemy.maxHp*.4));
@@ -3579,6 +3580,8 @@ function drawHeroSkills(camera,viewWidth,viewHeight){
 }
 function draw(time) {
   const cinema=!!run?.ascent && mode==="playing";
+  const atomic=!!run?.enemies?.[0]?.endSignal && mode==="playing";
+  if(document.body.classList.contains("atomic")!==atomic)document.body.classList.toggle("atomic",atomic);
   if(document.body.classList.contains("ascent")!==cinema)document.body.classList.toggle("ascent",cinema);
   const camera=run?leadHero():{x:0,y:0};
 
@@ -3623,6 +3626,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     const t=run.t-run.kickAt;
     ctx.translate(0,Math.round(5*(1-t/.16)*Math.cos(t*93)));
   }
+  const signal=run?.enemies?.[0]?.endSignal;
+  if(signal&&!stillCamera.matches)shakeSignal(signal);
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
@@ -3752,6 +3757,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     const veil=run.enemies.find(e=>e.cast?.kind==="veil");
     if(veil)drawVeil(veil.cast,leadHero());
     });
+    if(signal)drawSignal(signal,camera,viewWidth,viewHeight);
     if(run.partner)drawPartner();else drawPlayer(run.player);
     if(run.op)marchCompass(run.op,run.player);
     if(run.finale){drawClean(run.player);if(run.partner)drawClean(run.partner)}

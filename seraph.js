@@ -1,5 +1,5 @@
 "use strict";
-const angelTitle="蜉ｩ縺代※縺上□縺輔＞縲�";
+const angelTitle="蜉ｩ縺代※縺上□縺輔＞縲?";
 const angelEyes=[[-455,-310],[-42,-270],[477,-371],[-498,259],[127,354],[397,155]];
 const angelArts=["六眼・まじきち砲","白翼の断層","万面の螺旋","日蝕・回転光輪","連鎖する絶叫","熾天の十字葬"];
 function ascend(e){
@@ -70,10 +70,14 @@ function showAscent(w,h){
       else fusionIcon(fusionGear[j>>1],x,y,a+t*4,24+r*.27);
     }
   }
+  if(t>2.64&&t<4.75){
+    ctx.textAlign="center";ctx.font="bold 16px monospace";
+    ctx.fillStyle="#aededa";ctx.fillText("受信  06 / 06   ｜   "+"助けてください".slice(0,Math.floor((t-2.64)*10)),0,h*.37,w*.88);
+  }
   if(t>3){
     const f=clamp((t-3.48)/1.85,0,1);
     angelBody(0,-h*.04,Math.min(w*1.13,h*1.6)*(1.15-.2*f),t,f*f,clamp((t-3)*7,0,1));
-    ctx.globalAlpha=f;ctx.textAlign="center";ctx.font="bold "+Math.min(34,w/19)+"px monospace";
+    ctx.globalAlpha=clamp((t-4.75)*6,0,1);ctx.textAlign="center";ctx.font="bold "+Math.min(34,w/19)+"px monospace";
     ctx.fillStyle="#a60019";ctx.fillText(angelTitle,3,h*.39+2);ctx.fillStyle="#fff2cf";ctx.fillText(angelTitle,0,h*.39);
   }
   ctx.restore();
@@ -134,6 +138,8 @@ function angelVolley(e,p,id){
 }
 function tickAngel(e,p,dt){
   const t=e.clock+=dt;
+  if(!e.discharged&&e.hp<=e.maxHp*.3)startSignal(e,p);
+  if(e.endSignal)return tickSignal(e,dt);
   const a=t*.66+Math.sin(t*.81)*.56;
   const dx=p.x+Math.cos(a)*255-e.x,dy=p.y+Math.sin(a)*183-e.y;
   const f=Math.min(1,dt*2.5);
@@ -171,6 +177,7 @@ function tickAngel(e,p,dt){
   e.fx.length=n;
 }
 function drawAngel(e){
+  if(e.endSignal)return;
   const t=e.clock;
   ctx.save();
   angelBody(e.x,e.y,385+10*Math.sin(t*4),t,1,.93);
@@ -209,5 +216,136 @@ function drawAngel(e){
     }
     ctx.restore();
   }
+  ctx.restore();
+}
+
+const endBeats=[3.6,4.65,5.61,6.49,7.31,8.07];
+function startSignal(e,p){
+  e.discharged=true;
+  e.fx.length=0;
+  run.threats.length=0;
+  if(run.op)run.op.volley=null;
+  const route=[];
+  let a=Math.random()*Math.PI*2;
+  for(let i=0;i<6;i++){
+    a+=(Math.random()<.5?1:-1)*Math.PI/3;
+    route.push({x:p.x+103*Math.cos(a),y:p.y+103*Math.sin(a),r:44-i*3});
+  }
+  e.endSignal={t:0,x:p.x,y:p.y,route,i:0,last:-2};
+  run.noticeTime=0;ui.notice.hidden=true;
+  sample("shock",.5);
+}
+function tickSignal(e,dt){
+  const s=e.endSignal,t=s.t+=dt;
+  e.x+=(s.x-e.x)*dt*4;e.y+=(s.y-88-e.y)*dt*4;
+  if(t<3.5&&Math.floor(t*2)!==Math.floor((t-dt)*2))sample("click",.35,.08,1+t*.14);
+  if(s.i<6&&t>=endBeats[s.i]){
+    const spot=s.route[s.i];
+    for(const p of [run.player,run.partner]){
+      if(!p||p.hp<=0||Math.hypot(p.x-spot.x,p.y-spot.y)<=spot.r)continue;
+      hurt(p.maxHp*(s.i===5?.95:.62),undefined,p,true,true);
+    }
+    s.last=t;
+    sample("boom",s.i===0?.84:.5,.12,.68+s.i*.09);
+    s.i++;
+  }
+  if(t>=9.3){
+    delete e.endSignal;
+    e.fire=1.45;e.beat=1.45;
+    announce("受信途絶　／　制御核露出",1.3);
+  }
+}
+function shakeSignal(s){
+  const k=Math.max(0,1-(s.t-s.last)*2.8)*(s.i===1?14:6);
+  ctx.translate(Math.round(k*Math.sin(s.t*131)),Math.round(k*Math.cos(s.t*91)));
+}
+// Low-resolution, backlit mushroom cloud. Reuse one canvas across the six pulses.
+const fallout=document.createElement("canvas");
+fallout.width=210;fallout.height=140;
+function cloudFrame(t){
+  const b=fallout.getContext("2d");
+  b.clearRect(0,0,210,140);
+  const u=1-Math.exp(-t*3),h=93*(1-Math.exp(-t*1.6));
+  function puff(x,y,r){
+    if(r<.1)return;
+    const g=b.createRadialGradient(x,y-r*.46,0,x,y,r);
+    g.addColorStop(0,"#231526");g.addColorStop(.45,"#66202c");
+    g.addColorStop(.72,"#d93d19");g.addColorStop(.93,"#ffb12b");g.addColorStop(1,"#fff5ac");
+    b.fillStyle=g;b.beginPath();b.arc(x,y,r,0,7);b.fill();
+  }
+  for(let j=0;j<16;j++)puff(105+Math.sin(j*7+t*2)*5,122-h*j/16,(9+Math.cos(j+t)*3)*u);
+  b.fillStyle="#ffcb48";b.beginPath();b.ellipse(105,122-h,65*u,20*u,0,0,7);b.fill();
+  for(let j=0;j<38;j++){
+    const a=j*2.4;
+    puff(105+u*Math.sin(a)*55,122-h+u*(Math.cos(a)*10+Math.abs(Math.sin(a))*10+4*Math.sin(j*19)),u*(17+Math.sin(a*9+t*3)*5));
+  }
+  for(let j=-6;j<=6;j++)puff(105+j*14*u,122+Math.sin(j)*3,u*(12+Math.sin(j*9+t*4)*4));
+  for(let j=0;j<115;j++){
+    const a=j*4.71+j*.13,r=1+(j%7);
+    const xx=105+Math.sin(a)*u*(j<70?61:94);
+    const yy= j<70?122-h+u*(Math.cos(j*24)*12+Math.abs(Math.sin(a))*9):121+Math.cos(j*13)*9;
+    puff(xx,yy+Math.sin(t*3+j)*2,r*u);
+  }
+  return fallout;
+}
+function signalFace(id,x,y,r){
+  const [u,v]=[[1255,1170],[1610,1100],[1940,1150],[1270,1740],[1610,1850],[2010,1700]][id];
+  const img=enemyArt.seraph.image,k=img.width/3200;
+  ctx.save();pixelRing(x,y,r+1,"#ffcf69",2);
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip();
+  ctx.drawImage(img,(u-210)*k,(v-210)*k,420*k,420*k,x-r,y-r,r*2,r*2);ctx.restore();
+}
+function drawSignal(s,c,w,h){
+  const {t,i,route}=s,age=t-s.last,spot=route[i],next=route[i+1];
+  const x=c.x-w/2,y=c.y-h/2;
+  ctx.save();
+  ctx.fillStyle="#140815b8";ctx.fillRect(x,y,w,h);
+  if(t<3.6){
+    const size=320*Math.min(1,(3.6-t)*1.8);
+    angelBody(s.x,s.y-88,size,t,.85,1);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3+t*t,r=200*(1-t/3.6);
+      signalFace(j,s.x+r*Math.cos(a),s.y+r*Math.sin(a),17);
+    }
+    flareEye(s.x,s.y,10+t*16);
+  }else{
+    ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=.85;
+    ctx.drawImage(cloudFrame(t-3.6),s.x-273,s.y-244,546,280);
+    ctx.globalAlpha=1;
+    if(age<.44){
+      ctx.globalAlpha=1-age/.44;
+      ctx.fillStyle=i===1?"#fff8d2bb":"#ff72082a";ctx.fillRect(x,y,w,h);
+      pixelRing(s.x,s.y,age*1020,"#ffdc76",7);
+      ctx.globalAlpha=1;
+    }
+    for(let j=0;j<95;j++){
+      ctx.fillStyle=j%3?"#ffe6b4":"#ed5721";
+      ctx.fillRect(x+(j*173+t*32)%w,y+(j*73+t*(32+j%51))%h,2,3);
+    }
+  }
+  if(spot){
+    if(next){
+      ctx.setLineDash([5,6]);ctx.strokeStyle="#ffcf69";ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(spot.x,spot.y);ctx.lineTo(next.x,next.y);ctx.stroke();ctx.setLineDash([]);
+      pixelRing(next.x,next.y,next.r,"#ffcf69",2);
+      signalFace(i+1,next.x,next.y,12);
+    }
+    const inside=Math.hypot(c.x-spot.x,c.y-spot.y)<=spot.r;
+    ctx.fillStyle=inside?"#00efbb99":"#002439ee";ctx.beginPath();ctx.arc(spot.x,spot.y,spot.r,0,7);ctx.fill();
+    pixelRing(spot.x,spot.y,spot.r,"#75fff5",4);
+    pixelRing(spot.x,spot.y,spot.r+Math.min(45,(endBeats[i]-t)*46),"#fffce0",2);
+    if(!inside){
+      ctx.save();ctx.translate(c.x,c.y);ctx.rotate(Math.atan2(spot.y-c.y,spot.x-c.x));
+      for(let j=-4;j<=4;j++){ctx.fillStyle="#002033";ctx.fillRect(40-Math.abs(j)*3,j*3-2,12,7);ctx.fillStyle="#74ffed";ctx.fillRect(42-Math.abs(j)*3,j*3,8,3)}
+      ctx.restore();
+    }
+  }
+  const line=t<1.1?"第六実験場　／　起爆中止要請":t<2.1?"中止権限なし　／　自動執行":spot?"水色の円へ　　"+(i+1)+" / 6　　"+(endBeats[i]-t).toFixed(2):"応答なし";
+  const bottom=c.y+h*.36;
+  ctx.fillStyle="#120912ed";ctx.fillRect(c.x-165,bottom-42,330,55);
+  ctx.textAlign="center";ctx.font="bold 18px monospace";ctx.fillStyle="#ffaf68";
+  ctx.fillText("★  奥義　オワリ  ★",c.x,bottom-21);
+  ctx.font="bold 14px monospace";ctx.fillStyle="#94ffef";ctx.fillText(line,c.x,bottom);
   ctx.restore();
 }
