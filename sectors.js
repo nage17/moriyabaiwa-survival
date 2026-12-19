@@ -2,7 +2,7 @@
 // Rule, infantry weights, elite weights, palette, final volley.
 const districts=[
  ["救援箱でHP15%回復","00012","838","51363c 865450 e8ac59"],
- ["横切る急行を回避","11220","488","303e53 586778 f6af50"],
+ ["線路を走る急行を回避","11220","488","303e53 586778 f6af50"],
  ["記念塔から三方向砲撃","22201","883","504234 907648 fbd579"],
  ["氷の裂け目で減速","11102","4448","21445e 497797 94f5ff"],
  ["弾薬庫を誘爆させる","00021","3338","4a3830 795541 ffa748"],
@@ -22,6 +22,7 @@ function districtEnemy(medium,onigiri){
   const d=districts[run.op.i],pool=d[medium?2:1];
   return onigiri?20:Number(pool[Math.floor(Math.random()*pool.length)]);
 }
+const railOffsets=[-288,288];
 function districtFloor(left,top,w,h){
   const o=run.op,tile=o.tile??=marchArt.floor(o.i);
   for(let x=Math.floor((left+384)/768)*768-384;x<left+w;x+=768)
@@ -39,9 +40,14 @@ function sectorZones(o,p){
     const lock=[0,5,10,11].includes(i);
     zones.push({x:lock?fieldBound(p.x+x,arena.x-35):p.x+x,y:lock?fieldBound(p.y+y,arena.y-35):p.y+y,r,h});
   }
+  if(i===1||i===7){
+    const tracks=[];
+    for(let n=-1;n<=1;n++)for(const offset of railOffsets)tracks.push(768*n+offset);
+    tracks.sort((a,b)=>Math.abs(a-p.x)-Math.abs(b-p.x));
+    return tracks.slice(0,i===1?1:2).map((x,j)=>({x,y:0,r:40,h:arena.y,dir:j?-side:side}));
+  }
   switch(i){
     case 0:case 5:case 10:add(115*side,50,51);break;
-    case 1:add(0,0,1500,46);break;
     case 2:case 11:
       for(let j=0;j<3;j++){
         const a=o.turn+j*2*Math.PI/3;
@@ -50,7 +56,6 @@ function sectorZones(o,p){
     case 3:for(let j=-2;j<=2;j++)add(j*81,j*42*side,67);break;
     case 4:for(let j=-1;j<=1;j++)add(j*157*side,0,99);break;
     case 6:add(65*side,0,164);break;
-    case 7:add(0,0,42,1200);add(191*side,0,42,1200);break;
     case 8:for(let j=0;j<4;j++)add(Math.cos(j*1.57)*105,Math.sin(j*1.57)*105,96);break;
     case 9:for(let j=-1;j<=1;j++){add(158*j,0,24,350);add(0,158*j,350,24)}break;
     case 12:for(let j=-4;j<=4;j++)add(84*j,Math.sin(j+o.turn)*45,29,165);break;
@@ -60,6 +65,8 @@ function sectorZones(o,p){
   }
   return zones;
 }
+// Train and damage share the same moving 3-car footprint.
+function expressFront(t){return (t-1.25)*850-arena.y}
 function tickSector(dt){
   const o=run.op,p=run.player,i=o.i;
   if(run.finalBattle){o.zone=null;tickDistrictVolley(o,p,dt);return}
@@ -72,6 +79,16 @@ function tickSector(dt){
   const z=o.zone;if(!z)return;
   z.t+=dt;
   const gift=[0,5,10].includes(i),persistent=[3,6,8,13].includes(i);
+  if(i===1||i===7){
+    const nose=expressFront(z.t);
+    if(z.t>=1.25)for(const a of z.parts){
+      const onTrain=e=>Math.abs(e.x-a.x)<=a.r&&a.dir*e.y<=nose&&a.dir*e.y>=nose-576;
+      if(!z.hit&&onTrain(p)){z.hit=true;hurt(12+o.rank,undefined,p)}
+      for(const e of [...run.enemies])if(e.hp>0&&!e.type.boss&&onTrain(e))hitEnemy(e,e.maxHp,"blast");
+    }
+    if(nose>arena.y+576)o.zone=null;
+    return;
+  }
   if(i===14)z.parts[0].r=Math.max(0,230-155*Math.max(0,z.t-1));
   const inside=(a,e)=>a.h?Math.abs(a.x-e.x)<=a.r&&Math.abs(a.y-e.y)<=a.h:
     i===14?Math.abs(distance(a,e)-a.r)<13:squaredGap(a,e)<a.r*a.r;
@@ -113,6 +130,7 @@ function drawSector(z){
   ctx.save();
   for(const [j,a] of z.parts.entries()){
     const delay=1.25+(i===4?j*.33:0),{x,y,r,h}=a;
+    if(a.dir){marchArt.detail(ctx,i,a,z.t,delay,a.dir);continue}
     ctx.fillStyle=ink+(z.t>=delay&&!gift?"46":"20");ctx.strokeStyle=ink;ctx.lineWidth=i===14?26:2;
     ctx.beginPath();
     if(h)ctx.rect(x-r,y-h,r*2,h*2);else ctx.arc(x,y,r,0,Math.PI*2);

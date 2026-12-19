@@ -652,3 +652,12 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #kit .tool{line-height:1.45}
 #operations nav .primary{flex-grow:1}
 #star-task{font-size:11px;color:#ffcf66;line-height:1.6}
+
+#kit .stock{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:56px;background:#181727;padding:6px;border-bottom:1px solid #be8e54}
+#kit .stock span{display:flex;gap:5px;align-items:center;color:#ffe2a3}
+#kit .stock canvas{image-rendering:pixelated}
+#kit .blueprint{width:100%;margin:7px 0;border-left:4px solid #ffb64a}
+#kit .blueprint:disabled{cursor:default;background:#222335;border-left-color:#665576;opacity:1}
+#kit .ingredients{grid-column:2;display:flex;flex-wrap:wrap;gap:12px}
+#kit .have{color:#83ffd0}
+#kit .need{color:#ff9386}
