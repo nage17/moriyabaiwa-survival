@@ -231,14 +231,14 @@ function tickWorkshop(p, dt, moved) {
   if (g.bell.attack && ready("bell", 1)) {
     const factor = g.bell.attack * (g.bell.evolved ? 2 : 1);
     restoreHp(p, (p.maxHp - p.hp) * .01 * factor, p.maxHp * .04);
-    blast(p, 70, p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d");
+    blast(p, 70, rewardPower(p,2.5) * p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d");
   }
   if (g.field.attack && !resonating(p,2) && ready("field", 1)) {
     const up=g.field.evolved, radius=85*(up?1.25:1);
     cancelSmallShots({},shot=>distance(p,shot)<=radius+shot.radius);
 
     for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
-      hitEnemy(e,p.level*g.field.attack);
+      hitEnemy(e,rewardPower(p,1.4)*p.level*g.field.attack);
       if(up){
         e.slow=Math.max(e.slow||0,1.2);
         const a=Math.atan2(e.y-p.y,e.x-p.x);
@@ -261,14 +261,14 @@ function tickWorkshop(p, dt, moved) {
     p.travel += moved;
     if (p.travel >= 650) {
       p.travel = 0;
-      blast(p, 95, 10 * g.coal.support);
+      blast(p, 95, 10 * g.coal.support*rewardPower(p));
     }
   }
-  if (nearest && g.steel.attack && ready("steel", 1.45)) launch("steel", 0, 390, 10 * g.steel.attack, nearest);
+  if (nearest && g.steel.attack && ready("steel", 1.45)) launch("steel", 0, 390, 10 * g.steel.attack*rewardPower(p), nearest);
   if(!resonating(p,1))tickBraziers(p,enemies,nearest,ready,dt);
   if (g.rail.attack && !resonating(p,3) && ready("rail", 1.6)) {
     const directions = g.rail.evolved ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : [0, Math.PI];
-    for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 40 * g.rail.attack);
+    for (const angle of directions) launch("rail", angle, 200 + 45 * g.rail.attack, 40 * g.rail.attack*rewardPower(p));
   }
   if(g.pen.attack && !(p.timers.pen>0)){
     const target=nearestLiving();
@@ -279,7 +279,7 @@ function tickWorkshop(p, dt, moved) {
       p.timers.pen=up ? .115 : 1.32-.17*g.pen.attack;
       for(let i=0;i<count;i++){
         const spread=((i+Math.random())/count-.5)*Math.PI/6;
-        launch("pen",aim+spread,up?650:510,up?11:13*g.pen.attack);
+        launch("pen",aim+spread,up?650:510,rewardPower(p,1.6)*(up?11:13*g.pen.attack));
         const pencil=run.tools.at(-1);
         pencil.jitter=spread;
       }
@@ -293,7 +293,7 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       const x = e.x - p.x, y = e.y - p.y;
       if (x * dx + y * dy > 0 && Math.abs(x * dy - y * dx) < 12 + e.type.size) {
-        hitEnemy(e, 25 * g.beam.attack);
+        hitEnemy(e, 25 * g.beam.attack*rewardPower(p));
         if (g.beam.evolved) e.slow = 3;
       }
     }
@@ -306,7 +306,7 @@ function tickWorkshop(p, dt, moved) {
     run.decals.push(wheel);
     for (const e of enemies) {
       if (distance(wheel, e) < 9 + e.type.size && !(e.gearUntil > run.t)) {
-        hitEnemy(e, g.gear.attack * (g.gear.evolved ? 6 : 3));
+        hitEnemy(e, g.gear.attack * (g.gear.evolved ? 6 : 3)*rewardPower(p,3.5));
         e.gearUntil = run.t + .25;
       }
     }
@@ -374,9 +374,9 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > (bouncing ? 12 : 9) + e.type.size) continue;
       item.hits.add(e);
-      hitEnemy(e, bouncing ? p.level * g.ball.attack : item.damage);
+      hitEnemy(e, bouncing ? p.level * g.ball.attack*rewardPower(p,1.25) : item.damage);
       if (item.id === "steel") {
-        blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack, 4);
+        blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack*rewardPower(p), 4);
         if (g.steel.evolved) run.embers.push({x:item.x, y:item.y, start:run.t});
       }
       if (item.id === "pen" && g.pen.evolved) blast(item, 54, item.damage*.35);

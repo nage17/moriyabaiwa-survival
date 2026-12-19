@@ -63,7 +63,7 @@ const weaponPaths={
 for(const [id,rows] of Object.entries(weaponPaths))schools[id][0]=rows.map(row=>row[0]);
 function pathText(id,f){const row=weaponPaths[id][f];return row[1]+"・"+row[2]}
 
-const seals=[["紅蓮","威力＋40%","#ff674c"],["氷河","2秒減速","#69eaff"],["雷鳴","近くの別の敵へ最大4回連鎖","#ffe164"],["白夜","再発動までの時間−32%","#d6a0ff"]];
+const seals=[["紅蓮","威力＋25%","#ff674c"],["氷河","2秒減速","#69eaff"],["雷鳴","近くの別の敵へ最大4回連鎖","#ffe164"],["白夜","再発動までの時間−16%","#d6a0ff"]];
 function validOrders(o){
   const routes={};
   for(const id of Object.keys(schools)){
@@ -77,8 +77,8 @@ try{orders=validOrders(JSON.parse(localStorage.getItem("ussr-orders-1")))}catch{
 function technique(o,id){
   const n=o?.routes?.[id]||0,f=n>>2,m=n%4;
   const [names,r,w,power,period]=schools[id];
-  const cd=period*(m===3?.68:1);
-  return {f,m,r,w,cd,power:power*(m===0?1.4:1),name:seals[m][0]+"・"+names[f],
+  const cd=period*(m===3?.84:1);
+  return {f,m,r,w,cd,power:power*(m===0?1.25:1),name:seals[m][0]+"・"+names[f],
     desc:pathText(id,f)+" ／ "+seals[m][1]+" ／ "+(+cd.toFixed(2))+"秒ごと"};
 }
 function branchPair(pair,p,id){
@@ -138,8 +138,11 @@ function tickBranches(p,dt){
     const beat=s.volley?.beat||0;
     const last=beat+1>=total;
     const w=width*(cfg.wide||1)*(up?cfg.widen||1:1);
-    const power=basePower*(1+.2*(lv(f)-1))*(lv(4)?1.3+.1*lv(4):1)*(lv(8)?1.45:1)*(lv(11)?1.8:1)*(s.evolved?1:.68);
-    const cd=period*(lv(21)?.88:1)/Math.sqrt(owned.length)*(lv(7)?.72-.04*lv(7):1)*(lv(10)?.75:1)*(lv(11)?1.2:1);
+    // Share one additive damage budget across ranks, seals and steel.
+    const powerBonus=.15*(lv(f)-1)+(lv(4)?.15+.10*lv(4):0)+.4*lv(8)+.65*lv(11);
+    const power=basePower*(1+powerBonus)*(s.evolved?1:.68);
+    const rotation=1+.14*(owned.length-1);
+    const cd=period*(lv(21)?.88:1)/rotation*(lv(7)?.88-.04*lv(7):1)*(lv(10)?.8:1)*(lv(11)?1.15:1);
     const interval=cfg.interval||.18;
     s.branchTime=last?Math.max(.14,cd-beat*interval):interval;
     s.volley=last?null:{f,beat:beat+1};
@@ -236,7 +239,7 @@ function applyBranchHits(fx,cfg,lv,contacts,candidates,target){
       const execute=cfg.execute&&e.hp<=e.maxHp*(cfg.execute+(up?.2:0))?2:1;
       const far=cfg.rangeBonus?1+Math.min(1,d/baseR)*(up?2:1):1;
       const direct=cfg.direct&&e===target?(up?2:1.5):cfg.core&&d<=radius*.48+e.type.size?(up?2.2:1.6):1;
-      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.25:1)*(lv(13)&&e.type.boss?2:1),cfg.core?"blast":"");
+      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.2:1)*(lv(13)&&e.type.boss?1.55:1),cfg.core?"blast":"");
     }
     if(lv(6)&&!fx.chained&&struck.size){
       fx.chained=true;

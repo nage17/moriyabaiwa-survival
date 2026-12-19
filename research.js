@@ -17,12 +17,12 @@ function treeIndex(p,id){
   return -1;
 }
 const studies=[
- ["強化鋼","追加技の威力＋45%",1250],
+ ["強化鋼","追加技の威力＋40%（加算）",1250],
  ["長距離化","射程・範囲＋40%",1750],
- ["高速機関","間隔を25%短縮",3000],
- ["過負荷","威力＋80%・間隔＋20%",4000],
+ ["高速機関","間隔を20%短縮",3000],
+ ["過負荷","威力＋65%（加算）・間隔＋15%",4000],
  ["戦域拡張","射程・範囲＋25%",5500],
- ["終端増幅","ボスに追加技の威力2倍",6500]
+ ["終端増幅","対ボス追加技の威力＋55%",6500]
 ];
 const researchWeapons=Object.keys(starterLabels).filter(k=>k!=="random");
 const stages=[[0,1,2,3],[4,5,6,7],[8,9],[10,11],[12,13]];
@@ -32,7 +32,7 @@ function branchChoice(t,j){
 }
 const researchRoutes=[
  ...[2500,2500,2500,2500].map((price,i)=>[null,null,price,i]),
- ["焦熱","命中時に2秒炎上",3500,4],["氷砕","減速中の敵に威力＋25%",3500,5],
+ ["焦熱","命中時に2秒炎上",3500,4],["氷砕","減速中の敵に威力＋20%",3500,5],
  ["高圧伝導","連鎖距離＋100・連鎖威力＋25%",3500,6],["極夜駆動","発動間隔をさらに12%短縮",3500,7]
 ];
 const researchTotal=14+researchRoutes.length;
@@ -104,8 +104,8 @@ function rankEffect(n,l,id){
   if(n>=14&&n<18)return weaponPaths[id][n-14][0]+"・"+weaponPaths[id][n-14][4];
   if(n>=14)return researchRoutes[n-14][1];
   if(n>=8)return studies[n-8][1];
-  if(n<4)return pathText(id,n)+"・威力 "+(100+20*(l-1))+"%";
-  return ["威力＋"+(30+l*10)+"%","減速 "+(1.5+.5*l)+"秒","連鎖 最大"+(3+l)+"回","間隔−"+(28+l*4)+"%",
+  if(n<4)return pathText(id,n)+"・威力 "+(100+15*(l-1))+"%";
+  return ["威力＋"+(15+l*10)+"%","減速 "+(1.5+.5*l)+"秒","連鎖 最大"+(3+l)+"回","間隔−"+(12+l*4)+"%",
     ][n-4];
 }
 // Pixel art is rasterized once, with a fixed light source at the top left.

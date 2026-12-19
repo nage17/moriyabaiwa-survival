@@ -153,7 +153,7 @@ function tickBraziers(p,enemies,nearest,ready,dt){
   run.braziers=mines.filter(m=>{
     m.life-=dt;
     if(m.life>0 && (m.life>2.8 || !enemies.some(e=>e.hp>0&&distance(e,m)<=e.type.size+19)))return true;
-    blast(m,m.up?115:70,10*g.attack,m.up?10:5);
+    blast(m,m.up?115:70,10*g.attack*rewardPower(p),m.up?10:5);
     if(m.up)run.effects.push({move:"eruption",x:m.x,y:m.y,life:.62});
     return false;
   });

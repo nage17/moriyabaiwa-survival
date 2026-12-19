@@ -108,7 +108,7 @@ function tickResonance(p,dt){
     if(!targets.length){state.cd[k]=.1;continue}
     targets.sort((a,b)=>((k===4||k===1)?Number(!!b.type.boss)-Number(!!a.type.boss):0)||squaredGap(p,a)-squaredGap(p,b));
     state.cd[k]=r.cd;
-    const dmg=(160+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
+    const dmg=rewardPower(p,2.15)*(160+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
     function add(center,radius,delay,scale,step=0){
       fx.push({k,x:center.x,y:center.y,radius,age:-delay,dmg:dmg*scale,step});
     }
@@ -783,9 +783,14 @@ function updateFireDive(p, dt) {
   }
 }
 
+// Flat-damage level rewards keep pace with late battles. Already scaling attacks
+// use a lower ceiling. Healing, status damage and branch hits never pass here.
+function rewardPower(p,ceiling=5){
+  return 1+(ceiling-1)*clamp((p.level-1)/99,0,1);
+}
 function castSpells(p, dt) {
   run.spells = run.spells.filter(spell => (spell.life -= dt) > 0);
-  const boost = p.buff > 0 ? 1.5 : 1;
+  const boost = rewardPower(p)*(p.buff > 0 ? 1.5 : 1);
   const lightning = p.skills[2];
   const fire = p.skills[3];
   p.lightning -= dt;
@@ -1325,7 +1330,9 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   }
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   const scaledHp=(run.ex||run.op?.rank===6)&&type.boss?Math.round(rawHp*1.5):rawHp;
-  const hp=!run.op?scaledHp:type.boss?scaledHp*2:marchMobHp(run.op,index,rawHp);
+  // Apply a fixed chapter correction after the existing encounter scaling.
+  const bossFactor=run.op?[1,.95,.88,.8,.74,.7][run.op.rank-1]:run.ex ? .85 : 1;
+  const hp=type.boss?Math.round(scaledHp*(run.op?2:1)*bossFactor):run.op?marchMobHp(run.op,index,rawHp):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
@@ -1685,7 +1692,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
   if (!fixed && Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
     workshopMark("cloak",p.x+22,p.y);
-    if (p.gear.cloak.evolved) blast(p, 90, 30);
+    if (p.gear.cloak.evolved) blast(p, 90, 30*rewardPower(p));
     return false;
   }
   const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
@@ -2204,7 +2211,7 @@ function heroAttacks(p,dt,distanceMoved){
     if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.piercing || shot.delay > 0 || distance(p, shot) > 122);
     for (const enemy of run.enemies) {
       if (distance(p, enemy) < auraRadius(p) + enemy.type.size) {
-        hitEnemy(enemy, (32 + 24 * p.aura) * (p.buff > 0 ? 1.5 : 1));
+        hitEnemy(enemy, (32 + 24 * p.aura) * rewardPower(p,3.2) * (p.buff > 0 ? 1.5 : 1));
       }
     }
   }
@@ -2856,8 +2863,8 @@ async function continueRun(limit) {
       if (e.type.boss && !e.angel && !e.split && e.role==null && !(run.ex&&(e.type.skill==="naito"||e.type.sprite?.endsWith("Ex")))) e.type = enemyTypes.find(type => type.skill === e.type.skill) || e.type;
     }
     const core=run.guard||run.enemies.find(e=>e.type.skill==="mince");
-    if(core&&!core.angel&&core.total&&core.total!==Math.round(enemyTypes[23].hp*(run.ex?1.5:1))){
-      const total=Math.round(enemyTypes[23].hp*(run.ex?1.5:1)),shield=Math.round(total*2/7);
+    if(core&&!core.angel&&core.total&&core.total!==Math.round(enemyTypes[23].hp*(run.ex?1.5*.85:1))){
+      const total=Math.round(enemyTypes[23].hp*(run.ex?1.5*.85:1)),shield=Math.round(total*2/7);
       core.total=total;
       core.hp*= (total-shield)/core.maxHp;
       core.maxHp=total-shield;

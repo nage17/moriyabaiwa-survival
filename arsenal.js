@@ -389,7 +389,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       if(wave.hits.has(e)||d>r+e.type.size||d<r-e.type.size-28)continue;
       wave.hits.add(e);
       e.slow=Math.max(e.slow||0,wave.up?3:1.25);
-      hitEnemy(e,36*cold.attack);e.chillUntil=run.t+(wave.up?3:1.25);
+      hitEnemy(e,36*cold.attack*rewardPower(p));e.chillUntil=run.t+(wave.up?3:1.25);
     }
   }
   if (!nearest) return;
@@ -402,7 +402,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     targets.forEach((target,order)=>{
       cancelAlong(discharge,p.x,p.y,8,target.x,target.y);
       run.effects.push({move:"coil",up:coil.evolved,endpoint:target,range,order,life:.85});
-      hitEnemy(target,(36+24*coil.attack)*(1+.1*coil.support));
+      hitEnemy(target,rewardPower(p)*(36+24*coil.attack)*(1+.1*coil.support));
     });
     if(coil.evolved){
       const angle=e=>Math.atan2(e.y-p.y,e.x-p.x);
@@ -564,14 +564,14 @@ function tickExtras(p,enemies,target,ready,haste){
     for(const aim of flare.evolved?[list[0],list[Math.floor(list.length/2)],list.at(-1)].filter((v,i,a)=>a.indexOf(v)===i):[target]){
       const radius=55+12*flare.support;
       run.effects.push({move:"flare",x:aim.x,y:aim.y,radius,life:.36});
-      blast(aim,radius,27*flare.attack);
+      blast(aim,radius,27*flare.attack*rewardPower(p,6));
     }
   }
   if(siren.attack&&!resonating(p,4)&&ready("siren",4-.3*siren.support)){
     const radius=siren.evolved?300:150;
     run.effects.push({move:"siren",x:p.x,y:p.y,radius,life:.36});
     for(const e of enemies)if(distance(e,p)<=radius+e.type.size)e.slow=Math.max(e.slow||0,siren.evolved?2:1);
-    blast(p,radius,40*siren.attack,0,"#92efff");
+    blast(p,radius,40*siren.attack*rewardPower(p),0,"#92efff");
   }
   strikeStarter(p,enemies,target,ready,haste);
 }

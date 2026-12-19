@@ -63,11 +63,12 @@ const marchFronts=[
   {hp:82,step:4000,base:[192000,200000,210000],cap:105,pack:13,gap:.56,rp:54},
   {hp:156,step:10000,base:[300000],cap:134,pack:16,gap:.46,rp:60}
 ];
-// Fixed HP keeps weapon upgrades meaningful. At five stars a 10k hit takes ~10 strikes.
+// Fixed HP keeps weapon upgrades meaningful. Ease the transition to additive research in the later chapters.
 function marchMobHp(o,index,rawHp){
   if(!o.front.base||run.finalBattle||![0,1,2,3,4,8,20].includes(index))return rawHp;
   const base=o.front.base[o.i%3]+o.front.step*o.leg;
-  return Math.round(Math.max(rawHp,base*(index===20?5:index>=3?1.1:1))/2);
+  const factor=[1,1,1,.9,.8,.8][o.rank-1];
+  return Math.round(Math.max(rawHp,base*(index===20?5:index>=3?1.1:1))*factor/2);
 }
 function setupMarch(state){
   const o=run.op,p=run.player;
