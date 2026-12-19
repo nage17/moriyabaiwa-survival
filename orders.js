@@ -57,7 +57,7 @@ const weaponPaths={
  fist:[
  ["空圧拳","射程補完","離れた敵まで届く拳圧","波動拳","飛距離＋50%",{reach:2.8,extend:1.5}],
  ["鉄拳連打","連撃特化","近い敵へ高速4連打","六連撃","さらに2発追加",{hits:4,more:2,interval:.1,power:.44}],
- ["受け流し","近接防衛","地割れで雑魚弾を相殺判定。通常拳の自傷半減","無傷の拳","通常拳の自傷を無効化",{area:"self",guard:true,reach:.92}],
+ ["受け流し","近接防衛","衝撃波で雑魚弾を相殺判定。通常拳の自傷半減","無傷の拳","通常拳の自傷を無効化",{area:"self",guard:true,reach:.92}],
  ["破城拳","決着","ボス優先。撃破数による威力ボーナスを追加適用","闘争心","追加分を倍増",{area:"lock",kills:true,power:1.72}]]
 };
 for(const [id,rows] of Object.entries(weaponPaths))schools[id][0]=rows.map(row=>row[0]);
@@ -532,7 +532,7 @@ function drawMeleeWave(fx,t,p){
       const d=Math.hypot(dx,dy)*(f-1);
       ctx.drawImage(wave,d-length*.85,-height/2,length,height);ctx.restore();
     }
-    if(t>=.33&&id==="fist")faultStrike(fx,(t-.33)*.5);
+    if(t>=.33&&id==="fist")pressureBurst(fx.radius,(t-.33)/.67,fx.aim);
     return;
   }
   for(let j=0;j<rays.length;j++){
@@ -573,6 +573,24 @@ const impactSlabs=(()=>{
   }
   return plates;
 })();
+function pressureBurst(radius,q,aim=0){
+  if(q<0||q>=1)return;
+  ctx.save();ctx.rotate(aim);ctx.globalAlpha*=Math.min(1,(1-q)*3);
+  const d=radius*Math.min(1,q*1.22);
+  for(let i=0;i<9;i++){
+    ctx.rotate(Math.PI*2/9);
+    const w=d*.34,h=Math.min(15,d*.31)*(1-q*.6);
+    for(let j=0;j<2;j++){
+      const x=d*(1-j*.14)+Math.sin(i*4)*h*.32;
+      ctx.fillStyle=j?"#ffac34":"#ffef91";ctx.beginPath();
+      ctx.moveTo(x-h*2,-w);ctx.quadraticCurveTo(x+h*2,0,x-h*2,w);
+      ctx.quadraticCurveTo(x+h*.35,0,x-h*2,-w);ctx.fill();
+    }
+    pixelLine(d*.73,0,d,0,"#fffbe1",3);
+    if(q>.42)pixelLine(d*.94,w*.4,d*(1+.22*q),w*.5,"#ffc445",3);
+  }
+  ctx.restore();
+}
 function faultStrike(fx,t){
   const r=fx.radius,ink=seals[fx.m]?.[2]||"#ff982b";
   const front=t/(fx.id==="fist"||fx.id==="axe"?.29:.13);
@@ -601,6 +619,21 @@ function faultStrike(fx,t){
     pixelLine(px(0),py(0)-dy,px(1),py(1)-dy,"#85909a",3);
   }
   ctx.globalAlpha=alpha;
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2+.62;
+    let x=0,y=0;
+    for(let j=1;j<=8&&j<=front*9;j++){
+      const u=j*r/8,v=Math.sin(j*37+i*11)*r*.072;
+      const X=u*Math.cos(a)-v*Math.sin(a),Y=u*Math.sin(a)+v*Math.cos(a);
+      pixelLine(x,y,X,Y,"#170923",8);
+      pixelLine(x,y,X,Y,front*9-j<2?"#fffacc":"#51dcff",4);
+      if(j===3||j===6){
+        ctx.save();ctx.translate(X,Y);ctx.rotate(-(fx.aim||0)*.17-(fx.aftershock?.39:0));
+        ctx.scale(.46,.46);fissureJet(0,0,i*11+j,t-j*(fx.id==="axe"?.032:.014),false,true);ctx.restore();
+      }
+      x=X;y=Y;
+    }
+  }
   for(let i=0;i<18;i++){
     const a=i*2.4,h=Math.min(1,t*(2.3+i%4*.3)),d=(.18+.13*(i%7))*r*h;
     const x=Math.round(Math.cos(a)*d),y=Math.round(Math.sin(a)*d-h*(1-h)*(95+i%5*44)),s=3+i%6;
@@ -630,7 +663,7 @@ function drawFallingHammer(fx,age){
 function drawWeaponSweep(fx,age){
   const {id,aim,radius:r,m}=fx,ink=seals[m]?.[2]||"#ffad37",u=Math.min(1,age/.38);
   if(id==="fist"||id==="axe"){
-    faultStrike(fx,age);
+    if(id==="fist")pressureBurst(r,age/.36,aim);else faultStrike(fx,age);
     if(age<.15){
       ctx.save();ctx.rotate(aim);ctx.translate(18,0);ctx.rotate((age/.15-1)*1.7);
       if(id==="axe")ctx.drawImage(branchWeapon(id),-10,-15,60,30);
@@ -676,8 +709,7 @@ function drawWeaponSweep(fx,age){
     }
     ctx.fill();
   }
-  pixelLine(28,0,r,0,"#fff4c3",3);
-  ctx.drawImage(branchWeapon(id),2,-16,64,32);
+
   ctx.restore();
 }
 function drawBranchMotion(fx,t,p){
@@ -824,7 +856,7 @@ function initOrders(){
     show("更新履歴");
     for(const line of [
       "★ 最新　武器研究と全周攻撃",
-      "武器1本の全研究に必要な費用は100,000 RP。剣は回転斬り、槍は十二連突き、拳は地割れ、槌は落下と着弾に合わせて攻撃します。",
+      "武器1本の全研究に必要な費用は100,000 RP。剣は回転斬り、槍は十二連突き、拳は衝撃波、槌は落下と着弾に合わせて攻撃します。",
       "飛ぶ斬撃と衝撃波",
       "近接武器の追加攻撃は手元で振り抜き、離れた敵に斬撃や衝撃波を飛ばします。",
       "◆ 戦闘の手応え",

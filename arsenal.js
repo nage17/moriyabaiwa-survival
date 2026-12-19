@@ -766,6 +766,6 @@ function drawKnuckles(e,t,drive,pull){
   }
   if(e.up){
     ctx.scale(.48,1);
-    pixelRing(0,0,55*Math.sqrt(q),"#ffbf43",4);
+    pressureBurst(55,q);
   }
 }

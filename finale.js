@@ -296,13 +296,13 @@ function drawNaitoFloor(c){
 
 // Stagger the jets along the actual fracture. Seed the shapes by joint so they
 // stay stable between frames and on the second player's screen.
-function fissureJet(x,y,seed,age,rage){
+function fissureJet(x,y,seed,age,rage,inherit=false){
   if(age<0||age>.34)return;
   const f=age/.34,k=Math.sin(Math.PI*Math.sqrt(f));
   const red=rage?"#7724cf":"#2167ee",light=rage?"#e193ff":"#4cefff";
   const lean=Math.sin(seed*7)*18;
   ctx.save();ctx.translate(x,y);
-  ctx.globalAlpha=1-f*f;
+  ctx.globalAlpha=(inherit?ctx.globalAlpha:1)*(1-f*f);
   for(const side of [-1,1,0]){
     const h=k*(side?29+seed%4*7:65+seed%5*11);
     const rows=Math.ceil(h/4);
