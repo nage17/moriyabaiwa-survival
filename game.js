@@ -783,6 +783,19 @@ function updateFireDive(p, dt) {
   }
 }
 
+// Late mob HP increase, regular boss HP increase, finale HP factor.
+// These curves use the actual stage clock, including EX time stops and 0517 profiles.
+const timedTuning={
+  180:{mob:.04,boss:.05,final:1},
+  300:{mob:.07,boss:.09,final:1.06},
+  420:{mob:.10,boss:.12,final:1.10},
+  900:{mob:.20,boss:.32,final:.80},
+  1200:{mob:.14,boss:.08,final:.90}
+};
+function timedRules(){
+  if(run.op||run.rush||run.endless||(run.lab&&!run.lab.profile&&!run.lab.exPractice))return;
+  return timedTuning[run.limit];
+}
 // Flat-damage level rewards keep pace with late battles. Already scaling attacks
 // use a lower ceiling. Healing, status damage and branch hits never pass here.
 function rewardPower(p,ceiling=5){
@@ -1296,6 +1309,12 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
   if(!run.op&&!type.boss && timedSpawnTotals.has(run.limit)){
     const late=clamp(stageClock()/run.limit,0,1)**1.4;
+    const rules=timedRules();
+    if(rules){
+      const grace=run.ex?120:30;
+      const ramp=clamp((progress-grace)/(run.limit-grace),0,1);
+      tuning.health*=1+rules.mob*ramp*ramp;
+    }
     const pressure=(run.lab&&!run.lab.profile)||run.rush?0:run.ex?.24:run.difficulty==="hard"?.32:run.difficulty==="easy"?.08:.22;
     tuning.health*=(1+.85*late)*(1+pressure*late);
     tuning.speed*=1+pressure*.25*late;
@@ -1331,7 +1350,13 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   const scaledHp=(run.ex||run.op?.rank===6)&&type.boss?Math.round(rawHp*1.5):rawHp;
   // Apply a fixed chapter correction after the existing encounter scaling.
-  const bossFactor=run.op?[1,.95,.88,.8,.74,.7][run.op.rank-1]:run.ex ? .85 : 1;
+  let bossFactor=run.op?[1,.95,.88,.8,.74,.7][run.op.rank-1]:run.ex ? .85 : 1;
+  const rules=type.boss&&timedRules();
+  if(rules){
+    const finale=index===timedFinalBoss.get(run.limit)||index===17||index===22;
+    // The EX core already received its own 15% reduction. Keep its saved HP ratio.
+    if(index!==23)bossFactor*=finale?rules.final:1+rules.boss*clamp(progress/run.limit,0,1);
+  }
   const hp=type.boss?Math.round(scaledHp*(run.op?2:1)*bossFactor):run.op?marchMobHp(run.op,index,rawHp):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
