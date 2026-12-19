@@ -58,11 +58,17 @@ function checkpoint(){
 const marchFronts=[
   {hp:1,   cap:26,pack:5, gap:.92,rp:30},
   {hp:2.55,cap:43,pack:7, gap:.83,rp:36},
-  {hp:20,cap:62,pack:9, gap:.74,rp:42},
-  {hp:43.2,cap:82,pack:11,gap:.65,rp:48},
-  {hp:82,cap:105,pack:13,gap:.56,rp:54},
-  {hp:156,  cap:134,pack:16,gap:.46,rp:60}
+  {hp:20,step:300,base:[290,1200,4200],cap:62,pack:9, gap:.74,rp:42},
+  {hp:43.2,step:2000,base:[12000,32000,78000],cap:82,pack:11,gap:.65,rp:48},
+  {hp:82,step:4000,base:[192000,200000,210000],cap:105,pack:13,gap:.56,rp:54},
+  {hp:156,step:10000,base:[300000],cap:134,pack:16,gap:.46,rp:60}
 ];
+// Fixed HP keeps weapon upgrades meaningful. At five stars a 10k hit takes ~20 strikes.
+function marchMobHp(o,index,rawHp){
+  if(!o.front.base||run.finalBattle||![0,1,2,3,4,8,20].includes(index))return rawHp;
+  const base=o.front.base[o.i%3]+o.front.step*o.leg;
+  return Math.max(rawHp,Math.round(base*(index===20?5:index>=3?1.1:1)));
+}
 function setupMarch(state){
   const o=run.op,p=run.player;
   o.front=marchFronts[o.rank-1];
