@@ -786,16 +786,12 @@ function updateFireDive(p, dt) {
 // Late mob HP increase, regular boss HP increase, finale HP factor.
 // These curves use the actual stage clock, including EX time stops and 0517 profiles.
 const timedTuning={
-  180:{relief:.08,mob:.04,boss:.05,final:1},
-  300:{relief:.10,mob:.07,boss:.09,final:1.06},
-  420:{relief:.12,mob:.10,boss:.12,final:1.10},
-  900:{relief:.20,mob:.20,boss:.32,final:.80},
-  1200:{relief:.18,mob:.14,boss:.08,final:.90}
+  180:{mob:.04,boss:.05,final:1},
+  300:{mob:.07,boss:.09,final:1.06},
+  420:{mob:.10,boss:.12,final:1.10},
+  900:{mob:.20,boss:.32,final:.80},
+  1200:{mob:.14,boss:.08,final:.90}
 };
-// Ease only new spawns as the second half fills the screen.
-function lateRelief(rules,seconds){
-  return rules.relief*clamp((seconds/run.limit-.5)/.45,0,1);
-}
 function timedRules(){
   if(run.op||run.rush||run.endless||(run.lab&&!run.lab.profile&&!run.lab.exPractice))return;
   return timedTuning[run.limit];
@@ -1317,7 +1313,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(rules){
       const grace=run.ex?120:30;
       const ramp=clamp((progress-grace)/(run.limit-grace),0,1);
-      tuning.health*=(1+rules.mob*ramp*ramp)*(1-lateRelief(rules,progress));
+      tuning.health*=1+rules.mob*ramp*ramp;
     }
     const pressure=(run.lab&&!run.lab.profile)||run.rush?0:run.ex?.24:run.difficulty==="hard"?.32:run.difficulty==="easy"?.08:.22;
     tuning.health*=(1+.85*late)*(1+pressure*late);
@@ -1359,7 +1355,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if(rules){
     const finale=index===timedFinalBoss.get(run.limit)||index===17||index===22;
     // The EX core already received its own 15% reduction. Keep its saved HP ratio.
-    if(index!==23)bossFactor*=finale?rules.final:(1+rules.boss*clamp(progress/run.limit,0,1))*(1-.5*lateRelief(rules,progress));
+    if(index!==23)bossFactor*=finale?rules.final:1+rules.boss*clamp(progress/run.limit,0,1);
   }
   const hp=type.boss?Math.round(scaledHp*(run.op?2:1)*bossFactor):run.op?marchMobHp(run.op,index,rawHp):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });

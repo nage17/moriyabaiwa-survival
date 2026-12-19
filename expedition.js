@@ -67,7 +67,7 @@ const marchFronts=[
 function marchMobHp(o,index,rawHp){
   if(!o.front.base||run.finalBattle||![0,1,2,3,4,8,20].includes(index))return rawHp;
   const base=o.front.base[o.i%3]+o.front.step*o.leg;
-  const factor=[1,1,1,.9,.8,.8][o.rank-1];
+  const factor=[1,1,1,.72,.56,.56][o.rank-1];
   return Math.round(Math.max(rawHp,base*(index===20?5:index>=3?1.1:1))*factor/2);
 }
 function setupMarch(state){
