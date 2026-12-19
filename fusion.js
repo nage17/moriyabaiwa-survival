@@ -393,27 +393,14 @@ function drawFusion(e){
       const beam=kind==="beam";
       if(q.clone)ctx.globalAlpha=.72;
       if(beam){
-        ctx.fillStyle="#150523";
-        ctx.beginPath();ctx.ellipse(0,0,68,87,0,0,Math.PI*2);ctx.fill();
-        for(let i=0;i<4;i++){
-          ctx.save();ctx.rotate(t*3+i*.4);ctx.scale(.48,1);
-          pixelRing(0,0,72+i*9,i%2?"#c080ff":"#7125da",5);ctx.restore();
-        }
-        for(let i=0;i<5;i++){
-          const f=q.faces[i],a=i*1.257+t*3+f.x*.51,d=60+f.y*18;
-          fusionFace(i,Math.cos(a)*d,Math.sin(a)*d,19);
-        }
+        drawFacePortal(q,t);
       }
       if(u<0){
         for(const s of [-1,1])pixelLine(0,s*r,q.len,s*r,"#ff5670",3);
         plot(q.len/2,0,q.len,2*r,"#ff40661f");
         if(!beam)fusionIcon(7,55,0,-1,138);
       }else if(beam){
-        for(const [n,c] of [[2*r,"#5c0caeae"],[1.47*r,"#c53cffa0"],[.54*r,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
-        q.faces.forEach((f,i)=>{
-          const d=(f.x*q.len+u*920)%q.len;
-          if(d<Math.hypot(width,height)+80)fusionFace(f.id,d,f.y*(r-30),21+i%9);
-        });
+        drawFaceStream(q,u,r);
       }else{
         const d=q.len*Math.min(1,u/.26);
         pixelLine(0,0,d,0,"#d08fff",6);
@@ -475,4 +462,24 @@ function drawFusion(e){
     ctx.fillText("出血 "+Math.ceil(p.fusionBleed)+"秒",p.x,p.y-57);
   }
   ctx.restore();
+}
+
+function drawFacePortal(q,t){
+  ctx.fillStyle="#150523";
+  ctx.beginPath();ctx.ellipse(0,0,68,87,0,0,Math.PI*2);ctx.fill();
+  for(let i=0;i<4;i++){
+    ctx.save();ctx.rotate(t*3+i*.4);ctx.scale(.48,1);
+    pixelRing(0,0,72+i*9,i%2?"#c080ff":"#7125da",5);ctx.restore();
+  }
+  for(let i=0;i<5;i++){
+    const f=q.faces[i],a=i*1.257+t*3+f.x*.51,d=60+f.y*18;
+    fusionFace(i,Math.cos(a)*d,Math.sin(a)*d,19);
+  }
+}
+function drawFaceStream(q,u,r){
+  for(const [n,c] of [[2*r,"#5c0caeae"],[1.47*r,"#c53cffa0"],[.54*r,"#ffeaff"]])plot(q.len/2,0,q.len,n,c);
+  q.faces.forEach((f,i)=>{
+    const d=(f.x*q.len+u*920)%q.len;
+    if(d<Math.hypot(width,height)+80)fusionFace(f.id,d,f.y*(r-30),21+i%9);
+  });
 }
