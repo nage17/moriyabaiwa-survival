@@ -228,7 +228,7 @@ function marchWave(dt){
   }
   if(o.open&&p.hp>0&&distance(p,o.beacon)<46){
     if(o.leg<2){marchLoot();return false}
-    p.x=0;p.y=140;p.hurt=1.5;
+    p.x=0;p.y=140;p.hurt=1.5;p.railPush=null;o.debris=[];
     p.evadeLeft=0;p.evadeCD=0;
     run.gems.length=0;run.particles.length=0;run.magnetUntil=0;
     return true;
@@ -268,7 +268,7 @@ function marchUnit(e,p,dt,angle,range){
         e.dx=Math.cos(e.dir);e.dy=Math.sin(e.dir);
         e.charge=e.dashTime=.38;e.dashSpeed=590;
       }else if(e.unit===1){
-        for(let k=-1;k<=1;k++)addShot(e.x,e.y,e.dir+k*.32,205,11,"orb",6);
+        for(let k=-1;k<=1;k++)addShot(e.x,e.y,e.dir+k*.32,205,11*e.tuning.damage,"orb",6);
       }else{
         for(const other of run.enemies)if(other!==e&&other.hp>0&&distance(e,other)<150)other.ward=run.t+2.5;
         e.ward=run.t+1.6;

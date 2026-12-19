@@ -1319,6 +1319,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(!type.boss){
       tuning.health*=run.op.front.hp*(1+.14*(i%3)+.05*run.op.leg);
       tuning.speed*=1.24+.022*i;
+      tuning.damage*=1.25+.05*(rank-1);
     }else if(i<12)tuning.health*=.65+i*.26;
     else tuning.health*=.64;
   }
@@ -1675,13 +1676,13 @@ function drawCombatBonus(p){
   ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillText(left>2.35?"JUST!":"ATK +50%",0,-32);
   ctx.restore();
 }
-function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
+function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
   if(run.release||p.hurt>0||p.hp<=0)return false;
   if(p.evadeSafe>0){
     if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8*(1-(run.op?.stats.dash||0)))perfectEvade(p);
     return false;
   }
-  if (Math.random() < .06 * p.gear.cloak.attack) {
+  if (!fixed && Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
     workshopMark("cloak",p.x+22,p.y);
     if (p.gear.cloak.evolved) blast(p, 90, 30);
@@ -1690,7 +1691,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss*(boss?1:1-(run.op?.stats.guard||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1));
+  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1:1-(run.op?.stats.guard||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
   if(run.op&&(run.op.rank===3||run.op.rank===6)&&loss>0)run.op.streak=0;
   p.hurt = run.op?.stats.armor===0 ? .83 : .58;
   if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
@@ -1756,22 +1757,29 @@ function placeDamage(enemy,value,tier,label,kind){
   if (run.numbers.length>90) run.numbers.shift();
 }
 
-function drawDamage() {
+function drawDamage(camera,wView,hView) {
+  if(!run.numbers.length)return;
+  let visible=0;
+  for(const e of run.enemies)if(Math.abs(e.x-camera.x)<wView/2&&Math.abs(e.y-camera.y)<hView/2)visible++;
+  const density=clamp((visible*900000/(wView*hView)-10)/65,0,1);
+  const crowded=Math.max(density,clamp((run.numbers.length-12)/48,0,1));
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const n of run.numbers) {
     const age = run.t-n.start;
-    const scale = n.tier===4?1+.72*Math.max(0,1-age/.18):1+n.tier*.13*Math.max(0,1-age/.14);
+    const pop = n.tier===4?1+.72*Math.max(0,1-age/.18):1+n.tier*.13*Math.max(0,1-age/.14);
+    const scale=Math.max(n.tier<2?.75:.4,1-.6*crowded)+(pop-1)*(1-crowded);
     const w = Math.round(n.label.width*scale), h = Math.round(n.label.height*scale);
     const x = Math.round(n.x), y = Math.round(n.y-age*60-n.tier*5*Math.min(1,age*9));
-    ctx.globalAlpha = Math.min(1,(n.life-age)*5);
-    if(n.tier===4&&age<.24){
+    if(age>n.life*(1-.46*crowded))continue;
+    ctx.globalAlpha = Math.min(1,(n.life*(1-.46*crowded)-age)*6)*(1-.22*crowded);
+    if(crowded<.45&&n.tier===4&&age<.24){
       for(let j=0;j<12;j++){
         const a=j*Math.PI/6,d=.55+age*2.5;
         const dx=Math.cos(a)*w,dy=Math.sin(a)*h*1.6;
         pixelLine(x+dx*d,y+dy*d,x+dx*(d+.18),y+dy*(d+.18),j%2?"#ff4526":"#ffe36a",4);
       }
-    }else if (n.tier >= 2 && age < .23) {
+    }else if (crowded<.45&&n.tier >= 2 && age < .23) {
       for (let i=0; i<n.tier*2; i++) {
         const a = i*Math.PI/n.tier;
         const d = w/2+4+age*48;
@@ -2139,6 +2147,7 @@ function moveHero(p,dt,input){
   let move=locked?{x:0,y:0}:input;
   p.evadeCD=Math.max(0,(p.evadeCD||0)-dt);
   p.evadeSafe=Math.max(0,(p.evadeSafe||0)-dt);
+  if(p.railPush){railMove(p,dt);return 0}
   const tap=evadeQueue.get(p);
   if(tap){
     evadeQueue.delete(p);
@@ -2338,6 +2347,7 @@ function update(dt) {
       enemy.pendingDamage = enemy.damageTime = 0;
     }
     if (enemy.hp <= 0) continue;
+    if(enemy.railPush){railMove(enemy,dt);continue}
     if (enemy.dummy||enemy.type.skill==="guardArm") continue;
     if(["hydra","tank"].includes(enemy.type.skill)){checkBossPhase(enemy);tickFront(enemy,closestHero(enemy),dt);continue;}
     if(enemy.role!=null){tickWyrm(enemy,target,dt);continue}
@@ -3617,6 +3627,14 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }
     drawSector(run.op?.zone);
+    if(run.op?.debris?.length){
+      ctx.save();
+      for(const e of run.op.debris){
+        ctx.globalAlpha=e.railPush.left/.42;
+        drawEnemy(e,run.t);
+      }
+      ctx.restore();
+    }
     if(run.op)drawMarchMarks(run.op,run.player);
     if(run.op)districtPreview(run.op);
     for (const chest of run.chests) drawChest(chest);
@@ -3664,7 +3682,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(run.partner?.hp>0)asPartner(()=>drawHeroSkills(camera,viewWidth,viewHeight));
     });
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
-    drawDamage();
+    drawDamage(camera,viewWidth,viewHeight);
     ctx.save();
     if(run.guard)drawFusion(run.guard);
     for(const boss of run.enemies){

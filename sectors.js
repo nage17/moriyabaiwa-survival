@@ -67,8 +67,32 @@ function sectorZones(o,p){
 }
 // Train and damage share the same moving 3-car footprint.
 function expressFront(t){return (t-1.25)*850-arena.y}
+function railImpact(a,e,player){
+  a.struck??=new WeakSet();
+  if(a.struck.has(e))return;
+  a.struck.add(e);
+  if(player){
+    if(!hurt(e.maxHp*.5,undefined,e,false,true))return;
+    e.evadeLeft=0;
+  }else{
+    e.hp-=15000;e.hit=.12;e.charge=0;e.wind=0;
+    showDamage(e,15000);
+  }
+  const side=Math.abs(a.x)>arena.x-360?-Math.sign(a.x):e.x<a.x?-1:1;
+  e.railPush={dx:side*(player?320:390),dy:a.dir*230,left:.42};
+  if(!player&&e.hp<=0)(run.op.debris??=[]).push(e);
+}
+function railMove(e,dt){
+  const k=e.railPush,old=k.left;
+  k.left=Math.max(0,old-dt);
+  const portion=(old**2-k.left**2)/(.42**2);
+  e.x=fieldBound(e.x+k.dx*portion,arena.x-20);
+  e.y=fieldBound(e.y+k.dy*portion,arena.y-20);
+  if(!k.left)e.railPush=null;
+}
 function tickSector(dt){
   const o=run.op,p=run.player,i=o.i;
+  if(o.debris?.length)o.debris=o.debris.filter(e=>{railMove(e,dt);return !!e.railPush});
   if(run.finalBattle){o.zone=null;tickDistrictVolley(o,p,dt);return}
   if(run.enemies.some(e=>e.type.boss)){o.zone=null;return}
   if(!o.zone&&run.t>=(o.next??9)){
@@ -83,8 +107,8 @@ function tickSector(dt){
     const nose=expressFront(z.t);
     if(z.t>=1.25)for(const a of z.parts){
       const onTrain=e=>Math.abs(e.x-a.x)<=a.r&&a.dir*e.y<=nose&&a.dir*e.y>=nose-576;
-      if(!z.hit&&onTrain(p)){z.hit=true;hurt(12+o.rank,undefined,p)}
-      for(const e of [...run.enemies])if(e.hp>0&&!e.type.boss&&onTrain(e))hitEnemy(e,e.maxHp,"blast");
+      if(onTrain(p))railImpact(a,p,true);
+      for(const e of run.enemies)if(e.hp>0&&!e.type.boss&&onTrain(e))railImpact(a,e,false);
     }
     if(nose>arena.y+576)o.zone=null;
     return;
