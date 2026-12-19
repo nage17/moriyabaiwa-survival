@@ -1106,13 +1106,19 @@ const campaignKey="soviet-cleared-v1";
 let clearedOps=0;
 try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations.length)}catch{}
 const opDialog=document.getElementById("operations");
-function showOperations(){
+const operationGuide=opDialog.querySelector("p").textContent;
+function showOperations(practice=false,weapon){
+  opDialog.querySelector("p").textContent=practice?"練習出撃　初期武器のみ反映。全16面を選択できます。通常のクリア記録には反映されません。":operationGuide;
   const list=opDialog.querySelector("section");
   list.replaceChildren();
   opDialog.querySelector("output").textContent=clearedOps+" / 16";
   operations.forEach(([name,id],i)=>{
-    const b=button("","op-card",()=>{opDialog.close();launchOperation(i)});
-    b.disabled=i>clearedOps;
+    const b=button("","op-card",()=>{
+      opDialog.close();
+      if(practice&&ui.lab.open)ui.lab.close();
+      launchOperation(i,weapon,practice);
+    });
+    b.disabled=!practice&&i>clearedOps;
     b.classList.toggle("next",i===clearedOps);
     const rank=Math.floor(i/3)+1;
     for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+(i<clearedOps?"CLEAR":b.disabled?"LOCKED":"出撃可"),name,
@@ -1124,22 +1130,24 @@ function showOperations(){
   opDialog.showModal();
   list.children[Math.min(15,clearedOps)].scrollIntoView({block:"nearest"});
 }
-document.getElementById("campaign").onclick=showOperations;
-function launchOperation(i,weapon=resolveStarter()){
-  if(i>clearedOps||!operations[i])return;
+document.getElementById("campaign").onclick=()=>showOperations();
+document.getElementById("lab-operations").onclick=()=>showOperations(true,ui["lab-weapon"].value);
+function launchOperation(i,weapon=resolveStarter(),practice=false){
+  if((!practice&&i>clearedOps)||!operations[i])return;
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
-  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank});
+  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice});
   announce("★"+rank+"　"+name+"　"+(i===15?"複合戦域":sectorRules[i%6]),4);
 }
 function operationResult(win){
-  const {i,name,rank}=run.op;
-  if(win){
+  const {i,name,rank,practice}=run.op;
+  const weapon=run.player.weapon;
+  if(win&&!practice){
     clearedOps=Math.max(clearedOps,i+1);
     try{localStorage.setItem(campaignKey,String(clearedOps))}catch{}
   }
   modal("result","★"+rank+"　"+name,win?(i===15?"全作戦完遂":"作戦成功"):"作戦失敗",enemyTypes[run.op.boss].name+(win?"撃破":"")+" ／ "+run.kills+"撃破 ／ Lv."+run.player.level);
-  if(win&&i<15)ui.actions.append(button("次のステージ","primary",()=>launchOperation(i+1,run.player.weapon)));
-  ui.actions.append(button("再挑戦","tool",()=>launchOperation(i,run.player.weapon)),button("ステージ選択","tool",()=>{intro();showOperations()}),button("タイトルへ","tool",intro));
+  if(win&&i<15)ui.actions.append(button("次のステージ","primary",()=>launchOperation(i+1,weapon,practice)));
+  ui.actions.append(button("再挑戦","tool",()=>launchOperation(i,weapon,practice)),button("ステージ選択","tool",()=>{intro();showOperations(practice,practice?weapon:undefined)}),button("タイトルへ","tool",intro));
   sample(win?"win":"fail",.2);
 }
 function requestContinue(){
