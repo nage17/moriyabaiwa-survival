@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 <script src="enemy-art.js?v=23" defer></script>
 <script src="workshop.js?v=46" defer></script>
 <script src="arsenal.js?v=29" defer></script>
@@ -29,10 +29,10 @@
 <script src="victory.js?v=2" defer></script>
 <script src="protocol.js?v=8" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=17" defer></script>
-<script src="research.js?v=9" defer></script>
-<script src="game.js?v=143" defer></script>
-<script src="lab.js?v=30" defer></script>
+<script src="orders.js?v=18" defer></script>
+<script src="research.js?v=10" defer></script>
+<script src="game.js?v=144" defer></script>
+<script src="lab.js?v=31" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
@@ -145,6 +145,7 @@
     <div class="lab-grid">
       <label>先頭の武器枠（初期Lv.0）<select id="lab-weapon"></select></label>
       <label>プレイヤーLv<input type="number" min="1" max="999" value="1" id="lab-level"></label>
+      <label hidden>練習モード<select id="practice-mode"><option value="">全敵・自由設定</option><option value="180">3分</option><option value="300">5分</option><option value="420">7分</option><option value="900">15分</option><option value="0">エンドレス</option><option value="1200">EX・20分</option><option value="-1">BOSS RUSH</option></select></label><label hidden>難易度<select id="practice-tier"><option value="easy">イージー</option><option value="normal">ノーマル</option><option value="hard">ハード</option></select></label>
       <label class="lab-wide">出現する敵<select id="lab-enemy"></select></label>
       <label>同時出現上限<input type="number" min="1" max="100" value="10" id="lab-count"></label>
       <label>補充間隔（秒）<input type="number" min="0.1" max="10" step="0.1" value="1" id="lab-delay"></label>

@@ -1178,7 +1178,7 @@ function reserveEnemySlots(count) {
 
 // Ease in after the second boss, then cap the extra pressure at eight minutes.
 function endlessPressure() {
-  return run.endless && !run.lab ? clamp((run.t - 120) / 360, 0, 1) : 0;
+  return run.endless && (!run.lab||run.lab.profile) ? clamp((run.t - 120) / 360, 0, 1) : 0;
 }
 
 // Snapshot the build once. Upgrades during a fight keep their full benefit.
@@ -1227,7 +1227,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
   if(!type.boss && timedSpawnTotals.has(run.limit)){
     const late=clamp(stageClock()/run.limit,0,1)**1.4;
-    const pressure=run.lab||run.rush?0:run.ex?.24:run.difficulty==="hard"?.32:run.difficulty==="easy"?.08:.22;
+    const pressure=(run.lab&&!run.lab.profile)||run.rush?0:run.ex?.24:run.difficulty==="hard"?.32:run.difficulty==="easy"?.08:.22;
     tuning.health*=(1+.85*late)*(1+pressure*late);
     tuning.speed*=1+pressure*.25*late;
     tuning.speed*=1+.25*late;
@@ -1239,7 +1239,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.tempo*=tier.speed;
   if(type.boss&&!["legend","naito","polar","mince"].includes(type.skill)){
     tuning.health*=run.limit===180?3:2.4;
-    if(!run.lab&&!run.rush&&!run.endless&&!run.ex&&run.difficulty!=="easy")
+    if((!run.lab||run.lab.profile)&&!run.rush&&!run.endless&&!run.ex&&run.difficulty!=="easy")
       tuning.health*=1+(run.difficulty==="hard"?.17:.1)*clamp(stageClock()/run.limit,0,1);
   }
   if(run.rush&&!type.boss)tuning.health*=12;
@@ -1564,14 +1564,7 @@ function timedEvents(dt){
   const busy=run.wyrms||run.exam||run.guard||run.enemies.some(e=>e.hp>0&&e.type.boss);
   const next=run.nextIncident??60;
   if(!busy&&!run.incident&&clock>=next&&run.limit-clock>=20){
-    if(!run.eventBag?.length){
-      const bag=incidents.map((_,i)=>i);
-      for(let i=bag.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
-      if(bag.at(-1)===run.previousEvent)bag.reverse();
-      run.eventBag=bag;
-    }
-    const id=run.eventBag.pop();
-    run.previousEvent=id;
+    const id=Math.floor(Math.random()*incidents.length);
     run.nextIncident=Math.max(next+90,clock+45);
     run.incident={id,left:20,pulse:0};
     sample("level",.13,.2,.8);
@@ -2470,6 +2463,7 @@ function update(dt) {
     spark.life -= dt;
     return spark.life > 0;
   });
+  if(run.lab?.profile){updateHud();return}
   if(run.rush){rushReward();updateHud();return}
   if(run.difficulty==="hard" && run.limit===900 && run.finalBattle && !run.finale && !run.enemies.some(e=>e.type.boss && e.hp>0))beginFinale();
   if (!run.endless && stageClock() >= run.limit && (!timedFinalBoss.has(run.limit) || (run.finalBattle && !run.enemies.some(e=>e.type.boss && e.hp>0)))) finish(true);

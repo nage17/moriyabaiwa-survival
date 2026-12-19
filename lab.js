@@ -137,6 +137,47 @@ exGroup.label="EX MODE";
 for(const [id,seconds] of exPractice){
   exGroup.append(new Option(enemyTypes[id].name+" EX ("+seconds/60+":00)", "ex-"+id));
 }
+const practiceMode=document.getElementById("practice-mode"),practiceTier=document.getElementById("practice-tier");
+function practiceRoster(current){
+  const profile=practiceMode.value,limit=+profile,ex=limit===1200,rush=limit===-1;
+  practiceMode.parentElement.hidden=!labAllWeapons;
+  practiceTier.parentElement.hidden=!profile;
+  practiceTier.disabled=ex||rush;
+  if(ex||rush)practiceTier.value="hard";
+  labEnemy.replaceChildren();
+  if(!profile){
+    labEnemy.add(new Option("固定ダミー 1体","dummy"));
+    labEnemy.add(new Option("雑魚ランダム","mix"));
+    addLabEnemies(false);
+    if(labAccess)addLabEnemies(true);
+    if(labAllWeapons)labEnemy.append(exGroup);
+  }else{
+    const add=(id,time,label)=>{
+      const option=new Option(label+"　"+enemyTypes[id].name+(ex&&exPractice.has(String(id))?" EX":""),String(id));
+      option.dataset.time=time;labEnemy.add(option);
+    };
+    if(rush)rushList.forEach((id,i)=>add(id,0,"第"+(i+1)+"戦"));
+    else{
+      const order=tiers[practiceTier.value].order;
+      for(let n=1;n<=(ex?9:limit?Math.floor((limit-1)/120):12);n++){
+        const special=!limit||limit===900;
+        const id=ex?exList[n-1]:special&&n%6===0?18:special&&n%6===5?19:order[(n-1)%order.length];
+        const time=ex&&n===9?1080:n*120;
+        add(id,time,clock(time));
+      }
+      if(timedFinalBoss.has(limit))add(timedFinalBoss.get(limit),limit,"最終戦");
+      if(limit===900&&practiceTier.value==="hard")add(17,900,"最終戦・後半");
+      const mid=limit?limit/2:300;
+      add(21,mid,"中ボス");
+      for(const id of [0,1,2,3,4,8,20])add(id,mid,"中盤");
+    }
+  }
+  labEnemy.selectedIndex=current?.slot??0;
+  if(!profile)labEnemy.value=current?.exPractice?"ex-"+current.type:current?.type??"dummy";
+  if(labEnemy.selectedIndex<0)labEnemy.selectedIndex=0;
+  labFields();
+}
+practiceMode.onchange=practiceTier.onchange=()=>practiceRoster();
 function labFields(){
   const isEx=labEnemy.value.startsWith("ex-");
   const id=labEnemy.value.replace(/^ex-/,"");
@@ -154,7 +195,7 @@ function labFields(){
   awaken.hidden=labAllWeapons||(!fusion&&!warrior&&!naito);
   awaken.textContent=fusion?"HP40％・激昂から開始":naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17","18","19","21","22","23"].includes(labEnemy.value);
-  const dummy=isEx || front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
+  const dummy=(practiceMode.value&&(enemyTypes[id]?.boss||practiceMode.value==="-1"))||isEx || front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
@@ -197,9 +238,9 @@ function openLab(secret=false){
   ui["lab-full"].checked=!!current?.full;
   if(current) setMode("pause");
   labWeapon.value=current?.weapon || resolveStarter();
-  if(secret)labEnemy.append(exGroup);
-  else exGroup.remove();
-  labEnemy.value=current?.exPractice ? "ex-"+current.type : current?.type ?? "dummy";
+  practiceMode.value=current?.profile||"";
+  practiceTier.value=current?.tier||difficulty;
+  practiceRoster(current);
   ui["lab-count"].value=current?.count ?? 10;
   ui["lab-delay"].value=current?.delay ?? 1;
   ui["lab-level"].value=current?.level ?? 1;
@@ -219,7 +260,7 @@ labEnemy.onchange=labFields;
 ui["debug-mode"].onclick=()=>{if(mode==="intro"&&!ui.lab.open)openLab()};
 ui["lab-reset"].onclick=()=>{
   ui["lab-rp"].value=1000;ui["lab-free"].checked=true;ui["lab-full"].checked=false;
-  labEnemy.value="dummy";
+  practiceMode.value="";practiceRoster();
   ui["lab-level"].value=1;
   ui["lab-count"].value=10;
   ui["lab-delay"].value=1;
@@ -246,6 +287,10 @@ function startLabTest(tree){
   config.rp=labAllWeapons?+ui["lab-rp"].value:0;
   if(config.full)for(const [i,s] of config.levels.entries())if(!i||i>=extraStart)s.attack=s.support=5;
   if(practice){config.count=1;config.delay=1}
+  if(labAllWeapons&&practiceMode.value){
+    Object.assign(config,{profile:practiceMode.value,tier:practiceTier.value,slot:labEnemy.selectedIndex,time:+labEnemy.selectedOptions[0].dataset.time});
+    if(enemyTypes[type].boss||config.profile==="-1")config.count=config.delay=1;
+  }
   config.tree=tree;
   ui.lab.close();
   startGame(true,weapon,config);
@@ -253,6 +298,11 @@ function startLabTest(tree){
 };
 
 function initLab(config){
+  if(config.profile){
+    const limit=+config.profile;
+    Object.assign(run,{ex:limit===1200,rush:limit===-1,round:limit===-1?config.slot:0,endless:limit===0,limit,difficulty:config.tier,t:config.time,wave:limit===0?Math.floor(config.time/60):0});
+    if(limit>0)run.polarStop=config.time;
+  }
   if(config.exPractice){
     const time=exPractice.get(config.type);
     Object.assign(run,{ex:true,endless:false,difficulty:"hard",limit:1200,t:time,polarStop:time});

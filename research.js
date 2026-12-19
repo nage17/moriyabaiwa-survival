@@ -318,6 +318,7 @@ function initResearch(){
       const badge=spec?.[5];
       const emblem=!badge?n:badge.guard?5:badge.execute?13:badge.targets?15:badge.area==="crowd"?16:badge.push?9:badge.area==="self"?2:badge.direct||badge.rangeBonus?17:badge.finish||badge.crush?3:badge.hop?20:badge.angles?1:badge.hits?10:14;
       icon.innerHTML=insignia(emblem);
+      el("span","rp-price",b,"");
       if(n<4)el("span","rt-role",b,spec[1]);
       el("span","rt-stars4",b,"★".repeat(l)+"☆".repeat(maxRank(n)-l));
       el("strong","",b,names[n]+(n<8?" Lv."+l:""));
@@ -340,6 +341,10 @@ function initResearch(){
       const states=nodes.map((b,n)=>{
 
         const state=levels[n]===maxRank(n)?"owned":canStudy(p,id,n)?(free||cash>=treePrice(n,t)?"ready":"poor"):"locked";
+        const price=treePrice(n,t);
+        const badge=b.querySelector(".rp-price");
+        badge.textContent=state==="owned"?"MAX":state==="locked"?"鍵":state==="poor"?"あと"+(price-cash).toLocaleString()+" RP":free?"✓ 無料":"✓ "+price.toLocaleString()+" RP";
+        b.title=names[n]+"　"+badge.textContent;
         b.dataset.state=state;b.setAttribute("aria-pressed",String(selected===n));
         return state;
       });
@@ -347,6 +352,9 @@ function initResearch(){
       const l=levels[selected],cost=treePrice(selected,t),state=states[selected],j=tierOf(selected);
       title.textContent=names[selected]+(selected<8?"　Lv."+l+(l<4?" → "+(l+1):" MAX"):"")+"　／　"+rankEffect(selected,Math.min(l+1,4),id);
       copy.textContent=state==="owned"?"研究完了":state==="locked"?"必要な研究　"+prerequisites(selected).map(i=>names[i]).join(" または "):state==="poor"?"あと "+(cost-cash)+" RP":l?"追加強化は任意です":"取得後も他の枝を研究できます";
+      info.dataset.status=state;
+      info.style.setProperty("--funded",(free||!cost?100:Math.min(100,cash/cost*100))+"%");
+      if(!free&&(state==="poor"||state==="ready"))copy.textContent="所持 "+cash.toLocaleString()+" / 必要 "+cost.toLocaleString()+" RP　"+(state==="poor"?"あと "+(cost-cash).toLocaleString()+" RP":"✓ 研究可能");
       buy.disabled=state!=="ready";buy.textContent=state==="owned"?"最大強化":state==="locked"?"未解放":(l?"強化する":"研究する")+(free?"":"　"+cost+" RP");
     }
     paint();panel.refresh=paint;
@@ -399,7 +407,7 @@ function initResearch(){
     if(!active){if(panel.open)panel.close();return}
     const free=!coop.watching&&run.lab?.allWeapons&&run.lab.free;
     const count=Object.keys(schools).reduce((v,k)=>v+researchCount(p,k,free),0);
-    hudValue(ui.rp,"textContent","研究 "+count);
+    hudValue(ui.rp,"textContent","研究 "+count+" ｜ "+(free?"∞":(p.research?.points||0).toLocaleString())+" RP");
     if(ui.rp.dataset.ready!==String(count>0))ui.rp.dataset.ready=String(count>0);
     hudValue(ui.rp,"title","今選べる研究候補 "+count+"件 （R）");
     if(panel.open){

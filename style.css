@@ -580,3 +580,12 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #evade:disabled{color:#b8c3ca;cursor:default}
 
 #incident{position:absolute;z-index:103;pointer-events:none;top:16%;left:50%;transform:translateX(-50%);background:#301921dc;border-left:4px solid #f44;color:#ffe797;padding:4px 9px;font:bold clamp(10px,1.2vw,14px) monospace;white-space:nowrap}
+
+.rt-node .rp-price{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#211a20;color:#ffe19a;font:bold 10px/14px monospace;border-radius:3px;padding:0 4px;pointer-events:none}
+.rt-node[data-state=locked] .rp-price{display:none}
+.rt-node[data-state=ready] .rp-price{background:#074137;color:#88ffcf}
+.rt-node[data-state=poor] .rp-price{background:#551b1c;color:#ffb192}
+.rt-info:is([data-status=ready],[data-status=poor]){background:linear-gradient(90deg,#55efb8 var(--funded),#704646 var(--funded)) left bottom/100% 4px no-repeat,#211619;padding-bottom:10px}
+.rt-info[data-status=poor] p{color:#ffb192}
+#rp[data-ready=true]{border-color:#69ffbe;color:#82ffd2}
+@media(max-width:680px){.rt-node .rp-price{font-size:9px}#rp{font-size:11px}}
