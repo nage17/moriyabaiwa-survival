@@ -211,6 +211,12 @@ function chooseBeacon(){
   o.goal=26+o.i*10+o.leg*12+8*(o.rank-1);
   o.streak=0;o.starred=false;o.open=false;o.spawnIn=0;o.seq=0;
   const role=(o.i+o.leg)%3;
+  if(o.i===8&&o.leg===1){
+    spawnEnemy(24,100);
+    o.sentry=Object.assign(run.enemies.at(-1),o.beacon,{sentry:true});
+    bossCue(o.sentry,"enter");
+    return;
+  }
   spawnEnemy(role,100);
   const e=run.enemies.at(-1);
   const hp=Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1)));
@@ -328,7 +334,7 @@ function marchCompass(o,p){
 function marchGoal(o){
   if(run.finalBattle)return "最終決戦";
   if(o.open)return o.leg===2?"門へ":"宝箱へ";
-  if(o.count>=o.goal)return marchRoles[o.sentry.unit];
+  if(o.count>=o.goal)return o.sentry.type.boss?"中ボス討伐":marchRoles[o.sentry.unit];
   return o.count+"/"+o.goal;
 }
 
@@ -361,7 +367,7 @@ function marchMenu(practice=false,weapon){
     b.classList.toggle("next",!practice&&i===focus);
     const status=practice?"練習":i===focus?"現在地":i<clearedOps?"踏破":"未踏";
     for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+status,name,
-      districts[i][0],...(i>=6?["弾道　"+districts[i][4]]:[]),enemyTypes[id].name]){
+      districts[i][0],...(i===8?["中ボス　"+enemyTypes[24].name]:[]),...(i>=6?["弾道　"+districts[i][4]]:[]),enemyTypes[id].name]){
       const line=document.createElement("span");line.textContent=text;b.append(line);
     }
     const badge=marchArt.badge(i);badge.setAttribute("aria-hidden","true");b.append(badge);

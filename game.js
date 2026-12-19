@@ -29,7 +29,8 @@ const enemyTypes = [
   {name:"おにぎり",sprite:"onigiri",hp:16,hpFactor:5,speed:64,size:13,ink:"#e6e4d6"},
   {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"},
   {name:"伝説の剣士 ヨシフ・スターリン",sprite:"polar",hp:640000,speed:168,size:32,ink:"#ff3530",skill:"polar",boss:true},
-  {name:"科学部の合挽肉",sprite:"fusion0",hp:1170000,speed:98,size:162,ink:"#d688ff",skill:"mince",boss:true}
+  {name:"科学部の合挽肉",sprite:"fusion0",hp:1170000,speed:98,size:162,ink:"#d688ff",skill:"mince",boss:true},
+  {name:"にんにく革命家",sprite:"garlic",hp:5200,speed:88,size:54,ink:"#c8fb72",skill:"garlic",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -2387,6 +2388,7 @@ function update(dt) {
     if(enemy.role!=null){tickWyrm(enemy,target,dt);continue}
     if(enemy.type.skill==="intelli"){tickIntelli(enemy,target,dt);continue}
     if(enemy.type.skill==="naito"){tickNaito(enemy,closestHero(enemy),dt);continue;}
+    if(enemy.type.skill==="garlic"){checkBossPhase(enemy);tickGarlic(enemy,closestHero(enemy),dt);continue}
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
     if(enemy.type.skill==="mince"){if(enemy.angel)tickAngel(enemy,p,dt);else tickFusion(enemy,p,dt);continue}
     if(enemy.type.skill==="polar"){tickPolar(enemy,p,dt);continue}
@@ -3355,6 +3357,7 @@ function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.type.skill==="polar")return drawPolar(enemy);
   if(enemy.type.skill==="legend")return drawLegend(enemy);
   if(["hydra","tank"].includes(enemy.type.skill))return drawFront(enemy);
+  if(enemy.type.skill==="garlic")return drawGarlic(enemy);
   if(enemy.group)return drawRock(enemy);
   if(enemy.type.skill==="sovereign")return drawSovereign(enemy);
   if(enemy.type.skill==="myth")return drawMyth(enemy);

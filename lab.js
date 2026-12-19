@@ -194,7 +194,7 @@ function labFields(){
   }
   awaken.hidden=labAllWeapons||(!fusion&&!warrior&&!naito);
   awaken.textContent=fusion?"HP40％・激昂から開始":naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
-  const front=["15","16","17","18","19","21","22","23"].includes(labEnemy.value);
+  const front=["15","16","17","18","19","21","22","23","24"].includes(labEnemy.value);
   const dummy=(practiceMode.value&&(enemyTypes[id]?.boss||practiceMode.value==="-1"))||isEx || front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
@@ -281,7 +281,7 @@ function startLabTest(tree){
   const practice=labAllWeapons && labEnemy.value.startsWith("ex-");
   const phase=labPhase.hidden?"":labPhase.value;
   const config={route:+ui["lab-route"].value,exPractice:practice,phase,allWeapons:labAllWeapons,weapon,type,preview:preview.getAttribute("aria-pressed")==="true",awaken:labAllWeapons?!!phase:(type==="23"||type==="17"||enemyTypes[+type]?.skill==="legend")&&awaken.getAttribute("aria-pressed")==="true",levels:labLevels(),level:+ui["lab-level"].value,
-    count:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
+    count:["dummy","13","15","16","17","18","19","21","22","23","24"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-count"].value,delay:["dummy","13","15","16","17","18","19","21","22","23","24"].includes(type)||enemyTypes[+type]?.skill==="legend"?1:+ui["lab-delay"].value};
   config.free=labAllWeapons&&ui["lab-free"].checked;
   config.full=labAllWeapons&&ui["lab-full"].checked;
   config.rp=labAllWeapons?+ui["lab-rp"].value:0;
