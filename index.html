@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 <script src="enemy-art.js?v=23" defer></script>
 <script src="workshop.js?v=47" defer></script>
 <script src="arsenal.js?v=29" defer></script>
@@ -29,10 +29,11 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=9" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=20" defer></script>
-<script src="research.js?v=10" defer></script>
+<script src="orders.js?v=21" defer></script>
+<script src="research.js?v=11" defer></script>
 <script src="sectors.js?v=1" defer></script>
-<script src="game.js?v=151" defer></script>
+<script src="expedition.js?v=1" defer></script>
+<script src="game.js?v=152" defer></script>
 <script src="lab.js?v=31" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
@@ -72,7 +73,7 @@
       </p>
       <ul id="skill-bar" aria-label="取得スキル"></ul>
     </div>
-    <div class="hud-clock"><time id="clock">03:00</time><span id="clock-label">残り時間</span></div>
+    <div class="hud-clock"><time id="clock">03:00</time><span id="clock-label">残り時間</span><small id="star-task" hidden></small></div>
     <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>
     <aside id="skill-tip" hidden><strong id="tip-name"></strong><span id="tip-effect"></span></aside>
   </section>
@@ -107,7 +108,7 @@
         <button type="button" value="normal">ノーマル</button>
         <button type="button" value="hard">ハード</button>
       </div>
-      <button class="primary" id="campaign" type="button">★ ステージ攻略　全16面</button>
+      <button class="primary" id="campaign" type="button">★ 赤星遠征　全16ステージ</button>
       <div class="game-modes">
         <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
         <button class="primary" id="five" type="button">5分モード<small>三面の巨像を撃破</small></button>
@@ -176,6 +177,11 @@
   </dialog>
   <section id="guestView" hidden><div id="guestScreen"></div><button id="leaveRoom" class="tool">退出</button></section>
 </main>
-<dialog id="operations"><header>★ 作戦選択　<output></output><form method="dialog"><button class="tool">閉じる</button></form></header><p>ソロ専用　各面のボスを倒して次の作戦を解放。装備は面ごとにリセット。コンティニューは各面2回。</p><section></section></dialog>
+<dialog id="operations" aria-label="赤星遠征"><header>★ 赤星遠征　<output></output><form method="dialog"><button class="tool">閉じる</button></form></header>
+<canvas class="flag" width="320" height="64" aria-hidden="true"></canvas>
+<p></p><nav></nav><section></section></dialog>
+<dialog id="kit" aria-label="遠征装備庫"><header>★ 装備庫　<output></output><form method="dialog"><button class="tool">戻る</button></form></header>
+<p>主武器・防具・勲章を一つずつ装着。左の品を選んで交換。研究効果は装着中のみ有効です。武器の分岐は戦闘画面の「研究」から。</p>
+<section></section></dialog>
 </body>
 </html>

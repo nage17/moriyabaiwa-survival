@@ -3,6 +3,10 @@ function researchData(p){
   return p.research??={points:0,trees:{}};
 }
 function earnResearch(amount){
+  if(run.op){
+    researchData(run.player).points+=Math.round(amount*30*(1+run.op.stats.rp));
+    return;
+  }
   for(const p of [run.player,run.partner])if(p)researchData(p).points+=amount*(run.ex&&amount===1?2:10);
 }
 function treeIndex(p,id){

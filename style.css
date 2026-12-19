@@ -610,3 +610,45 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #operations .op-card canvas{position:absolute;top:8px;right:8px;width:48px;height:48px;object-fit:cover;image-rendering:pixelated;border:1px solid #a48354;pointer-events:none}
 #operations .op-card span:nth-child(-n+2){padding-right:48px}
 #operations .op-card span:nth-child(4):not(:last-of-type){color:#8adbea}
+
+/* Red Star expedition */
+#operations,#kit{color:#ffeac2;background:#181a29;border:3px double #d9ab64;box-shadow:0 8px 0 #100e16;scrollbar-color:#a67845 #181a29}
+#operations .flag{width:100%;height:auto;image-rendering:pixelated;display:block;border-bottom:3px solid #b98b49}
+#operations nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#operations section{grid-template-columns:repeat(3,minmax(0,1fr))}
+#operations h3{grid-column:1/-1;margin:12px 0 0;color:#f5ce8b;font-size:16px;border-bottom:1px solid #644333;padding:5px 0}
+#operations .op-card{background:#222737;border-color:#675644;min-height:124px}
+#operations .op-card:disabled{opacity:.78}
+#operations .op-card.next{background:linear-gradient(125deg,#8e271e,#3d1f2d)}
+#operations .op-card canvas{width:54px;height:54px}
+#operations .op-card span:nth-child(-n+2){padding-right:57px}
+#operations p,#kit p{font-size:14px;line-height:1.7;color:#e7d8c0}
+#kit{width:min(780px,96vw);max-height:90dvh;padding:0 14px 15px;overflow:auto}
+#kit::backdrop{background:#060916e6}
+#kit header{position:sticky;top:0;display:flex;align-items:center;background:#70211e;padding:9px;font-weight:bold;gap:12px;z-index:1}
+#kit form{margin-left:auto}
+#kit output{color:#ffda81}
+#kit article{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;margin:7px 0}
+#kit .tool:disabled{opacity:.54}
+.march-item{display:grid;grid-template-columns:44px 1fr;gap:3px 10px;align-items:center;padding:10px;text-align:left;color:#ffdc94;background:#2a2e3e;border:1px solid #9d7647;cursor:pointer}
+.march-item canvas{width:42px;height:42px;image-rendering:pixelated;grid-row:span 2}
+.march-item small{color:#ffe7c8;line-height:1.4}
+.march-item:hover,.march-item[aria-pressed=true]{background:#732621;border-color:#ffcb67}
+#actions .march-item{flex:1 1 180px}
+#actions:has(.march-item) .primary{flex-basis:100%}
+#hud.marching .hud-clock time{font-size:clamp(14px,2.4vw,21px);white-space:nowrap}
+#hud.marching .hud-clock span{font-size:11px}
+@media(max-width:670px){
+  #operations section{grid-template-columns:1fr}
+  #kit article{grid-template-columns:1fr 1fr;margin-bottom:16px}
+  #kit .march-item{grid-column:1/-1}
+  #kit .tool{padding:7px;font-size:12px}
+  #operations nav>*{width:100%}
+}
+
+#kit .perk{grid-column:1/-1;padding:5px 9px;font-size:12px;background:#342937;color:#f9d5a2;text-align:left}
+#kit article:has(.march-item[aria-pressed=true]) .perk{color:#ffe49e;background:#4b2928}
+#kit article{margin:11px 0}
+#kit .tool{line-height:1.45}
+#operations nav .primary{flex-grow:1}
+#star-task{font-size:11px;color:#ffcf66;line-height:1.6}

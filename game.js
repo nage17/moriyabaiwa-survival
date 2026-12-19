@@ -991,7 +991,7 @@ music.loop = true;
 music.volume = .35;
 
 function shouldPlayMusic() {
-  return musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry"].includes(mode)));
+  return musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
 }
 
 function syncMusic() {
@@ -1070,6 +1070,8 @@ function setMode(next) {
   ui.intro.hidden = mode !== "intro";
   ui.modal.hidden = ["gate", "intro", "playing"].includes(mode);
   ui.hud.hidden = mode !== "playing";
+  ui.hud.classList.toggle("marching",!!run?.op);
+  ui["star-task"].hidden=!run?.op;
   ui.notice.hidden = mode !== "playing" || run.noticeTime <= 0;
   ui.pause.hidden = mode !== "playing";
   ui.sound.hidden = mode === "gate";
@@ -1091,6 +1093,7 @@ function xpGoal(level) {
   return level + 4 + Math.round(n*.2 + n*n*.013);
 }
 
+// Nominal duration used only as a tuning denominator. Gates depend on combat objectives.
 const operationSeconds=600;
 const operations=[
  ["赤の広場",5],["モスクワ駅",9],["三面の記念塔",7],
@@ -1104,68 +1107,34 @@ const campaignKey="soviet-cleared-v1";
 let clearedOps=0;
 try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations.length)}catch{}
 const opDialog=document.getElementById("operations");
-const operationGuide=opDialog.querySelector("p").textContent;
-function showOperations(practice=false,weapon){
-  opDialog.querySelector("p").textContent=practice?"練習出撃　初期武器のみ反映。全16面を選択できます。通常のクリア記録には反映されません。":operationGuide;
-  const list=opDialog.querySelector("section");
-  list.replaceChildren();
-  opDialog.querySelector("output").textContent=clearedOps+" / 16";
-  operations.forEach(([name,id],i)=>{
-    const b=button("","op-card",()=>{
-      opDialog.close();
-      if(practice&&ui.lab.open)ui.lab.close();
-      launchOperation(i,weapon,practice);
-    });
-    b.disabled=!practice&&i>clearedOps;
-    b.classList.toggle("next",i===clearedOps);
-    const rank=Math.floor(i/3)+1;
-    for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+(i<clearedOps?"CLEAR":b.disabled?"LOCKED":"出撃可"),name,
-      operationSeconds/60+"分　"+districts[i][0],...(i>=6?["弾道　"+districts[i][5]]:[]),enemyTypes[id].name]){
-      const line=document.createElement("span");line.textContent=text;b.append(line);
-    }
-    const badge=districtTile(i);badge.setAttribute("aria-hidden","true");b.append(badge);
-    list.append(b);
-  });
-  opDialog.showModal();
-  list.children[Math.min(15,clearedOps)].scrollIntoView({block:"nearest"});
-}
-document.getElementById("campaign").onclick=()=>showOperations();
-document.getElementById("lab-operations").onclick=()=>showOperations(true,ui["lab-weapon"].value);
-function launchOperation(i,weapon=resolveStarter(),practice=false){
-  if((!practice&&i>clearedOps)||!operations[i])return;
+document.getElementById("campaign").onclick=()=>marchMenu();
+document.getElementById("lab-operations").onclick=()=>marchMenu(true,ui["lab-weapon"].value);
+function launchOperation(i,weapon=resolveStarter(),practice=false,state=null){
+  if(!operations[i]||(!practice&&i>0&&state?.i!==i))return;
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
-  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice});
-  announce("★"+rank+"　"+name+"　"+districts[i][0],4);
-}
-function operationResult(win){
-  const {i,name,rank,practice}=run.op;
-  const weapon=run.player.weapon;
-  if(win&&!practice){
-    clearedOps=Math.max(clearedOps,i+1);
-    try{localStorage.setItem(campaignKey,String(clearedOps))}catch{}
-  }
-  modal("result","★"+rank+"　"+name,win?(i===15?"全作戦完遂":"作戦成功"):"作戦失敗",enemyTypes[run.op.boss].name+(win?"撃破":"")+" ／ "+run.kills+"撃破 ／ Lv."+run.player.level);
-  if(win&&i<15)ui.actions.append(button("次のステージ","primary",()=>launchOperation(i+1,weapon,practice)));
-  ui.actions.append(button("再挑戦","tool",()=>launchOperation(i,weapon,practice)),button("ステージ選択","tool",()=>{intro();showOperations(practice,practice?weapon:undefined)}),button("タイトルへ","tool",intro));
-  sample(win?"win":"fail",.2);
+  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice},state);
+  announce(run.op.saveError?"保存できません。端末の空き容量を確認してください":name+"　"+marchLore[i],4);
 }
 function requestContinue(){
-  const left=2-(run.retries||0);
+  const left=run.op?.lives??(2-(run.retries||0));
   if(left<=0)return finish(false);
   modal("retry","CONTINUE　× "+left,"戦線に復帰しますか？","装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。"+(run.partner?" 2人で回数を共有。":""));
   ui.actions.append(button("コンティニュー（残り"+left+"回）","primary",()=>{
     if(mode!=="retry")return;
-    run.retries=(run.retries||0)+1;
+    if(run.op){
+      run.op.saved.lives=--run.op.lives;
+      writeMarch(run.op,run.op.saved);
+    }else run.retries=(run.retries||0)+1;
     for(const p of [run.player,run.partner])if(p){
       Object.assign(p,{hp:p.maxHp,hurt:3,flash:0,evadeCD:0,poison:0,frost:0,paralyzed:0,frozen:0,bound:0,infected:0,fusionBleed:0});
     }
     setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回");
-  }),button("終了","tool",()=>finish(false)));
+  }),button(run.op&&!run.op.practice?"遠征を放棄":"終了","tool",()=>{if(!run.op||run.op.practice||confirm("遠征のセーブを消去して終了しますか？"))finish(false)}));
 }
-function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180, op=null) {
+function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180, op=null, state=null) {
   const ex=limit===1200,rush=limit===-1;
   if(ex||rush){if(!protocolOpen||coop.peer)return;chooseTier("hard")}
-  if (musicUrl) music.currentTime = 0;
+  if (musicUrl&&!(op&&run?.op)) music.currentTime = 0;
   run = {
     ex,rush,round:0,op,difficulty:op?(op.rank<2?"easy":op.rank<4?"normal":"hard"):difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
@@ -1181,10 +1150,11 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
   initWorkshop(run.player);
   if(ex||lab?.allWeapons)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
   if(coop.hosting)initPartner();
-  if (lab) initLab(lab);
+  if(op)setupMarch(state);
+  else if (lab) initLab(lab);
   else if(rush){run.chests=[];rushSkill(0)}
   else refreshChests();
-  if (!lab&&!rush) for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
+  if (!op&&!lab&&!rush) for (let i = 0; i < 6; i++) spawnEnemy(i % 3, 155 + i * 11, i * Math.PI / 3);
   updateSkillBar();
   announce(lab ? "デバッグ　停止ボタンで再設定" : "初期装備　" + skillPair(0).attack, 2);
   setMode("playing");
@@ -1207,7 +1177,7 @@ function crowdLimit(progress) {
   return Math.min(enemyCap,90 + Math.floor(155 * progress));
 }
 
-const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[operationSeconds,6600],[900,10000],[1200,50000]]);
+const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[900,10000],[1200,50000]]);
 function spawnInterval(progress) {
   return 1 / (balance().density * 5 * Math.pow(16/5,progress));
 }
@@ -1222,7 +1192,7 @@ function fillCrowd(limit) {
       run.waiting--;
       const medium = run.t > 15 && Math.random() < Math.min(.19, run.t / 520);
       const onigiri = !medium && run.t >= (run.endless ? 300 : run.limit / 2) && Math.random() < .1;
-      spawnEnemy(run.op?districtEnemy(medium,onigiri):medium ? [3,4,8][Math.floor(Math.random()*3)] : onigiri ? 20 : Math.floor(Math.random()*3));
+      spawnEnemy(medium ? [3,4,8][Math.floor(Math.random()*3)] : onigiri ? 20 : Math.floor(Math.random()*3));
     }
   }
 }
@@ -1294,8 +1264,9 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
   const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
   // Stop stacking a second time multiplier on ordinary enemies after minute five.
-  const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, stageClock()) / 40) * 5);
-  const tuning = enemyDifficulty(p, stageClock(), run.endless, type.boss);
+  const progress=run.op?60*run.op.leg:stageClock();
+  const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, progress) / 40) * 5);
+  const tuning = enemyDifficulty(p, progress, run.endless, type.boss);
   if (type.skill === "legend") {
     const evolved = p.skills.slice(0,extraStart).filter(skill => skill.evolved).length / extraStart;
     tuning.duel = clamp((evolved - .5) * 2, 0, 1);
@@ -1310,7 +1281,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const age = type.boss ? run.wave : run.endless ? run.t / 60 : 0;
   const growth = type.boss ? 1 + .45*age + .035*age**2
     : 1 + .25*age + .035*Math.min(age,5)**2 + .28*Math.max(0,age-5);
-  if(!type.boss && timedSpawnTotals.has(run.limit)){
+  if(!run.op&&!type.boss && timedSpawnTotals.has(run.limit)){
     const late=clamp(stageClock()/run.limit,0,1)**1.4;
     const pressure=(run.lab&&!run.lab.profile)||run.rush?0:run.ex?.24:run.difficulty==="hard"?.32:run.difficulty==="easy"?.08:.22;
     tuning.health*=(1+.85*late)*(1+pressure*late);
@@ -1324,7 +1295,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   tuning.tempo*=tier.speed;
   if(type.boss&&!["legend","naito","polar","mince"].includes(type.skill)){
     tuning.health*=run.limit===180?3:2.4;
-    if((!run.lab||run.lab.profile)&&!run.rush&&!run.endless&&!run.ex&&run.difficulty!=="easy")
+    if(!run.op&&(!run.lab||run.lab.profile)&&!run.rush&&!run.endless&&!run.ex&&run.difficulty!=="easy")
       tuning.health*=1+(run.difficulty==="hard"?.17:.1)*clamp(stageClock()/run.limit,0,1);
   }
   if(run.rush&&!type.boss)tuning.health*=12;
@@ -1333,7 +1304,16 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
   if(variant)tuning.health*={7:2.35,11:9.7,13:7.6,15:10,16:8}[index];
-  if(run.op){const rank=run.op.rank;tuning.health*=rank===6?1.55:1+.06*(rank-1);tuning.speed*=1+.025*(rank-1)}
+  if(run.op){
+    const {i,rank}=run.op;
+    tuning.health*=rank===6?1.55:1+.06*(rank-1);
+    tuning.speed*=1+.025*(rank-1);
+    if(!type.boss){
+      tuning.health*=(1+i*.32+run.op.leg*.14)*(1+i*.1);
+      tuning.speed*=1.24+.022*i;
+    }else if(i<12)tuning.health*=.65+i*.26;
+    else tuning.health*=.64;
+  }
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
   const hp=(run.ex||run.op?.rank===6)&&type.boss?Math.round(rawHp*1.5):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
@@ -1629,8 +1609,9 @@ function duelDamage(p, power, duel) {
 }
 
 function perfectEvade(p){
+  if(run.op?.rank===5)earnStar(run.op);
   p.perfectUntil=run.t+3;
-  p.evadeCD*=.5;
+  p.evadeCD*=run.op?.stats.armor===2?0:.5;
   run.slowEnd=run.t+.075;
   playTone(1175,.085,"triangle");playTone(1760,.14,"sine");
   sample("gem",.12,.1,1.45);
@@ -1688,7 +1669,7 @@ function drawCombatBonus(p){
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   if(run.release||p.hurt>0||p.hp<=0)return false;
   if(p.evadeSafe>0){
-    if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8)perfectEvade(p);
+    if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8*(1-(run.op?.stats.dash||0)))perfectEvade(p);
     return false;
   }
   if (Math.random() < .06 * p.gear.cloak.attack) {
@@ -1700,8 +1681,9 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
   const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
-  p.hp = Math.max(0, p.hp - loss*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1));
-  p.hurt = .58;
+  p.hp = Math.max(0, p.hp - loss*(boss?1:1-(run.op?.stats.guard||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1));
+  if(run.op&&(run.op.rank===3||run.op.rank===6)&&loss>0)run.op.streak=0;
+  p.hurt = run.op?.stats.armor===0 ? .83 : .58;
   if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
   p.flash = .19;
   p.toxicHit = false;
@@ -1848,7 +1830,12 @@ function hitEnemy(enemy, amount, source="") {
   if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
-  const critical=Math.random() < .05 + .04 * g.dice.support;
+  const stats=run.op?.stats;
+  if(stats){
+    amount*=1+stats.power+(enemy.type.boss?stats.boss:stats.mob);
+  }
+  const critical=(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random() < .05 + .04 * g.dice.support+(stats?.crit||0);
+  if(stats)amount=marchHit(enemy,p,amount,critical,stats);
   if (critical) {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
     amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
@@ -1898,6 +1885,7 @@ function releaseGems() {
     if(enemy.poisonTotal)showDamage(enemy,enemy.poisonTotal,"poison");
     if (enemy.pendingDamage) showDamage(enemy, enemy.pendingDamage);
     run.kills++;
+    if(run.op)marchKill(enemy);
     earnResearch(enemy.type.boss||run.rush?100:1);
     if(!enemy.type.boss&&(eventActive(0)||eventActive(1)))earnResearch(1);
     run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
@@ -2032,7 +2020,9 @@ function recycleDistantEnemies(p) {
 
 function spawnWave(p,dt) {
   if(run.rush)return;
-  if(timedSpawnTotals.has(run.limit)&&!run.finalBattle)queueStage(dt);
+  if(run.op){
+    if(!marchWave(dt))return;
+  }else if(timedSpawnTotals.has(run.limit)&&!run.finalBattle)queueStage(dt);
   if(run.wyrms)return;
   if (run.endless) {
     run.wave = Math.floor(run.t / 60);
@@ -2048,7 +2038,7 @@ function spawnWave(p,dt) {
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
   const finalBoss = run.op?.boss??timedFinalBoss.get(run.limit);
-  if(finalBoss !== undefined && stageClock() >= run.limit){
+  if(finalBoss !== undefined && (run.op||stageClock() >= run.limit)){
     if(!run.finalBattle){
       run.waiting=run.summons=0;
       run.enemies=[];
@@ -2147,7 +2137,7 @@ function moveHero(p,dt,input){
       const len=Math.hypot(tap.x,tap.y);
       const fallback={left:[-1,0],right:[1,0],front:[0,1],back:[0,-1]};
       [p.evadeX,p.evadeY]=len>.05?[tap.x/len,tap.y/len]:fallback[p.face]||[0,1];
-      p.evadeLeft=.16;p.evadeSafe=.26;p.evadeCD=3;
+      p.evadeLeft=.16;p.evadeSafe=.26;p.evadeCD=3*(1-(run.op?.stats.dash||0));
     }
   }
   const step=Math.min(dt,p.evadeLeft||0);
@@ -2155,7 +2145,7 @@ function moveHero(p,dt,input){
   p.evadeLeft=Math.max(0,(p.evadeLeft||0)-dt);
   const oldX = p.x;
   const oldY = p.y;
-  const speed = step?900*step/dt:p.speed * ([1,.9,1.2,.92,1][p.orders?.policy]||1) * (p.frost > 0 ? .61 : 1);
+  const speed = step?900*step/dt:p.speed*(1+(run.op?.stats.stride||0)) * ([1,.9,1.2,.92,1][p.orders?.policy]||1) * (p.frost > 0 && run.op?.stats.armor!==1 ? .61 : 1);
   p.x = fieldBound(p.x + move.x * speed * dt, arena.x);
   p.y = fieldBound(p.y + move.y * speed * dt, arena.y);
   const distanceMoved = Math.hypot(p.x - oldX, p.y - oldY);
@@ -2171,7 +2161,7 @@ function moveHero(p,dt,input){
 function shootCrystal(p,dt){
   p.shot -= dt;
   if (p.skills[0].attack && p.weapon === "crystal" && p.shot <= 0 && run.enemies.length) {
-    const extra = p.gear.ration.support === 5 ? 7 : p.gear.ration.support;
+    const extra = (p.gear.ration.support === 5 ? 7 : p.gear.ration.support)+(run.op&&p.level<=8?1:0);
     const targets = run.enemies.slice().sort(byDistance).slice(0, (p.skills[0].evolved ? 3 : 1) + extra);
     for (const target of targets) {
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
@@ -2270,7 +2260,11 @@ function update(dt) {
   }
   if(run.guard)resolveFusionGuard();
   if (run.lab) tickLab(dt);
-  else {spawnWave(leadHero(),dt);timedEvents(dt);if(run.op)tickSector(dt)}
+  else {
+    spawnWave(leadHero(),dt);
+    if(mode!=="playing")return;
+    if(run.op)tickSector(dt);else timedEvents(dt);
+  }
 
   if(run.morph||run.intercept||run.duelIntro>0||run.labIntro>0)return;
   if(p.hp<=0){
@@ -2382,6 +2376,10 @@ function update(dt) {
     let speed = (eventActive(1)&&!enemy.type.boss?1.2:1)*enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));
     let dx = Math.cos(angle);
     let dy = Math.sin(angle);
+    if(enemy.unit!=null){
+      marchUnit(enemy,target,dt,angle,range);
+      if(enemy.wind>0||(enemy.unit===1&&range<185))speed=0;
+    }
     if (enemy.charge > 0) {
       const before = Math.min(enemy.charge, enemy.dashTime ?? .42);
       enemy.charge = Math.max(0, enemy.charge - dt);
@@ -2615,8 +2613,9 @@ function updateHud() {
   const p = run.player;
   ui.allyLife.hidden=!run.partner;
   if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
-  hudValue(ui.clock, "textContent", run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
-  hudValue(ui["clock-label"], "textContent", run.op?"★"+run.op.rank+" "+run.op.name:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  if(run.op)hudValue(ui["star-task"],"textContent",starStatus(run.op));
+  hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
+  hudValue(ui["clock-label"], "textContent", run.op?(run.op.i+1)+"面・"+(run.op.leg+1)+"/3　残"+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
   const boss = run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.morph || !!run.intercept || !!run.fall || run.labIntro>0 || mode !== "playing");
@@ -2894,7 +2893,7 @@ function effectsSwitch(){
 const labEffects=effectsSwitch();
 ui.lab.querySelector(".lab-body").prepend(labEffects);
 function pauseGame() {
-  if (ui.lab.open||ui.research.open) return;
+  if (ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
   if (mode === "pause") {
@@ -2902,7 +2901,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　コンティニュー残り"+(2-(run.retries||0))+"回":run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
+  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+run.op.stars*20+"％"+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
   ui["modal-copy"].textContent += "\n国家方針　"+doctrines[run.player.orders?.policy||0].join(" ／ ")+"\n" + run.player.skills.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
@@ -2914,6 +2913,7 @@ function pauseGame() {
   }).filter(Boolean).join("\n");
   const inventory=ui["modal-copy"].textContent;
   ui.actions.append(button("再開する", "primary", pauseGame),effectsSwitch());
+  if(run.op)ui.actions.append(button("装備庫・研究","primary",openKit));
   ui.actions.append(button("特殊共鳴","tool",event=>{
     const copy=ui["modal-copy"],show=copy.textContent===inventory;
     copy.textContent=show?resonanceGuide(run.player):inventory;
@@ -3607,6 +3607,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }
     drawSector(run.op?.zone);
+    if(run.op)drawMarchMarks(run.op,run.player);
     if(run.op)districtPreview(run.op);
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
@@ -3717,6 +3718,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(veil)drawVeil(veil.cast,leadHero());
     });
     if(run.partner)drawPartner();else drawPlayer(run.player);
+    if(run.op)marchCompass(run.op,run.player);
     if(run.finale){drawClean(run.player);if(run.partner)drawClean(run.partner)}
     if(run.player.bound>0)for(let j=-1;j<=1;j++){
       pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#351940",6);
