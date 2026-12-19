@@ -3646,6 +3646,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
         if(Math.abs(enemy.x-camera.x)>viewWidth/2+pad||Math.abs(enemy.y-camera.y)>viewHeight/2+pad)continue;
       }
       drawEnemy(enemy,run.t);
+      if(enemy.unit!=null)marchArt.mark(ctx,enemy);
     }
     effectsPass(()=>{
     if(run.player.hp>0)drawHeroSkills(camera,viewWidth,viewHeight);

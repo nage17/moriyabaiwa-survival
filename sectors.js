@@ -1,81 +1,29 @@
 "use strict";
-// Rule, infantry weights, elite weights, palette, landmark bitmap, final volley.
+// Rule, infantry weights, elite weights, palette, final volley.
 const districts=[
- ["救援箱でHP15%回復","00012","838","51363c 865450 e8ac59","    r    /   rrr   /  rryrr  /   rrr   /  #####  /  #yyy#  / ##yry## / #rrrrr# /#########"],
- ["横切る急行を回避","11220","488","303e53 586778 f6af50","  #####  / #yyyyy# / #bb#bb# / #bb#bb# / ####### / #yrrry# / ####### /  #   #  "],
- ["記念塔から三方向砲撃","22201","883","504234 907648 fbd579","    y    /   yyy   / yy y yy / yy###yy /  #####  /   #b#   /  #####  / #bbbbb# /#########"],
- ["氷の裂け目で減速","11102","4448","21445e 497797 94f5ff","     b   /    by   / b  by  b/ by by bb/ bybyybb /  ybyyb  /  bbbb   "],
- ["弾薬庫を誘爆させる","00021","3338","4a3830 795541 ffa748","  y   y  / rrr rrr / #r# #r# / #r# #r# /#########/ #yyyyy# / ####### "],
- ["鉱脈で研究ポイント獲得","22001","884","363340 66516c e8a3ff","  b   y  / byb yyy /  bbbb   /#########/ #bbbbb# /  #####  /  #   #  "],
- ["深海の渦から脱出","11120","4443","10354d 1d5669 55ebeb","    y    /  #####  / ##bbb## / #bbybb# / #bbbbb# /  #####  / #  #  # /##  #  ##","深海双螺旋"],
- ["縦走する二両を回避","20002","8884","343944 666254 ffc369","      ## /     ##  /  #####  / #bbbbb# /#########/#y#####y#/ ##   ## " ,"左右交差弾"],
- ["毒沼の外に退避","01000","3334","253e39 47734e a3ee55","  #####  / #yyyyy# / #y#y#y# / #yyyyy# / ##y#y## / #bbbbb# / ####### ","毒牙追尾扇"],
- ["格子の隙間へ移動","12112","484","1f3846 38626c 52ffbf","#########/#bybybbb#/#bbybybb#/#bybbybb#/#########/#y#y#y#y#/#########","暗号格子"],
- ["赤星の中心で無敵獲得","02020","8383","502639 803749 ffcc66","    y    /    y    /yyyyyyyyy/ yyyyyyy /  yyyyy  /  yy yy  / y     y ","五芒星弾"],
- ["三つの封印から増援","012012","348","352947 644383 e7a6ff"," y  y  y /bbb b bbb/ bbb#bbb /  #b#b#  /   ###   /  ##b##  / ####### ","三竜開花"],
- ["墓標の間に剣雨","02222","8883","343844 60627a f7db99","   #y#   /   #y#   / ##yyy## /   #y#   /   #y#   /  #####  / ####### ","英霊の雨"],
- ["吹雪に逆らって進む","11011","4488","293857 50658b f0d8a8","    r    /  yyyyy  / ####### / #y#y#y# / #y#y#y# / #y#y#y# /#########","冬宮波状幕"],
- ["収束する電磁輪を回避","20212","8348","302b48 584575 cb93ff","    y    /  b # b  / b  #  b / b yyy b /  b # b  /   ###   /  #####  ","反転光輪"],
- ["実験区の安全な象限へ","01222","338844","392233 71405c ff697d","  #####  /   # #   /   # #   /  # b #  / #bybbb# /#bbbybbb#/#########","終局複合弾"]
+ ["救援箱でHP15%回復","00012","838","51363c 865450 e8ac59"],
+ ["横切る急行を回避","11220","488","303e53 586778 f6af50"],
+ ["記念塔から三方向砲撃","22201","883","504234 907648 fbd579"],
+ ["氷の裂け目で減速","11102","4448","21445e 497797 94f5ff"],
+ ["弾薬庫を誘爆させる","00021","3338","4a3830 795541 ffa748"],
+ ["鉱脈で研究ポイント獲得","22001","884","363340 66516c e8a3ff"],
+ ["深海の渦から脱出","11120","4443","10354d 1d5669 55ebeb","深海双螺旋"],
+ ["縦走する二両を回避","20002","8884","343944 666254 ffc369","左右交差弾"],
+ ["毒沼の外に退避","01000","3334","253e39 47734e a3ee55","毒牙追尾扇"],
+ ["格子の隙間へ移動","12112","484","1f3846 38626c 52ffbf","暗号格子"],
+ ["赤星の中心で無敵獲得","02020","8383","502639 803749 ffcc66","五芒星弾"],
+ ["三つの封印から増援","012012","348","352947 644383 e7a6ff","三竜開花"],
+ ["墓標の間に剣雨","02222","8883","343844 60627a f7db99","英霊の雨"],
+ ["吹雪に逆らって進む","11011","4488","293857 50658b f0d8a8","冬宮波状幕"],
+ ["収束する電磁輪を回避","20212","8348","302b48 584575 cb93ff","反転光輪"],
+ ["実験区の安全な象限へ","01222","338844","392233 71405c ff697d","終局複合弾"]
 ];
 function districtEnemy(medium,onigiri){
   const d=districts[run.op.i],pool=d[medium?2:1];
   return onigiri?20:Number(pool[Math.floor(Math.random()*pool.length)]);
 }
-function districtTile(i){
-  const canvas=document.createElement("canvas");
-  canvas.width=256;canvas.height=192;
-  const c=canvas.getContext("2d"),[base,edge,light]=districts[i][3].split(" ").map(s=>"#"+s);
-  function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
-  box(0,0,256,192,base);
-  let seed=i+9;
-  const rnd=n=>Math.floor(((seed=seed*16807%2147483647)/2147483647)*n);
-  const dark="#101421",metal="#8791a3";
-  for(let y=0;y<192;y+=16)for(let x=-16;x<256;x+=32){
-    const a=x+y%32;
-    box(a,y,32,16,"#090d182e");box(a+1,y+1,31,15,base);
-    box(a+1,y+1,30,1,edge+"77");box(a+2,y+2,1,1,metal+"77");
-    box(a+rnd(24),y+rnd(12)+2,2+rnd(5),1,edge+"88");
-  }
-  // District infrastructure, drawn into the tile once per sortie.
-  for(const x of [32,224]){
-    if([1,5,7].includes(i)){
-      for(let y=0;y<192;y+=8)box(x-12,y,24,4,"#241f23");
-      for(const a of [-8,8]){box(x+a,0,3,192,dark);box(x+a,0,1,192,metal)}
-    }else if([3,6,8,13].includes(i)){
-      for(let y=0;y<192;y+=3){
-        const a=x+Math.round(6*Math.sin(y*Math.PI/48));
-        box(a-14,y,28,3,dark+"99");box(a-14,y,2,3,edge);box(a+rnd(16)-10,y,5,1,light+"55");
-      }
-    }else if([4,9,14,15].includes(i)){
-      box(x-4,0,10,192,dark);box(x-3,0,7,192,edge);box(x-2,0,1,192,metal);
-      for(let y=0;y<192;y+=32){box(x-6,y,14,7,dark);box(x-4,y+2,10,2,light+"88")}
-    }else{
-      box(x-9,0,18,192,dark+"77");
-      for(let y=0;y<192;y+=24){box(x-6,y,12,17,edge);box(x-4,y+2,8,12,"#842933");box(x-1,y+5,2,5,light)}
-    }
-  }
-  c.globalAlpha=.55;
-  for(let j=0;j<128;j++){
-    const a=j*Math.PI/64,r=45+(i===11?8*Math.cos(3*a):0);
-    box(Math.round(128+r*Math.cos(a)),Math.round(96+r*Math.sin(a)),2,2,edge);
-    if(j%8===0)box(Math.round(128+50*Math.cos(a)),Math.round(96+50*Math.sin(a)),2,2,light);
-  }
-  const ink={"#":dark,y:light,b:edge,r:"#c23946"};
-  const rows=districts[i][4].split("/");
-  for(const [cx,cy,k] of [[128,96,5],[34,33,2],[222,162,2]]){
-    c.globalAlpha=k===5?.68:.95;
-    rows.forEach((row,y)=>[...row].forEach((key,x)=>{
-      if(!ink[key])return;
-      const u=cx+(x-4)*k,v=cy+(y-4)*k;
-      box(u+1,v+2,k,k,dark);box(u,v,k,k,ink[key]);
-      if(k===5&&rows[y-1]?.[x]!==key)box(u,v,k,1,"#ffffff42");
-    }));
-  }
-  return canvas;
-}
 function districtFloor(left,top,w,h){
-  const o=run.op,tile=o.tile??=districtTile(o.i);
+  const o=run.op,tile=o.tile??=marchArt.floor(o.i);
   for(let x=Math.floor((left+384)/768)*768-384;x<left+w;x+=768)
     for(let y=Math.floor((top+288)/576)*576-288;y<top+h;y+=576)
       ctx.drawImage(tile,x,y,768,576);
@@ -170,16 +118,11 @@ function drawSector(z){
     if(h)ctx.rect(x-r,y-h,r*2,h*2);else ctx.arc(x,y,r,0,Math.PI*2);
     if(i!==14)ctx.fill();
     ctx.stroke();
-    ctx.fillStyle=ink;
-    if(gift){ctx.fillRect(x-15,y-4,30,8);ctx.fillRect(x-4,y-15,8,30)}
-    else if(z.t<delay)ctx.fillRect(x-22,y-3,44*(1-z.t/delay),6);
-    if(i===6||i===13||i===1||i===7){
-      for(let k=0;k<30;k++){
-        const b=k*2.4-z.t*3,d=k*5;
-        const u=i===6?Math.cos(b)*d:i===7?0:((k*43+z.t*(o.turn%2?230:-230))%720+720)%720-360;
-        const v=i===6?Math.sin(b)*d:i===7?(k*47+z.t*360)%800-400:i===1?0:k*11-160;
-        ctx.fillRect(x+Math.round(u),y+Math.round(v),i===7?6:12,i===7?22:4);
-      }
+    marchArt.detail(ctx,i,a,z.t,delay,o.turn%2?1:-1);
+    if(!gift&&z.t<delay){
+      const v=y+(i===1||i===7||i===9||i===14?0:25);
+      ctx.fillStyle="#1a1424";ctx.fillRect(x-23,v-4,46,8);
+      ctx.fillStyle=ink;ctx.fillRect(x-22,v-3,44*(1-z.t/delay),6);
     }
   }
   ctx.restore();
@@ -195,7 +138,7 @@ function tickDistrictVolley(o,p,dt){
     o.cooldown=(o.cooldown??3)-dt;
     if(o.cooldown>0||run.threats.length>95)return;
     o.volley={x:boss.x,y:boss.y,px:p.x,py:p.y,t:-1,n:0,aim:Math.atan2(p.y-boss.y,p.x-boss.x)};
-    announce(districts[o.i][5],1);
+    announce(districts[o.i][4],1);
   }
   const v=o.volley;
   v.t+=dt;

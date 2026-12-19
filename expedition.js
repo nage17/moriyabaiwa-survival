@@ -108,22 +108,7 @@ function marchDetail(id){
 }
 function marchIcon(id){
   if(typeof id==="string")return skillIcon(0,"attack",id);
-  const c=document.createElement("canvas");c.width=c.height=16;
-  const g=c.getContext("2d"),gold=["#ff8056","#83eafa","#ccadff","#ffcd60","#74ffc8","#ff6479"][id];
-  const rows=[
-    ["   ##   ","  ####  "," ##++## "," ##..## ","##.++.##","##.++.##","##.++.##","##.++.##"],
-    ["   #####","   #++##","   #++##","   ##++#","  ##++##"," ##++###","####### "],
-    [" #     #"," ##  ###"," ##+##+#","  #++## ","  #+##  ","  ###   ","  #     "],
-    [" ##  ## "," ###### ","  ####  ","   ++   "," ++##++ ","  +##+  "," ++++++ "," ++  ++ "],
-    ["   ++   "," +####+ "," ##++## ","+#++++#+","+#++++#+"," ##++## "," +####+ ","   ++   "],
-    ["   +    ","  ++  + "," +## ++ "," +###++ ","+##++##+","+#++++#+"," +#++#+ ","  ++++  "]
-  ][id];
-  rows.forEach((row,y)=>[...row].forEach((k,x)=>{
-    if(k===" ")return;
-    g.fillStyle=k==="+"?gold:k==="."?"#332537":"#92603b";
-    g.fillRect(x*2,y*2,2,2);g.fillStyle="#fff6c0";if(k==="+")g.fillRect(x*2,y*2,1,1);
-  }));
-  return c;
+  return marchArt.relic(id);
 }
 function marchItem(id,sub,act){
   const el=button("","march-item",act);
@@ -262,42 +247,21 @@ function drawMarchMarks(o,p){
   if(run.finalBattle)return;
   const b=o.beacon;
   ctx.save();ctx.imageSmoothingEnabled=false;
-  const ink=o.open?"#ffdc76":"#9eaac4";
   const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
   const t=run.t;
   for(const e of run.enemies){
     if(e.ward>t)pixelRing(e.x,e.y,e.type.size+5,"#63dbef",2);
     if(e.unit==null)continue;
-    const color=["#ff8061","#f6bcfc","#61e5f1"][e.unit],y=e.y-e.type.size-12;
+    const color=["#ff8061","#f6bcfc","#61e5f1"][e.unit];
     if(e.wind>0){
       if(e.unit===2)pixelRing(e.x,e.y,150,color,2);
       else for(let j=e.unit?-1:0;j<=e.unit;j++)
         for(let r=20;r<225;r+=12)box(e.x+r*Math.cos(e.dir+j*.32),e.y+r*Math.sin(e.dir+j*.32),4,4,color);
     }
-    for(let j=-1;j<=1;j++)box(e.x+j*5-2,y+Math.abs(j)*3,4,5,color);
-    if(e.sentry){
-      box(e.x-27,y-10,54,6,"#1b1122");box(e.x-26,y-9,52*Math.max(0,e.hp/e.maxHp),4,"#ffca64");
-    }
   }
-  if(o.leg<2)drawChest(b);
   if(o.rank===2&&!o.starred&&!o.open)pixelRing(b.x,b.y,140,"#ffdd807f",2);
   ctx.translate(Math.round(b.x),Math.round(b.y));
-  if(o.leg===2){
-    for(const k of [-1,1]){
-      box(25*k-6,-44,12,63,"#221927");box(25*k-3,-42,6,60,ink);
-      box(25*k-9,-48,18,7,ink);
-    }
-    box(-33,-52,66,6,ink);box(-18,-39,36,55,o.open?"#ba293c":"#21182c");
-    for(let j=0;j<5;j++){
-      const a=j*2*Math.PI/5-Math.PI/2;
-      pixelLine(0,-15,15*Math.cos(a),-15+15*Math.sin(a),ink,5);
-    }
-  }
-  if(!o.open){box(-8,-8,16,13,"#25182c");box(-3,-5,6,7,ink)}
-  for(let j=0;j<12;j++){
-    const a=t*.65+j*Math.PI/6;
-    box(Math.cos(a)*39-2,Math.sin(a)*39-2,4,4,ink);
-  }
+  marchArt.drawBeacon(ctx,o.leg===2,o.open,t);
   ctx.restore();
 }
 function marchCompass(o,p){
@@ -349,14 +313,14 @@ function marchMenu(practice=false,weapon){
     b.classList.toggle("next",!practice&&i===focus);
     const status=practice?"練習":i===focus?"現在地":i<clearedOps?"踏破":"未踏";
     for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+status,name,
-      districts[i][0],...(i>=6?["弾道　"+districts[i][5]]:[]),enemyTypes[id].name]){
+      districts[i][0],...(i>=6?["弾道　"+districts[i][4]]:[]),enemyTypes[id].name]){
       const line=document.createElement("span");line.textContent=text;b.append(line);
     }
-    const badge=districtTile(i);badge.setAttribute("aria-hidden","true");b.append(badge);
+    const badge=marchArt.badge(i);badge.setAttribute("aria-hidden","true");b.append(badge);
     list.append(b);
   });
   opDialog.showModal();opDialog.scrollTop=0;
-  if(!opDialog.querySelector("canvas.flag").dataset.ready)paintMarchSky(opDialog.querySelector("canvas.flag"));
+  if(!opDialog.querySelector("canvas.flag").dataset.ready)marchArt.sky(opDialog.querySelector("canvas.flag"));
 }
 function operationResult(win){
   const {i,name,rank,practice,total,lives}=run.op,p=run.player;
@@ -381,31 +345,7 @@ function operationResult(win){
   ui.actions.append(button("作戦地図","tool",()=>{intro();marchMenu(practice,practice?p.weapon:undefined)}),button("タイトルへ","tool",intro));
   sample(win?"win":"fail",.2);
 }
-function paintMarchSky(canvas){
-  const g=canvas.getContext("2d");
-  canvas.dataset.ready="1";
-  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.floor(x),Math.floor(y),w,h)};
-  const sky=["#171936","#282448","#493052","#763751","#bb4951","#ea704c","#ffb566"];
-  sky.forEach((c,i)=>rect(0,9*i,320,10,c));
-  for(let i=0;i<73;i++)rect(i*127%320,i*31%39,1,1,"#ffda96");
-  for(let y=-17;y<=17;y++){
-    const w=Math.round(Math.sqrt(289-y*y));rect(217-w,30+y,2*w,1,"#ffdc89");
-  }
-  for(let i=0;i<26;i++)rect(i*91%320,16+i*17%26,6+i%25,1,"#e86c5e");
-  for(let k=0;k<2;k++)for(let x=0;x<320;x+=6){
-    const y=41+8*k+Math.floor(4*Math.sin(x*.12)+6*Math.cos(x*.05)+3*Math.sin(x*1.5));
-    rect(x,y,6,64-y,k?"#17182c":"#482645");
-    if(x%4===0)rect(x+1,y+2,1,2,"#f88f53");
-  }
-  for(const [x,y] of [[19,31],[36,22],[52,36],[115,39],[157,32],[183,38],[252,29],[272,18],[291,29]]){
-    rect(x-6,y,13,64-y,"#181627");rect(x-6,y,2,64-y,"#922c40");
-    for(let j=0;j<9;j++)rect(x-Math.floor(j*.88),y+j-9,1+Math.floor(j*.88)*2,1,"#38152d");
-    rect(x,y-13,1,6,"#ffbf56");rect(x-2,y-12,5,1,"#ffe99c");
-    for(let j=-1;j<=1;j++)rect(x+3*j,y+4,1,6,"#ff7350");
-    rect(x-7,y+1,15,1,"#bd4551");
-  }
-  for(let x=0;x<320;x+=4)rect(x,59,3,5,"#110f21");
-}
+
 
 const marchSpecial={
  sword:"赤衛の剣　ジャスト回避の強化中は威力さらに＋55%",
