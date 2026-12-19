@@ -575,3 +575,6 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 
 .rt-core canvas.skill-icon{width:78%;height:78%;transform:rotate(-45deg);image-rendering:pixelated}
 .rt-tabs canvas.skill-icon{width:24px;height:24px;image-rendering:pixelated}
+
+#evade{position:absolute;z-index:104;right:14px;bottom:clamp(88px,16vh,130px);width:76px;height:52px;background:#271e24e8;color:#ffdc82;border:2px solid currentColor;box-shadow:inset 0 0 0 3px #421b20;font:bold 15px monospace;touch-action:none;cursor:pointer;white-space:pre-line}
+#evade:disabled{color:#b8c3ca;cursor:default}

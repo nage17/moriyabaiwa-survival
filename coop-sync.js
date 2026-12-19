@@ -92,7 +92,7 @@ function sendTeamHud(now){
     mode==="pause"?"一時停止中":ui["modal-title"].textContent;
   const skills=p.skills.map(s=>""+s.attack+s.support+Number(!!s.evolved)).join("");
   const hud={
-    hp:Math.ceil(p.hp),maxHp:p.maxHp,level:p.level,xp:Math.floor(p.xp),goal:p.goal,
+    evadeCD:p.evadeCD,bound:p.bound,paralyzed:p.paralyzed,frozen:p.frozen,hp:Math.ceil(p.hp),maxHp:p.maxHp,level:p.level,xp:Math.floor(p.xp),goal:p.goal,
     ally:Math.ceil(a.hp)+"/"+a.maxHp,weapon:p.weapon,kills:run.kills,
     venom:!!p.venom,poison:Math.ceil(Math.max(0,p.poison)),frost:Math.ceil(Math.max(0,p.frost)),buff:Math.ceil(Math.max(0,p.buff)),
     magnet:Math.max(0,Math.ceil(run.magnetUntil-run.t)),
@@ -109,6 +109,7 @@ function sendTeamHud(now){
 }
 function showGuestHud({hud:p,skills}){
   if(!coop.watching||!p||!Array.isArray(p.dogs))return;
+  showEvade(p,p.playing);
   if(coop.finale!==p.finale || coop.musicPlaying!==p.playing || coop.musicRound!==p.round){
     if(coop.musicRound!==p.round && musicUrl)music.currentTime=0;
     coop.finale=p.finale;
@@ -196,6 +197,7 @@ async function openRoom(host){
       }else if(host && Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
         const length=Math.max(1,Math.hypot(msg.x,msg.y));
         coop.move={x:msg.x/length,y:msg.y/length};coop.received=performance.now();
+        if(msg.evade===true)requestEvade(run?.partner,coop.move);
       }else if(!host && msg.hud)showGuestHud(msg);
     });
   };

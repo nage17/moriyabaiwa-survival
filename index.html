@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 <script src="enemy-art.js?v=23" defer></script>
 <script src="workshop.js?v=46" defer></script>
 <script src="arsenal.js?v=29" defer></script>
@@ -20,7 +20,7 @@
 <script src="duel.js?v=18" defer></script>
 <script src="legend.js?v=9" defer></script>
 <script src="peerjs.js" defer></script>
-<script src="coop-sync.js?v=8" defer></script>
+<script src="coop-sync.js?v=9" defer></script>
 <script src="front.js?v=6" defer></script>
 <script src="district.js?v=4" defer></script>
 <script src="awakening.js?v=3" defer></script>
@@ -31,12 +31,13 @@
 <script src="polar.js?v=14" defer></script>
 <script src="orders.js?v=16" defer></script>
 <script src="research.js?v=9" defer></script>
-<script src="game.js?v=141" defer></script>
+<script src="game.js?v=142" defer></script>
 <script src="lab.js?v=30" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 </head>
 <body>
 <main id="game">
+  <button id="evade" hidden type="button" title="Space / Shift">回避</button>
   <canvas id="field" aria-label="戦闘フィールド"></canvas>
   <header class="topline">
     <div class="brand"><span class="mark" aria-hidden="true">★</span><span>ソヴィエトサバイバー</span></div>
@@ -114,7 +115,7 @@
       <div id="protocols"></div><div id="warning-line" hidden></div>
       <button class="primary" id="online" type="button">オンライン協力 ・ 2人</button>
       <button class="tool" id="debug-mode" type="button">デバッグモード</button>
-      <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動<br>タッチ操作は画面上をドラッグ</p>
+      <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動　<kbd>Space / Shift</kbd> 緊急回避<br>タッチ操作は画面上をドラッグ</p>
       <p class="record" id="record" hidden></p>
       <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>
       <p id="entry-status" role="status" hidden></p>

@@ -1539,7 +1539,7 @@ function duelDamage(p, power, duel) {
 }
 
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined) {
-  if (run.release || p.hurt > 0 || p.hp <= 0) return false;
+  if (run.release || p.evadeSafe>0 || p.hurt > 0 || p.hp <= 0) return false;
   if (Math.random() < .06 * p.gear.cloak.attack) {
     p.hurt = .45;
     workshopMark("cloak",p.x+22,p.y);
@@ -1931,6 +1931,30 @@ function spawnWave(p,dt) {
   fillCrowd(limit);
 }
 
+const evadeButton=document.getElementById("evade");
+const evadeQueue=new WeakMap();
+function requestEvade(p,m){
+  if(mode!=="playing"||!p||p.hp<=0||p.evadeCD>0||p.bound||p.paralyzed>0||p.frozen>0)return;
+  evadeQueue.set(p,{x:m.x,y:m.y,at:performance.now()});
+}
+function pressEvade(){
+  if(ui.research.open)return;
+  const m=movement();
+  if(coop.watching){
+    if(coop.conn?.open)coop.conn.send({...m,evade:true});
+  }else requestEvade(run?.player,m);
+}
+evadeButton.addEventListener("pointerdown",e=>{e.preventDefault();pressEvade()});
+evadeButton.addEventListener("click",e=>{if(!e.detail)pressEvade()});
+function showEvade(p,active){
+  evadeButton.hidden=!active||!p||p.hp<=0;
+  if(evadeButton.hidden)return;
+  const cd=p.evadeCD||0;
+  const text=cd>0?"回避\n"+(Math.ceil(cd*10)/10).toFixed(1)+"秒":"回避\nSPACE";
+  if(evadeButton.textContent!==text)evadeButton.textContent=text;
+  const locked=cd>0||!!p.bound||p.paralyzed>0||p.frozen>0;
+  if(evadeButton.disabled!==locked)evadeButton.disabled=locked;
+}
 function moveHero(p,dt,input){
   if(p.hp<=0)return 0;
   p.hurt -= dt;
@@ -1950,10 +1974,26 @@ function moveHero(p,dt,input){
   }
   p.bound=Math.max(0,(p.bound||0)-dt);
   if(run.wyrms)wyrmStatus(p,dt);
-  const move = p.bound||p.paralyzed>0||p.frozen>0 ? {x:0,y:0} : input;
+  const locked=p.bound||p.paralyzed>0||p.frozen>0;
+  let move=locked?{x:0,y:0}:input;
+  p.evadeCD=Math.max(0,(p.evadeCD||0)-dt);
+  p.evadeSafe=Math.max(0,(p.evadeSafe||0)-dt);
+  const tap=evadeQueue.get(p);
+  if(tap){
+    evadeQueue.delete(p);
+    if(!locked&&p.hp>0&&!p.evadeCD&&performance.now()-tap.at<180){
+      const len=Math.hypot(tap.x,tap.y);
+      const fallback={left:[-1,0],right:[1,0],front:[0,1],back:[0,-1]};
+      [p.evadeX,p.evadeY]=len>.05?[tap.x/len,tap.y/len]:fallback[p.face]||[0,1];
+      p.evadeLeft=.16;p.evadeSafe=.26;p.evadeCD=3;
+    }
+  }
+  const step=Math.min(dt,p.evadeLeft||0);
+  if(step&&!locked)move={x:p.evadeX,y:p.evadeY};
+  p.evadeLeft=Math.max(0,(p.evadeLeft||0)-dt);
   const oldX = p.x;
   const oldY = p.y;
-  const speed = p.speed * ([1,.9,1.2,.92,1][p.orders?.policy]||1) * (p.frost > 0 ? .61 : 1);
+  const speed = step?900*step/dt:p.speed * ([1,.9,1.2,.92,1][p.orders?.policy]||1) * (p.frost > 0 ? .61 : 1);
   p.x = fieldBound(p.x + move.x * speed * dt, arena.x);
   p.y = fieldBound(p.y + move.y * speed * dt, arena.y);
   const distanceMoved = Math.hypot(p.x - oldX, p.y - oldY);
@@ -3237,6 +3277,15 @@ function drawAfflictions(p) {
 }
 
 function drawPlayer(p) {
+  if(p.evadeSafe>0){
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.evadeY,p.evadeX));
+    ctx.globalAlpha*=Math.min(1,p.evadeSafe*7);
+    for(let i=-3;i<=3;i++){
+      const len=Math.min(1,(.26-p.evadeSafe)*12)*(64-9*Math.abs(i)+9*Math.sin(i*5));
+      pixelLine(-9-len,i*5,-7,i*4,i%2?"#5cfaff":"#fffbe1",3);
+    }
+    ctx.restore();
+  }
   drawAfflictions(p);
   const [left, frameWidth] = playerFrames[p.face];
   const art = enemyArt.player;
@@ -3474,6 +3523,7 @@ function drawFrameEdges(camera){
 }
 
 function frame(now) {
+  if(!coop.watching)showEvade(run?.player,mode==="playing");
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
   const feedback=run&&impactStates.get(run);
@@ -3701,6 +3751,9 @@ ui.sound.addEventListener("click", async () => {
 });
 
 window.addEventListener("keydown", event => {
+  if(["Space","ShiftLeft","ShiftRight"].includes(event.code)&&(mode==="playing"||coop.watching)&&!ui.research.open){
+    event.preventDefault();if(!event.repeat)pressEvade();return;
+  }
   if (event.code in vectors && (mode === "playing" || coop.watching)) {
     event.preventDefault();
     keys.add(event.code);
