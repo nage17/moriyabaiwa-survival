@@ -54,8 +54,18 @@ function checkpoint(){
   o.saved=marchSnapshot(o.i,o.leg);
   writeMarch(o,o.saved);
 }
+// Per-star baseline before difficulty, within-chapter and seal modifiers.
+const marchFronts=[
+  {hp:1,   cap:26,pack:5, gap:.92,rp:30},
+  {hp:2.55,cap:43,pack:7, gap:.83,rp:36},
+  {hp:5.65,cap:62,pack:9, gap:.74,rp:42},
+  {hp:10.8,cap:82,pack:11,gap:.65,rp:48},
+  {hp:20.5,cap:105,pack:13,gap:.56,rp:54},
+  {hp:39,  cap:134,pack:16,gap:.46,rp:60}
+];
 function setupMarch(state){
   const o=run.op,p=run.player;
+  o.front=marchFronts[o.rank-1];
   o.stars=state?.stars??0;o.leg=state?.leg??0;o.count=0;o.total=state?.total??0;o.lives=state?.lives??2;
   o.bag=state?structuredClone(state.bag):{arms:[p.weapon],owned:[],slots:[null,null],mods:{}};
   const b=o.bag;
@@ -95,6 +105,7 @@ function applyRelics(){
   const mod=b.mods[run.player.weapon]||[0,0];
   stats.power=mod[0]*.1;stats.crit+=mod[1]*.05;
   stats.smith=b.forged.includes(run.player.weapon);
+  run.player.skills[0].evolved=stats.smith;
   caches.forEach(([,,key,gain],j)=>stats[key]+=gain*b.extras[j]);
   stats.guard=Math.min(.75,stats.guard);
 }
@@ -113,7 +124,7 @@ function marchDetail(id){
   return typeof id==="string"?"主武器　技のLvを引き継ぐ":relics[id][1]+"　"+relics[id][2];
 }
 function marchIcon(id){
-  if(typeof id==="string")return skillIcon(0,"attack",id);
+  if(typeof id==="string")return skillIcon(0,run.op.bag.forged.includes(id)?"evolution":"attack",id);
   return marchArt.relic(id);
 }
 function marchItem(id,sub,act){
@@ -190,12 +201,12 @@ function chooseBeacon(){
   const a=(o.i*1.9+o.leg*2.15)+Math.random()*.8;
   const dx=Math.cos(a)*415,dy=Math.sin(a)*415;
   o.beacon={x:p.x+(Math.abs(p.x+dx)>970?-dx:dx),y:p.y+(Math.abs(p.y+dy)>685?-dy:dy)};
-  o.goal=26+o.i*10+o.leg*12;
+  o.goal=26+o.i*10+o.leg*12+8*(o.rank-1);
   o.streak=0;o.starred=false;o.open=false;o.spawnIn=0;o.seq=0;
   const role=(o.i+o.leg)%3;
   spawnEnemy(role,100);
   const e=run.enemies.at(-1);
-  const hp=Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24));
+  const hp=Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1)));
   Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:1.4});
   o.sentry=e;
 }
@@ -216,10 +227,12 @@ function marchWave(dt){
   // A fixed cap and short packets prevent a backlog spawning all at once.
   o.spawnIn-=dt;
   if(o.spawnIn<=0){
-    const size=4+o.rank+o.leg;
-    o.spawnIn=o.open?1.4:Math.max(.38,.92-o.i*.03);
+    const {cap,pack,gap}=o.front,step=o.i%3;
+    const size=pack+Math.floor(o.leg/2)+step;
+    const limit=o.open?13:cap+step*4+o.leg*2;
+    o.spawnIn=o.open?1.4:gap-step*.025;
     const angle=Math.random()*Math.PI*2;
-    for(let k=0;k<size&&run.enemies.length<(o.open?13:26+o.i*4);k++){
+    for(let k=0;k<size&&run.enemies.length<limit;k++){
       const n=++o.seq,elite=n%Math.max(6,13-o.rank)===0;
       const type=elite?(n+o.leg)%3:districtEnemy(n%7===0,o.i>=2&&n%17===0);
       const dir=angle+k*.23+(k%2?Math.PI:0);
@@ -316,7 +329,7 @@ function marchMenu(practice=false,weapon){
   route.replaceChildren();list.replaceChildren();
   opDialog.querySelector("output").textContent=practice?"練習出撃":"踏破 "+clearedOps+" / 16";
   opDialog.querySelector("p").textContent=practice?"全作戦を選択可能。後半の面には練習用の強化を付与。遠征記録には影響しません。":
-    "赤い矢印の守衛と必要数の敵を倒せ。青い矢印は寄り道。各面3拠点で素材と回復、全制覇で残機＋1（満タン時は1,500 RP）。星鉄と合わせ装備庫で鍛造。半数を倒す前に守衛を討つと追加RPと磁石。金の矢印を追って宝箱を二つ開き、門の先のボスへ。各区間の☆を達成すると、その面のボスへの威力＋20％。全16面で残機2。使い切って敗北すると遠征終了。宝箱と各面の開始時に自動保存。";
+    "赤い矢印の守衛と必要数の敵を倒せ。青い矢印は寄り道。各面3拠点で素材と回復、全制覇で残機＋1（満タン時は1,500 RP）。主武器の進化は装備庫の鍛造限定。半数を倒す前に守衛を討つと追加RPと磁石。金の矢印を追って宝箱を二つ開き、門の先のボスへ。各区間の☆を達成すると、その面のボスへの威力＋20％。全16面で残機2。使い切って敗北すると遠征終了。宝箱と各面の開始時に自動保存。";
   function start(i,s){
     if(!practice&&state&&!s&&!confirm("進行中の遠征を破棄して赤の広場から出発しますか？ 踏破記録は残ります。"))return;
     opDialog.close();
@@ -350,7 +363,7 @@ function marchMenu(practice=false,weapon){
 function operationResult(win){
   const {i,name,rank,practice,total,lives}=run.op,p=run.player;
   let next;
-  if(win&&i<15){
+  if(win&&!practice&&i<15){
     next=marchSnapshot(i+1,0);next.hero.hp=p.maxHp;
     next.hero.xp=0;
   }
@@ -359,14 +372,16 @@ function operationResult(win){
       clearedOps=Math.max(clearedOps,i+1);
       try{localStorage.setItem(campaignKey,String(clearedOps))}catch{}
     }
-    writeMarch(run.op,next);
+    if(next){
+      sample("win",.2);
+      return launchOperation(i+1,p.weapon,false,next);
+    }
+    writeMarch(run.op,null);
   }
-  const status=practice?"練習出撃":run.op.saveError?"保存エラー":next?"次の戦域を保存しました":win?"全作戦完遂":"遠征終了";
-  modal("result","★"+rank+"　"+name,win?(next?"戦域解放":"赤の広場に朝が来た"):"遠征失敗",
+  const status=practice?"練習出撃":run.op.saveError?"保存エラー":win?"全作戦完遂":"遠征終了";
+  modal("result","★"+rank+"　"+name,win?(practice?"練習完了":"赤の広場に朝が来た"):"遠征失敗",
     (win?enemyTypes[run.op.boss].name+"撃破\n":"")+status+"　通算 "+total+"撃破 ／ Lv."+p.level+" ／ 残機 "+lives+
-    "\n探索 "+fieldCount(run.op.bag)+"/48　鍛造 "+run.op.bag.forged.length+"/8"+(run.op.bag.forged.length===8?"　★ 全兵装完成":"")+
-    (next?"\n\n"+marchLore[i+1]:""));
-  if(next)ui.actions.append(button("進軍　"+operations[i+1][0],"primary",()=>launchOperation(i+1,p.weapon,practice,next)));
+    "\n探索 "+fieldCount(run.op.bag)+"/48　鍛造 "+run.op.bag.forged.length+"/8"+(run.op.bag.forged.length===8?"　★ 全兵装完成":""));
   if(practice)ui.actions.append(button("再挑戦","tool",()=>launchOperation(i,p.weapon,true)));
   ui.actions.append(button("作戦地図","tool",()=>{intro();marchMenu(practice,practice?p.weapon:undefined)}),button("タイトルへ","tool",intro));
   sample(win?"win":"fail",.2);
@@ -497,13 +512,15 @@ function forgeArm(id){
 }
 function forgePanel(body,b,render){
   const summary=document.createElement("p");
-  summary.textContent="拠点 "+fieldCount(b)+"/48　鍛造 "+b.forged.length+"/8　｜　宝箱で星鉄、青い矢印の先で蒼晶・竜火・雷芯。門を通るまで探索可能。全8種には全16面の宝箱32個と48拠点が必要です。鍛造で武器を入手し自動装着。既に所持している場合も研究を引き継ぎます。";
+  summary.textContent="拠点 "+fieldCount(b)+"/48　鍛造 "+b.forged.length+"/8　｜　宝箱で星鉄、青い矢印の先で蒼晶・竜火・雷芯。門を通るまで探索可能。全8種には全16面の宝箱32個と48拠点が必要です。主武器は鍛造でのみ進化し、固有効果も獲得。鍛造後は自動装着。既に所持している場合も研究を引き継ぎます。";
   body.append(summary);
   const stock=document.createElement("div");stock.className="stock";body.append(stock);
   ores.forEach((name,j)=>{const cell=document.createElement("span");cell.append(marchArt.ore(j),name+" ×"+b.stock[j]);stock.append(cell)});
   for(const [id,[name,cost,effect]] of Object.entries(blueprints)){
     const done=b.forged.includes(id),recipe=[4,...cost];
-    const btn=marchItem(id,effect,()=>{forgeArm(id);render()});
+    const pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);
+    const btn=marchItem(id,pair.effect+" ／ "+effect,()=>{forgeArm(id);render()});
+    btn.querySelector("canvas").replaceWith(skillIcon(0,"evolution",id));
     btn.querySelector("strong").textContent=name+"　"+(done?"★ 完成":starterLabels[id]+"を鍛造");
     btn.classList.add("blueprint");
     btn.disabled=done||recipe.some((n,j)=>n>b.stock[j]);

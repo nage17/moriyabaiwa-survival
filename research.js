@@ -4,7 +4,7 @@ function researchData(p){
 }
 function earnResearch(amount){
   if(run.op){
-    researchData(run.player).points+=Math.round(amount*30*(1+run.op.stats.rp));
+    researchData(run.player).points+=Math.round(amount*run.op.front.rp*(1+run.op.stats.rp));
     return;
   }
   for(const p of [run.player,run.partner])if(p)researchData(p).points+=amount*(run.ex&&amount===1?2:10);

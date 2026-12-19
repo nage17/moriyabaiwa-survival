@@ -341,7 +341,12 @@ const extraStart=skillPairs.length;
 function skillPair(index,p=run.player) {
   if(index>=extraStart){const id=extraId(index,p.weapon),pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);return branchPair({...pair,support:starterLabels[id]+"・"+pair.support},p,id)}
   if (index !== 0) return skillPairs[index];
-  return branchPair(starterPairs[p.weapon] || (p.weapon==="sword" ? swordPair : skillPairs[0]),p,p.weapon);
+  const pair=branchPair(starterPairs[p.weapon] || (p.weapon==="sword" ? swordPair : skillPairs[0]),p,p.weapon);
+  if(run?.op&&p.skills[0].evolved){
+    const [name,,bonus]=blueprints[p.weapon];
+    return {...pair,attack:name,evolution:name,effect:pair.effect+" ／ "+bonus};
+  }
+  return pair;
 }
 
 function skillIcon(index, kind, weapon = run?.player.weapon) {
@@ -428,13 +433,14 @@ function skillOptions(p) {
       const next = skill[kind] + 1;
       const other = kind === "attack" ? "support" : "attack";
       const otherMax = 5;
-      const evolves = next === maximum && skill[other] === otherMax;
+      const forgedOnly = index===0 && !!run?.op;
+      const evolves = !forgedOnly && next === maximum && skill[other] === otherMax;
       const label = kind === "attack" ? "攻撃" : "サポート";
       choices.push({
         index, kind, evolves,
         name: label + "　" + pair[kind] + " Lv." + next + "/" + maximum,
         desc: pair[kind + "Effect"],
-        link: evolves ? "進化！ " + pair.evolution + "　" + pair.effect :
+        link: forgedOnly ? (skill.evolved?"★ "+pair.effect:"星鉄鍛造所で "+blueprints[p.weapon][0]+" を入手") : evolves ? "進化！ " + pair.evolution + "　" + pair.effect :
           pair[other] + " " + skill[other] + "/" + otherMax + " と組み合わせて " + pair.evolution
       });
     }
@@ -463,7 +469,7 @@ function applySkill(p, choice) {
   p.aura = p.skills[1].attack;
   const selected = skillPair(choice.index,p);
   if (choice.index<extraStart && selected.id) upgradeWorkshop(p, selected, choice.kind);
-  if (choice.evolves) {
+  if (choice.evolves && !(run.op && choice.index===0)) {
     skill.evolved = true;
     if(run.lab) return;
     const pair = skillPair(choice.index,p);
@@ -1263,10 +1269,11 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const edge = radius ?? Math.min(640, Math.max(width, height) * .58 + 35);
   const x = fieldBound(p.x + Math.cos(angle) * edge, arena.x - 24);
   const y = fieldBound(p.y + Math.sin(angle) * edge, arena.y - 24);
-  // Stop stacking a second time multiplier on ordinary enemies after minute five.
+  // Expedition health follows the campaign, independent of the seal clock and build.
   const progress=run.op?60*run.op.leg:stageClock();
-  const baseHp = type.hp + (type.skill ? 0 : Math.floor(Math.min(300, progress) / 40) * 5);
+  const baseHp = type.hp + (type.skill ? 0 : run.op ? run.op.i : Math.floor(Math.min(300, progress) / 40) * 5);
   const tuning = enemyDifficulty(p, progress, run.endless, type.boss);
+  if(run.op&&!type.boss)tuning.health=1;
   if (type.skill === "legend") {
     const evolved = p.skills.slice(0,extraStart).filter(skill => skill.evolved).length / extraStart;
     tuning.duel = clamp((evolved - .5) * 2, 0, 1);
@@ -1306,10 +1313,10 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if(variant)tuning.health*={7:2.35,11:9.7,13:7.6,15:10,16:8}[index];
   if(run.op){
     const {i,rank}=run.op;
-    tuning.health*=rank===6?1.55:1+.06*(rank-1);
+    if(type.boss)tuning.health*=rank===6?1.55:1+.06*(rank-1);
     tuning.speed*=1+.025*(rank-1);
     if(!type.boss){
-      tuning.health*=(1+i*.32+run.op.leg*.14)*(1+i*.1);
+      tuning.health*=run.op.front.hp*(1+.14*(i%3)+.05*run.op.leg);
       tuning.speed*=1.24+.022*i;
     }else if(i<12)tuning.health*=.65+i*.26;
     else tuning.health*=.64;
@@ -2908,6 +2915,7 @@ function pauseGame() {
     if (!skill.attack && !skill.support) return "";
     const fusion=resonances.find((r,k)=>r.ids.includes(i)&&resonating(run.player,k));
     if(fusion)return fusion.ids[0]===i?"◆ "+fusion.name+"　"+fusion.desc+"（"+fusion.cd+"秒ごと）":"";
+    if(run.op&&i===0&&!skill.evolved)return pair.attack+" Lv."+skill.attack+" ／ "+pair.support+" Lv."+skill.support+"　鍛造先 "+blueprints[run.player.weapon][0];
     return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
       pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
   }).filter(Boolean).join("\n");
