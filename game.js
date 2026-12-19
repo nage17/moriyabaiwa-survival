@@ -860,14 +860,13 @@ function enableSamples(){
 // Hit pauses use real milliseconds and never accumulate during a volley.
 const impactStates=new WeakMap(), sampleCounts=new Map();
 function impactState(){
-  if(!impactStates.has(run))impactStates.set(run,{until:0,rank:0,next:0,quiet:0,quietNext:0,bass:0,kills:[]});
+  if(!impactStates.has(run))impactStates.set(run,{until:0,rank:0,quiet:0,quietNext:0,bass:0,kills:[]});
   return impactStates.get(run);
 }
 function impactPause(ms){
   const state=impactState(),now=performance.now();
   if(now<state.until&&ms<=state.rank)return;
-  if(ms<=40&&now<state.next&&!(now<state.until&&ms>state.rank))return;
-  state.until=now+ms;state.rank=ms;state.next=state.until+(ms<120?650:450);
+  state.until=now+ms;state.rank=ms;
 }
 function suspense(seconds){
   if(seconds<=0||seconds>.14)return;
@@ -1869,7 +1868,6 @@ function hitEnemy(enemy, amount, source="") {
   if (g.drain.support) drainHeal(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   const shatter=enemy.chillUntil>run.t&&amount>0;
   if(shatter)enemy.chillUntil=0;
-  if(amount>0&&(critical||source==="blast"))impactPause(source==="blast"?40:25);
   showDamage(enemy,amount,shatter?"ice":critical?"critical":"normal");
   if(run.partner)enemy.lastHit=p;
   enemy.hp -= amount;
