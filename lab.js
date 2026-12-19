@@ -124,7 +124,7 @@ function phaseChoices(type){
   const special={
     polar:[[40,"覚醒"],[25,"星砕き解禁"]],
     naito:[[40,"排除"],[15,"複合攻撃"]],
-    mince:[[100,"第二形態"],[40,"第二形態・激昂"],[30,"臨界暴走"]],
+    mince:[[100,"武装分離"],[40,"武装分離・激昂"],[30,"臨界暴走"],["angel","第二形態・白翼"]],
     fusion:[[40,"三竜・激昂"],["merge","完全形態"],["rage","完全形態・激昂"]],
     master:[[40,"激昂"],[20,"自爆"]],
     legend:[[50,"仮面解除"]]
@@ -349,6 +349,7 @@ function labSpawn(angle,radius){
   }
   if(run.lab.phase){
     const phase=run.lab.phase;
+    if(phase==="angel"&&type==="23"){ascend(run.guard||e);return}
     if(phase==="merge"||phase==="rage"){
       run.enemies=[];run.wyrms.merge=3.6;mergeWyrms(0);
     }
