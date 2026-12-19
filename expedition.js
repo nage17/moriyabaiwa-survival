@@ -63,11 +63,11 @@ const marchFronts=[
   {hp:82,step:4000,base:[192000,200000,210000],cap:105,pack:13,gap:.56,rp:54},
   {hp:156,step:10000,base:[300000],cap:134,pack:16,gap:.46,rp:60}
 ];
-// Fixed HP keeps weapon upgrades meaningful. At five stars a 10k hit takes ~20 strikes.
+// Fixed HP keeps weapon upgrades meaningful. At five stars a 10k hit takes ~10 strikes.
 function marchMobHp(o,index,rawHp){
   if(!o.front.base||run.finalBattle||![0,1,2,3,4,8,20].includes(index))return rawHp;
   const base=o.front.base[o.i%3]+o.front.step*o.leg;
-  return Math.max(rawHp,Math.round(base*(index===20?5:index>=3?1.1:1)));
+  return Math.round(Math.max(rawHp,base*(index===20?5:index>=3?1.1:1))/2);
 }
 function setupMarch(state){
   const o=run.op,p=run.player;
@@ -216,6 +216,9 @@ function chooseBeacon(){
   Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:1.4});
   o.sentry=e;
 }
+function marchLimit(o){
+  return Math.round(2.5*(o.open?13:o.front.cap+o.i%3*4+o.leg*2));
+}
 function marchWave(dt){
   const o=run.op,p=run.player;
   if(run.finalBattle)return false;
@@ -233,9 +236,9 @@ function marchWave(dt){
   // A fixed cap and short packets prevent a backlog spawning all at once.
   o.spawnIn-=dt;
   if(o.spawnIn<=0){
-    const {cap,pack,gap}=o.front,step=o.i%3;
+    const {pack,gap}=o.front,step=o.i%3;
     const size=pack+Math.floor(o.leg/2)+step;
-    const limit=o.open?13:cap+step*4+o.leg*2;
+    const limit=marchLimit(o);
     o.spawnIn=o.open?1.4:gap-step*.025;
     const angle=Math.random()*Math.PI*2;
     for(let k=0;k<size&&run.enemies.length<limit;k++){

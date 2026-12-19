@@ -1223,6 +1223,7 @@ function callMembers(e){
 }
 
 function reserveEnemySlots(count) {
+  if(run.op&&!run.finalBattle)return run.enemies.length+count<=marchLimit(run.op);
   while(run.enemies.length+count>enemyCap){
     let slot=-1, far=-1;
     run.enemies.forEach((e,i)=>{
@@ -1322,7 +1323,8 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     else tuning.health*=.64;
   }
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
-  const hp=run.op&&!type.boss?marchMobHp(run.op,index,rawHp):(run.ex||run.op?.rank===6)&&type.boss?Math.round(rawHp*1.5):rawHp;
+  const scaledHp=(run.ex||run.op?.rank===6)&&type.boss?Math.round(rawHp*1.5):rawHp;
+  const hp=!run.op?scaledHp:type.boss?scaledHp*2:marchMobHp(run.op,index,rawHp);
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
