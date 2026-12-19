@@ -311,11 +311,10 @@ function shakeSignal(s){
   const k=Math.max(0,1-(s.t-s.last)*2.8)*(s.i===1?14:6);
   ctx.translate(Math.round(k*Math.sin(s.t*131)),Math.round(k*Math.cos(s.t*91)));
 }
-// A tiled turbulence field keeps the fire coherent as it rises. Palette-indexed at 20 fps.
+// A tiled turbulence field keeps the fire coherent as it expands. Palette-indexed at 20 fps.
 const fallout=document.createElement("canvas");
-fallout.width=440;fallout.height=260;
-const ashBrush=fallout.getContext("2d"),ashFrame=ashBrush.createImageData(440,260);
-const ashPixels=new Uint32Array(ashFrame.data.buffer);
+const ashBrush=fallout.getContext("2d");
+let ashFrame,ashPixels,ashX,ashY;
 const fireColors="100c20 201122 351228 53162a 77212a a52c22 d43c1a f35a1c ff841e ffad2c ffd44b fff198 fffbd6 fffff9".split(" ").map(h=>0xff000000|parseInt(h.slice(4),16)<<16|parseInt(h.slice(2,4),16)<<8|parseInt(h.slice(0,2),16));
 let ashNoise,ashTick=-1;
 function buildAsh(){
@@ -334,69 +333,60 @@ function buildAsh(){
   }
   return map;
 }
-function cloudFrame(time){
-  const frame=Math.floor(time*20);
-  if(frame===ashTick)return fallout;
-  ashTick=frame;
-  const t=frame/20,g=1-Math.exp(-2.7*t),lift=124*(1-Math.exp(-2*t)),top=202-lift;
-  const noise=ashNoise??=buildAsh();
-  for(let y=0;y<260;y++){
-    const row=((y+Math.floor(t*18))&511)*512,swirl=((y*2+Math.floor(t*27))&511)*512;
-    const dy=y-top;
-    for(let x=0;x<440;x++){
-      const dx=x-220,d=Math.abs(dx),n=noise[row+x],m=noise[swirl+((x*2+80)&511)];
-      const warp=n*13+m*6,edge=d+warp;
-      const crown=Math.hypot(dx*.44,dy+7*g-.00048*dx*dx)-g*54+warp;
-      const trunk=edge-g*(24+.0029*(dy-78)**2);
-      const dust=214-y+warp-d*.065;
-      const shape=Math.min(crown,trunk,dust);
-      let light=3+y*.033-d*.017+n*2+Math.max(0,5-Math.abs(y-197)*.17);
-      if(shape<0){
-        const ridge=Math.abs(Math.sin(4*n+2*m+dy*.042+t*.8));
-        light=3+4*ridge+m*2.8+Math.max(0,6+shape*.36)+Math.max(0,4-Math.abs(y-174)*.07);
-        if(crown<0)light+=dy*.049-1;
-        if(dust<0)light-=(y-215)*.095;
-      }else light+=Math.max(0,4-shape*.26);
-      const fireball=17-Math.hypot(dx,y-170)/(5+70*g)-t*5+n*2;
-      ashPixels[y*440+x]=fireColors[Math.max(0,Math.min(13,Math.max(light,fireball)|0))];
+// Render the visible part of a world-space blast on a square pixel grid.
+function paintCataclysm(t,x,y,w,h,age,s){
+  const unit=Math.max(2,Math.ceil(Math.sqrt(w*h/185000)));
+  const cols=Math.ceil(w/unit)+1,rows=Math.ceil(h/unit)+1;
+  const left=Math.floor((x-s.x)/unit),top=Math.floor((y-s.y)/unit);
+  if(fallout.width!==cols||fallout.height!==rows){
+    fallout.width=cols;fallout.height=rows;
+    ashFrame=ashBrush.createImageData(cols,rows);
+    ashPixels=new Uint32Array(ashFrame.data.buffer);ashTick=-1;
+  }
+  const frame=Math.floor(t*20);
+  if(frame!==ashTick){
+    ashTick=frame;ashX=left;ashY=top;
+    const noise=ashNoise??=buildAsh(),u=frame/20;
+    const advance=1-Math.exp(-4*u),radius=110+150*advance;
+    const wave=age*720,flow=24*advance+u*7;
+    for(let j=0;j<rows;j++){
+      const dy=(j+ashY)*unit;
+      for(let i=0;i<cols;i++){
+        const dx=(i+ashX)*unit,r=Math.sqrt(dx*dx+dy*dy)+.01;
+        const nx=dx/r,ny=dy/r;
+        const d=r*.39-flow;
+        const n=noise[((256+d*nx)&511)+(((256+d*ny)&511)<<9)];
+        const m=noise[((153+dx*.83-flow*2*nx+7*n)&511)+(((104+dy*.83-flow*2*ny+7*n)&511)<<9)];
+        const vein=noise[((256+nx*172)&511)+(((256+ny*172)&511)<<9)];
+        const warp=33*n+13*m+vein*12;
+        const rim=r+warp-radius;
+        const foam=Math.abs(n*1.7+m*.65);
+        const edge=Math.max(0,1-Math.abs(rim)/63);
+        const plume=5.2+3.2*m-foam*2+edge*6+Math.max(0,2.6-r*.005);
+        const core=15.7-(r+warp*.52)/(8+advance*14)+vein*1.65;
+        const rays=Math.max(0,vein-1)*4*Math.max(0,1-r/620);
+        const front=Math.abs(r-wave+warp*.35);
+        const surge=Math.max(0,1-front/65)*4+Math.max(0,1-front/8)*5;
+        let heat=Math.max(core,plume+rays)+surge;
+        if(r>u*1800+warp+28)heat*=.24;
+        ashPixels[j*cols+i]=fireColors[Math.max(0,Math.min(13,heat|0))];
+      }
+    }
+    ashBrush.putImageData(ashFrame,0,0);
+    ashBrush.fillStyle="#ffce69";
+    for(let j=0;j<550;j++){
+      const v=(j*.713+u*(.18+j%9*.031))%1,a=j*2.4;
+      const cs=Math.cos(a),sn=Math.sin(a),dist=65+v*990;
+      const px=cs*dist/unit-ashX,py=sn*dist/unit-ashY;
+      const debris=j%5===0;
+      ashBrush.fillStyle=debris?"#231124":"#ff8b29";
+      for(let k=0;k<3+j%6;k++)ashBrush.fillRect((px-cs*k)|0,(py-sn*k)|0,1,1);
+      ashBrush.fillStyle=debris?"#110c18":"#fff5ab";
+      ashBrush.fillRect(px|0,py|0,debris?3:2,debris?3:1);
     }
   }
-  ashBrush.putImageData(ashFrame,0,0);
-  return fallout;
-}
-function paintCataclysm(t,x,y,w,h,age){
-  ctx.save();ctx.translate(x,y);ctx.scale(w/440,h/260);
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(cloudFrame(t),0,0);
-  const u=1-Math.exp(-2*t);
-  for(let k=0;k<3;k++){
-    const v=(t*.52+k/3)%1;
-    ctx.globalAlpha=.75*(1-v);
-    ctx.strokeStyle="#fff7bc";ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.ellipse(220,180-u*(66+v*43),u*(60+185*v),v*17,0,0,7);ctx.stroke();
-  }
-  ctx.globalAlpha=1;
-  // Backlit industrial skyline swallowed by the pressure front.
-  for(let j=0;j<60;j++){
-    const d=Math.abs(j-30),collapse=clamp(1-(t-.02*d)*1.4,0,1);
-    const height=Math.floor((8+(j*31%19)+(j%7===0?31:0))*collapse);
-    ctx.fillStyle="#2a1021";ctx.fillRect(j*8,213-height,9,height);
-    ctx.fillStyle="#ffca65";
-    for(let r=4;r<height;r+=5)ctx.fillRect(8*j+2,213-r,3,2);
-  }
-  for(let j=0;j<260;j++){
-    const v=(j*.713+t*(.18+j%9*.031))%1,a=j*2.4;
-    const px=220+Math.cos(a)*315*v,py=192+Math.sin(a)*247*v+v*v*64;
-    ctx.fillStyle=j%5===0?"#27121d":j%2?"#ffe6a0":"#ff9626";
-    ctx.fillRect(px|0,py|0,j%3+1,j%4+1);
-    if(j%4===0){ctx.fillRect((px-3*Math.cos(a))|0,(py-3*Math.sin(a))|0,2,1)}
-  }
-  if(age<.6){
-    ctx.globalAlpha=(1-age/.6)*.68;
-    ctx.strokeStyle="#fff8b1";ctx.lineWidth=6;
-    ctx.beginPath();ctx.ellipse(220,196,age*680,age*220,0,0,7);ctx.stroke();
-  }
-  ctx.restore();
+  ctx.drawImage(fallout,s.x+ashX*unit,s.y+ashY*unit,cols*unit,rows*unit);
 }
 function signalFace(id,x,y,r){
   const [u,v]=[[1255,1170],[1610,1100],[1940,1150],[1270,1740],[1610,1850],[2010,1700]][id];
@@ -420,22 +410,20 @@ function drawSignal(s,c,w,h){
     flareEye(s.x,s.y,10+t*16);
   }else{
     ctx.imageSmoothingEnabled=false;
-    paintCataclysm(t-3.6,x-16,y-16,w+32,h+32,age);
+    paintCataclysm(t-3.6,x-64,y-64,w+128,h+128,age,s);
     if(age<.44){
       ctx.globalAlpha=1-age/.44;
       ctx.fillStyle=i===1?"#fff8d2bb":"#ff72082a";ctx.fillRect(x,y,w,h);
-      pixelRing(s.x,s.y,age*1020+1,"#ffdc76",7);
+      pixelRing(s.x,s.y,age*720+1,"#ffdc76",7);
       ctx.globalAlpha=1;
     }
-    for(let j=0;j<95;j++){
-      ctx.fillStyle=j%3?"#ffe6b4":"#ed5721";
-      ctx.fillRect(x+(j*173+t*32)%w,y+(j*73+t*(32+j%51))%h,2,3);
-    }
+
   }
   if(spot){
     if(next){
       ctx.setLineDash([5,6]);ctx.strokeStyle="#ffcf69";ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(spot.x,spot.y);ctx.lineTo(next.x,next.y);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle="#30152466";ctx.beginPath();ctx.arc(next.x,next.y,next.r,0,7);ctx.fill();
       pixelRing(next.x,next.y,next.r,"#341529",7);pixelRing(next.x,next.y,next.r,"#ffcf69",3);
       signalFace(i+1,next.x,next.y,12);
     }
@@ -451,7 +439,8 @@ function drawSignal(s,c,w,h){
   }
   ctx.fillStyle="#160c26ac";ctx.beginPath();ctx.arc(c.x,c.y,24,0,7);ctx.fill();
   const line=t<1.1?"第六実験場　／　起爆中止要請":t<2.1?"中止権限なし　／　自動執行":spot?"水色の円へ　　"+(i+1)+" / 6　　"+(endBeats[i]-t).toFixed(2):"応答なし";
-  const bottom=c.y+h*.46;
+  const below=spot&&spot.y+spot.r>c.y+h*.46-42&&Math.abs(spot.x-c.x)<165+spot.r;
+  const bottom=below?c.y-h*.5+127:c.y+h*.46;
   ctx.fillStyle="#120912ed";ctx.fillRect(c.x-165,bottom-42,330,55);
   ctx.textAlign="center";ctx.font="bold 18px monospace";ctx.fillStyle="#ffaf68";
   ctx.fillText("★  奥義　オワリ  ★",c.x,bottom-21);
