@@ -106,7 +106,7 @@ function tickResonance(p,dt){
     if((state.cd[k]-=dt)>0)continue;
     const targets=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
     if(!targets.length){state.cd[k]=.1;continue}
-    targets.sort((a,b)=>((k===4||k===1)?Number(!!b.type.boss)-Number(!!a.type.boss):0)||distance(p,a)-distance(p,b));
+    targets.sort((a,b)=>((k===4||k===1)?Number(!!b.type.boss)-Number(!!a.type.boss):0)||squaredGap(p,a)-squaredGap(p,b));
     state.cd[k]=r.cd;
     const dmg=(160+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
     function add(center,radius,delay,scale,step=0){
@@ -508,6 +508,21 @@ const redStar = [
   "..a.....a.."
 ];
 
+const starFrames=[];
+function spinningStar(frame){
+  if(starFrames[frame])return starFrames[frame];
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=40;
+  const pen=tile.getContext("2d"),palette={a:"#fffadc",b:"#ffc13f",c:"#fff5c9"};
+  pen.translate(20,20);pen.rotate(frame*Math.PI/10);
+  redStar.forEach((row,y)=>{
+    for(let x=0;x<row.length;x++)if(row[x]!=="."){
+      pen.fillStyle=palette[row[x]];
+      pen.fillRect(x*2-11,y*2-11,2,2);
+    }
+  });
+  return starFrames[frame]=tile;
+}
 function drawStarterShot(bullet) {
   if (bullet.arrow) return drawArrow(bullet);
   const gold = Boolean(bullet.struck);
@@ -533,16 +548,8 @@ function drawStarterShot(bullet) {
     ctx.restore();
     return;
   }
-  ctx.rotate(-angle + Math.round(run.t * 18) * Math.PI / 10);
-  const palette = { a: gold ? "#fffadc" : "#ffc962", b: color, c: "#fff5c9" };
-  redStar.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] === ".") continue;
-      ctx.fillStyle = palette[row[x]];
-      ctx.fillRect(x * 2 - 11, y * 2 - 11, 2, 2);
-    }
-  });
   ctx.restore();
+  ctx.drawImage(spinningStar(Math.round(run.t*18)%20),Math.round(bullet.x)-20,Math.round(bullet.y)-20);
 }
 
 function starImpact(bullet) {
@@ -785,8 +792,7 @@ function castSpells(p, dt) {
     const struck = new Set();
     const count = lightning.evolved ? 6 : lightning.attack;
     for (let i = 0; i < count; i++) {
-      const target = run.enemies.filter(e => e.hp > 0 && !struck.has(e))
-        .sort((a, b) => distance(a, origin) - distance(b, origin))[0];
+      const target = nearestAlive(origin,struck);
       if (!target) break;
       struck.add(target);
       const start = lightning.evolved && i > 0 ? origin :
@@ -799,7 +805,7 @@ function castSpells(p, dt) {
     }
   }
   if (fire.attack && !resonating(p,1) && p.fire <= 0) {
-    const target = run.enemies.filter(e => e.hp > 0).sort(byDistance)[0];
+    const target = nearestAlive(p);
     if (!target) return;
     p.fire = 2.2 - .25 * fire.attack;
     run.dive = {
@@ -941,7 +947,16 @@ document.addEventListener("click",event=>{
 
 let lastTime = performance.now();
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const distance = (a,b)=>Math.sqrt(squaredGap(a,b));
+function nearestAlive(origin,excluded){
+  let best,limit=Infinity;
+  for(const e of run.enemies){
+    if(e.hp<=0||excluded?.has(e))continue;
+    const d=squaredGap(e,origin);
+    if(d<limit){limit=d;best=e}
+  }
+  return best;
+}
 const squaredGap=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 const byDistance = (a, b) => squaredGap(a,run.player) - squaredGap(b,run.player);
 
@@ -2113,20 +2128,22 @@ function tickBullets(dt){
     bullet.x += bullet.vx * dt;
     bullet.y += bullet.vy * dt;
     bullet.life -= dt;
-    cancelAlong(bullet,x,y,bullet.arrow?4:5);
+    if(run.threats.length)cancelAlong(bullet,x,y,bullet.arrow?4:5);
     if (bullet.arrow) {
       for (const e of run.enemies) {
-        if (e.hp <= 0 || bullet.struck.has(e)) continue;
+        if (e.hp <= 0) continue;
         const dx=e.x-bullet.x,dy=e.y-bullet.y;
+        const reach=e.type.size+4;
+        if(Math.abs(dx)>reach+Math.abs(bullet.vx)*dt||Math.abs(dy)>reach+Math.abs(bullet.vy)*dt)continue;
         const back=clamp(-(dx*bullet.vx+dy*bullet.vy)/(680*680),0,dt);
-        if (Math.hypot(dx+back*bullet.vx,dy+back*bullet.vy)>e.type.size+4) continue;
+        if ((dx+back*bullet.vx)**2+(dy+back*bullet.vy)**2>reach*reach||bullet.struck.has(e)) continue;
         bullet.struck.add(e);
         hitEnemy(e,bullet.damage);
         starImpact(bullet);
       }
       return bullet.life>0;
     }
-    const enemy = run.enemies.find(e => e.hp > 0 && !bullet.struck?.has(e) && distance(e, bullet) < e.type.size + 5);
+    const enemy = run.enemies.find(e => e.hp > 0 && squaredGap(e,bullet)<(e.type.size+5)**2 && !bullet.struck?.has(e));
     if (enemy) {
       hitEnemy(enemy, bullet.damage);
       starImpact(bullet);
@@ -2429,7 +2446,9 @@ function update(dt) {
   if(!run.wyrms && !run.lab && !run.finalBattle && !legendActive() && (run.waiting || run.summons)){
     fillCrowd(crowdLimit(crowdProgress(stageClock(),run.endless)));
   }
-  run.gems = run.gems.filter(gem => {
+  let keptGems=0;
+  const magnetActive=run.t<run.magnetUntil||eventActive(2);
+  for(const gem of run.gems){
     const collector=closestHero(gem);
     const p=collector;
     const gap2=squaredGap(collector,gem);
@@ -2445,9 +2464,9 @@ function update(dt) {
         announce("ギフト獲得 · 全回復 ／ 与ダメージ1.5倍", 3);
         playTone(630, .26);
       }
-      return false;
+      continue;
     }
-    if (!gem.gift && (run.t < run.magnetUntil||eventActive(2))) gem.magnetized = true;
+    if (!gem.gift && magnetActive) gem.magnetized = true;
     if (gap2 < p.magnet*p.magnet || gem.pulling || gem.magnetized) {
       const gap=Math.sqrt(gap2);
       gem.pulling = true;
@@ -2455,8 +2474,9 @@ function update(dt) {
       gem.x += (collector.x - gem.x) / gap * step;
       gem.y += (collector.y - gem.y) / gap * step;
     }
-    return true;
-  });
+    run.gems[keptGems++]=gem;
+  }
+  run.gems.length=keptGems;
   run.particles = run.particles.filter(spark => {
     spark.x += spark.vx * dt;
     spark.y += spark.vy * dt;
@@ -3193,6 +3213,12 @@ function drawEnemy(enemy, time, useSprite = true) {
   ctx.beginPath();
   if (!type.boss) ctx.ellipse(x, y + r * .75, r * 1.18, r * .45, 0, 0, 2 * Math.PI);
   ctx.fill();
+  if(!type.skill&&!type.boss&&!enemy.jump&&type.sprite!=="dragon"&&useSprite&&enemyArt[type.sprite]){
+    const art=enemyArt[type.sprite],crop=art.crop,h=r*3.05,w=h*crop[2]/crop[3];
+    if(enemy.hit>0)art.hit??=flashSprite(art.image,"#fff9e480");
+    ctx.drawImage(enemy.hit>0?art.hit:art.image,crop[0],crop[1],crop[2],crop[3],x-w/2,y+bounce+r*.94-h,w,h);
+    return;
+  }
   ctx.save();
   ctx.translate(x, y + bounce - (enemy.jump ? Math.sin(Math.PI*enemy.jump.age/1.08)*128 : 0));
   const sprite = useSprite ? enemyArt[type.sprite] : undefined;
@@ -3404,7 +3430,7 @@ function drawPlayer(p) {
   }
 }
 
-function drawHeroSkills(){
+function drawHeroSkills(camera,viewWidth,viewHeight){
     if (run.player.aura&&!resonating(run.player,2)) drawAura(run.player);
     drawWorkshop();
     drawBranches(run.player);
@@ -3418,6 +3444,7 @@ function drawHeroSkills(){
       }
     }
     for (const bullet of run.bullets) {
+      if(camera&&(Math.abs(bullet.x-camera.x)>viewWidth/2+72||Math.abs(bullet.y-camera.y)>viewHeight/2+72))continue;
       drawStarterShot(bullet);
     }
 }
@@ -3479,9 +3506,17 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       if (gem.gift) {
         ring(gem.x, gem.y, 17 + Math.sin(time * 5) * 3, "#ffe69d");
         diamond(gem.x, gem.y, 11, "#ffe69d");
-      } else diamond(gem.x, gem.y, gem.value > 1 ? 7 : 5, "#e0fb92");
+      } else {
+        const gx=Math.round(gem.x),gy=Math.round(gem.y);
+        ctx.fillStyle="#e0fb92";
+        ctx.fillRect(gx-1,gy-5,2,10);
+        ctx.fillRect(gx-3,gy-3,6,6);
+        ctx.fillRect(gx-5,gy-1,10,2);
+      }
     }
-    effectsPass(()=>{
+    if(run.finale||run.partner||run.embers.length||run.braziers?.length||run.player.gear.field.attack||
+       run.effects.some(e=>e.move==="cold"||e.move==="eruption"||(e.move==="axe"&&e.up))||
+       run.enemies.some(e=>e.group||e.cast?.kind==="doom"))effectsPass(()=>{
     if(run.finale){
       const boss=run.enemies.find(e=>e.type.skill==="naito");
       if(boss){drawBurns(boss);drawNaitoFloor(boss.action)}
@@ -3495,11 +3530,18 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     });
     drawOreField();
     });
-    for (const enemy of run.enemies) if(!enemy.type.boss) drawEnemy(enemy, run.t);
+    for(const enemy of run.enemies){
+      if(enemy.type.boss)continue;
+      if(!enemy.type.skill&&!enemy.jump&&!enemy.charge&&!enemy.expire){
+        const pad=Math.max(80,enemy.type.size*4);
+        if(Math.abs(enemy.x-camera.x)>viewWidth/2+pad||Math.abs(enemy.y-camera.y)>viewHeight/2+pad)continue;
+      }
+      drawEnemy(enemy,run.t);
+    }
     effectsPass(()=>{
-    if(run.player.hp>0)drawHeroSkills();
+    if(run.player.hp>0)drawHeroSkills(camera,viewWidth,viewHeight);
     else for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
-    if(run.partner?.hp>0)asPartner(drawHeroSkills);
+    if(run.partner?.hp>0)asPartner(()=>drawHeroSkills(camera,viewWidth,viewHeight));
     });
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage();
@@ -3517,7 +3559,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       drawEnemy(boss,run.t);
     }
     ctx.restore();
-    effectsPass(()=>{
+    if(run.wyrms||run.waves.length||run.threats.length||run.particles.length||run.enemies.some(e=>e.claw||e.cast))effectsPass(()=>{
     drawWyrmField(camera,viewWidth,viewHeight);
     for (const wave of run.waves) {
       if (wave.delay > 0) continue;

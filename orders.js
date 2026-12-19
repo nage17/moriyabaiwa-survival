@@ -119,7 +119,7 @@ function tickBranches(p,dt){
     const scale=(1+(lv(9)?.4:0))*(lv(12)?1.25:1);
     const candidates=run.enemies.filter(e=>e.hp>0&&!e.air&&!(e.reveal>0));
     if(!candidates.length){s.volley=null;s.branchTime=.08;continue}
-    const nearest=candidates.reduce((a,b)=>distance(p,b)<distance(p,a)?b:a);
+    const nearest=candidates.reduce((a,b)=>squaredGap(p,b)<squaredGap(p,a)?b:a);
     // Skip out-of-range styles without stalling the other learned attacks.
     let cast;
     for(let skip=0;skip<owned.length;skip++){
@@ -149,13 +149,13 @@ function tickBranches(p,dt){
       if(e.type.boss&&(cfg.area||distance(p,e)<=reach+e.type.size)&&(!target.type.boss||distance(p,e)<distance(p,target)))target=e;
     }
     const radius=cfg.area&&cfg.area!=="self"?(cfg.blast||55+w)*scale*(cfg.blast&&up?(cfg.extend||1):1):reach;
-    if(cfg.targets||cfg.hop||cfg.area==="crowd")candidates.sort((a,b)=>distance(p,a)-distance(p,b));
+    if(cfg.targets||cfg.hop||cfg.area==="crowd")candidates.sort((a,b)=>squaredGap(p,a)-squaredGap(p,b));
     if(cfg.hop)target=candidates[beat%candidates.length];
     if(cfg.area==="crowd"){
       let best=0;
       for(const e of candidates.slice(0,12)){
         let score=0;
-        for(const other of candidates)if(distance(e,other)<=radius)score++;
+        for(const other of candidates)if(squaredGap(e,other)<=radius*radius)score++;
         if(score>best){target=e;best=score}
       }
     }
@@ -805,7 +805,9 @@ function initOrders(){
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　研究費の表示とイベント抽選",
+      "★ 最新　戦闘処理の軽量化",
+      "描画解像度を維持しながら、画面外の描画、弾の当たり判定、敵の探索、経験値の回収処理を軽量化しました。",
+      "研究費の表示とイベント抽選",
       "研究ツリーに必要RPと不足分を表示。戦場イベントは毎回5種類から抽選され、同じイベントが続くこともあります。",
       "ジャスト回避と戦場イベント",
       "回避開始から0.1秒以内に攻撃をすり抜けると、再使用までの残り時間が半減。3秒間、攻撃力が50％上昇します。",

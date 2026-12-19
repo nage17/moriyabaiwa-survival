@@ -2,7 +2,7 @@
 const coop={secret:null,peer:null,hosting:false,watching:false};
 function closestHero(obj){
   const q=run.partner,p=run.player;
-  return q && q.hp>0 && (p.hp<=0 || distance(obj,q)<distance(obj,p))?q:p;
+  return q && q.hp>0 && (p.hp<=0 || squaredGap(obj,q)<squaredGap(obj,p))?q:p;
 }
 function areaHurt(damage,inside){
   let landed=false;
