@@ -58,10 +58,10 @@ function checkpoint(){
 const marchFronts=[
   {hp:1,   cap:26,pack:5, gap:.92,rp:30},
   {hp:2.55,cap:43,pack:7, gap:.83,rp:36},
-  {hp:5.65,cap:62,pack:9, gap:.74,rp:42},
-  {hp:10.8,cap:82,pack:11,gap:.65,rp:48},
-  {hp:20.5,cap:105,pack:13,gap:.56,rp:54},
-  {hp:39,  cap:134,pack:16,gap:.46,rp:60}
+  {hp:20,cap:62,pack:9, gap:.74,rp:42},
+  {hp:43.2,cap:82,pack:11,gap:.65,rp:48},
+  {hp:82,cap:105,pack:13,gap:.56,rp:54},
+  {hp:156,  cap:134,pack:16,gap:.46,rp:60}
 ];
 function setupMarch(state){
   const o=run.op,p=run.player;
