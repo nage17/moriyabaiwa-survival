@@ -2873,6 +2873,26 @@ async function clearFinishedRun(id, limit) {
   } catch { entryStatus("終了した中断データを削除できませんでした。"); }
 }
 
+const effectsKey="ussr-show-effects";
+let showEffects=true;
+try{showEffects=localStorage.getItem(effectsKey)!=="off"}catch{}
+function effectsSwitch(){
+  const control=button("","tool",()=>{
+    showEffects=!showEffects;
+    try{localStorage.setItem(effectsKey,showEffects?"on":"off")}catch{}
+    refresh();
+    if(control!==labEffects)labEffects.textContent=control.textContent;
+    labEffects.setAttribute("aria-pressed",String(showEffects));
+  });
+  function refresh(){
+    control.textContent="派手な演出　"+(showEffects?"ON":"OFF");
+    control.setAttribute("aria-pressed",String(showEffects));
+  }
+  refresh();
+  return control;
+}
+const labEffects=effectsSwitch();
+ui.lab.querySelector(".lab-body").prepend(labEffects);
 function pauseGame() {
   if (ui.lab.open||ui.research.open) return;
   if (run?.lab && mode==="playing") return openLab();
@@ -2893,7 +2913,7 @@ function pauseGame() {
       pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
   }).filter(Boolean).join("\n");
   const inventory=ui["modal-copy"].textContent;
-  ui.actions.append(button("再開する", "primary", pauseGame));
+  ui.actions.append(button("再開する", "primary", pauseGame),effectsSwitch());
   ui.actions.append(button("特殊共鳴","tool",event=>{
     const copy=ui["modal-copy"],show=copy.textContent===inventory;
     copy.textContent=show?resonanceGuide(run.player):inventory;
@@ -3518,16 +3538,15 @@ function drawPlayer(p) {
 }
 
 function drawHeroSkills(camera,viewWidth,viewHeight){
-    if (run.player.aura&&!resonating(run.player,2)) drawAura(run.player);
+    if (showEffects&&run.player.aura&&!resonating(run.player,2)) drawAura(run.player);
     drawWorkshop();
-    drawBranches(run.player);
-    drawResonance(run.player);
-    if (run.dive) drawFireDive(run.dive);
-    for (const spell of run.spells) {
-      if (spell.radius) {
-        drawExplosion(spell);
-      } else {
-        drawBolt(spell);
+    if(showEffects){
+      drawBranches(run.player);
+      drawResonance(run.player);
+      if(run.dive)drawFireDive(run.dive);
+      for(const spell of run.spells){
+        if(spell.radius)drawExplosion(spell);
+        else drawBolt(spell);
       }
     }
     for (const bullet of run.bullets) {
@@ -3610,10 +3629,10 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       const boss=run.enemies.find(e=>e.type.skill==="naito");
       if(boss){drawBurns(boss);drawNaitoFloor(boss.action)}
     }
-    for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
+    if(showEffects)for(const e of run.effects) if(e.move==="axe" && e.up) drawAxeRift(e);
     for(const e of run.enemies)if(e.cast?.kind==="doom")drawDanger(e);
-    if(run.player.hp>0){drawSkillGround();drawSteelEmbers()}
-    if(run.partner?.hp>0)asPartner(()=>{
+    if(showEffects&&run.player.hp>0){drawSkillGround();drawSteelEmbers()}
+    if(showEffects&&run.partner?.hp>0)asPartner(()=>{
       for(const e of run.effects)if(e.move==="axe"&&e.up)drawAxeRift(e);
       drawSkillGround();drawSteelEmbers();
     });
@@ -3629,7 +3648,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     }
     effectsPass(()=>{
     if(run.player.hp>0)drawHeroSkills(camera,viewWidth,viewHeight);
-    else for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
+    else if(showEffects)for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
     if(run.partner?.hp>0)asPartner(()=>drawHeroSkills(camera,viewWidth,viewHeight));
     });
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
@@ -3688,7 +3707,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       }
       pixelShot(shot, shot.kind, Math.round(shot.radius / 2.5));
     }
-    for (const spark of run.particles) {
+    if(showEffects)for (const spark of run.particles) {
       ctx.globalAlpha = Math.min(1, spark.life * 3);
       ctx.fillStyle = spark.color;
       ctx.fillRect(spark.x, spark.y, 3, 3);

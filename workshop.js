@@ -653,6 +653,7 @@ function drawWorkshop() {
   for(const e of run.effects){
     const {x,y,life,color,mark}=e;
     if(e.bite){drawBite(e);continue;}
+    if(!showEffects && !(e.angle!==undefined||["spear","fist","axe","hammer","scythe"].includes(e.move)))continue;
     if(e.move){ drawArsenal(e); continue; }
     if(e.dance){ drawStarDance(e); continue; }
     if(e.angle!==undefined){drawSteelArc(e);continue;}
@@ -712,6 +713,7 @@ function drawWorkshop() {
     }
     ctx.restore();
   }
+  if(!showEffects)return;
   for(const item of run.tools) drawMachine(item);
   for(const item of run.decals) drawMachine(item);
 }
