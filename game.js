@@ -880,7 +880,7 @@ function suspense(seconds){
 let silenced=false;
 function quietMix(on){
   if(silenced===on)return;
-  silenced=on;music.muted=on;
+  silenced=on;
   if(fxBus){
     fxBus.gain.cancelScheduledValues(audio.currentTime);
     fxBus.gain.setTargetAtTime(on||!sound?0:1,audio.currentTime,.004);
@@ -992,7 +992,7 @@ music.loop = true;
 music.volume = .35;
 
 function shouldPlayMusic() {
-  return run?.polarMusic!=='silent' && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : mode === "playing" || mode === "upgrade"));
+  return musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry"].includes(mode)));
 }
 
 function syncMusic() {
@@ -1092,12 +1092,116 @@ function xpGoal(level) {
   return level + 4 + Math.round(n*.2 + n*n*.013);
 }
 
-function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180) {
+const operations=[
+ ["赤の広場",5,180],["モスクワ駅",9,180],["三面の記念塔",7,180],
+ ["凍結運河",6,300],["第七弾薬庫",11,300],["ウラル鉱山",13,300],
+ ["深海観測所",10,420],["装甲列車基地",16,420],["毒竜の巣",15,420],
+ ["暗号研究棟",19,420],["赤星宮殿",12,420],["三竜封鎖区",18,420],
+ ["英雄の墓標",14,900],["冬宮最終防衛線",22,900],["極秘研究所",17,900],
+ ["終局・零号実験場",23,900]
+];
+const sectorRules=["補給品を確保して回復","赤い予告線から退避","砲撃を敵に誘導","凍結域で移動低下","敵の増援に注意","緑の補給地帯で回復"];
+const campaignKey="soviet-cleared-v1";
+let clearedOps=0;
+try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations.length)}catch{}
+const opDialog=document.getElementById("operations");
+function showOperations(){
+  const list=opDialog.querySelector("section");
+  list.replaceChildren();
+  opDialog.querySelector("output").textContent=clearedOps+" / 16";
+  operations.forEach(([name,id,seconds],i)=>{
+    const b=button("","op-card",()=>{opDialog.close();launchOperation(i)});
+    b.disabled=i>clearedOps;
+    b.classList.toggle("next",i===clearedOps);
+    const rank=Math.floor(i/3)+1;
+    for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+(i<clearedOps?"CLEAR":b.disabled?"LOCKED":"出撃可"),name,
+      seconds/60+"分　"+(i===15?"複合戦域":sectorRules[i%6]),enemyTypes[id].name]){
+      const line=document.createElement("span");line.textContent=text;b.append(line);
+    }
+    list.append(b);
+  });
+  opDialog.showModal();
+  list.children[Math.min(15,clearedOps)].scrollIntoView({block:"nearest"});
+}
+document.getElementById("campaign").onclick=showOperations;
+function launchOperation(i,weapon=resolveStarter()){
+  if(i>clearedOps||!operations[i])return;
+  const [name,boss,seconds]=operations[i],rank=1+Math.floor(i/3);
+  startGame(false,weapon,null,seconds,{i,name,boss,rank});
+  announce("★"+rank+"　"+name+"　"+(i===15?"複合戦域":sectorRules[i%6]),4);
+}
+function operationResult(win){
+  const {i,name,rank}=run.op;
+  if(win){
+    clearedOps=Math.max(clearedOps,i+1);
+    try{localStorage.setItem(campaignKey,String(clearedOps))}catch{}
+  }
+  modal("result","★"+rank+"　"+name,win?(i===15?"全作戦完遂":"作戦成功"):"作戦失敗",enemyTypes[run.op.boss].name+(win?"撃破":"")+" ／ "+run.kills+"撃破 ／ Lv."+run.player.level);
+  if(win&&i<15)ui.actions.append(button("次のステージ","primary",()=>launchOperation(i+1,run.player.weapon)));
+  ui.actions.append(button("再挑戦","tool",()=>launchOperation(i,run.player.weapon)),button("ステージ選択","tool",()=>{intro();showOperations()}),button("タイトルへ","tool",intro));
+  sample(win?"win":"fail",.2);
+}
+function requestContinue(){
+  const left=2-(run.retries||0);
+  if(left<=0)return finish(false);
+  modal("retry","CONTINUE　× "+left,"戦線に復帰しますか？","装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。"+(run.partner?" 2人で回数を共有。":""));
+  ui.actions.append(button("コンティニュー（残り"+left+"回）","primary",()=>{
+    if(mode!=="retry")return;
+    run.retries=(run.retries||0)+1;
+    for(const p of [run.player,run.partner])if(p){
+      Object.assign(p,{hp:p.maxHp,hurt:3,flash:0,evadeCD:0,poison:0,frost:0,paralyzed:0,frozen:0,bound:0,infected:0,fusionBleed:0});
+    }
+    setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回");
+  }),button("終了","tool",()=>finish(false)));
+}
+function tickSector(dt){
+  const o=run.op,p=run.player;
+  if(!o||run.finalBattle||run.enemies.some(e=>e.type.boss)){if(o)o.zone=null;return}
+  if(!o.zone&&run.t>=(o.next??9)){
+    const kind=o.i===15?(o.turn||0)%3+1:o.i%6;
+    o.turn=(o.turn||0)+1;o.next=run.t+(o.i===15?4:12-o.rank);
+    if(kind===4){run.waiting=(run.waiting||0)+18+4*o.rank;announce("増援接近");return}
+    const angle=o.turn*2.4,d=kind===0||kind===5?130:0;
+    o.zone={kind,x:fieldBound(p.x+Math.cos(angle)*d,arena.x-60),y:fieldBound(p.y+Math.sin(angle)*d,arena.y-60),t:0};
+  }
+  const z=o.zone;if(!z)return;
+  z.t+=dt;
+  const r=z.kind===3?135:z.kind===2?96:60;
+  const inside=z.kind===1?Math.abs(p.y-z.y)<48:squaredGap(p,z)<r*r;
+  if(z.kind===1||z.kind===2){
+    if(z.t>=1.25&&!z.fired){
+      z.fired=true;sample("boom",.18);
+      if(inside)hurt(12+o.rank,undefined,p);
+      for(const e of run.enemies)if(!e.type.boss&&(z.kind===1?Math.abs(e.y-z.y)<48:squaredGap(e,z)<r*r))hitEnemy(e,e.maxHp,"blast");
+    }
+    if(z.t>1.55)o.zone=null;
+  }else{
+    if(inside){
+      if(z.kind===3)p.frost=Math.max(p.frost,.18);
+      else if(z.kind===0){p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.15);o.zone=null;sample("loot")}
+      else p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.045*dt);
+    }
+    if(z.t>5)o.zone=null;
+  }
+}
+function drawSector(z){
+  if(!z)return;
+  const r=[60,48,96,135,0,60][z.kind],color=["#8affaa","#ff784d","#ff784d","#65dfff","","#8affaa"][z.kind];
+  ctx.save();ctx.translate(z.x,z.y);
+  ctx.fillStyle=color+(z.fired?"a0":"26");ctx.strokeStyle=color;ctx.lineWidth=3;
+  ctx.beginPath();
+  if(z.kind===1)ctx.rect(-2600,-r,5200,2*r);else ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.fill();ctx.stroke();
+  ctx.fillStyle=color;ctx.fillRect(-14,-3,28,6);ctx.fillRect(-3,-14,6,28);
+  if(z.kind===1||z.kind===2)ctx.fillRect(-40,-28,80*Math.max(0,1-z.t/1.25),5);
+  ctx.restore();
+}
+function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180, op=null) {
   const ex=limit===1200,rush=limit===-1;
   if(ex||rush){if(!protocolOpen||coop.peer)return;chooseTier("hard")}
   if (musicUrl) music.currentTime = 0;
   run = {
-    ex,rush,round:0,difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
+    ex,rush,round:0,op,difficulty:op?(op.rank<2?"easy":op.rank<4?"normal":"hard"):difficulty,lab, limit:endless?0:limit, mapSeed: (Math.random()*4294967296)>>>0, opened:new Set(), magnetUntil:0,
     endless, wave: 0, t: 0, kills: 0, spells: [], enemies: [], bullets: [], threats: [], numbers: [], waves: [], gems: [], particles: [],
     player: { orders:validOrders(orders), weapon, sword: weapon === "sword", x: 0, y: 0, hp: 100, maxHp: 100, level: 1, xp: 0, goal: xpGoal(1),
       speed: 182, power: 20, rate: .71, aura: 0, magnet: 79,
@@ -1263,8 +1367,9 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
   if(variant)tuning.health*={7:2.35,11:9.7,13:7.6,15:10,16:8}[index];
+  if(run.op){const rank=run.op.rank;tuning.health*=rank===6?1.55:1+.06*(rank-1);tuning.speed*=1+.025*(rank-1)}
   const rawHp = type.skill==="mince" ? type.hp : Math.round(baseHp * tuning.health * growth * (run.endless ? 1 : (type.quickHealth ?? 1))) * (type.hpFactor ?? 1);
-  const hp=run.ex&&type.boss?Math.round(rawHp*1.5):rawHp;
+  const hp=(run.ex||run.op?.rank===6)&&type.boss?Math.round(rawHp*1.5):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
@@ -1841,7 +1946,14 @@ function releaseGems() {
     if(type.skill==="mince"){run.player.fusionBleed=0;syncMusic()}
     if(type.skill==="polar"){delete run.polarMusic;syncMusic()}
     if(type.skill==="polar"&&run.polarStop!=null){run.polarDelay=run.t-run.polarStop;delete run.polarStop}
-    if (!run.lab && !run.rush && (type.boss || Math.random() < .8)) run.gems.push({ x, y, value: type.boss ? 18 : type.skill ? 4 : 1, gift: type.boss });
+    if(!run.lab&&!run.rush){
+      if(type.boss){
+        const recipient=closestHero(enemy);
+        for(const hero of [run.player,run.partner])if(hero)hero.xp+=18*(1+.05*recipient.gear.pen.support);
+        if(recipient.hp>0){recipient.hp=recipient.maxHp;recipient.poison=recipient.frost=0;recipient.buff=16}
+        sample("loot",.19);
+      }else if(Math.random()<.8)run.gems.push({x,y,value:type.skill?4:1,gift:false});
+    }
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 24 + Math.random() * 95;
@@ -1970,7 +2082,7 @@ function spawnWave(p,dt) {
     }
   }
   if (legendActive()) { run.bossIndex=Math.max(run.bossIndex,run.wave); return; }
-  const finalBoss = timedFinalBoss.get(run.limit);
+  const finalBoss = run.op?.boss??timedFinalBoss.get(run.limit);
   if(finalBoss !== undefined && stageClock() >= run.limit){
     if(!run.finalBattle){
       run.waiting=run.summons=0;
@@ -1980,6 +2092,7 @@ function spawnWave(p,dt) {
       run.finalBattle=true;
       run.exam=null;
       if(run.ex){run.polarStop=run.limit;spawnEnemy(finalBoss,170);updateHud();return}
+      if(run.op&&finalBoss===17){beginFinale();return}
       spawnEnemy(finalBoss,270);
       if(finalBoss!==14)bossCue(run.enemies.at(-1),"enter");
       updateHud();
@@ -1991,7 +2104,8 @@ function spawnWave(p,dt) {
   if(stageClock()>=bossTime && (run.endless || bossTime<run.limit)){
     const order=balance().order;
     const special=run.endless||run.limit===900;
-    const index=run.ex?exList[minute-1]:special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
+    let index=run.ex?exList[minute-1]:special&&minute%6===0?18:special&&minute%6===5?19:order[run.bossIndex%order.length];
+    if(run.op&&index===run.op.boss)index=index===7?6:7;
     if(!reserveEnemySlots(index===13?2:1))return;
     run.bossIndex++;
     if(run.ex)run.polarStop=bossTime;
@@ -2191,7 +2305,7 @@ function update(dt) {
   }
   if(run.guard)resolveFusionGuard();
   if (run.lab) tickLab(dt);
-  else {spawnWave(leadHero(),dt);timedEvents(dt)}
+  else {spawnWave(leadHero(),dt);timedEvents(dt);if(run.op)tickSector(dt)}
 
   if(run.morph||run.intercept||run.duelIntro>0||run.labIntro>0)return;
   if(p.hp<=0){
@@ -2422,7 +2536,7 @@ function update(dt) {
   if (run.lab && p.hp <= 0) p.hp = p.maxHp;
   if(q)checkRescue(dt);
   if (p.hp <= 0 && !(q?.hp>0)) {
-    finish(false);
+    requestContinue();
     return;
   }
 
@@ -2483,6 +2597,11 @@ function update(dt) {
     spark.life -= dt;
     return spark.life > 0;
   });
+  if(run.op){
+    if(run.finalBattle&&!run.wyrms&&!run.guard&&!run.exam&&!run.enemies.some(e=>e.hp>0&&e.type.boss))finish(true);
+    else nextUpgrade();
+    updateHud();return;
+  }
   if(run.lab?.profile){updateHud();return}
   if(run.rush){rushReward();updateHud();return}
   if(run.difficulty==="hard" && run.limit===900 && run.finalBattle && !run.finale && !run.enemies.some(e=>e.type.boss && e.hp>0))beginFinale();
@@ -2531,7 +2650,7 @@ function updateHud() {
   ui.allyLife.hidden=!run.partner;
   if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
   hudValue(ui.clock, "textContent", run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
-  hudValue(ui["clock-label"], "textContent", run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  hudValue(ui["clock-label"], "textContent", run.op?"★"+run.op.rank+" "+run.op.name:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
   const boss = run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.morph || !!run.intercept || !!run.fall || run.labIntro>0 || mode !== "playing");
@@ -2662,7 +2781,7 @@ function chooseUpgrade(index) {
 
 const saveSlots=[180,300,420,900,1200,-1,0];
 const slotFor=limit=>limit===0?"endless-v1":"timed-"+limit+"-v1";
-const canSuspend=()=>run && !run.lab && !run.partner && saveSlots.includes(run.endless?0:run.limit);
+const canSuspend=()=>run && !run.op && !run.lab && !run.partner && saveSlots.includes(run.endless?0:run.limit);
 let savingRun = false;
 
 async function showSavedRun() {
@@ -2797,7 +2916,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
+  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　コンティニュー残り"+(2-(run.retries||0))+"回":run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
   ui["modal-copy"].textContent += "\n国家方針　"+doctrines[run.player.orders?.policy||0].join(" ／ ")+"\n" + run.player.skills.map((_, i) => {
     const pair = skillPair(i);
     const skill = run.player.skills[i];
@@ -2830,6 +2949,7 @@ function pauseGame() {
 
 function finish(cleared) {
   if(cleared&&impactState().until>performance.now()&&impactState().rank>=250){impactState().finish=true;return}
+  if(run.op)return operationResult(cleared);
   if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);
   const elapsed = run.endless||run.rush ? Math.floor(run.t) : Math.min(run.limit, stageClock());
   const best = record(run.endless,run.limit);
@@ -3500,6 +3620,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(run.enemies.some(e=>e.action?.kind==="aura")){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }
+    drawSector(run.op?.zone);
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
       if (Math.abs(gem.x-camera.x)>viewWidth/2+24 || Math.abs(gem.y-camera.y)>viewHeight/2+24) continue;

@@ -249,7 +249,7 @@ function playProtocol(real=false){
   function tick(now){
     const t=(now-begin)/1000;
     if(t<1)return requestAnimationFrame(tick);
-    if(!phase){phase=1;protocolMusic=false;music.pause();root.classList.add("live");playTone(65,.22,"sawtooth")}
+    if(!phase){phase=1;root.classList.add("live");playTone(65,.22,"sawtooth")}
     scene(t);
     if(t>=1.2){
       const progress=Math.min(1,(t-1.2)/1.3);
@@ -271,7 +271,7 @@ function playProtocol(real=false){
   function close(){
     if(!ready)return;
     window.removeEventListener("keydown",guard,true);
-    root.remove();overlay.inert=false;protocolPlaying=false;
+    root.remove();overlay.inert=false;protocolPlaying=false;protocolMusic=false;
     refreshProtocol();syncMusic();
     if(mode==="result")ui.actions.firstElementChild?.focus();
     else if(mode==="intro")ui.start.focus({preventScroll:true});

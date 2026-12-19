@@ -18,7 +18,7 @@ function advanceFall(dt){
   if(f.t<2.65)return;
   delete run.fall;
   if(!run.lab&&!run.rush&&run.finalBattle){
-    if(f.kind==="legend"&&run.difficulty==="hard")beginFinale();
+    if(!run.op&&f.kind==="legend"&&run.difficulty==="hard")beginFinale();
     else if(f.kind!=="fusion")return finish(true);
   }
   updateHud();

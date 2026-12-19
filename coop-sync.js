@@ -99,7 +99,7 @@ function sendTeamHud(now){
     dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
     evolved:p.gear.dog.evolved,clock:ui.clock.textContent,label:ui["clock-label"].textContent,
     boss:ui["boss-hud"].hidden?null:[ui["boss-name"].textContent,ui["boss-hp"].max,Math.ceil(ui["boss-hp"].value)],
-    status,sealVictory:!!run.sealVictory,finale:!!run.finale,playing:mode==="playing",round:coop.round
+    status,keepMusic:["playing","upgrade","retry","pause"].includes(mode),sealVictory:!!run.sealVictory,finale:!!run.finale,playing:mode==="playing",round:coop.round
   };
   const text=JSON.stringify(hud);
   if(text!==coop.lastText||skills!==coop.lastSkills){
@@ -111,11 +111,11 @@ function showGuestHud({hud:p,skills}){
   if(!coop.watching||!p||!Array.isArray(p.dogs))return;
   showIncident(p.playing?p.incident:null);
   showEvade(p,p.playing);
-  if(coop.finale!==p.finale || coop.musicPlaying!==p.playing || coop.musicRound!==p.round){
+  if(coop.finale!==p.finale || coop.musicPlaying!==(p.keepMusic??p.playing) || coop.musicRound!==p.round){
     if(coop.musicRound!==p.round && musicUrl)music.currentTime=0;
     coop.finale=p.finale;
     coop.musicRound=p.round;
-    coop.musicPlaying=!!p.playing;
+    coop.musicPlaying=!!(p.keepMusic??p.playing);
     syncMusic();
   }
   ui.hud.hidden=false;
