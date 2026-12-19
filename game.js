@@ -1101,7 +1101,6 @@ const operations=[
  ["英雄の墓標",14],["冬宮最終防衛線",22],["極秘研究所",17],
  ["終局・零号実験場",23]
 ];
-const sectorRules=["補給品を確保して回復","赤い予告線から退避","砲撃を敵に誘導","凍結域で移動低下","敵の増援に注意","緑の補給地帯で回復"];
 const campaignKey="soviet-cleared-v1";
 let clearedOps=0;
 try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations.length)}catch{}
@@ -1122,9 +1121,10 @@ function showOperations(practice=false,weapon){
     b.classList.toggle("next",i===clearedOps);
     const rank=Math.floor(i/3)+1;
     for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+(i<clearedOps?"CLEAR":b.disabled?"LOCKED":"出撃可"),name,
-      operationSeconds/60+"分　"+(i===15?"複合戦域":sectorRules[i%6]),enemyTypes[id].name]){
+      operationSeconds/60+"分　"+districts[i][0],...(i>=6?["弾道　"+districts[i][5]]:[]),enemyTypes[id].name]){
       const line=document.createElement("span");line.textContent=text;b.append(line);
     }
+    const badge=districtTile(i);badge.setAttribute("aria-hidden","true");b.append(badge);
     list.append(b);
   });
   opDialog.showModal();
@@ -1136,7 +1136,7 @@ function launchOperation(i,weapon=resolveStarter(),practice=false){
   if((!practice&&i>clearedOps)||!operations[i])return;
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
   startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice});
-  announce("★"+rank+"　"+name+"　"+(i===15?"複合戦域":sectorRules[i%6]),4);
+  announce("★"+rank+"　"+name+"　"+districts[i][0],4);
 }
 function operationResult(win){
   const {i,name,rank,practice}=run.op;
@@ -1162,48 +1162,6 @@ function requestContinue(){
     }
     setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回");
   }),button("終了","tool",()=>finish(false)));
-}
-function tickSector(dt){
-  const o=run.op,p=run.player;
-  if(!o||run.finalBattle||run.enemies.some(e=>e.type.boss)){if(o)o.zone=null;return}
-  if(!o.zone&&run.t>=(o.next??9)){
-    const kind=o.i===15?(o.turn||0)%3+1:o.i%6;
-    o.turn=(o.turn||0)+1;o.next=run.t+(o.i===15?4:12-o.rank);
-    if(kind===4){run.waiting=(run.waiting||0)+18+4*o.rank;announce("増援接近");return}
-    const angle=o.turn*2.4,d=kind===0||kind===5?130:0;
-    o.zone={kind,x:fieldBound(p.x+Math.cos(angle)*d,arena.x-60),y:fieldBound(p.y+Math.sin(angle)*d,arena.y-60),t:0};
-  }
-  const z=o.zone;if(!z)return;
-  z.t+=dt;
-  const r=z.kind===3?135:z.kind===2?96:60;
-  const inside=z.kind===1?Math.abs(p.y-z.y)<48:squaredGap(p,z)<r*r;
-  if(z.kind===1||z.kind===2){
-    if(z.t>=1.25&&!z.fired){
-      z.fired=true;sample("boom",.18);
-      if(inside)hurt(12+o.rank,undefined,p);
-      for(const e of run.enemies)if(!e.type.boss&&(z.kind===1?Math.abs(e.y-z.y)<48:squaredGap(e,z)<r*r))hitEnemy(e,e.maxHp,"blast");
-    }
-    if(z.t>1.55)o.zone=null;
-  }else{
-    if(inside){
-      if(z.kind===3)p.frost=Math.max(p.frost,.18);
-      else if(z.kind===0){p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.15);o.zone=null;sample("loot")}
-      else p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.045*dt);
-    }
-    if(z.t>5)o.zone=null;
-  }
-}
-function drawSector(z){
-  if(!z)return;
-  const r=[60,48,96,135,0,60][z.kind],color=["#8affaa","#ff784d","#ff784d","#65dfff","","#8affaa"][z.kind];
-  ctx.save();ctx.translate(z.x,z.y);
-  ctx.fillStyle=color+(z.fired?"a0":"26");ctx.strokeStyle=color;ctx.lineWidth=3;
-  ctx.beginPath();
-  if(z.kind===1)ctx.rect(-2600,-r,5200,2*r);else ctx.arc(0,0,r,0,Math.PI*2);
-  ctx.fill();ctx.stroke();
-  ctx.fillStyle=color;ctx.fillRect(-14,-3,28,6);ctx.fillRect(-3,-14,6,28);
-  if(z.kind===1||z.kind===2)ctx.fillRect(-40,-28,80*Math.max(0,1-z.t/1.25),5);
-  ctx.restore();
 }
 function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180, op=null) {
   const ex=limit===1200,rush=limit===-1;
@@ -1265,7 +1223,7 @@ function fillCrowd(limit) {
       run.waiting--;
       const medium = run.t > 15 && Math.random() < Math.min(.19, run.t / 520);
       const onigiri = !medium && run.t >= (run.endless ? 300 : run.limit / 2) && Math.random() < .1;
-      spawnEnemy(medium ? [3,4,8][Math.floor(Math.random()*3)] : onigiri ? 20 : Math.floor(Math.random()*3));
+      spawnEnemy(run.op?districtEnemy(medium,onigiri):medium ? [3,4,8][Math.floor(Math.random()*3)] : onigiri ? 20 : Math.floor(Math.random()*3));
     }
   }
 }
@@ -2518,6 +2476,7 @@ function update(dt) {
       }
       return false;
     }
+    if(shot.kind==="district")steerDistrict(shot,dt);
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
     if (shot.kind === "antler") bounceAntler(shot, leadHero(), dt);
@@ -3241,7 +3200,8 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if(run&&yardTier!==run.difficulty){yard=endlessYard=undefined;yardTier=run.difficulty}
-  if (art) {
+  if(run?.op)districtFloor(left,top,width,height);
+  else if (art) {
     skyline ??= pixelScene(Math.ceil(width / 4), Math.ceil(height / 4), true);
     ctx.drawImage(skyline, left, top, width, height);
   } else if (run.endless || run.finalBattle) {
@@ -3265,7 +3225,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
     }
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
-  if(run?.difficulty==="hard" && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro && !run.morph){
+  if(run?.difficulty==="hard" && (!run.op||run.op.i>=13) && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro && !run.morph){
     if(run.labRuins)drawLabRuins();
     else if(run.severed)severedLab(time,run.intercept?run.intercept.t-2.28:9);
     else drawLaboratory(time);
@@ -3273,7 +3233,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
   if(run?.ex||run?.lab?.type==="22")exNight(x,y,width,height,time);
   ctx.fillStyle = "#f9f6df99";
   // Fewer moving snow pixels leave more of the same video budget for sprites.
-  const flakes=coop.hosting?36:130;
+  const flakes=run?.op?([3,12,13].includes(run.op.i)?78:0):coop.hosting?36:130;
   for (let i = 0; i < flakes; i++) {
     const sx = (i * 139.7 + time * 9) % width;
     const sy = (i * 73.1 + time * (18 + i % 24)) % height;
@@ -3630,6 +3590,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }
     drawSector(run.op?.zone);
+    if(run.op)districtPreview(run.op);
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
       if (Math.abs(gem.x-camera.x)>viewWidth/2+24 || Math.abs(gem.y-camera.y)>viewHeight/2+24) continue;
@@ -3701,6 +3662,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,leadHero());
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>viewWidth/2+60 || Math.abs(shot.y-camera.y)>viewHeight/2+60) continue;
+      if(shot.kind==="district"){districtPixel(shot);continue;}
       if(shot.kind==="basic"){drawBossBasic(shot);continue;}
       if(shot.kind==="ore"){drawOre(shot.x,shot.y,"#9ffaff",5);continue;}
       if(shot.kind==="hair"){drawNeedle(shot);continue;}
