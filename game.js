@@ -1092,13 +1092,14 @@ function xpGoal(level) {
   return level + 4 + Math.round(n*.2 + n*n*.013);
 }
 
+const operationSeconds=600;
 const operations=[
- ["赤の広場",5,180],["モスクワ駅",9,180],["三面の記念塔",7,180],
- ["凍結運河",6,300],["第七弾薬庫",11,300],["ウラル鉱山",13,300],
- ["深海観測所",10,420],["装甲列車基地",16,420],["毒竜の巣",15,420],
- ["暗号研究棟",19,420],["赤星宮殿",12,420],["三竜封鎖区",18,420],
- ["英雄の墓標",14,900],["冬宮最終防衛線",22,900],["極秘研究所",17,900],
- ["終局・零号実験場",23,900]
+ ["赤の広場",5],["モスクワ駅",9],["三面の記念塔",7],
+ ["凍結運河",6],["第七弾薬庫",11],["ウラル鉱山",13],
+ ["深海観測所",10],["装甲列車基地",16],["毒竜の巣",15],
+ ["暗号研究棟",19],["赤星宮殿",12],["三竜封鎖区",18],
+ ["英雄の墓標",14],["冬宮最終防衛線",22],["極秘研究所",17],
+ ["終局・零号実験場",23]
 ];
 const sectorRules=["補給品を確保して回復","赤い予告線から退避","砲撃を敵に誘導","凍結域で移動低下","敵の増援に注意","緑の補給地帯で回復"];
 const campaignKey="soviet-cleared-v1";
@@ -1109,13 +1110,13 @@ function showOperations(){
   const list=opDialog.querySelector("section");
   list.replaceChildren();
   opDialog.querySelector("output").textContent=clearedOps+" / 16";
-  operations.forEach(([name,id,seconds],i)=>{
+  operations.forEach(([name,id],i)=>{
     const b=button("","op-card",()=>{opDialog.close();launchOperation(i)});
     b.disabled=i>clearedOps;
     b.classList.toggle("next",i===clearedOps);
     const rank=Math.floor(i/3)+1;
     for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+(i<clearedOps?"CLEAR":b.disabled?"LOCKED":"出撃可"),name,
-      seconds/60+"分　"+(i===15?"複合戦域":sectorRules[i%6]),enemyTypes[id].name]){
+      operationSeconds/60+"分　"+(i===15?"複合戦域":sectorRules[i%6]),enemyTypes[id].name]){
       const line=document.createElement("span");line.textContent=text;b.append(line);
     }
     list.append(b);
@@ -1126,8 +1127,8 @@ function showOperations(){
 document.getElementById("campaign").onclick=showOperations;
 function launchOperation(i,weapon=resolveStarter()){
   if(i>clearedOps||!operations[i])return;
-  const [name,boss,seconds]=operations[i],rank=1+Math.floor(i/3);
-  startGame(false,weapon,null,seconds,{i,name,boss,rank});
+  const [name,boss]=operations[i],rank=1+Math.floor(i/3);
+  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank});
   announce("★"+rank+"　"+name+"　"+(i===15?"複合戦域":sectorRules[i%6]),4);
 }
 function operationResult(win){
@@ -1241,7 +1242,7 @@ function crowdLimit(progress) {
   return Math.min(enemyCap,90 + Math.floor(155 * progress));
 }
 
-const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[900,10000],[1200,50000]]);
+const timedSpawnTotals = new Map([[180,1000],[300,3000],[420,4500],[operationSeconds,6600],[900,10000],[1200,50000]]);
 function spawnInterval(progress) {
   return 1 / (balance().density * 5 * Math.pow(16/5,progress));
 }
@@ -1317,7 +1318,7 @@ function enemyDifficulty(p, seconds, endless, boss) {
 }
 
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
-  if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && (run.limit===900||run.ex||run.rush) && run.finalBattle))) return;
+  if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && (run.op?.boss===17||run.limit===900||run.ex||run.rush) && run.finalBattle))) return;
   const base = enemyTypes[index];
   const variant = run.ex && [7,11,13,15,16].includes(index);
   const type = variant ? {...base, name:base.name+(index===16?" EX":"EX"), sprite:base.sprite+"Ex"} : base;

@@ -12,7 +12,7 @@ function chooseTier(id){
 }
 function balance(){return tiers[run?.difficulty||difficulty]}
 function beginFinale(){
-  if(run.difficulty!=="hard" || (run.limit!==900&&!run.ex&&!run.rush) || !run.finalBattle || run.finale)return;
+  if(run.difficulty!=="hard" || (run.op?.boss!==17&&run.limit!==900&&!run.ex&&!run.rush) || !run.finalBattle || run.finale)return;
   run.finale=true;
   run.threats=[];run.waves=[];
   spawnEnemy(17,175,-Math.PI/2);
