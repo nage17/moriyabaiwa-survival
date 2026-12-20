@@ -56,7 +56,7 @@ function journalStats(p,o){
   const add=x=>(x>=0?"+":"")+pct(x);
   const w=p.weapon,haste=Math.max(.25,1-.15*g.ball.support);
   const cd=attackInterval(p,haste),base=attackInterval(p,1,true);
-  const damage=b=>gearFactor(s,b,p)*(1+.02*g.steel.support)*orderDamage(p,b)*(b?institute.stars(s,o.stars):1);
+  const damage=b=>gearFactor(s,b,p)*(o.sortiePower||1)*(1+.02*g.steel.support)*orderDamage(p,b)*(b?institute.stars(s,o.stars):1);
   const defense=1-(1-.08*g.field.support)*(1-s.guard)*(policy===3?.7:1);
   const crit=p.focusEnd>run.t||just&&s.armed==="spear"?1:Math.min(1,heroCrit(p,s));
   const factor=heroCritPower(p,s),speed=heroStride(p,s),rp=marchRP(o,1);

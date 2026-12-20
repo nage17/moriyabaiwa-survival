@@ -30,25 +30,25 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=9" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=29" defer></script>
+<script src="orders.js?v=30" defer></script>
 <script src="research.js?v=15" defer></script>
 <script src="sectors.js?v=6" defer></script>
 <script src="march-art.js?v=5" defer></script>
-<script src="expedition.js?v=17" defer></script>
+<script src="expedition.js?v=18" defer></script>
 <script src="garlic.js?v=1" defer></script>
 <link rel="stylesheet" href="journal.css?v=2">
-<script src="journal.js?v=5" defer></script>
+<script src="journal.js?v=6" defer></script>
 <link rel="stylesheet" href="institute.css?v=1">
 <script src="institute.js?v=1" defer></script>
-<script src="regalia.js?v=1" defer></script>
+<script src="regalia.js?v=2" defer></script>
 <link rel="stylesheet" href="collection.css?v=1">
 <script src="shiba-frames.js" defer></script>
 <script src="shiba.js?v=2" defer></script>
 <script src="crypt-art.js?v=1" defer></script>
-<script src="crypt.js?v=1" defer></script>
-<script src="vault.js?v=2" defer></script>
-<script src="game.js?v=172" defer></script>
-<script src="lab.js?v=34" defer></script>
+<script src="crypt.js?v=2" defer></script>
+<script src="vault.js?v=3" defer></script>
+<script src="game.js?v=173" defer></script>
+<script src="lab.js?v=35" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <style>body.atomic .hud-player>progress~*{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
@@ -154,6 +154,15 @@
   <div class="lab-body">
     <section id="lab-seal" hidden style="border:1px solid #a27abc;padding:9px;margin-bottom:12px;background:#231932">
       <button class="primary" id="lab-operations" style="width:100%;margin-bottom:8px">★ 全16ステージから練習出撃</button>
+      <fieldset id="crypt-lab" style="border:1px solid #a87846;margin:6px 0 14px;padding:10px">
+        <legend>★ 地下ボス直行</legend>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div>
+        <label>面 <select id="crypt-stage"></select></label>
+        <label><input type="checkbox" id="crypt-hot"> HP50%開始</label>
+        <label><input type="checkbox" id="crypt-chain"> 続けて連戦</label>
+        <label><input type="checkbox" id="crypt-god"> 無敵</label>
+        <p style="font-size:13px">下の武器・Lv・スキル設定を使用。未選択なら練習用の主武器と光の輪を支給。遠征記録は変更しません。</p>
+      </fieldset>
       <strong style="color:#e7beff">EXモード・BOSSラッシュ</strong>
       <div id="seal-state" aria-live="polite" style="font-size:13px;margin:5px 0"></div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">

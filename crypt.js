@@ -12,8 +12,9 @@ const crypt=(()=>{
    load();
    if(id>=2)spawnEnemy(0,190,0);
    const q=d.boss=run.enemies.at(-1);
-   const hp=Math.round(Math.max(850+o.i*850,q.maxHp*(15+o.rank*2))*[.82,.92,1.15,1.45][id]);
+   const hp=Math.round([3300,4800,7300,12000,20000,33000,52000,67000,82000,99000,117000,135000,155000,176000,198000,225000][o.i]*(1+.08*o.leg)*[.82,.92,1.15,1.45][id]);
    Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36][id],speed:0,name:names[id]}});
+   if(o.trial?.hot&&o.trial.id===id)q.hp=Math.ceil(q.maxHp*.5)-1;
    Object.assign(d,{fx:[],next:0,cd:1,age:0,transition:0,skill:-1});
    announce(names[id],2);sample("nova")
  }
@@ -54,6 +55,7 @@ const crypt=(()=>{
  function tick(o,d,p,dt){
    const q=d.boss,id=q.idCrypt;
    if(q.hp<=0){
+     if(o.trial&&!o.trial.chain)return true;
      if(!d.transition){d.fx=[];run.threats=[];d.transition=id===2?2.25:1.1;sample("boom");announce(["封印解除","封印解除","生贄の儀式　破壊神召喚","破壊神消滅"][id],d.transition)}
      d.transition-=dt;
      if(d.transition<=0){if(id===3)return true;start(o,d,id<2?2:3)}

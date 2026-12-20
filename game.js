@@ -1137,10 +1137,10 @@ try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations
 const opDialog=document.getElementById("operations");
 document.getElementById("campaign").onclick=()=>marchMenu();
 document.getElementById("lab-operations").onclick=()=>marchMenu(true,ui["lab-weapon"].value);
-function launchOperation(i,weapon=resolveStarter(),practice=false,state=null){
+function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,trial=null){
   if(!operations[i]||(!practice&&i>0&&state?.i!==i))return;
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
-  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice},state);
+  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice,trial},state);
   announce(run.op.saveError?"保存できません。端末の空き容量を確認してください":name+"　"+marchLore[i],4);
 }
 function requestContinue(){
@@ -1176,7 +1176,7 @@ function startGame(endless = false, weapon = resolveStarter(), lab = null, limit
   };
   if(lab)run.player.orders.routes[weapon]=lab.route??orders.routes[weapon];
   initWorkshop(run.player);
-  if(ex||lab?.allWeapons)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
+  if(ex||lab?.allWeapons||op?.trial)for(let i=0;i<7;i++)run.player.skills.push({attack:0,support:0,evolved:false});
   if(coop.hosting)initPartner();
   if(op)setupMarch(state);
   else if (lab) initLab(lab);
@@ -1714,7 +1714,7 @@ function drawCombatBonus(p){
   ctx.restore();
 }
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
-  if(run.release||p.hurt>0||p.hp<=0)return false;
+  if(run.op?.trial?.god||run.release||p.hurt>0||p.hp<=0)return false;
   if(p.evadeSafe>0){
     if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8*(1-(run.op?.stats.dash||0)))perfectEvade(p);
     return false;
@@ -1837,6 +1837,7 @@ function drawDamage(camera,wView,hView) {
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
 function percentBase(enemy) {
+  if(run.op&&enemy.warden)return enemy.maxHp*.18;
   if(run.ex && ["trinity","master","rocks","tank","hydra"].includes(enemy.type.skill))return enemy.maxHp*.095;
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(["naito","guardArm","mince"].includes(enemy.type.skill))return enemy.maxHp*.035;
@@ -1893,11 +1894,9 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
-  if(stats){
-    amount*=gearFactor(stats,enemy.type.boss||enemy.warden,p)*(run.op.sortiePower||1);
-  }
+
   const critical=p.focusEnd>run.t||(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
-  if(stats)amount=marchHit(enemy,p,amount,critical,stats);
+  if(stats)amount=marchHit(enemy,p,amount,critical,stats,weapon);
   if (critical) {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
     amount *= heroCritPower(p);
@@ -1922,7 +1921,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if(stats)journalHit(enemy,amount,weapon);
   enemy.hp -= amount;
   enemy.hit = .11;
-  if (g.union.attack) {
+  if (g.union.attack && !(stats&&weapon==="union")) {
     const reach = 40 + 10 * g.union.attack;
     for (const other of run.enemies) {
       if (other === enemy || other.hp <= 0 || distance(enemy, other) > reach) continue;
@@ -2995,6 +2994,7 @@ function pauseGame() {
   run.refreshPauseInventory=()=>{ui["modal-copy"].textContent=inventory();ui["modal-copy"].scrollTop=0;};
   run.refreshPauseInventory();
   ui.actions.append(button("再開する", "primary", pauseGame),effectsSwitch());
+  if(run.op?.trial)cryptButtons(run.op.trial);
   if(run.op)ui.actions.append(button("★ 遠征手帳  J","journal-entry",openJournal),button("装備庫・研究","primary",openKit));
   ui.actions.append(button("特殊共鳴","tool",event=>{
     const copy=ui["modal-copy"],show=copy.textContent===inventory();
@@ -3017,6 +3017,7 @@ function pauseGame() {
 
 function finish(cleared) {
   if(cleared&&impactState().until>performance.now()&&impactState().rank>=250){impactState().finish=true;return}
+  if(run.op?.trial)return cryptResult(cleared);
   if(run.op)return operationResult(cleared);
   if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);
   const elapsed = run.endless||run.rush ? Math.floor(run.t) : Math.min(run.limit, stageClock());

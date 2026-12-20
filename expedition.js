@@ -110,7 +110,7 @@ function setupMarch(state){
     p.sword=p.weapon==="sword";
     initWorkshop(p);
   }
-  if(o.practice&&!state&&o.i){
+  if(o.practice&&!o.trial&&!state&&o.i){
     // A stand-in build lets late-stage rehearsals reach their intended power.
     for(let j=0;j<o.i*7;j++){
       const options=skillOptions(p);
@@ -316,7 +316,7 @@ function chooseBeacon(){
   }
   spawnEnemy(role,100);
   const e=run.enemies.at(-1);
-  const hp=Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1)));
+  const hp=Math.max(Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1))),Math.round(e.maxHp*1.32));
   Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:1.4});
   o.sentry=e;
 }
@@ -520,28 +520,41 @@ const marchSpecial={
  10:"脱出術　拘束・麻痺・凍結の短縮がさらに＋15pt",
  11:"突撃命令　ジャスト回避後の3秒間、威力＋15%"
 };
-function marchHit(e,p,amount,critical,s){
-  amount=institute.damage(e,p,s,amount,critical)*regalia.hit(e,p,s,critical);
-  if(s.elite&&(e.sentry||e.unit!=null))amount*=1+s.elite;
-  if(s.head===7&&critical&&squaredGap(e,p)>=180*180)amount*=1.2;
-  if(s.boots===11&&p.perfectUntil>run.t)amount*=1.15;
-  if(s.smith)amount=steelHit(e,p,amount,critical);
-  if(e.ward>run.t&&s.armed!=="axe")amount*=institute.has(s,5)?.7:.4;
+// Gear contributes percentage points to one multiplier. Critical hits and enemy wards remain separate.
+let earnedAttacks;
+function marchHit(e,p,amount,critical,s,weapon){
+  const boss=e.type.boss||e.warden;
+  let scale=gearFactor(s,boss,p)+(run.op.sortiePower||1)-1;
+  scale+=institute.damage(e,p,s,1,critical)-1;
+  scale+=regalia.hit(e,p,s,critical)-1;
+  if(e.sentry||e.unit!=null)scale+=s.elite;
+  if(s.head===7&&critical&&squaredGap(e,p)>=180*180)scale+=.2;
+  if(s.boots===11&&p.perfectUntil>run.t)scale+=.15;
+  if(s.smith)scale+=steelHit(e,p,1,critical)-1;
   switch(s.armed){
-    case "sword": if(p.perfectUntil>run.t)amount*=1.55;break;
+    case "sword": if(p.perfectUntil>run.t)scale+=.55;break;
     case "crystal":
-      if(e.slow>0)amount*=1.35;
+      if(e.slow>0)scale+=.35;
       if(critical)e.slow=Math.max(e.slow||0,1.2);break;
-    case "axe": if(e.sentry||e.unit===2)amount*=2;break;
-    case "bow": if(squaredGap(e,p)>=180*180)amount*=1.5;break;
-    case "scythe": if(e.hp<=e.maxHp*.3)amount*=1.65;break;
-    case "hammer": if(e.hp>=e.maxHp*.75)amount*=1.6;break;
-    case "fist": if(p.hp<=p.maxHp*.5)amount*=1.8;break;
+    case "axe": if(e.sentry||e.unit===2)scale+=1;break;
+    case "bow": if(squaredGap(e,p)>=180*180)scale+=.5;break;
+    case "scythe": if(e.hp<=e.maxHp*.3)scale+=.65;break;
+    case "hammer": if(e.hp>=e.maxHp*.75)scale+=.6;break;
+    case "fist": if(p.hp<=p.maxHp*.5)scale+=.8;break;
   }
-  if(e.type.boss)amount*=institute.stars(s,run.op.stars);
-  if(s.medal===3&&e.type.boss&&e.hp<e.maxHp*.5)amount*=1.35;
-  if(s.medal===5&&critical&&!e.type.boss)e.burn=2;
-  return amount;
+  if(boss)scale+=institute.stars(s,run.op.stars)-1;
+  if(s.medal===3&&boss&&e.hp<e.maxHp*.5)scale+=.35;
+  if(s.medal===5&&critical&&!boss)e.burn=2;
+  earnedAttacks??=new Set([...skillPairs.slice(1).map(a=>a.id||a.attack),...resonances.map(r=>r.name),"光の輪","落雷","火球"]);
+  if(earnedAttacks.has(weapon)){
+    scale+=s.regiments[0]>=2&&e.slow>0?.35:0;
+    scale+=s.regiments[1]>=2&&boss?.30:0;
+    scale+=s.regiments[2]>=2&&e.poisonUntil>run.t?.35:0;
+    scale+=s.regiments[3]>=2&&p.hp>=p.maxHp*.8?.25:0;
+    scale+=s.regiments[4]>=2&&!boss?.30:0;
+  }
+  if(e.ward>run.t&&s.armed!=="axe")amount*=institute.has(s,5)?.7:.4;
+  return amount*Math.max(.1,scale);
 }
 function marchKill(enemy){
   const o=run.op;

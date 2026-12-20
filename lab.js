@@ -384,3 +384,42 @@ function drawDummy(e){
   }
   if(e.hit>0)plot(x,y,8,8,"#fffbe2");
 }
+
+const cryptStage=document.getElementById("crypt-stage");
+operations.forEach(([name],i)=>cryptStage.add(new Option((i+1)+" "+name,i)));
+function cryptButtons(config){
+  ui.actions.append(button("地下ボス再戦","tool",()=>quickCrypt(config)),button("地下ボス選択","tool",()=>{intro();secretLab();sealPanel.scrollIntoView()}))
+}
+function cryptResult(win){
+  const o=run.op;
+  modal("result","地下訓練",win?"討伐完了":"訓練終了",o.depth.boss.type.name+"　"+run.t.toFixed(2)+" 秒");
+  cryptButtons(o.trial);ui.actions.append(button("タイトルへ","tool",intro))
+}
+function quickCrypt(config){
+  if(ui.lab.open)ui.lab.close();
+  launchOperation(config.stage,config.weapon,true,null,config);
+  const p=run.player;
+  p.level=config.level;p.goal=xpGoal(p.level);p.skills[0].attack=0;
+  config.levels.forEach((pair,index)=>{
+    for(const kind of ["attack","support"])for(let n=0;n<pair[kind];n++){
+      const choice=skillOptions(p).find(a=>a.index===index&&a.kind===kind);
+      if(choice)applySkill(p,choice)
+    }
+  });
+  p.hp=p.maxHp;researchData(p).points=config.rp;
+  if(config.full)presetResearch(p,p.weapon,config.route,true);
+  vault.practice(run.op,p);updateSkillBar();updateHud()
+}
+crypt.names.forEach((name,id)=>{
+  const el=button(["モズクイズミ","共産色の巨人","暗黒魔術師","破壊神"][id],"tool",()=>{
+    const levels=labLevels(),stage=+cryptStage.value;
+    let level=clamp(+ui["lab-level"].value,1,999);
+    if(!levels.some(s=>s.attack)){
+      levels[0].attack=5;levels[1].attack=4;
+      if(level===1)level=12+stage*6
+    }
+    const on=key=>document.getElementById("crypt-"+key).checked;
+    quickCrypt({id,stage,weapon:labWeapon.value,levels,level,chain:on("chain"),god:on("god"),hot:on("hot"),route:+ui["lab-route"].value,full:ui["lab-full"].checked,rp:ui["lab-free"].checked?1000000:+ui["lab-rp"].value})
+  });
+  el.title=name;document.querySelector("#crypt-lab div").append(el)
+})
