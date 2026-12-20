@@ -1,6 +1,6 @@
 "use strict";
 // Shared with combat. Ratings are display units, never a second source of buffs.
-function heroCrit(p,s){return .05+.04*p.gear.dice.support+(s?.crit||0)}
+function heroCrit(p,s){return .05+.04*p.gear.dice.support+(s?.crit||0)+(s?.regiments?.[5]===4&&p.hp<=p.maxHp*.5?.25:0)}
 function heroCritPower(p,s=run.op?.stats){return (2+.2*p.gear.dice.attack)*(p.gear.dice.evolved?2:1)+(s?.strike||0)}
 function marchRP(o,units){return Math.round(units*o.front.rp*(1+o.stats.rp))}
 function heroRecovery(s=run.op?.stats){return 3*(1-(s?.dash||0))}
@@ -49,14 +49,14 @@ function attackInterval(p,haste,base=false){
     case "fist":return Math.max(.075,(.56-.087*(base?1:p.skills[0].attack))*haste);
   }
 }
-function gearFactor(s,boss){return 1+s.power+(boss?s.boss:s.mob)}
+function gearFactor(s,boss,p){return 1+s.power+(p?.furnaceEnd>run.t&&s.regiments[1]===4?.25:0)+(boss?s.boss:s.mob)}
 function journalStats(p,o){
   const g=p.gear,s=o.stats,policy=p.orders?.policy,just=p.perfectUntil>run.t;
   const pct=x=>+(x*100).toFixed(2)+"%",num=x=>+x.toFixed(2),seconds=x=>num(x)+"秒";
   const add=x=>(x>=0?"+":"")+pct(x);
   const w=p.weapon,haste=Math.max(.25,1-.15*g.ball.support);
   const cd=attackInterval(p,haste),base=attackInterval(p,1,true);
-  const damage=b=>gearFactor(s,b)*(1+.02*g.steel.support)*orderDamage(p,b)*(b?institute.stars(s,o.stars):1);
+  const damage=b=>gearFactor(s,b,p)*(1+.02*g.steel.support)*orderDamage(p,b)*(b?institute.stars(s,o.stars):1);
   const defense=1-(1-.08*g.field.support)*(1-s.guard)*(policy===3?.7:1);
   const crit=p.focusEnd>run.t||just&&s.armed==="spear"?1:Math.min(1,heroCrit(p,s));
   const factor=heroCritPower(p,s),speed=heroStride(p,s),rp=marchRP(o,1);
@@ -196,27 +196,28 @@ function equipmentDelta(id,p,o){
   const before=journalStats(p,o),after=journalStats(next,{...o,stats});
   return after.flatMap(([name,,result],i)=>before[i][2]===result?[]:[name+" "+before[i][2]+" → "+result]).join("　");
 }
-function openJournal(){
+function openJournal(direct=false){
   if(!run?.op||mode!=="pause"||journalOpen())return;
   const panel=ui.journal,o=run.op,p=run.player,b=o.bag,l=b.log;
   const fmt=n=>Math.round(n).toLocaleString("ja-JP");
-  let tab=0,selected=4,scope=0;
+  let tab=0,selected=4,scope=0,catalogId=b.owned.at(-1)??32;
   function render(){
     syncLedger();
+    for(const el of panel.querySelectorAll(".j-controls button"))el.dispose();
     panel.innerHTML='<header><strong>★ 遠征手帳</strong><span>СССР　 /　1922</span><b>'+fmt(p.research.points)+' RP</b><button type="button" aria-label="手帳を閉じる">戻る ×</button></header><nav></nav><div class="j-spread"><aside></aside><section></section></div>';
     panel.querySelector("header button").onclick=()=>panel.close();
     let requestedSlot=null;
     const nav=panel.querySelector("nav"),left=panel.querySelector("aside"),right=panel.querySelector("section");
-    ["状態","装備","武器研究","鍛造","作戦図","戦績","部位研究"].forEach((label,i)=>{
+    ["状態","装備","武器研究","鍛造","作戦図","戦績","装備図鑑","共鳴","設定","部位研究"].forEach((label,i)=>{
       const el=button(label,"",()=>{
-        if(i===6){institute.open(undefined,()=>{render();navFocus(i)});return}
+        if(i===9){institute.open(undefined,()=>{render();navFocus(i)});return}
         if(i===2||i===3||i===1){
           const child=i===2?ui.research:ui.kit;
-          if(i===2)ui.rp.click();else openKit(i===3,requestedSlot);
+          if(i===2)ui.research.openTree();else openKit(i===3,requestedSlot);
           if(child.open)child.addEventListener("close",()=>{if(panel.open){run.refreshPauseInventory();render();navFocus(i)}},{once:true});
         }else{tab=i;render();panel.scrollTop=0;navFocus(i)}
       });
-      el.setAttribute("aria-pressed",String(tab===i));nav.append(el)
+      el.prepend(diaryIcon([0,1,11,3,13,17,19,5,8,12][i]));el.setAttribute("aria-pressed",String(tab===i));nav.append(el)
     });
     function navFocus(i){panel.querySelectorAll("nav button")[i].focus({preventScroll:true})}
     left.innerHTML='<div class="j-id">赤衛隊　<span>Lv. '+p.level+'</span></div>';
@@ -251,8 +252,18 @@ function openJournal(){
       if(p.buff>0)effects.push("武器強化 ＋50% 残り"+p.buff.toFixed(1)+"秒");
       for(const k of [o.stats.armed,o.stats.armor,o.stats.head,o.stats.boots,o.stats.medal])if(k!=null)effects.push(marchSpecial[k]);
       note("◆ "+effects.join("　／　"));
+      for(const text of activeRegalia(o,p))note(text);
       if(o.stats.patents)note("★ 部位研究　"+institute.summary(o.stats));
+    }else if(tab===6){
+      collectionPage(right,o,p,render,catalogId,id=>catalogId=id);
+    }else if(tab===7){
+      title("特殊共鳴　／　発動条件");
+      note(resonanceGuide(p)).style.whiteSpace="pre-line";
+      title("現在の武器・補助スキル");note(pauseInventory()).style.whiteSpace="pre-line";
+    }else if(tab===8){
+      journalSettings(right,panel);
     }else if(tab===4){
+      note("探索報酬　"+marchName(regalia.siteIds[o.i])+(b.sites[o.i]===3?"　回収済":"　"+b.sites[o.i]+"/3"));
       title("第 "+o.rank+" 章　"+chapterNames[o.rank-1]);
       note("第"+(o.leg+1)+"区　"+marchGoal(o)+"　｜　"+districts[o.i][0]);
       note("赤星 "+o.stars+"/3　"+starTasks[o.rank-1]+"　／　対ボス ＋"+starBonus(o)+"%");
@@ -285,5 +296,6 @@ function openJournal(){
     }
   }
   render();panel.showModal();panel.scrollTop=0;
-  panel.onkeydown=e=>{e.stopPropagation();if(e.code==="KeyJ"&&!e.repeat)panel.close()};
+  panel.onclose=()=>{if(direct===true&&mode==="pause"&&run?.op===o)pauseGame()};
+  panel.onkeydown=e=>{e.stopPropagation();if((e.code==="KeyJ"||e.code==="KeyR")&&!e.repeat)panel.close()};
 }

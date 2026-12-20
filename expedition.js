@@ -68,7 +68,7 @@ function marchSnapshot(i,leg){
   const p=run.player,hero={};
   for(const key of ["weapon","skills","orders","research","maxHp","hp","level","goal","xp","power","rate","speed","magnet","aura","lastPair"])hero[key]=p[key];
   hero.skills=p.skills.map(({attack,support,evolved})=>({attack,support,evolved}));
-  return structuredClone({i,leg,hero,stars:leg?run.op.stars:0,bag:run.op.bag,lives:run.op.lives,total:run.op.total});
+  return structuredClone({i,leg,hero,stars:leg?run.op.stars:0,bag:run.op.bag,lives:run.op.lives,total:run.op.total,wingSpent:i===run.op.i&&!!run.op.wingSpent});
 }
 function checkpoint(){
   const o=run.op;
@@ -93,7 +93,7 @@ function marchMobHp(o,index,rawHp){
 }
 function setupMarch(state){
   const o=run.op,p=run.player;
-  o.front=marchFronts[o.rank-1];
+  o.front=marchFronts[o.rank-1];o.wingSpent=!!state?.wingSpent;
   o.stars=state?.stars??0;o.leg=state?.leg??0;o.count=0;o.total=state?.total??0;o.lives=state?.lives??2;
   o.bag=state?structuredClone(state.bag):{arms:[p.weapon],owned:[],slots:gearSlots.map(()=>null),mods:{}};
   const b=o.bag;
@@ -103,6 +103,7 @@ function setupMarch(state){
     for(const id of legacy)if(id!=null)b.slots[gearSlot(id)]=id;
   }
   b.sites??=Array(16).fill(0);b.stock??=[0,0,0,0];b.forged??=[];b.extras??=caches.map(()=>0);
+  b.sites.forEach((done,i)=>{if(done===3&&!b.owned.includes(regalia.siteIds[i]))b.owned.push(regalia.siteIds[i])});
   fieldJob(o);
   if(state){
     Object.assign(p,structuredClone(state.hero));
@@ -136,18 +137,19 @@ function relicStats(b,weapon){
   stats.armed=forged(weapon);stats.armor=forged(b.slots[0]);stats.head=forged(b.slots[1]);stats.boots=forged(b.slots[2]);stats.medal=forged(b.slots[3]);
   for(const id of b.slots)if(id!=null){
     const [,,,key,base,gain]=relics[id],mod=b.mods[id]||[0,0];
-    stats[key]+=base+gain*mod[0];
+    stats[key]=(stats[key]||0)+base+gain*mod[0];
     const [extra,step]=gearPath(id);
     stats[extra]+=step*mod[1];
   }
   const mod=b.mods[weapon]||[0,0];
-  stats.power=mod[0]*.1;stats.crit+=mod[1]*.05;
+  stats.power+=mod[0]*.1;stats.crit+=mod[1]*.05;
   stats.smith=b.forged.includes(weapon);
   caches.forEach(([,,key,gain],j)=>stats[key]+=gain*b.extras[j]);
   if(stats.armor===6)stats.toxin+=.1;
   if(stats.head===8)stats.bleedGuard+=.1;
   if(stats.boots===10)stats.control+=.15;
   if(stats.head===9)stats.boss+=.08;
+  regalia.apply(b,stats);
   institute.apply(b,stats);
   return stats;
 }
@@ -162,9 +164,13 @@ function equipMarch(id){
   applyRelics();updateSkillBar();
   if(mode==="pause")run.refreshPauseInventory?.();
 }
+function removeGear(id){
+  const b=run.op.bag,i=gearSlot(id);
+  if(i>=0&&b.slots[i]===id){b.slots[i]=null;applyRelics();run.refreshPauseInventory?.()}
+}
 function marchName(id){return typeof id==="string"?(run?.op?.bag?.forged?.includes(id)?blueprints[id][0]:starterLabels[id]):relics[id][0]}
 function marchDetail(id){
-  return typeof id==="string"?"主武器　技のLvを引き継ぐ":relics[id][1]+"　"+relics[id][2];
+  return typeof id==="string"?"主武器　技のLvを引き継ぐ":[relics[id][1],relics[id][2],regalia.preview(id,run.op.bag)].filter(Boolean).join("　");
 }
 function marchIcon(id){
   if(typeof id==="string")return skillIcon(0,run.op.bag.forged.includes(id)?"evolution":"attack",id);
@@ -234,6 +240,15 @@ function openKit(forge=false,slot=null){
       perk.className="perk";
       perk.textContent=(mod.every(x=>x===3)?"★ 覚醒済み　":"◇ 両方Lv.3で覚醒　")+marchSpecial[id];
       row.append(perk);
+      if(typeof id==="number"){
+        const detail=regalia.preview(id,b);
+        if(detail){
+          const message=document.createElement("small");
+          message.className="perk"+(regalia.curse(id)?" cursed":"");
+          message.textContent=detail;row.append(message);
+        }
+        if(active)row.append(button("装備を外す","release-gear",()=>{removeGear(id);render()}))
+      }
       if(!active){
         const delta=equipmentDelta(id,p,o);
         if(delta){const preview=document.createElement("small");preview.className="perk";preview.textContent="交換後　"+delta;row.append(preview)}
@@ -242,11 +257,11 @@ function openKit(forge=false,slot=null){
     }
     const missing=relics.map((_,i)=>i).filter(i=>visible(i)&&!b.owned.includes(i)).sort((a,b)=>gearSlot(a)-gearSlot(b));
     if(missing.length){
-      const title=document.createElement("p");title.className="arm-heading";title.textContent="未入手　／　星鉄補給庫で獲得";
+      const title=document.createElement("p");title.className="arm-heading";title.textContent="未入手　／　入手先は各品の下に表示";
       const list=document.createElement("div");list.className="arm-catalog";
       for(const id of missing){
         const card=document.createElement("div"),desc=document.createElement("small");
-        desc.textContent=marchDetail(id);card.append(marchIcon(id),marchName(id),desc);list.append(card);
+        desc.textContent=marchDetail(id)+"　◇ "+regalia.source(id);card.append(marchIcon(id),marchName(id),desc);list.append(card);
       }
       body.append(title,list);
     }
@@ -256,11 +271,12 @@ function openKit(forge=false,slot=null){
 function marchLoot(){
   const o=run.op,b=o.bag,p=run.player;
   const extra=Math.floor(Math.random()*caches.length);
-  modal("loot","★ 星鉄補給庫　"+(o.leg+1)+" / 2","戦利品を一つ選択","確定報酬　星鉄 ×1 ＋ "+caches[extra][0]+"（"+caches[extra][1]+"）\n一時停止 → 装備庫 → 星鉄鍛造所で合成。青矢印の拠点は門に入るまで探索できます。");
+  modal("loot","★ 星鉄補給庫　"+(o.leg+1)+" / 2","戦利品を一つ選択","確定報酬　星鉄 ×1 ＋ "+caches[extra][0]+"（"+caches[extra][1]+"）\n遠征手帳 → 鍛造で合成。青矢印の拠点は門に入るまで探索できます。");
   const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
   const arm=pick(researchWeapons.filter(k=>!b.arms.includes(k)));
-  const unseen=relics.map((_,j)=>j).filter(j=>!b.owned.includes(j));
+  const unseen=relics.map((_,j)=>j).filter(j=>!b.owned.includes(j)&&!regalia.siteIds.includes(j));
   const relic=pick(unseen.filter(id=>b.slots[gearSlot(id)]==null))??pick(unseen);
+  const alternative=pick(unseen.filter(j=>j!==relic&&gearSlot(j)!==gearSlot(relic)));
   function take(id){
     if(mode!=="loot")return;
     if(id==="supply"){
@@ -268,7 +284,7 @@ function marchLoot(){
       p.hp=p.maxHp;
     }else if(id==="forge")researchData(p).points+=2700;
     else{
-      (typeof id==="string"?b.arms:b.owned).push(id);equipMarch(id);
+      (typeof id==="string"?b.arms:b.owned).push(id);if(!regalia.curse(id))equipMarch(id);
     }
     b.stock[0]++;b.extras[extra]++;applyRelics();
     o.leg++;journalSector(o);o.count=0;o.zone=null;
@@ -277,7 +293,7 @@ function marchLoot(){
     setMode("playing");updateHud();
     announce(o.saveError?"端末に保存できませんでした":o.practice?"練習出撃　次の封印へ":"星灯を点火　自動保存済み",2);
   }
-  for(const id of [arm,relic])if(id!=null)ui.actions.append(marchItem(id,marchDetail(id),()=>take(id)));
+  for(const id of [arm,relic,alternative])if(id!=null)ui.actions.append(marchItem(id,marchDetail(id),()=>take(id)));
   if(arm==null||relic==null)ui.actions.append(button("星鉄の精錬　＋2,700 RP","tool",()=>take("forge")));
   ui.actions.append(button("全回復 ＋ "+(o.lives<2?"残機1":"1,600 RP"),"primary",()=>take("supply")));
 }
@@ -508,7 +524,7 @@ const marchSpecial={
  11:"突撃命令　ジャスト回避後の3秒間、威力＋15%"
 };
 function marchHit(e,p,amount,critical,s){
-  amount=institute.damage(e,p,s,amount,critical);
+  amount=institute.damage(e,p,s,amount,critical)*regalia.hit(e,p,s,critical);
   if(s.elite&&(e.sentry||e.unit!=null))amount*=1+s.elite;
   if(s.head===7&&critical&&squaredGap(e,p)>=180*180)amount*=1.2;
   if(s.boots===11&&p.perfectUntil>run.t)amount*=1.15;
@@ -534,6 +550,7 @@ function marchKill(enemy){
   const o=run.op;
   o.total++;
   journalKill(enemy);
+  if(o.stats.regiments[1]===4&&(enemy.sentry||enemy.unit!=null))run.player.furnaceEnd=run.t+6;
   if(enemy.sentry)institute.guardKill(o,run.player);
   if((enemy.sentry||enemy.unit!=null)&&o.stats.bounty)researchData(run.player).points+=o.stats.bounty;
   if(run.finalBattle)return;
@@ -554,6 +571,7 @@ const starTasks=["先制奪取","印のそばで8撃破","無傷で15撃破","�
 function earnStar(o){
   if(o.starred||run.finalBattle||o.open)return;
   o.starred=true;o.stars++;
+  if(o.stats.regiments[4]===4){restoreHp(run.player,run.player.maxHp*.2);run.player.evadeCD=0}
   if(institute.has(o.stats,12))researchData(run.player).points+=500;
   sample("gem",.15,.1,1.3);
   announce("★ "+starTasks[o.rank-1]+"　ボス火力 ＋"+starBonus(o)+"％",2);
@@ -612,7 +630,7 @@ function fieldTick(o,p,dt){
   const life=o.lives<2;
   if(s.k===2){if(life)o.lives++;else researchData(p).points+=1500}
   fieldJob(o);sample("loot");
-  announce(ores[s.k+1]+"入手　HP＋25%　＋"+rp+" RP"+(s.k===2?(life?"　残機＋1":"　追加1,500 RP"):""),2);
+  announce((s.k===2?regalia.grant(o):"")+ores[s.k+1]+"入手　HP＋25%　＋"+rp+" RP"+(s.k===2?(life?"　残機＋1":"　追加1,500 RP"):""),2);
 }
 function fieldCount(b){return b.sites.reduce((v,n)=>v+n,0)}
 function forgeArm(id){

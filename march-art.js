@@ -417,6 +417,7 @@ const marchArt=(()=>{
 
   function relic(i){
     return stamp("gear"+i,40,40,({g,rect:R,disk:D,poly:P,line:L,star:S,edge:E,glow})=>{
+      if(i>=12)return paintRegalia(i,{g,R,D,P,L,S,E,glow});
       const light=["#ff6652","#79ecff","#cb89ff",sun,"#54ffd6","#ff8026","#86ef92","#63c8ff","#9ac78c","#ff5151","#50edca","#ff9936"][i];
       glow(20,20,20,light+"44");
       function mirrored(fn){

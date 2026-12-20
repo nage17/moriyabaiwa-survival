@@ -392,6 +392,10 @@ function initResearch(){
   }
   matchMedia("(max-width:680px)").addEventListener("change",()=>{if(panel.open)render()});
   ui.rp.onclick=()=>{
+    if(!coop.watching&&run?.op&&mode==="playing"){pauseGame();openJournal(true);return}
+    panel.openTree();
+  };
+  panel.openTree=()=>{
     if(!hero()||(!coop.watching&&mode!=="playing"&&!journalOpen()))return;
     keys.clear();pointer=null;id=hero().weapon;selected=null;
     if(!researchCount(hero(),id,false))id=researchWeapons.find(k=>researchCount(hero(),k,false))||id;
@@ -411,9 +415,9 @@ function initResearch(){
     if(!active&&!journalOpen()){if(panel.open)panel.close();return}
     const free=!coop.watching&&run.lab?.allWeapons&&run.lab.free;
     const count=Object.keys(schools).reduce((v,k)=>v+researchCount(p,k,free),0);
-    hudValue(ui.rp,"textContent","研究 "+count+" ｜ "+(free?"∞":(p.research?.points||0).toLocaleString())+" RP");
+    hudValue(ui.rp,"textContent",(run?.op&&!coop.watching?"遠征手帳 ":"研究 ")+count+" ｜ "+(free?"∞":(p.research?.points||0).toLocaleString())+" RP");
     if(ui.rp.dataset.ready!==String(count>0))ui.rp.dataset.ready=String(count>0);
-    hudValue(ui.rp,"title","今選べる研究候補 "+count+"件 （R）");
+    hudValue(ui.rp,"title",(run?.op?"遠征手帳　":"")+"武器研究候補 "+count+"件 （R）");
     if(panel.open){
       if(lastView!==signature(p))render();
       else if(ui["research-amount"].textContent!==(free?"∞ RP":(p.research?.points||0)+" RP"))panel.refresh();

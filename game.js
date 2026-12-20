@@ -1652,7 +1652,7 @@ function duelDamage(p, power, duel) {
 }
 
 function perfectEvade(p){
-  if(run.op){run.op.bag.log.perfect++;institute.perfect(p,run.op)}
+  if(run.op){run.op.bag.log.perfect++;institute.perfect(p,run.op);if(run.op.stats.regiments[0]===4)for(const e of run.enemies)if(squaredGap(e,p)<240*240)e.slow=Math.max(e.slow||0,2)}
   if(run.op?.rank===5)earnStar(run.op);
   p.perfectUntil=run.t+3+(run.op?.stats.pursuit||0);
   p.evadeCD*=run.op?.stats.armor===2?0:.5;
@@ -1726,8 +1726,9 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
   const hpBefore=p.hp;
-  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
+  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
   if(run.op){
+    if(!fixed)regalia.rescue(p,run.op);
     run.op.bag.log.hurt+=hpBefore-p.hp;
     if(institute.has(run.op.stats,9))p.evadeCD=Math.max(0,(p.evadeCD||0)-.4);
   }
@@ -1889,7 +1890,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
   if(stats){
-    amount*=gearFactor(stats,enemy.type.boss);
+    amount*=gearFactor(stats,enemy.type.boss,p);
   }
   const critical=p.focusEnd>run.t||(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
   if(stats)amount=marchHit(enemy,p,amount,critical,stats);

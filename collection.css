@@ -1,0 +1,27 @@
+#journal nav{display:grid;grid-template-columns:repeat(10,1fr)}
+#journal nav button,.seals button,.j-controls button{display:flex;gap:4px;align-items:center;flex-direction:column;justify-content:center;font-size:13px}
+#journal nav canvas{width:28px}
+.inventory,.seals,.j-controls{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;background:#261c21;border:4px solid #38221d}
+.seals{grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid #bd8747}
+.seals button,.inventory button,.j-controls button{border:1px solid #70593d;background:#313e40;color:#ffe8b3;font-weight:bold;min-width:0;padding:3px;position:relative}
+.seals button{font-size:12px}
+.seals canvas{width:26px}
+.inventory canvas{display:block;width:100%;max-width:55px;margin:auto}
+.inventory .missing{background:#171d27}
+.inventory .found{border-color:#d7ac61}
+.inventory .worn{background:#286357;border-color:#79e8c9}
+.inventory .worn:after{content:"★";position:absolute;top:0;right:1px;color:#ffe075;text-shadow:1px 1px #1b1717}
+#journal :is(.inventory,.seals) button:is(:hover,[aria-pressed=true]){outline:2px solid #ffce61;outline-offset:-2px;background:#80302c}
+.dossier{margin-top:6px;border-top:3px double #74452a;padding:6px;line-height:1.55;font-weight:bold;font-size:13px;background:#f6dfae}
+.dossier>canvas{float:left;width:80px;background:#282329;border:2px solid #977143;margin-right:10px}
+.dossier:after{content:"";display:block;clear:both}
+.item-title,.penalty{color:#8e201e}.item-title{font-size:16px}.set-list{color:#215452}
+#journal .issue,#kit .release-gear{background:#872b22;color:#ffe5ae;padding:7px 14px;border:2px outset #d7984f;font-weight:bold;margin-top:5px}
+#kit .perk.cursed{color:#ff9894}
+.j-controls{grid-template-columns:repeat(3,1fr)}
+#journal section label{display:flex;align-items:center;gap:8px;margin:20px 0;flex-wrap:wrap}
+#journal section input{accent-color:#9d241b}
+@media(max-width:810px){#journal nav{grid-template-columns:repeat(5,1fr)}#journal nav button{padding:3px 0;font-size:11px;flex-direction:row}#journal nav canvas{width:20px}.seals button{font-size:10px;padding:2px 0}.inventory button{padding:0}.inventory{gap:1px}}
+@media(max-width:520px){.inventory{grid-template-columns:repeat(5,1fr)}.inventory canvas{max-width:42px}#journal nav button{flex-direction:column}.dossier>canvas{width:60px}.seals button{font-size:9px}}
+.dossier .set-list{clear:both;border-top:1px solid #af8958;padding-top:4px}
+.dossier>canvas{margin-bottom:5px}
