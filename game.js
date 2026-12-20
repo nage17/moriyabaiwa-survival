@@ -1729,7 +1729,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
   const hpBefore=p.hp;
-  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
+  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(run.op?.sortieGuard||1)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
   if(run.op){
     if(!fixed)regalia.rescue(p,run.op);
     run.op.bag.log.hurt+=hpBefore-p.hp;
@@ -1893,7 +1893,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
   if(stats){
-    amount*=gearFactor(stats,enemy.type.boss,p);
+    amount*=gearFactor(stats,enemy.type.boss,p)*(run.op.sortiePower||1);
   }
   const critical=p.focusEnd>run.t||(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
   if(stats)amount=marchHit(enemy,p,amount,critical,stats);
@@ -2329,7 +2329,7 @@ function update(dt) {
   else {
     spawnWave(leadHero(),dt);
     if(mode!=="playing")return;
-    if(run.op)tickSector(dt);else timedEvents(dt);
+    if(run.op){if(!run.op.depth)tickSector(dt)}else timedEvents(dt);
   }
 
   if(run.morph||run.intercept||run.duelIntro>0||run.labIntro>0)return;
@@ -3364,6 +3364,7 @@ function drawDashArrow(e) {
 }
 
 function drawEnemy(enemy, time, useSprite = true) {
+  if(enemy.warden)return vault.warden(enemy);
   if(enemy.face!=null){
     ctx.drawImage(enemyArt.trinityEx.image,[136,371,645][enemy.face],278,246,337,enemy.x-22,enemy.y-26,44,52);
     return;
@@ -3686,7 +3687,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
   const signal=run?.enemies?.[0]?.endSignal;
   if(signal&&!stillCamera.matches)shakeSignal(signal);
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
-  drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
+  if(run?.op?.depth)vault.floor(run.op.depth);else drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
   if(run&&!run.ex&&!run.polarMusic){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
@@ -3704,7 +3705,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.restore();
     }
     if(run.op)drawMarchMarks(run.op,run.player);
-    if(run.op)districtPreview(run.op);
+    if(run.op&&!run.op.depth)districtPreview(run.op);
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
       if (Math.abs(gem.x-camera.x)>viewWidth/2+24 || Math.abs(gem.y-camera.y)>viewHeight/2+24) continue;

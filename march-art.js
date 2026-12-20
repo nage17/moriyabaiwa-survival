@@ -829,5 +829,5 @@ const marchArt=(()=>{
     g.translate(Math.round(p.x+radius*Math.cos(a)),Math.round(p.y+radius*Math.sin(a)));
     g.rotate(a);g.drawImage(img,-21,-17);g.restore();
   }
-  return {arrow,site,ore:i=>copy(ore(i)),detail,floor,badge:i=>copy(crest(i)),relic:i=>copy(relic(i)),mark,drawBeacon,sky};
+  return {stamp,arrow,site,ore:i=>copy(ore(i)),detail,floor,badge:i=>copy(crest(i)),relic:i=>copy(relic(i)),mark,drawBeacon,sky};
 })();

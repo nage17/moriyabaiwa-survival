@@ -104,7 +104,7 @@ function setupMarch(state){
   }
   b.sites??=Array(16).fill(0);b.stock??=[0,0,0,0];b.forged??=[];b.extras??=caches.map(()=>0);
   b.sites.forEach((done,i)=>{if(done===3&&!b.owned.includes(regalia.siteIds[i]))b.owned.push(regalia.siteIds[i])});
-  fieldJob(o);
+  vault.site(o);
   if(state){
     Object.assign(p,structuredClone(state.hero));
     p.sword=p.weapon==="sword";
@@ -326,7 +326,9 @@ function marchLimit(o){
 function marchWave(dt){
   const o=run.op,p=run.player;
   if(run.finalBattle)return false;
-  fieldTick(o,p,dt);
+  const below=o.depth;
+  vault.tick(o,p,dt);
+  if(below||o.depth)return false;
   if(!o.open&&o.count>=o.goal&&o.sentry.hp<=0){
     o.open=true;sample("loot");announce(o.leg===2?(o.site?"未探索あり　門を通ると戻れません":"封印解除　赤星の門へ"):"封印解除　光る宝箱へ",2);
   }
@@ -399,8 +401,9 @@ function drawMarchMarks(o,p){
         for(let r=20;r<225;r+=12)box(e.x+r*Math.cos(e.dir+j*.32),e.y+r*Math.sin(e.dir+j*.32),4,4,color);
     }
   }
+  if(o.depth){vault.marks(o,p);ctx.restore();return}
   if(o.site){
-    marchArt.site(ctx,o.site);
+    vault.marks(o,p);
     if(o.open&&o.leg===2&&distance(p,b)<320){
       ctx.font="bold 14px sans-serif";ctx.textAlign="center";
       ctx.fillStyle="#131126ed";ctx.fillRect(b.x-89,b.y-118,178,22);
@@ -413,22 +416,16 @@ function drawMarchMarks(o,p){
   ctx.restore();
 }
 function marchCompass(o,p){
-  if(run.finalBattle)return;
+  if(run.finalBattle||o.depth)return;
   const alive=o.sentry.hp>0,target=alive?o.sentry:o.beacon;
   if(distance(p,target)>72)marchArt.arrow(ctx,p,target,alive?0:o.open?1:3,82);
   const s=o.site;
   if(!s)return;
   const d=distance(p,s);
   if(d>130)marchArt.arrow(ctx,p,s,2,130);
-  if(d<265){
-    ctx.save();ctx.font="bold 14px sans-serif";ctx.textAlign="center";
-    const text=fieldJobs[s.k]+"　"+Math.floor(s.progress)+"/"+(s.k===1?5:3);
-    const w=ctx.measureText(text).width+16;
-    ctx.fillStyle="#0d142bf0";ctx.fillRect(s.x-w/2,s.y-88,w,22);
-    ctx.fillStyle="#8efbff";ctx.fillText(text,s.x,s.y-72);ctx.restore();
-  }
 }
 function marchGoal(o){
+  if(o.depth)return vault.goal(o);
   if(run.finalBattle)return "最終決戦";
   if(o.open)return o.leg===2?"門へ":"宝箱へ";
   if(o.count>=o.goal)return o.sentry.type.boss?"中ボス討伐":marchRoles[o.sentry.unit];
@@ -442,7 +439,7 @@ function marchMenu(practice=false,weapon){
   route.replaceChildren();list.replaceChildren();
   opDialog.querySelector("output").textContent=practice?"練習出撃":"踏破 "+clearedOps+" / 16";
   opDialog.querySelector("p").textContent=practice?"全作戦を選択可能。後半の面には練習用の強化を付与。遠征記録には影響しません。":
-    "赤い矢印の守衛と必要数の敵を倒せ。青い矢印は寄り道。各面3拠点で素材と回復、全制覇で残機＋1（満タン時は1,500 RP）。主武器の進化は装備庫の鍛造限定。半数を倒す前に守衛を討つと追加RPと磁石。金の矢印を追って宝箱を二つ開き、門の先のボスへ。各区間の☆を達成すると、その面のボスへの威力＋20％。全16面で残機2。使い切って敗北すると遠征終了。宝箱と各面の開始時に自動保存。";
+    "赤い矢印の守衛と必要数の敵を倒せ。青い矢印は寄り道。輸送車か暗号盤で鍵を取り地下へ。探索3段階で素材と回復、全制覇で残機＋1（満タン時は1,500 RP）。主武器の進化は装備庫の鍛造限定。半数を倒す前に守衛を討つと追加RPと磁石。金の矢印を追って宝箱を二つ開き、門の先のボスへ。各区間の☆を達成すると、その面のボスへの威力＋20％。全16面で残機2。使い切って敗北すると遠征終了。宝箱と各面の開始時に自動保存。";
   function start(i,s){
     if(!practice&&state&&!s&&!confirm("進行中の遠征を破棄して赤の広場から出発しますか？ 踏破記録は残ります。"))return;
     opDialog.close();
@@ -554,7 +551,7 @@ function marchKill(enemy){
   if(enemy.sentry)institute.guardKill(o,run.player);
   if((enemy.sentry||enemy.unit!=null)&&o.stats.bounty)researchData(run.player).points+=o.stats.bounty;
   if(run.finalBattle)return;
-  if(o.site?.k===1&&distance(run.player,o.site)<145)o.site.progress=Math.min(5,o.site.progress+1);
+  if(o.depth)return;
   marchTaskKill(o,enemy);
   if(enemy.sentry&&o.count<o.goal/2){
     const bonus=300+o.rank*100;
@@ -592,7 +589,7 @@ function starStatus(o){
 }
 
 // The three optional sites stay available until the boss gate. Once per map.
-const fieldJobs=["通信塔を3秒確保","範囲内で5撃破","信号灯を順に点火"];
+const fieldJobs=["輸送車か暗号盤から鍵を奪取","地下で部屋を選び制圧","封印機関を倒し宝物庫を回収"];
 const ores=["星鉄","蒼晶","竜火","雷芯"];
 const blueprints={
   sword:["曙光の軍刀",[3,2,1],"近距離で威力＋40%"],
@@ -609,29 +606,6 @@ const caches=[
   ["照準器","会心＋2pt","crit",.02],["破甲弾","対ボス＋4%","boss",.04],
   ["戦術書","対雑魚＋4%","mob",.04],["研究手帳","研究収入＋6%","rp",.06]
 ];
-function fieldJob(o){
-  const k=o.bag.sites[o.i]||0;
-  if(k===3){o.site=null;return}
-  const a=o.i*1.73+k*2.094;
-  o.site={k,x:Math.round(790*Math.cos(a)),y:Math.round(550*Math.sin(a)),progress:0};
-}
-function fieldTick(o,p,dt){
-  const s=o.site;if(!s||p.hp<=0)return;
-  const d=distance(p,s);
-  if(s.k===0&&d<104)s.progress+=dt;
-  if(s.k===2&&d<54&&s.progress<3){
-    s.progress++;sample("gem");
-    if(s.progress<3){s.x*=.52;s.y*=.52;return}
-  }
-  if(s.progress<(s.k===1?5:3))return;
-  const b=o.bag,rp=750+o.rank*250;
-  b.sites[o.i]=s.k+1;b.stock[s.k+1]++;
-  researchData(p).points+=rp;p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.25);
-  const life=o.lives<2;
-  if(s.k===2){if(life)o.lives++;else researchData(p).points+=1500}
-  fieldJob(o);sample("loot");
-  announce((s.k===2?regalia.grant(o):"")+ores[s.k+1]+"入手　HP＋25%　＋"+rp+" RP"+(s.k===2?(life?"　残機＋1":"　追加1,500 RP"):""),2);
-}
 function fieldCount(b){return b.sites.reduce((v,n)=>v+n,0)}
 function forgeArm(id){
   const b=run.op.bag,recipe=[4,...blueprints[id][1]];
@@ -642,7 +616,7 @@ function forgeArm(id){
 }
 function forgePanel(body,b,render){
   const summary=document.createElement("p");
-  summary.textContent="拠点 "+fieldCount(b)+"/48　鍛造 "+b.forged.length+"/8　｜　宝箱で星鉄、青い矢印の先で蒼晶・竜火・雷芯。門を通るまで探索可能。全8種には全16面の宝箱32個と48拠点が必要です。主武器は鍛造でのみ進化し、固有効果も獲得。鍛造後は自動装着。既に所持している場合も研究を引き継ぎます。";
+  summary.textContent="拠点 "+fieldCount(b)+"/48　鍛造 "+b.forged.length+"/8　｜　宝箱で星鉄、青矢印で鍵を奪い地下へ。部屋制圧・宝物庫で素材を獲得。門を通るまで探索可能。全8種には全16面の宝箱32個と48件の探索が必要です。主武器は鍛造でのみ進化し、固有効果も獲得。鍛造後は自動装着。既に所持している場合も研究を引き継ぎます。";
   body.append(summary);
   const stock=document.createElement("div");stock.className="stock";body.append(stock);
   ores.forEach((name,j)=>{const cell=document.createElement("span");cell.append(marchArt.ore(j),name+" ×"+b.stock[j]);stock.append(cell)});
