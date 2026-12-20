@@ -656,6 +656,7 @@ function drawWorkshop() {
   const g=run.player.gear;
   for(const e of run.effects){
     const {x,y,life,color,mark}=e;
+    if(e.shibaBurst){if(showEffects)shibaImpact(x,y,life);continue}
     if(e.bite){drawBite(e);continue;}
     if(!showEffects && !(e.angle!==undefined||["spear","fist","axe","hammer","scythe"].includes(e.move)))continue;
     if(e.move){ drawArsenal(e); continue; }
