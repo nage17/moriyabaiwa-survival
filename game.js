@@ -54,7 +54,8 @@ const resonances = [
   [3,"coal","紅蓮の再臨",2.3,"不死鳥が降下し3連爆発。初撃でHP回復、最後に炎上","#ff843b"],
   [1,"field","星環防衛線",.72,"常時展開の星環で敵弾を防ぎ、波動で雑魚を押し戻す","#92ffc6"],
   ["rail","coil","シベリア超電導鉄道",1.65,"最寄りの敵に向けて十字に走る電撃列車。減速中の敵には2倍","#ffdb64"],
-  ["flare","siren","赤都大空襲",2.5,"最大5体を連続爆撃し減速。ボスへの直撃は3倍","#ff6788"]
+  ["flare","siren","赤都大空襲",2.5,"最大5体を連続爆撃し減速。ボスへの直撃は3倍","#ff6788"],
+  ["dog","ball","赤星柴犬突撃隊",2,"柴犬3匹が時間差で突進。敵を貫通し、雑魚を左右に吹き飛ばす","#ffb241"]
 ].map(([a,b,name,cd,desc,color])=>({
   ids:[a,b].map(k=>typeof k==="number"?k:skillPairs.findIndex(pair=>pair.id===k)),
   name,cd,desc,color
@@ -82,7 +83,7 @@ function tickResonance(p,dt){
     state.version=2;fx.length=0;state.cd=[];delete state.echo;
   }
   const unlocked=[];
-  for(let k=0;k<5;k++){
+  for(let k=0;k<resonances.length;k++){
     if(!resonating(p,k))continue;
     const r=resonances[k];
     if(state.cd[k]==null){
@@ -121,6 +122,7 @@ function tickResonance(p,dt){
       fx.at(-1).angle=Math.atan2(targets[0].y-p.y,targets[0].x-p.x);
     }
     if(k===4)for(const [i,e] of targets.slice(0,5).entries())add(e,105+p.gear.flare.support*12,.35+i*.115,1.65,i);
+    if(k===5){shibaPack.launch(p,targets,dmg);continue}
     sample(["shock","nova","ring","rail","raid"][k],k===2?.09:.2,.35);
   }
   if(unlocked.length)announce("◆ 特殊共鳴　"+unlocked.join(" ／ "),3);
@@ -415,7 +417,8 @@ function updateSkillBar(player=run.player) {
       if(fusion){
         const seal=document.createElement("canvas");
         seal.width=seal.height=24;seal.className="skill-icon evolution";
-        seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
+        if(rk===5)shibaPack.icon(seal);
+        else seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
         slot.style.color=fusion.color;slot.append(seal,"◆");
       }else slot.append(skillIcon(index, iconKind,player.weapon), level);
       bar.append(slot);
@@ -2649,7 +2652,7 @@ function hudValue(node, key, value) {
   if (node[key] !== value) node[key] = value;
 }
 
-function renderStats(p,kills,magnet,dogs,evolved){
+function renderStats(p,kills,magnet,dogs,evolved,shiba=false){
   hudValue(ui.hp, "max", p.maxHp);
   hudValue(ui.hp, "value", p.hp);
   hudValue(ui["hp-label"], "textContent", Math.ceil(p.hp) + " / " + p.maxHp);
@@ -2659,7 +2662,7 @@ function renderStats(p,kills,magnet,dogs,evolved){
   hudValue(ui.level, "textContent", "Lv. " + p.level);
   hudValue(ui["pet-status"], "hidden", !dogs.length);
   if (dogs.length) {
-    const name = evolved ? "電撃猟犬" : "巡回犬";
+    const name = shiba ? "赤星柴犬" : evolved ? "電撃猟犬" : "巡回犬";
     hudValue(ui["pet-name"], "textContent", name+" ×"+dogs.length);
     hudValue(ui["pet-hp"], "value", dogs.reduce((n,d)=>n+d.hp,0)/dogs.length);
     hudValue(ui["pet-life"], "textContent", dogs.map(d=>d.hp>0 ? Math.ceil(d.hp) : "↻"+Math.ceil(d.revive)+"秒").join(" / "));
@@ -2687,7 +2690,7 @@ function updateHud() {
   if(run.op)hudValue(ui["star-task"],"textContent",starStatus(run.op));
   hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
   hudValue(ui["clock-label"], "textContent", run.op?(run.op.i+1)+"面・"+(run.op.leg+1)+"/3　残"+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
-  renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved);
+  renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved,resonating(p,5));
   const boss = run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.ascent || !!run.morph || !!run.intercept || !!run.fall || run.labIntro>0 || mode !== "playing");
   if (boss) {

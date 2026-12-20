@@ -97,7 +97,7 @@ function sendTeamHud(now){
     venom:!!p.venom,poison:Math.ceil(Math.max(0,p.poison)),frost:Math.ceil(Math.max(0,p.frost)),buff:Math.ceil(Math.max(0,p.buff)),
     magnet:Math.max(0,Math.ceil(run.magnetUntil-run.t)),
     dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
-    evolved:p.gear.dog.evolved,clock:ui.clock.textContent,label:ui["clock-label"].textContent,
+    evolved:p.gear.dog.evolved,shiba:resonating(p,5),clock:ui.clock.textContent,label:ui["clock-label"].textContent,
     boss:ui["boss-hud"].hidden?null:[ui["boss-name"].textContent,ui["boss-hp"].max,Math.ceil(ui["boss-hp"].value)],
     status,keepMusic:["playing","upgrade","retry","pause"].includes(mode),sealVictory:!!run.sealVictory,finale:!!run.finale,playing:mode==="playing",round:coop.round
   };
@@ -121,7 +121,7 @@ function showGuestHud({hud:p,skills}){
   ui.hud.hidden=false;
   ui.allyLife.hidden=false;
   hudValue(ui.allyLife,"textContent","1P  HP "+p.ally);
-  renderStats(p,p.kills,p.magnet,p.dogs,p.evolved);
+  renderStats(p,p.kills,p.magnet,p.dogs,p.evolved,p.shiba);
   hudValue(ui.clock,"textContent",p.clock);
   hudValue(ui["clock-label"],"textContent",p.label);
   ui["boss-hud"].hidden=!p.boss;

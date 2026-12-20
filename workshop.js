@@ -311,6 +311,7 @@ function tickWorkshop(p, dt, moved) {
       }
     }
   }
+  const shiba=resonating(p,5);
   if (g.dog.attack) {
     const pack = patrol(p);
     const targets = enemies.filter(e=>e.hp>0);
@@ -325,9 +326,10 @@ function tickWorkshop(p, dt, moved) {
         }
       } else if (g.dog.support === 5) dog.hp = Math.min(100, dog.hp + dt * 2);
     }
-    const assigned=assignPatrol(pack,targets,p);
+    const assigned=shiba?null:assignPatrol(pack,targets,p);
     for(const [i,dog] of pack.entries()){
       if(dog.hp>0){
+        if(shiba){shibaPack.tick(p,dog,i,enemies,dt);continue}
         const timer="dog"+i;
         const nearest=assigned.get(dog);
         const anchor = nearest || p;
@@ -353,10 +355,11 @@ function tickWorkshop(p, dt, moved) {
       }
     }
   }
-  const balls = g.ball.evolved ? 3 : g.ball.attack ? 1 : 0;
+  const balls = shiba ? 0 : g.ball.evolved ? 3 : g.ball.attack ? 1 : 0;
   while (run.tools.filter(item => item.id === "ball").length < balls) launch("ball", Math.random() * 6.28, g.ball.evolved ? 410 : 260, 0);
   run.tools = run.tools.filter(item => {
     const bouncing = item.id === "ball";
+    if(shiba&&bouncing)return false;
     const oldX=item.x,oldY=item.y;
     if (item.id !== "pen" && item.target?.hp > 0) item.angle = Math.atan2(item.target.y - item.y, item.target.x - item.x);
     item.x += Math.cos(item.angle) * item.speed * dt;
@@ -510,6 +513,7 @@ function stamp(id,x,y) {
 }
 
 function drawMachine(item) {
+  if(item.shiba)return shibaPack.draw(item);
   const {x,y,id,angle}=item;
   const gold=run.player.gear[id].evolved;
   const light=gold?"#ffdb68":"#b9eeff", dark="#23223a", white="#fff8dc";
