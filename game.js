@@ -1652,9 +1652,9 @@ function duelDamage(p, power, duel) {
 }
 
 function perfectEvade(p){
-  if(run.op)run.op.bag.log.perfect++;
+  if(run.op){run.op.bag.log.perfect++;institute.perfect(p,run.op)}
   if(run.op?.rank===5)earnStar(run.op);
-  p.perfectUntil=run.t+3;
+  p.perfectUntil=run.t+3+(run.op?.stats.pursuit||0);
   p.evadeCD*=run.op?.stats.armor===2?0:.5;
   run.slowEnd=run.t+.075;
   playTone(1175,.085,"triangle");playTone(1760,.14,"sine");
@@ -1726,10 +1726,13 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
   const hpBefore=p.hp;
-  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1:1-(run.op?.stats.guard||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
-  if(run.op)run.op.bag.log.hurt+=hpBefore-p.hp;
+  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
+  if(run.op){
+    run.op.bag.log.hurt+=hpBefore-p.hp;
+    if(institute.has(run.op.stats,9))p.evadeCD=Math.max(0,(p.evadeCD||0)-.4);
+  }
   if(run.op&&(run.op.rank===3||run.op.rank===6)&&loss>0)run.op.streak=0;
-  p.hurt = run.op?.stats.armor===0 ? .83 : .58;
+  p.hurt = (run.op?.stats.armor===0 ? .83 : .58)+(run.op?.stats.immune||0);
   if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
   p.flash = .19;
   p.toxicHit = false;
@@ -1888,7 +1891,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if(stats){
     amount*=gearFactor(stats,enemy.type.boss);
   }
-  const critical=(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
+  const critical=p.focusEnd>run.t||(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
   if(stats)amount=marchHit(enemy,p,amount,critical,stats);
   if (critical) {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
@@ -2194,7 +2197,7 @@ function moveHero(p,dt,input){
       const len=Math.hypot(tap.x,tap.y);
       const fallback={left:[-1,0],right:[1,0],front:[0,1],back:[0,-1]};
       [p.evadeX,p.evadeY]=len>.05?[tap.x/len,tap.y/len]:fallback[p.face]||[0,1];
-      p.evadeLeft=.16;p.evadeSafe=.26;p.evadeCD=heroRecovery();
+      p.evadeLeft=.16;p.evadeSafe=.26+(run.op?.stats.dodge||0);p.evadeCD=heroRecovery();
     }
   }
   const step=Math.min(dt,p.evadeLeft||0);
@@ -2599,7 +2602,7 @@ function update(dt) {
     const gap2=squaredGap(collector,gem);
     if (gap2 < (gem.gift ? 961 : 256)) {
       if(gem.gift)sample("loot",.2);else sample("gem",.042,.22,1.42);
-      const xp=gem.value*(1+.05*p.gear.pen.support);
+      const xp=gem.value*(1+.05*p.gear.pen.support+(run.op?.stats.xp||0));
       run.player.xp+=xp;
       if(q)q.xp+=xp;
       if (gem.gift) {
@@ -2612,7 +2615,7 @@ function update(dt) {
       continue;
     }
     if (!gem.gift && magnetActive) gem.magnetized = true;
-    if (gap2 < p.magnet*p.magnet || gem.pulling || gem.magnetized) {
+    if (gap2 < (p.magnet+(run.op?.stats.magnet||0))**2 || gem.pulling || gem.magnetized) {
       const gap=Math.sqrt(gap2);
       gem.pulling = true;
       const step = Math.min(gap, dt * (gem.magnetized ? Math.max(650,gap*3) : 345));
@@ -2972,7 +2975,7 @@ function pauseInventory(){
   }).filter(Boolean).join("\n");
 }
 function pauseGame() {
-  if (journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
+  if (ui.institute.open||journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
   if (mode === "pause") {
@@ -2980,7 +2983,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+run.op.stars*20+"％"+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
+  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+starBonus(run.op)+"％"+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
   const pauseHeader=ui["modal-copy"].textContent;
   const inventory=()=>pauseHeader+pauseInventory();
   run.refreshPauseInventory=()=>{ui["modal-copy"].textContent=inventory();ui["modal-copy"].scrollTop=0;};
@@ -3557,7 +3560,7 @@ function drawPlayer(p) {
     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.evadeY,p.evadeX));
     ctx.globalAlpha*=Math.min(1,p.evadeSafe*7);
     for(let i=-3;i<=3;i++){
-      const len=Math.min(1,(.26-p.evadeSafe)*12)*(64-9*Math.abs(i)+9*Math.sin(i*5));
+      const len=Math.min(1,(.26+(run.op?.stats.dodge||0)-p.evadeSafe)*12)*(64-9*Math.abs(i)+9*Math.sin(i*5));
       pixelLine(-9-len,i*5,-7,i*4,i%2?(p.perfectUntil>run.t?"#ffb723":"#5cfaff"):"#fffbe1",3);
     }
     ctx.restore();

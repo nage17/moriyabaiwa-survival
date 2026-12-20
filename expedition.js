@@ -148,7 +148,7 @@ function relicStats(b,weapon){
   if(stats.head===8)stats.bleedGuard+=.1;
   if(stats.boots===10)stats.control+=.15;
   if(stats.head===9)stats.boss+=.08;
-  stats.guard=Math.min(.75,stats.guard);
+  institute.apply(b,stats);
   return stats;
 }
 function equipMarch(id){
@@ -199,6 +199,7 @@ function openKit(forge=false,slot=null){
       tile.append(id==null?"未装着":marchName(id));rack.append(tile);
     });
     body.append(rack);
+    body.append(button("★ 国家研究機関　／　部位研究","inst-enter",()=>institute.open(filter!=null&&filter>=0?filter:undefined,render)));
     body.append(button(crafting?"◀ 装備と研究に戻る":"★ 星鉄鍛造所　"+b.forged.length+"/8　｜　探索 "+fieldCount(b)+"/48","primary",()=>{
       crafting=!crafting;render();panel.scrollTop=0;
     }));
@@ -507,11 +508,12 @@ const marchSpecial={
  11:"突撃命令　ジャスト回避後の3秒間、威力＋15%"
 };
 function marchHit(e,p,amount,critical,s){
+  amount=institute.damage(e,p,s,amount,critical);
   if(s.elite&&(e.sentry||e.unit!=null))amount*=1+s.elite;
   if(s.head===7&&critical&&squaredGap(e,p)>=180*180)amount*=1.2;
   if(s.boots===11&&p.perfectUntil>run.t)amount*=1.15;
   if(s.smith)amount=steelHit(e,p,amount,critical);
-  if(e.ward>run.t&&s.armed!=="axe")amount*=.4;
+  if(e.ward>run.t&&s.armed!=="axe")amount*=institute.has(s,5)?.7:.4;
   switch(s.armed){
     case "sword": if(p.perfectUntil>run.t)amount*=1.55;break;
     case "crystal":
@@ -523,7 +525,7 @@ function marchHit(e,p,amount,critical,s){
     case "hammer": if(e.hp>=e.maxHp*.75)amount*=1.6;break;
     case "fist": if(p.hp<=p.maxHp*.5)amount*=1.8;break;
   }
-  if(e.type.boss)amount*=1+.2*run.op.stars;
+  if(e.type.boss)amount*=institute.stars(s,run.op.stars);
   if(s.medal===3&&e.type.boss&&e.hp<e.maxHp*.5)amount*=1.35;
   if(s.medal===5&&critical&&!e.type.boss)e.burn=2;
   return amount;
@@ -532,13 +534,15 @@ function marchKill(enemy){
   const o=run.op;
   o.total++;
   journalKill(enemy);
+  if(enemy.sentry)institute.guardKill(o,run.player);
+  if((enemy.sentry||enemy.unit!=null)&&o.stats.bounty)researchData(run.player).points+=o.stats.bounty;
   if(run.finalBattle)return;
   if(o.site?.k===1&&distance(run.player,o.site)<145)o.site.progress=Math.min(5,o.site.progress+1);
   marchTaskKill(o,enemy);
   if(enemy.sentry&&o.count<o.goal/2){
     const bonus=300+o.rank*100;
     researchData(run.player).points+=bonus;
-    run.magnetUntil=run.t+5;
+    run.magnetUntil=Math.max(run.magnetUntil,run.t+5);
     announce("先制奪取　＋"+bonus+" RP　結晶を吸収",2);
   }
   if(enemy.unit!=null&&o.stats.medal===4)researchData(run.player).points+=120;
@@ -550,8 +554,9 @@ const starTasks=["先制奪取","印のそばで8撃破","無傷で15撃破","�
 function earnStar(o){
   if(o.starred||run.finalBattle||o.open)return;
   o.starred=true;o.stars++;
+  if(institute.has(o.stats,12))researchData(run.player).points+=500;
   sample("gem",.15,.1,1.3);
-  announce("★ "+starTasks[o.rank-1]+"　ボス火力 ＋"+20*o.stars+"％",2);
+  announce("★ "+starTasks[o.rank-1]+"　ボス火力 ＋"+starBonus(o)+"％",2);
 }
 function marchTaskKill(o,enemy){
   if(o.starred||o.open)return;
@@ -562,8 +567,9 @@ function marchTaskKill(o,enemy){
     case 4:case 6:if(enemy.unit!=null&&++o.streak>=(o.rank===4?4:3))earnStar(o);break;
   }
 }
+function starBonus(o){return Math.round(100*(institute.stars(o.stats,o.stars)-1))}
 function starStatus(o){
-  if(run.finalBattle||o.starred||o.open)return "★".repeat(o.stars)+"☆".repeat(3-o.stars)+"　＋"+o.stars*20+"%";
+  if(run.finalBattle||o.starred||o.open)return "★".repeat(o.stars)+"☆".repeat(3-o.stars)+"　＋"+starBonus(o)+"%";
   return "☆ "+starTasks[o.rank-1];
 }
 
