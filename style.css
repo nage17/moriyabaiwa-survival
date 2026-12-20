@@ -661,3 +661,5 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #kit .ingredients{grid-column:2;display:flex;flex-wrap:wrap;gap:12px}
 #kit .have{color:#83ffd0}
 #kit .need{color:#ff9386}
+
+#kit .kit-current{padding:7px 10px;margin:9px 0;background:#322b34;border:1px solid #ba9160;color:#ffe39b;font-weight:bold}

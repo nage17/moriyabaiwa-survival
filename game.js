@@ -2949,6 +2949,18 @@ function effectsSwitch(){
 }
 const labEffects=effectsSwitch();
 ui.lab.querySelector(".lab-body").prepend(labEffects);
+function pauseInventory(){
+  return "\n国家方針　"+doctrines[run.player.orders?.policy||0].join(" ／ ")+"\n" + run.player.skills.map((_, i) => {
+    const pair = skillPair(i);
+    const skill = run.player.skills[i];
+    if (!skill.attack && !skill.support) return "";
+    const fusion=resonances.find((r,k)=>r.ids.includes(i)&&resonating(run.player,k));
+    if(fusion)return fusion.ids[0]===i?"◆ "+fusion.name+"　"+fusion.desc+"（"+fusion.cd+"秒ごと）":"";
+    if(run.op&&i===0&&!skill.evolved)return pair.attack+" Lv."+skill.attack+" ／ "+pair.support+" Lv."+skill.support+"　鍛造先 "+blueprints[run.player.weapon][0];
+    return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
+      pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
+  }).filter(Boolean).join("\n");
+}
 function pauseGame() {
   if (ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
@@ -2959,22 +2971,15 @@ function pauseGame() {
   }
   if (mode !== "playing") return;
   modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+run.op.stars*20+"％"+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
-  ui["modal-copy"].textContent += "\n国家方針　"+doctrines[run.player.orders?.policy||0].join(" ／ ")+"\n" + run.player.skills.map((_, i) => {
-    const pair = skillPair(i);
-    const skill = run.player.skills[i];
-    if (!skill.attack && !skill.support) return "";
-    const fusion=resonances.find((r,k)=>r.ids.includes(i)&&resonating(run.player,k));
-    if(fusion)return fusion.ids[0]===i?"◆ "+fusion.name+"　"+fusion.desc+"（"+fusion.cd+"秒ごと）":"";
-    if(run.op&&i===0&&!skill.evolved)return pair.attack+" Lv."+skill.attack+" ／ "+pair.support+" Lv."+skill.support+"　鍛造先 "+blueprints[run.player.weapon][0];
-    return skill.evolved ? "★ " + pair.evolution + "　" + pair.effect :
-      pair.attack + " " + skill.attack + "/5 ＋ " + pair.support + " " + skill.support + "/5 → " + pair.evolution;
-  }).filter(Boolean).join("\n");
-  const inventory=ui["modal-copy"].textContent;
+  const pauseHeader=ui["modal-copy"].textContent;
+  const inventory=()=>pauseHeader+pauseInventory();
+  run.refreshPauseInventory=()=>{ui["modal-copy"].textContent=inventory();ui["modal-copy"].scrollTop=0;};
+  run.refreshPauseInventory();
   ui.actions.append(button("再開する", "primary", pauseGame),effectsSwitch());
   if(run.op)ui.actions.append(button("装備庫・研究","primary",openKit));
   ui.actions.append(button("特殊共鳴","tool",event=>{
-    const copy=ui["modal-copy"],show=copy.textContent===inventory;
-    copy.textContent=show?resonanceGuide(run.player):inventory;
+    const copy=ui["modal-copy"],show=copy.textContent===inventory();
+    copy.textContent=show?resonanceGuide(run.player):inventory();
     copy.scrollTop=0;
     event.currentTarget.textContent=show?"装備に戻る":"特殊共鳴";
   }));

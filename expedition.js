@@ -125,6 +125,7 @@ function equipMarch(id){
     p.skills[0].volley=null;p.skills[0].branchTime=0;p.shot=0;
   }
   applyRelics();updateSkillBar();
+  if(mode==="pause")run.refreshPauseInventory?.();
 }
 function marchName(id){return typeof id==="string"?(run?.op?.bag?.forged?.includes(id)?blueprints[id][0]:starterLabels[id]):relics[id][0]}
 function marchDetail(id){
@@ -146,6 +147,10 @@ function openKit(){
   function render(){
     const body=panel.querySelector("section");body.replaceChildren();
     panel.querySelector("output").textContent=data.points.toLocaleString()+" RP";
+    const current=document.createElement("p");
+    current.className="kit-current";
+    current.textContent="主武器 "+marchName(p.weapon)+" ／ 防具 "+(b.slots[0]==null?"未装着":marchName(b.slots[0]))+" ／ 勲章 "+(b.slots[1]==null?"未装着":marchName(b.slots[1]));
+    body.append(current);
     body.append(button(crafting?"◀ 装備と研究に戻る":"★ 星鉄鍛造所　"+b.forged.length+"/8　｜　探索 "+fieldCount(b)+"/48","primary",()=>{
       crafting=!crafting;render();panel.scrollTop=0;
     }));
@@ -153,7 +158,7 @@ function openKit(){
     for(const id of [...b.arms,...b.owned]){
       const active=p.weapon===id||b.slots.includes(id);
       const row=document.createElement("article"),mod=b.mods[id]??=[0,0];
-      const item=marchItem(id,(active?"◆ 装着中　":"装着　")+marchDetail(id),()=>{equipMarch(id);render()});
+      const item=marchItem(id,(active?"◆ 装着中　":"クリックで装着　")+marchDetail(id),()=>{equipMarch(id);render()});
       item.setAttribute("aria-pressed",String(active));row.append(item);
       const paths=typeof id==="string"?["全攻撃 +10%","会心 +5pt"]:
         ["固有效果 +"+Math.round(100*relics[id][5])+"pt",id<3?"移動 +3.5%":"会心 +4pt"];
@@ -161,7 +166,7 @@ function openKit(){
         const cost=[400,900,1800][mod[j]];
         const upgrade=button(label+"　"+mod[j]+"/3"+(cost?"　"+cost+" RP":"　MAX"),"tool",()=>{
           if(!cost||data.points<cost)return;
-          data.points-=cost;mod[j]++;applyRelics();sample("loot");render();
+          data.points-=cost;mod[j]++;applyRelics();run.refreshPauseInventory?.();sample("loot");render();
         });
         upgrade.disabled=!cost||data.points<cost;row.append(upgrade);
       });
@@ -535,11 +540,12 @@ function forgePanel(body,b,render){
   for(const [id,[name,cost,effect]] of Object.entries(blueprints)){
     const done=b.forged.includes(id),recipe=[4,...cost];
     const pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);
-    const btn=marchItem(id,pair.effect+" ／ "+effect,()=>{forgeArm(id);render()});
+    const btn=marchItem(id,pair.effect+" ／ "+effect,()=>{if(done)equipMarch(id);else forgeArm(id);render()});
     btn.querySelector("canvas").replaceWith(skillIcon(0,"evolution",id));
-    btn.querySelector("strong").textContent=name+"　"+(done?"★ 完成":starterLabels[id]+"を鍛造");
+    btn.querySelector("strong").textContent=name+"　"+(done?(run.player.weapon===id?"◆ 装着中":"★ 完成・装着する"):starterLabels[id]+"を鍛造");
     btn.classList.add("blueprint");
-    btn.disabled=done||recipe.some((n,j)=>n>b.stock[j]);
+    btn.disabled=!done&&recipe.some((n,j)=>n>b.stock[j]);
+    if(done)btn.setAttribute("aria-pressed",String(run.player.weapon===id));
     if(!done){
       const list=document.createElement("small");list.className="ingredients";
       recipe.forEach((n,j)=>{const span=document.createElement("span");span.textContent=ores[j]+" "+n;span.className=b.stock[j]>=n?"have":"need";list.append(span)});
