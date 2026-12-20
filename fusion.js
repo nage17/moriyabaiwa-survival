@@ -269,7 +269,7 @@ function tickFusion(e,p,dt){
   }
   if(p.fusionBleed>0){
     p.fusionBleed=Math.max(0,p.fusionBleed-dt);
-    if((p.bleedTick-=dt)<=0){p.hp=Math.max(0,p.hp-p.maxHp*.012);p.bleedTick+=1}
+    if((p.bleedTick-=dt)<=0){statusLoss(p,p.maxHp*.012,"bleedGuard");p.bleedTick+=1}
   }
   if((e.fire-=dt)<=0){
     const choices=e.overdrive?[6]:run.guard?[...livingArms().map(w=>w.slot),6,7]:[6,7];

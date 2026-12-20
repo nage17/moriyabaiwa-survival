@@ -275,11 +275,11 @@ function castWyrm(e,k,p){
   }
 }
 function wyrmStatus(h,dt){
-  h.frozen=Math.max(0,(h.frozen||0)-dt);
-  h.paralyzed=Math.max(0,(h.paralyzed||0)-dt);
+  h.frozen=Math.max(0,(h.frozen||0)-controlTick(dt));
+  h.paralyzed=Math.max(0,(h.paralyzed||0)-controlTick(dt));
   h.infected=Math.max(0,(h.infected||0)-dt);
   if(h.infected>0&&(h.sporeTick-=dt)<=0){
-    h.sporeTick=1;h.hp=Math.max(0,h.hp-h.maxHp*.018);h.flash=.12;
+    h.sporeTick=1;statusLoss(h,h.maxHp*.018,"toxin");h.flash=.12;
   }
   h.hex=0; // Clear legacy curse on resume.
 }

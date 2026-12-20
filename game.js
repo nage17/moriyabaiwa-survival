@@ -1888,7 +1888,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if(stats){
     amount*=gearFactor(stats,enemy.type.boss);
   }
-  const critical=(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats);
+  const critical=(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
   if(stats)amount=marchHit(enemy,p,amount,critical,stats);
   if (critical) {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
@@ -2174,14 +2174,13 @@ function moveHero(p,dt,input){
   if (p.poison > 0) {
     p.poisonTick -= dt;
     if (p.poisonTick <= 0) {
-      if(run.op)run.op.bag.log.hurt+=Math.min(3,p.hp);
-      p.hp = Math.max(0, p.hp - 3);
+      statusLoss(p,3,"toxin");
       p.flash = .15;
       p.toxicHit = true;
       p.poisonTick = .85;
     }
   }
-  p.bound=Math.max(0,(p.bound||0)-dt);
+  p.bound=Math.max(0,(p.bound||0)-controlTick(dt));
   if(run.wyrms)wyrmStatus(p,dt);
   const locked=p.bound||p.paralyzed>0||p.frozen>0;
   let move=locked?{x:0,y:0}:input;

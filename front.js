@@ -7,7 +7,7 @@ function tickVenom(p,dt){
   const period=source.enraged?1:2;
   p.venomTick=Math.min(period,p.venomTick||period)-dt;
   if(p.venomTick<=0){
-    p.hp=Math.max(0,p.hp-p.maxHp*.025);
+    statusLoss(p,p.maxHp*.025,"toxin");
     p.flash=.15;p.toxicHit=true;p.venomTick=period;
   }
 }

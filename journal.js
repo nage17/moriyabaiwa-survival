@@ -4,7 +4,7 @@ function heroCrit(p,s){return .05+.04*p.gear.dice.support+(s?.crit||0)}
 function heroCritPower(p){return (2+.2*p.gear.dice.attack)*(p.gear.dice.evolved?2:1)}
 function marchRP(o,units){return Math.round(units*o.front.rp*(1+o.stats.rp))}
 function heroRecovery(s=run.op?.stats){return 3*(1-(s?.dash||0))}
-function heroStride(p,s=run.op?.stats){return p.speed*(1+(s?.stride||0))*([1,.9,1.2,.92,1][p.orders?.policy]||1)*(p.frost>0&&s?.armor!==1?.61:1)}
+function heroStride(p,s=run.op?.stats){return p.speed*(1+(s?.stride||0))*([1,.9,1.2,.92,1][p.orders?.policy]||1)*(p.frost>0&&s?.boots!==1?.61:1)}
 function journalOpen(){return document.getElementById("journal").open}
 function initLedger(o,p){
   const l=o.bag.log??={time:0,perfect:0,hurt:0,peak:0,weapons:{},chapters:{},balance:researchData(p).points};
@@ -69,13 +69,19 @@ function journalStats(p,o){
     ["会心値",Math.round(crit*1000),pct(crit),"10点で会心率1%。基礎 50 ＋ 幸運の硬貨 "+40*g.dice.support+" ＋ 装備・研究 "+Math.round(s.crit*1000)+"。"+(just&&s.armed==="spear"?"覚醒槍で確定会心。":"上限100%。")],
     ["会心威力",Math.round(factor*100),"×"+num(factor),"基礎 200 ＋ 真鍮のサイコロ "+20*g.dice.attack+"。"+(g.dice.evolved?"進化でさらに2倍。":"100点あたり通常の1倍。")],
     ["攻撃速度",Math.round(100*base/cd),seconds(cd),"主武器の"+(w==="spear"?"連突の再使用":"攻撃間隔")+"。基準 "+seconds(base)+" → "+seconds(cd)+"。速度指数は基準間隔 ÷ 現在間隔 × 100。"],
-    ["機動力",num(speed),add(speed/182-1),"基準 182 px/秒。成長後 "+num(p.speed)+" × 装備 "+pct(1+s.stride)+" × 方針 "+pct([1,.9,1.2,.92,1][policy]||1)+(p.frost>0&&s.armor!==1?" × 凍結 61%":"")+"。"],
+    ["機動力",num(speed),add(speed/182-1),"基準 182 px/秒。成長後 "+num(p.speed)+" × 装備 "+pct(1+s.stride)+" × 方針 "+pct([1,.9,1.2,.92,1][policy]||1)+(p.frost>0&&s.boots!==1?" × 凍結 61%":"")+"。"],
     ["回避短縮",Math.round(s.dash*1000),seconds(heroRecovery(s)),"10点で1%短縮。基礎3秒 × "+pct(1-s.dash)+"。再使用まで "+seconds(p.evadeCD||0)+"。"],
     ["身かわし",60*g.cloak.attack,pct(.06*g.cloak.attack),"雪中迷彩 1 Lv につき60点。10点で1%の確率で被弾を無効化。固定被害を除く。"],
     ["回収半径",p.magnet,add(p.magnet/79-1),"結晶の吸引距離。基礎 79 px ＋ 結晶磁石 "+(p.magnet-79)+" px。"],
     ["研究効率",num(100*(1+s.rp)),rp+" RP/体","雑魚1体の基礎 "+o.front.rp+" RP × "+pct(1+s.rp)+"。端数は四捨五入。探索などの固定報酬を除く。"],
-    ["耐寒値",s.armor===1?1000:120*g.cold.support,s.armor===1?"減速無効":seconds(1.9*(1-.12*g.cold.support)),"冷気弾による減速。基礎1.9秒、10点につき1%短縮。覚醒した雪原の脚甲で減速無効。"],
-    ["経験効率",100+5*g.pen.support,pct(1+.05*g.pen.support),"結晶からの獲得経験値。基礎100 ＋ 工業教本 "+5*g.pen.support+"。"]
+    ["耐寒値",s.boots===1?1000:120*g.cold.support,s.boots===1?"減速無効":seconds(1.9*(1-.12*g.cold.support)),"冷気弾による減速。基礎1.9秒、10点につき1%短縮。覚醒した雪原の脚甲で減速無効。"],
+    ["経験効率",100+5*g.pen.support,pct(1+.05*g.pen.support),"結晶からの獲得経験値。基礎100 ＋ 工業教本 "+5*g.pen.support+"。"],
+    ["毒耐性",Math.round(1000*s.toxin),"軽減"+pct(s.toxin),"10点で1%軽減。毒・竜毒・胞子感染の継続被害に適用。毒1回 3 → "+num(3*(1-s.toxin))+"。着弾時の直接被害は対象外。"],
+    ["止血力",Math.round(1000*s.bleedGuard),"軽減"+pct(s.bleedGuard),"10点で1%軽減。科学部の合挽肉による出血1回の被害は最大HPの "+pct(.012*(1-s.bleedGuard))+"。"],
+    ["行動耐性",Math.round(1000*s.control),"短縮"+pct(s.control),"10点で1%短縮。拘束・麻痺・凍結で動けない時間を短縮。移動の減速には耐寒値を適用。"],
+    ["対精鋭",Math.round(100+100*s.elite),pct(1+s.elite),"守衛と精鋭に追加で適用する倍率。通常100。"],
+    ["遠隔会心",Math.round(Math.min(1,crit+s.aim)*1000),pct(Math.min(1,crit+s.aim)),"距離180以上の会心率。通常会心値に観測兵の帽子の "+Math.round(1000*s.aim)+" 点を加算。上限100%。"],
+    ["復活値",100*g.bell.support,pct(.1*g.bell.support),"守りの聖像1段階につき復活率＋10%。残機を使う前に判定。"]
   ];
 }
 
@@ -115,7 +121,13 @@ function diaryIcon(i){
       case 10:d(11,11,6,red);d(11,11,3,ink);b(5,4,13,7,ink);for(let x of [5,14]){b(x,6,3,6,red);b(x,5,3,3,white)}b(10,4,2,2,blue);break;
       case 11:b(9,4,5,7,steel);b(8,4,7,2,white);for(let j=0;j<7;j++){const a=Math.min(j,4);b(9-a,9+j,5+2*a,1,j<2?white:blue)}b(9,12,2,2,white);b(13,10,1,1,white);break;
       case 12:for(let j=0;j<6;j++){let a=j*Math.PI/3;l(11,10,11+Math.cos(a)*7,10+Math.sin(a)*7,blue,2)}d(11,10,2,white);break;
-      case 13:b(5,6,13,10,gold);b(5,5,6,9,white);b(12,5,6,9,white);b(11,6,1,10,shade);for(let j of [7,9,11]){b(6,j,4,1,shade);b(13,j,4,1,shade)}b(14,4,2,6,red);
+      case 13:b(5,6,13,10,gold);b(5,5,6,9,white);b(12,5,6,9,white);b(11,6,1,10,shade);for(let j of [7,9,11]){b(6,j,4,1,shade);b(13,j,4,1,shade)}b(14,4,2,6,red);break;
+      case 14:d(11,10,6,"#62bf65");d(8,9,2,ink);d(14,9,2,ink);b(8,14,7,3,white);for(let j of [9,11,13])b(j,15,1,2,ink);break;
+      case 15:for(let j=0;j<8;j++)b(11-j*.7,4+j,1+j*1.4,1,red);d(11,12,5,red);cross(11,12,white);break;
+      case 16:for(const x of [7,15]){d(x,x===7?13:7,4,steel);d(x,x===7?13:7,2,ink)}l(8,9,14,12,gold,2);break;
+      case 17:for(let j=0;j<3;j++){l(5,10+j*3,11,6+j*3,gold,2);l(11,6+j*3,16,10+j*3,white,2)}break;
+      case 18:l(5,15,16,4,white,2);b(11,4,7,2,red);b(16,4,2,7,red);l(4,11,9,16,gold);break;
+      case 19:d(11,10,6,gold);d(11,10,5,shade);cross(11,10,white);b(9,3,5,2,gold);
     }
     diaryIcons[i]=c;
   }
@@ -178,7 +190,7 @@ function diaryPortrait(){
 
 function equipmentDelta(id,p,o){
   const weapon=typeof id==="string"?id:p.weapon,slots=o.bag.slots.slice();
-  if(typeof id==="number")slots[id<3?0:1]=id;
+  if(typeof id==="number")slots[gearSlot(id)]=id;
   const stats=relicStats({...o.bag,slots},weapon);
   const next={...p,weapon,rate:.71*(["bow","crystal","sword"].includes(weapon)?.85**p.skills[0].support:1)};
   const before=journalStats(p,o),after=journalStats(next,{...o,stats});
@@ -193,12 +205,13 @@ function openJournal(){
     syncLedger();
     panel.innerHTML='<header><strong>★ 遠征手帳</strong><span>СССР　 /　1922</span><b>'+fmt(p.research.points)+' RP</b><button type="button" aria-label="手帳を閉じる">戻る ×</button></header><nav></nav><div class="j-spread"><aside></aside><section></section></div>';
     panel.querySelector("header button").onclick=()=>panel.close();
+    let requestedSlot=null;
     const nav=panel.querySelector("nav"),left=panel.querySelector("aside"),right=panel.querySelector("section");
     ["状態","装備","武器研究","鍛造","作戦図","戦績"].forEach((label,i)=>{
       const el=button(label,"",()=>{
         if(i===2||i===3||i===1){
           const child=i===2?ui.research:ui.kit;
-          if(i===2)ui.rp.click();else openKit(i===3);
+          if(i===2)ui.rp.click();else openKit(i===3,requestedSlot);
           if(child.open)child.addEventListener("close",()=>{if(panel.open){run.refreshPauseInventory();render();navFocus(i)}},{once:true});
         }else{tab=i;render();panel.scrollTop=0;navFocus(i)}
       });
@@ -211,9 +224,9 @@ function openJournal(){
     summary.innerHTML='<div class="j-id">★'+o.rank+' '+o.name+'<span>残機 '+o.lives+'</span></div><div class="j-health"><div style="width:'+Math.max(0,Math.min(100,p.hp/p.maxHp*100))+'%"></div><b>HP　'+Math.ceil(p.hp)+' / '+p.maxHp+'</b></div>';
     left.append(summary);
     [p.weapon,...b.slots].forEach((id,i)=>{
-      const item=button("","j-gear",()=>nav.children[1].click());
+      const item=button("","j-gear",()=>{requestedSlot=i-1;nav.children[1].click()});
       if(id!=null)item.append(marchIcon(id));else item.append(document.createElement("i"));
-      const tag=document.createElement("small");tag.textContent=["武器","防具","勲章"][i];
+      const tag=document.createElement("small");tag.textContent=["武器",...gearSlots][i];
       item.append(tag,id==null?"未装着":marchName(id));left.append(item)
     });
     const title=t=>{const h=document.createElement("h3");h.textContent=t;right.append(h)};
@@ -234,7 +247,7 @@ function openJournal(){
       const effects=[doctrines[p.orders?.policy||0].join("　")];
       if(p.perfectUntil>run.t)effects.push("ジャスト回避 ＋50% 残り"+(p.perfectUntil-run.t).toFixed(1)+"秒");
       if(p.buff>0)effects.push("武器強化 ＋50% 残り"+p.buff.toFixed(1)+"秒");
-      for(const k of [o.stats.armed,o.stats.armor,o.stats.medal])if(k!=null)effects.push(marchSpecial[k]);
+      for(const k of [o.stats.armed,o.stats.armor,o.stats.head,o.stats.boots,o.stats.medal])if(k!=null)effects.push(marchSpecial[k]);
       note("◆ "+effects.join("　／　"));
     }else if(tab===4){
       title("第 "+o.rank+" 章　"+chapterNames[o.rank-1]);

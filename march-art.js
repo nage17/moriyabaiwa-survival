@@ -417,12 +417,88 @@ const marchArt=(()=>{
 
   function relic(i){
     return stamp("gear"+i,40,40,({g,rect:R,disk:D,poly:P,line:L,star:S,edge:E,glow})=>{
-      const light=["#ff6652","#79ecff","#cb89ff",sun,"#54ffd6","#ff8026"][i];
+      const light=["#ff6652","#79ecff","#cb89ff",sun,"#54ffd6","#ff8026","#86ef92","#63c8ff","#9ac78c","#ff5151","#50edca","#ff9936"][i];
       glow(20,20,20,light+"44");
       function mirrored(fn){
         g.save();fn();g.translate(40,0);g.scale(-1,1);fn();g.restore();
       }
-      if(i===0){
+      const moss="#4e6e54",mint="#b4dd91",pine="#183d3b",aqua="#6df8de",navy="#19304e",sky="#67bad6",scarlet="#ff5040";
+      if(i===6){
+        // Sealed field coat, rubberized skirt, twin cartridge filters.
+        mirrored(()=>{
+          P(black,20,2,12,3,8,11,3,14,1,30,6,32,5,37,19,39,20,36);
+          P(pine,20,4,12,5,9,12,4,15,2,29,8,30,7,36,19,37);
+          P(moss,19,13,10,12,5,16,4,26,9,24,9,34,18,36);
+          P(mint,10,13,5,16,4,23,7,17,14,15);
+          L(12,21,9,34,pine,2);L(7,33,17,35,mint);
+          L(3,26,7,27,sun,2);E(10,25,7,6,pine,mint,black);
+          L(8,12,14,4,mint,2);L(14,4,19,4,white);
+        });
+        R(19,18,2,18,black);R(8,21,24,3,iron);E(17,20,6,5,brass,sun);
+        D(20,11,10,black,8);D(20,10,9,moss,7);D(20,12,8,pine,6);
+        for(const x of [16,24]){
+          D(x,11,4,black);D(x,11,3,gold);D(x,11,2,aqua);R(x-1,10,2,1,white);
+          E(x-3,15,6,5,steel,silver,black);L(x-2,17,x+1,17,black);
+        }
+        R(24,25,5,7,white);R(26,26,1,5,red);R(24,28,5,1,red);
+      }else if(i===7){
+        // Fur ushanka with brass observation optics.
+        D(20,16,15,black,13);D(20,15,14,navy,11);D(20,13,12,steel,9);
+        L(11,8,18,5,silver,2);L(20,5,20,12,navy);
+        mirrored(()=>{
+          P(black,6,12,12,16,10,34,4,37,1,32,3,17);
+          P(steel,6,14,10,16,8,33,4,35,3,29);
+          for(let j=0;j<7;j++)L(4+j%2,18+j*2,6+j%2,17+j*2,j%2?iron:silver);
+          E(6,10,15,13,steel,silver,navy);
+          for(let x=7;x<19;x+=2)L(x,12+x%3,x+1,16,x%3?iron:silver);
+        });
+        S(20,14,6,sun,red);R(7,21,26,6,black);
+        for(const x of [13,27]){
+          D(x,24,7,black);D(x,23,6,gold);D(x,23,5,navy);D(x,23,4,sky);
+          L(x-3,24,x+1,20,white,2);L(x,26,x+3,23,"#326799");
+        }
+      }else if(i===8){
+        D(20,21,17,black,16);D(20,21,16,pine,15);D(18,19,14,moss,13);
+        D(16,15,10,"#7c995e",8);L(8,14,14,9,mint,2);L(15,8,20,8,white);
+        P(pine,26,8,34,19,33,24,25,22,28,19);
+        for(let x=5;x<35;x+=5){R(x,19,2,2,black);R(x,19,1,1,mint)}
+        D(20,25,19,black,5);D(20,24,18,moss,4);L(4,23,34,23,mint);
+        E(14,11,12,11,white,silver,steel);R(19,12,3,8,red);R(16,15,8,3,red);
+        L(9,29,15,36,brass,2);L(16,36,24,36,gold,2);L(25,35,31,28,brass,2);
+        E(20,33,7,6,iron,sun);
+      }else if(i===9){
+        P(black,1,10,9,5,25,3,39,10,33,23,33,30,20,37,7,30,7,22);
+        P(wine,3,11,11,6,25,4,37,11,32,20,8,20);
+        P(red,4,11,13,6,25,5,34,10,13,14,9,18);
+        L(5,10,16,6,scarlet,2);L(16,6,25,5,sun);
+        E(6,16,28,10,wine,gold,black);D(20,28,13,black,6);D(20,27,11,iron,4);
+        L(10,29,18,32,steel);L(18,32,24,32,silver);
+        for(let j=0;j<3;j++)L(8,20+j,19,24+j,j===0?white:gold);
+        for(let j=0;j<3;j++)L(20,24+j,31,20+j,j===0?white:gold);
+        D(20,17,7,brass);D(20,17,6,black);S(20,17,7,sun,gold);S(20,17,4,scarlet,red);
+        for(const x of [8,32])D(x,21,2,sun);
+      }else if(i===10){
+        // Scout boot with laced leather and a wing clasp.
+        P(black,12,11,28,6,31,27,35,31,32,36,22,37,18,35,3,38,1,32,5,27,14,22);
+        P(brass,14,13,26,9,29,27,32,32,25,34,18,31,4,35,4,30,16,23);
+        P(pine,13,11,27,8,27,22,21,29,10,26,15,21);
+        L(12,12,26,8,mint,3);L(4,30,11,27,gold,2);L(4,34,16,32,mint);
+        for(let j=0;j<4;j++){L(13,14+j*3,18,16+j*3,sun);L(14,17+j*3,19,13+j*3,gold)}
+        for(let j=0;j<4;j++){
+          P(navy,20,19,39-j,2+j*5,33-j,13+j*4,21,25);
+          L(21,20+j,37-j,4+j*5,aqua,2);L(25,16+j*2,36-j,4+j*5,white);
+        }
+        D(22,23,5,brass);S(22,23,5,white,aqua);
+      }else if(i===11){
+        P(black,14,3,35,3,32,23,36,34,32,38,2,38,1,29,6,24,14,21);
+        P(iron,16,5,33,5,30,24,34,34,4,35,3,29,17,23);
+        P(wine,17,7,31,6,28,25,18,23);P(red,17,6,26,6,22,23,16,21);
+        E(12,3,24,6,steel,silver);L(15,6,25,6,white);
+        for(let j=0;j<3;j++){L(14,11+j*4,31,12+j*4,black,3);L(14,11+j*4,30,12+j*4,brass);E(24,10+j*4,6,5,iron,sun)}
+        P(steel,4,28,13,24,22,31,3,32);L(5,28,13,25,silver,2);L(5,31,16,31,white);
+        R(3,33,31,2,gold);for(let x=4;x<34;x+=5)R(x,35,3,2,steel);
+        D(25,26,6,wine);S(25,26,6,sun,scarlet);
+      }else if(i===0){
         P(black,1,34,7,14,14,4,26,4,33,14,38,35,23,38,19,26,17,38);
         mirrored(()=>{
           P(wine,2,33,8,14,14,6,20,10,16,36);
@@ -432,6 +508,8 @@ const marchArt=(()=>{
           L(8,11,15,6,white,2);
         });
         E(15,3,10,8,wine);S(20,14,6,white,gold);
+        for(const x of [13,25]){L(x,19,x+(x<20?-4:4),32,wine,2);R(x,18,2,2,sun)}
+        for(let y=21;y<=29;y+=4)R(19,y,2,2,gold);
       }else if(i===1){
         P(black,1,35,4,29,13,23,18,4,38,4,30,27,30,36,15,39,1,38);
         P(steel,3,34,14,24,19,6,35,6,28,26,28,34,3,37);
@@ -459,18 +537,22 @@ const marchArt=(()=>{
         });
         P(gold,12,16,27,16,27,25,20,34,12,26);P(i===2?"#4e3497":wine,14,18,25,18,25,25,20,31,14,25);
         S(20,23,6,white,pale);
+        for(const x of [15,24])for(let j=0;j<3;j++)R(x,19+j*2,1,1,sun);
+        if(i===2){D(20,12,5,black);D(20,12,4,mid);L(18,12,20,10,white,2);L(19,15,22,12,pale)}
       }else if(i===4){
         for(let j=0;j<8;j++){
           g.save();g.translate(20,20);g.rotate(j*tau/8);E(-4,-19,8,11,steel,silver,iron);g.restore();
         }
         D(20,20,15,black);D(20,20,14,silver);D(20,22,13,steel);D(20,20,11,iron);
         for(let j=0;j<8;j++)D(20+Math.cos(j*tau/8)*12,20+Math.sin(j*tau/8)*12,1,white);
-        D(20,20,9,"#12837e");S(20,20,11,light,"#1fbfae");S(20,20,5,white,light);
+        D(20,20,10,"#104346");D(20,20,9,"#12837e");L(13,16,17,12,aqua);L(23,27,27,23,pine);S(20,20,11,light,"#1fbfae");S(20,20,5,white,light);
       }else{
         D(20,23,16,brass);D(20,23,14,wine);D(20,23,12,black);
         P(red,5,29,1,12,11,19,9,6,18,11,26,1,25,10,33,6,31,16,38,21,34,26,25,23,18,28,28,35,17,37);
         P(light,9,29,5,19,14,24,12,12,18,17,23,6,23,14,29,12,28,17,36,21,28,21,22,20,14,27,21,35);
         L(17,19,21,11,sun,2);L(22,16,26,17,black,2);R(24,17,3,1,white);L(18,28,28,25,sun,2);
+        for(let j=0;j<5;j++)L(10+j,26+j,12+j,25+j,j%2?wine:sun);
+        L(30,29,34,28,scarlet);L(29,32,31,32,gold);
       }
     });
   }

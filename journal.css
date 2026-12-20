@@ -66,3 +66,43 @@
  #journal section{padding:5px}#journal{padding:6px}
 }
 @media(prefers-reduced-motion:reduce){#journal[open]{animation:none}}
+
+/* Red Army equipment locker */
+#kit{width:min(916px,97vw);padding:0 14px 16px;border:4px double #dda451;background:repeating-linear-gradient(0deg,#151e24 0 3px,#192329 3px 5px);box-shadow:0 0 0 5px #351917,0 18px 52px #000a}
+#kit header{margin:0 -14px;padding:10px 16px;letter-spacing:.06em;background:linear-gradient(110deg,#9b291f,#59161b);border-bottom:3px double #cd9347}
+#kit header button,#kit .arm-heading button{color:#ffe5ac;background:#40191a;border:1px solid #c48b49;padding:6px 12px;font-size:13px}
+#kit .arm-rack{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0}
+.arm-rack button,.arm-catalog>div{color:#ffda96;background:linear-gradient(#303d41,#19222c);border:1px solid #876747;box-shadow:inset 0 0 0 3px #141b22;padding:6px;font-weight:bold;font-size:13px}
+.arm-rack button{display:flex;align-items:center;flex-direction:column;gap:5px;justify-content:flex-start}
+.arm-rack button:is(:hover,[aria-pressed=true]){background:linear-gradient(#842b20,#401418);border-color:#ffe388}
+.arm-rack small{font-size:12px;color:#ffedc1;letter-spacing:.1em}
+.arm-rack canvas,.arm-rack i{width:64px;height:64px;image-rendering:pixelated}
+.arm-rack i{font:32px/60px monospace;border:1px dashed #96724c;color:#bc9b67}
+#kit .arm-heading{display:flex;gap:14px;align-items:center;margin:12px 0 5px;color:#ffde97;border-bottom:3px double #a17849;padding:0 0 7px;font-size:14px}
+.arm-heading b{margin-left:auto}
+#kit .primary{width:100%;padding:8px}
+#kit article{padding:6px;gap:4px;background:#11181f;border-left:3px solid #675338}
+#kit article:has([aria-pressed=true]){border-left-color:#ffc763}
+#kit article .march-item{grid-template-columns:66px 1fr;padding:6px}
+#kit article canvas{width:64px;height:64px}
+#kit article .tool{background:#263337;color:#ffe9b6;border:1px solid #88734e}
+#kit article .tool:hover:not(:disabled){background:#4b3f26;border-color:#ffd97d}
+#kit .perk{background:#242b2e}
+#kit .perk+.perk{color:#94e3c2}
+.arm-catalog{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.arm-catalog>div{display:grid;grid-template-columns:60px 1fr;gap:4px;align-items:center}
+.arm-catalog canvas{width:56px;height:56px;image-rendering:pixelated;grid-row:span 2}
+.arm-catalog small{color:#d5d0ba;font-size:12px;font-weight:400}
+@media(max-width:735px){
+ .arm-catalog{grid-template-columns:1fr 1fr}
+ #kit .arm-rack{gap:3px}.arm-rack canvas,.arm-rack i{width:40px;height:40px;line-height:40px}
+ .arm-rack small,.arm-rack button{font-size:11px;letter-spacing:0;padding:4px 1px}
+ #kit .arm-heading,#kit header{font-size:12px;gap:5px}
+ #journal aside>canvas{grid-row:1/7}
+}
+@media(max-width:510px){
+ #kit{padding:0 6px 10px}#kit header{margin:0 -6px;padding:6px}
+ .arm-catalog{grid-template-columns:1fr}
+ #kit .arm-heading button{padding:5px}
+ #journal .j-gear{font-size:11px;gap:4px}
+}

@@ -20,14 +20,34 @@ const marchLore=[
  "研究所の炉心を止めろ。古代兵器の脈動が近い。",
  "星鉄を炉へ返せ。最後の実験を終わらせ、広場に朝を。"
 ];
+const gearSlots=["体","頭","足","アクセサリー"];
 const relics=[
- ["赤衛軍の外套","防具","雑魚の被害 −18%","guard",.18,.06],
- ["雪原の脚甲","防具","移動速度 ＋12%","stride",.12,.04],
- ["極夜の翼衣","防具","回避の待ち時間 −15%","dash",.15,.06],
- ["双頭鷲の勲章","勲章","対ボス威力 ＋20%","boss",.2,.08],
- ["星鉄の歯車","勲章","研究収入 ＋30%","rp",.3,.1],
- ["火竜の印章","勲章","対雑魚威力 ＋25%","mob",.25,.1]
+ ["赤衛軍の外套","体","雑魚の被害 −18%","guard",.18,.06],
+ ["雪原の脚甲","足","移動速度 ＋12%","stride",.12,.04],
+ ["極夜の翼衣","体","回避の待ち時間 −15%","dash",.15,.06],
+ ["双頭鷲の勲章","アクセサリー","対ボス威力 ＋20%","boss",.2,.08],
+ ["星鉄の歯車","アクセサリー","研究収入 ＋30%","rp",.3,.1],
+ ["火竜の印章","アクセサリー","対雑魚威力 ＋25%","mob",.25,.1],
+ ["防疫外套","体","毒・猛毒・感染の継続被害 −40%","toxin",.4,.1],
+ ["観測兵の帽子","頭","距離180以上で会心率 ＋10pt","aim",.1,.03],
+ ["工兵の鉄帽","頭","出血の継続被害 −40%","bleedGuard",.4,.1],
+ ["赤星の軍帽","頭","守衛・精鋭に威力 ＋15%","elite",.15,.05],
+ ["斥候の短靴","足","拘束・麻痺・凍結の時間 −25%","control",.25,.08],
+ ["突撃長靴","足","回避の待ち時間 −8%","dash",.08,.02]
 ];
+function gearSlot(id){return typeof id==="string"?-1:gearSlots.indexOf(relics[id][1])}
+function statusLoss(p,damage,key){
+  const loss=Math.min(p.hp,damage*(1-(run.op?.stats[key]||0)));
+  if(run.op)run.op.bag.log.hurt+=loss;
+  p.hp-=loss;
+}
+function controlTick(dt){return dt/(1-(run.op?.stats.control||0))}
+function gearPath(id){
+  if(id<3)return ["stride",.035,"移動"];
+  if(id<6)return ["crit",.04,"会心"];
+  return id===6?["bleedGuard",.05,"出血軽減"]:id===8?["toxin",.05,"毒軽減"]:
+    gearSlot(id)===2?["stride",.02,"移動"]:["guard",.015,"雑魚軽減"];
+}
 function readMarch(){
   try{
     const s=JSON.parse(localStorage.getItem(marchKey));
@@ -75,8 +95,13 @@ function setupMarch(state){
   const o=run.op,p=run.player;
   o.front=marchFronts[o.rank-1];
   o.stars=state?.stars??0;o.leg=state?.leg??0;o.count=0;o.total=state?.total??0;o.lives=state?.lives??2;
-  o.bag=state?structuredClone(state.bag):{arms:[p.weapon],owned:[],slots:[null,null],mods:{}};
+  o.bag=state?structuredClone(state.bag):{arms:[p.weapon],owned:[],slots:gearSlots.map(()=>null),mods:{}};
   const b=o.bag;
+  if(b.slots.length===2){
+    const legacy=b.slots;
+    b.slots=gearSlots.map(()=>null);
+    for(const id of legacy)if(id!=null)b.slots[gearSlot(id)]=id;
+  }
   b.sites??=Array(16).fill(0);b.stock??=[0,0,0,0];b.forged??=[];b.extras??=caches.map(()=>0);
   fieldJob(o);
   if(state){
@@ -106,25 +131,29 @@ function applyRelics(){
   run.player.skills[0].evolved=o.stats.smith;
 }
 function relicStats(b,weapon){
-  const stats={guard:0,stride:0,dash:0,boss:0,rp:0,mob:0,power:0,crit:0};
+  const stats={guard:0,stride:0,dash:0,boss:0,rp:0,mob:0,power:0,crit:0,toxin:0,bleedGuard:0,control:0,aim:0,elite:0};
   const forged=id=>b.mods[id]?.every(x=>x===3)?id:null;
-  stats.armed=forged(weapon);stats.armor=forged(b.slots[0]);stats.medal=forged(b.slots[1]);
+  stats.armed=forged(weapon);stats.armor=forged(b.slots[0]);stats.head=forged(b.slots[1]);stats.boots=forged(b.slots[2]);stats.medal=forged(b.slots[3]);
   for(const id of b.slots)if(id!=null){
-    const [,slot,,key,base,gain]=relics[id],mod=b.mods[id]||[0,0];
+    const [,,,key,base,gain]=relics[id],mod=b.mods[id]||[0,0];
     stats[key]+=base+gain*mod[0];
-    if(slot==="防具")stats.stride+=.035*mod[1];
-    else stats.crit+=.04*mod[1];
+    const [extra,step]=gearPath(id);
+    stats[extra]+=step*mod[1];
   }
   const mod=b.mods[weapon]||[0,0];
   stats.power=mod[0]*.1;stats.crit+=mod[1]*.05;
   stats.smith=b.forged.includes(weapon);
   caches.forEach(([,,key,gain],j)=>stats[key]+=gain*b.extras[j]);
+  if(stats.armor===6)stats.toxin+=.1;
+  if(stats.head===8)stats.bleedGuard+=.1;
+  if(stats.boots===10)stats.control+=.15;
+  if(stats.head===9)stats.boss+=.08;
   stats.guard=Math.min(.75,stats.guard);
   return stats;
 }
 function equipMarch(id){
   const p=run.player,b=run.op.bag;
-  if(typeof id==="number")b.slots[id<3?0:1]=id;
+  if(typeof id==="number")b.slots[gearSlot(id)]=id;
   else{
     p.weapon=id;p.sword=id==="sword";
     p.rate=.71*(["bow","crystal","sword"].includes(id) ? .85**p.skills[0].support : 1);
@@ -147,27 +176,51 @@ function marchItem(id,sub,act){
   name.textContent=marchName(id);note.textContent=sub;
   el.append(marchIcon(id),name,note);return el;
 }
-function openKit(forge=false){
+function openKit(forge=false,slot=null){
   const p=run.player,o=run.op,b=o.bag,data=researchData(p),panel=ui.kit;
-  let crafting=forge===true;
+  let crafting=forge===true,filter=slot;
+  const names=["主武器",...gearSlots];
+  function choose(k){
+    filter=filter===k?null:k;
+    render();panel.scrollTop=0;
+  }
   function render(){
     const body=panel.querySelector("section");body.replaceChildren();
     panel.querySelector("output").textContent=data.points.toLocaleString()+" RP";
-    const current=document.createElement("p");
-    current.className="kit-current";
-    current.textContent="主武器 "+marchName(p.weapon)+" ／ 防具 "+(b.slots[0]==null?"未装着":marchName(b.slots[0]))+" ／ 勲章 "+(b.slots[1]==null?"未装着":marchName(b.slots[1]));
-    body.append(current);
+    const rack=document.createElement("nav");rack.className="arm-rack";
+    [p.weapon,...b.slots].forEach((id,i)=>{
+      const tile=button("","",()=>{crafting=false;choose(i-1)});
+      tile.setAttribute("aria-pressed",String(!crafting&&filter===i-1));
+      const label=document.createElement("small");label.textContent=names[i];
+      tile.append(label);
+      if(id!=null)tile.append(marchIcon(id));else{
+        const empty=document.createElement("i");empty.textContent="＋";tile.append(empty);
+      }
+      tile.append(id==null?"未装着":marchName(id));rack.append(tile);
+    });
+    body.append(rack);
     body.append(button(crafting?"◀ 装備と研究に戻る":"★ 星鉄鍛造所　"+b.forged.length+"/8　｜　探索 "+fieldCount(b)+"/48","primary",()=>{
       crafting=!crafting;render();panel.scrollTop=0;
     }));
     if(crafting){forgePanel(body,b,render);return}
-    for(const id of [...b.arms,...b.owned]){
+    const heading=document.createElement("div");heading.className="arm-heading";
+    heading.append(button("全装備","",()=>{filter=null;render();panel.scrollTop=0}),filter==null?"装着・研究":"部位別　"+names[filter+1]);
+    const count=document.createElement("b");count.textContent="支給品 "+b.owned.length+" / "+relics.length;heading.append(count);body.append(heading);
+    const visible=id=>filter==null||gearSlot(id)===filter;
+    for(const id of [...b.arms,...b.owned].filter(visible)){
       const active=p.weapon===id||b.slots.includes(id);
       const row=document.createElement("article"),mod=b.mods[id]??=[0,0];
       const item=marchItem(id,(active?"◆ 装着中　":"クリックで装着　")+marchDetail(id),()=>{equipMarch(id);render()});
       item.setAttribute("aria-pressed",String(active));row.append(item);
+      if(typeof id==="number"){
+        const [,,text,,base,gain]=relics[id];
+        const [second,step,sub]=gearPath(id);
+        const total=Number(((base+gain*mod[0])*100).toFixed(1));
+        const effect=text.replace(/\d+(?=pt|%)/,total);
+        item.querySelector("small").textContent=(active?"◆ 装着中":"選択で装着")+" ・ "+relics[id][1]+"　"+effect+(mod[1]?" ／ "+sub+" ＋"+Number((step*mod[1]*100).toFixed(1))+(second==="stride"?"%":"pt"):"");
+      }
       const paths=typeof id==="string"?["全攻撃 +10%","会心 +5pt"]:
-        ["固有效果 +"+Math.round(100*relics[id][5])+"pt",id<3?"移動 +3.5%":"会心 +4pt"];
+        ["固有效果 +"+Math.round(100*relics[id][5])+"pt",gearPath(id)[2]+" +"+Number((gearPath(id)[1]*100).toFixed(1))+(gearPath(id)[0]==="stride"?"%":"pt")];
       paths.forEach((label,j)=>{
         const cost=[400,900,1800][mod[j]];
         const upgrade=button(label+"　"+mod[j]+"/3"+(cost?"　"+cost+" RP":"　MAX"),"tool",()=>{
@@ -186,8 +239,18 @@ function openKit(forge=false){
       }
       body.append(row);
     }
+    const missing=relics.map((_,i)=>i).filter(i=>visible(i)&&!b.owned.includes(i)).sort((a,b)=>gearSlot(a)-gearSlot(b));
+    if(missing.length){
+      const title=document.createElement("p");title.className="arm-heading";title.textContent="未入手　／　星鉄補給庫で獲得";
+      const list=document.createElement("div");list.className="arm-catalog";
+      for(const id of missing){
+        const card=document.createElement("div"),desc=document.createElement("small");
+        desc.textContent=marchDetail(id);card.append(marchIcon(id),marchName(id),desc);list.append(card);
+      }
+      body.append(title,list);
+    }
   }
-  render();panel.showModal();
+  render();panel.showModal();panel.scrollTop=0;
 }
 function marchLoot(){
   const o=run.op,b=o.bag,p=run.player;
@@ -195,7 +258,8 @@ function marchLoot(){
   modal("loot","★ 星鉄補給庫　"+(o.leg+1)+" / 2","戦利品を一つ選択","確定報酬　星鉄 ×1 ＋ "+caches[extra][0]+"（"+caches[extra][1]+"）\n一時停止 → 装備庫 → 星鉄鍛造所で合成。青矢印の拠点は門に入るまで探索できます。");
   const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
   const arm=pick(researchWeapons.filter(k=>!b.arms.includes(k)));
-  const relic=pick(relics.map((_,j)=>j).filter(j=>!b.owned.includes(j)));
+  const unseen=relics.map((_,j)=>j).filter(j=>!b.owned.includes(j));
+  const relic=pick(unseen.filter(id=>b.slots[gearSlot(id)]==null))??pick(unseen);
   function take(id){
     if(mode!=="loot")return;
     if(id==="supply"){
@@ -434,9 +498,18 @@ const marchSpecial={
  2:"天馬　ジャスト回避で回避を即再使用",
  3:"戴冠　ボスのHPが半分を切ると威力＋35%",
  4:"再点火　精鋭と守衛の撃破で＋120 RP",
- 5:"灼印　会心で雑魚が2秒間炎上"
+ 5:"灼印　会心で雑魚が2秒間炎上",
+ 6:"密閉繊維　毒・猛毒・感染の軽減がさらに＋10pt",
+ 7:"狙撃手　距離180以上の会心に威力＋20%",
+ 8:"止血帯　出血の軽減がさらに＋10pt",
+ 9:"赤旗の号令　対ボス威力＋8pt",
+ 10:"脱出術　拘束・麻痺・凍結の短縮がさらに＋15pt",
+ 11:"突撃命令　ジャスト回避後の3秒間、威力＋15%"
 };
 function marchHit(e,p,amount,critical,s){
+  if(s.elite&&(e.sentry||e.unit!=null))amount*=1+s.elite;
+  if(s.head===7&&critical&&squaredGap(e,p)>=180*180)amount*=1.2;
+  if(s.boots===11&&p.perfectUntil>run.t)amount*=1.15;
   if(s.smith)amount=steelHit(e,p,amount,critical);
   if(e.ward>run.t&&s.armed!=="axe")amount*=.4;
   switch(s.armed){
