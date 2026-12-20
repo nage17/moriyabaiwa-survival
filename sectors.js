@@ -75,7 +75,7 @@ function railImpact(a,e,player){
     if(!hurt(e.maxHp*.5,undefined,e,false,true))return;
     e.evadeLeft=0;
   }else{
-    e.hp-=15000;e.hit=.12;e.charge=0;e.wind=0;
+    journalHit(e,15000,"列車");e.hp-=15000;e.hit=.12;e.charge=0;e.wind=0;
     showDamage(e,15000);
   }
   const side=Math.abs(a.x)>arena.x-360?-Math.sign(a.x):e.x<a.x?-1:1;

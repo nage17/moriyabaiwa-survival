@@ -389,7 +389,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
       if(wave.hits.has(e)||d>r+e.type.size||d<r-e.type.size-28)continue;
       wave.hits.add(e);
       e.slow=Math.max(e.slow||0,wave.up?3:1.25);
-      hitEnemy(e,36*cold.attack*rewardPower(p));e.chillUntil=run.t+(wave.up?3:1.25);
+      hitEnemy(e,36*cold.attack*rewardPower(p),"","cold");e.chillUntil=run.t+(wave.up?3:1.25);
     }
   }
   if (!nearest) return;
@@ -402,7 +402,7 @@ function tickArsenal(p, enemies, nearest, ready, haste) {
     targets.forEach((target,order)=>{
       cancelAlong(discharge,p.x,p.y,8,target.x,target.y);
       run.effects.push({move:"coil",up:coil.evolved,endpoint:target,range,order,life:.85});
-      hitEnemy(target,rewardPower(p)*(36+24*coil.attack)*(1+.1*coil.support));
+      hitEnemy(target,rewardPower(p)*(36+24*coil.attack)*(1+.1*coil.support),"","coil");
     });
     if(coil.evolved){
       const angle=e=>Math.atan2(e.y-p.y,e.x-p.x);
@@ -424,9 +424,8 @@ function swingStarter(p,enemies,ready,haste){
   if(!p.skills[0].attack || !starterPairs[id] || p.timers.starter>0) return;
   const skill=p.skills[0], lv=skill.attack, up=skill.evolved;
   const reach={axe:97+10*lv,bow:900,scythe:115+10*lv,hammer:125+10*lv}[id];
-  const cooldown={axe:.9,bow:1.06,scythe:1.04,hammer:1.18}[id];
   const targets=enemies.filter(e=>e.hp>0&&distance(e,p)<=reach+e.type.size).sort(byDistance);
-  const interval=id==="bow"?Math.max(.38,cooldown*haste*p.rate/.71):cooldown*haste;
+  const interval=attackInterval(p,haste);
   if (!targets.length || !ready("starter",interval)) return;
   const extra=ration.support===5?7:ration.support;
   const power=(p.power+1.4*p.level)*(p.buff>0?1.5:1);
@@ -468,7 +467,7 @@ function swingStarter(p,enemies,ready,haste){
       const fissure=axe&&up&&d<=reach*riftLength+e.type.size&&along>=0&&across*Math.cos(riftHalf)-along*Math.sin(riftHalf)<=e.type.size;
       if(!cone&&!fissure) continue;
       hit.add(e);
-      hitEnemy(e,power*(axe?2.55*(1+.2*skill.support):hammer?2.15:.83));
+      hitEnemy(e,power*(axe?2.55*(1+.2*skill.support):hammer?2.15:.83),"",id);
       if(id==="scythe"){
         if (!(e.bleedUntil >= run.t)) e.bleedTick = run.t+.5;
         e.bleedUntil=run.t+(up?4:2);
@@ -564,14 +563,14 @@ function tickExtras(p,enemies,target,ready,haste){
     for(const aim of flare.evolved?[list[0],list[Math.floor(list.length/2)],list.at(-1)].filter((v,i,a)=>a.indexOf(v)===i):[target]){
       const radius=55+12*flare.support;
       run.effects.push({move:"flare",x:aim.x,y:aim.y,radius,life:.36});
-      blast(aim,radius,27*flare.attack*rewardPower(p,6));
+      blast(aim,radius,27*flare.attack*rewardPower(p,6),0,undefined,"flare");
     }
   }
   if(siren.attack&&!resonating(p,4)&&ready("siren",4-.3*siren.support)){
     const radius=siren.evolved?300:150;
     run.effects.push({move:"siren",x:p.x,y:p.y,radius,life:.36});
     for(const e of enemies)if(distance(e,p)<=radius+e.type.size)e.slow=Math.max(e.slow||0,siren.evolved?2:1);
-    blast(p,radius,40*siren.attack*rewardPower(p),0,"#92efff");
+    blast(p,radius,40*siren.attack*rewardPower(p),0,"#92efff","siren");
   }
   strikeStarter(p,enemies,target,ready,haste);
 }
@@ -582,10 +581,10 @@ function strikeStarter(p,enemies,target,ready,haste){
   const length=spear?159+10*lv+14*skill.support:65+4*lv;
   if(distance(p,target)>length+target.type.size)return;
   if(spear){
-    if(!p.combo&&ready("thrust",Math.max(.68,1.05*haste)))p.combo=up?5:3;
+    if(!p.combo&&ready("thrust",attackInterval(p,haste)))p.combo=up?5:3;
     if(!p.combo||!ready("stab",.12))return;
     p.combo--;
-  }else if(!ready("punch",Math.max(.075,(.56-.087*lv)*haste)))return;
+  }else if(!ready("punch",attackInterval(p,haste)))return;
   const aim=Math.atan2(target.y-p.y,target.x-p.x);
   const width=(spear?(up?55:30):26)+ration.support*3;
   const ray={x:p.x,y:p.y,aim,length};
@@ -599,14 +598,14 @@ function strikeStarter(p,enemies,target,ready,haste){
   let landed=false;
   for(const e of enemies){
     if(e.hp<=0||lineGap(e,ray)>width+e.type.size||(e.x-p.x)*Math.cos(aim)+(e.y-p.y)*Math.sin(aim)<0)continue;
-    hitEnemy(e,power*(spear?.72:1.65));landed=true;
+    hitEnemy(e,power*(spear?.72:1.65),"",p.weapon);landed=true;
   }
   strike.landed=landed;
   if(!spear&&landed){
     const tree=p.research?.trees?.fist||{};
     const recoil=rankOf(tree,16)?0:rankOf(tree,2)?.5:1;
     p.hp=Math.max(Math.min(1,p.hp),p.hp-recoil*(1-.15*skill.support));
-    if(up)blast(target,78,power*.5,0,"#ffc253");
+    if(up)blast(target,78,power*.5,0,"#ffc253","fist");
   }
 }
 function drawExtras(e){

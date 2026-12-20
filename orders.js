@@ -239,7 +239,7 @@ function applyBranchHits(fx,cfg,lv,contacts,candidates,target){
       const execute=cfg.execute&&e.hp<=e.maxHp*(cfg.execute+(up?.2:0))?2:1;
       const far=cfg.rangeBonus?1+Math.min(1,d/baseR)*(up?2:1):1;
       const direct=cfg.direct&&e===target?(up?2:1.5):cfg.core&&d<=radius*.48+e.type.size?(up?2.2:1.6):1;
-      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.2:1)*(lv(13)&&e.type.boss?1.55:1),cfg.core?"blast":"");
+      hitEnemy(e,dmg*execute*far*direct*(lv(19)&&e.slow>0?1.2:1)*(lv(13)&&e.type.boss?1.55:1),cfg.core?"blast":"",id);
     }
     if(lv(6)&&!fx.chained&&struck.size){
       fx.chained=true;
@@ -248,7 +248,7 @@ function applyBranchHits(fx,cfg,lv,contacts,candidates,target){
         const next=candidates.find(e=>e.hp>0&&!struck.has(e)&&distance(e,from)<(lv(20)?300:200));
         if(!next)break;
         run.spells.push({...makeBolt(from,next,true),branch:true});
-        hitEnemy(next,dmg*(lv(20)?1:.75));
+        hitEnemy(next,dmg*(lv(20)?1:.75),"",id);
         struck.add(next);from=next;
       }
     }
@@ -808,7 +808,9 @@ function initOrders(){
   ui.news.onclick=()=>{
     show("更新履歴");
     for(const line of [
-      "★ 最新　赤星遠征",
+      "★ 最新　遠征手帳",
+      "赤星遠征の一時停止画面か J キーで開けます。能力値を選ぶと効果の計算がわかります。装備交換の前後比較、区画別の戦績と研究費台帳も追加。",
+      "赤星遠征",
       "16面を戦果で進軍。守衛と敵を倒し、星鉄補給庫で武器や装備を選択。残機2を共有し、面の開始時と補給後に自動保存。一時停止から装備交換・研究ができます。",
       "戦闘処理の軽量化",
       "描画解像度を維持しながら、画面外の描画、弾の当たり判定、敵の探索、経験値の回収処理を軽量化しました。",

@@ -4,7 +4,7 @@ function researchData(p){
 }
 function earnResearch(amount){
   if(run.op){
-    researchData(run.player).points+=Math.round(amount*run.op.front.rp*(1+run.op.stats.rp));
+    researchData(run.player).points+=marchRP(run.op,amount);
     return;
   }
   for(const p of [run.player,run.partner])if(p)researchData(p).points+=amount*(run.ex&&amount===1?2:10);
@@ -68,7 +68,7 @@ function study(p,id,n,free=false){
   if(!canStudy(p,id,n))return false;
   const data=researchData(p),t=data.trees[id]??={},cost=treePrice(n,t);
   if(!free&&data.points<cost)return false;
-  if(!free)data.points-=cost;
+  if(!free){if(run?.op)syncLedger();data.points-=cost;if(run?.op)syncLedger()}
   if(!t.multi){
     const old=Array.from({length:14},(_,i)=>rankOf(t,i));
     t.ranks=Object.fromEntries(old.map((v,i)=>[i,v]).filter(a=>a[1]));t.multi=true;
@@ -392,7 +392,7 @@ function initResearch(){
   }
   matchMedia("(max-width:680px)").addEventListener("change",()=>{if(panel.open)render()});
   ui.rp.onclick=()=>{
-    if(!hero()||(!coop.watching&&mode!=="playing"))return;
+    if(!hero()||(!coop.watching&&mode!=="playing"&&!journalOpen()))return;
     keys.clear();pointer=null;id=hero().weapon;selected=null;
     if(!researchCount(hero(),id,false))id=researchWeapons.find(k=>researchCount(hero(),k,false))||id;
     render();panel.showModal();panel.scrollTop=0;
@@ -408,7 +408,7 @@ function initResearch(){
     const p=hero();
     const active=coop.watching?!!p:mode==="playing";
     ui.rp.hidden=!active;
-    if(!active){if(panel.open)panel.close();return}
+    if(!active&&!journalOpen()){if(panel.open)panel.close();return}
     const free=!coop.watching&&run.lab?.allWeapons&&run.lab.free;
     const count=Object.keys(schools).reduce((v,k)=>v+researchCount(p,k,free),0);
     hudValue(ui.rp,"textContent","研究 "+count+" ｜ "+(free?"∞":(p.research?.points||0).toLocaleString())+" RP");

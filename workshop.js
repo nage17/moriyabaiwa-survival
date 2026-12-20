@@ -54,12 +54,12 @@ function upgradeWorkshop(p, pair, kind) {
   }
 }
 
-function blast(center, radius, damage, burn = 0, color = "#ff9b50") {
+function blast(center, radius, damage, burn = 0, color = "#ff9b50", weapon="その他") {
   cancelSmallShots({},shot=>distance(center,shot)<=radius+shot.radius);
   run.effects.push({ x: center.x, y: center.y, radius, color, burn, life: .3 });
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(center, enemy) > radius + enemy.type.size) continue;
-    hitEnemy(enemy,damage,radius>=120?"blast":"");
+    hitEnemy(enemy,damage,radius>=120?"blast":"",weapon);
     if (burn) enemy.burn = Math.max(enemy.burn || 0, burn);
   }
 }
@@ -125,7 +125,7 @@ function cancelWithGear(item,wheel,index,dt){
 function swordStrike(p,enemies,nearest,ready,haste){
   const g=p.gear;
   const reach = 82 + 12 * p.skills[0].attack;
-  if (p.sword && p.skills[0].attack && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", p.rate * .8 * haste)) {
+  if (p.sword && p.skills[0].attack && nearest && distance(nearest, p) <= reach + nearest.type.size && ready("sword", attackInterval(p,haste))) {
     const extra = g.ration.support === 5 ? 7 : g.ration.support;
     const count = (p.skills[0].evolved ? 5 : 1) + extra;
     const dance = p.skills[0].evolved;
@@ -147,7 +147,7 @@ function swordStrike(p,enemies,nearest,ready,haste){
         if (struck.has(enemy) || distance(p, enemy) > reach + enemy.type.size) continue;
         if (along >= 0 && across <= along * 1.15 + enemy.type.size) {
           struck.add(enemy);
-          hitEnemy(enemy, (p.power + 2 * p.level) * (p.buff > 0 ? 1.5 : 1));
+          hitEnemy(enemy, (p.power + 2 * p.level) * (p.buff > 0 ? 1.5 : 1),"","sword");
         }
       }
     }
@@ -209,7 +209,7 @@ function tickWorkshop(p, dt, moved) {
       if(e.hp<=0||e.air||e.reveal>0)continue;
       const fx=impacts.find(a=>distance(a,e)<=a.radius+e.type.size);
       if(!fx)continue;
-      hitEnemy(e,fx.damage,"blast");
+      hitEnemy(e,fx.damage,"blast","hammer");
       if(fx.up)e.slow=Math.max(e.slow||0,1.5);
     }
   }
@@ -231,14 +231,14 @@ function tickWorkshop(p, dt, moved) {
   if (g.bell.attack && ready("bell", 1)) {
     const factor = g.bell.attack * (g.bell.evolved ? 2 : 1);
     restoreHp(p, (p.maxHp - p.hp) * .01 * factor, p.maxHp * .04);
-    blast(p, 70, rewardPower(p,2.5) * p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d");
+    blast(p, 70, rewardPower(p,2.5) * p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d","bell");
   }
   if (g.field.attack && !resonating(p,2) && ready("field", 1)) {
     const up=g.field.evolved, radius=85*(up?1.25:1);
     cancelSmallShots({},shot=>distance(p,shot)<=radius+shot.radius);
 
     for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
-      hitEnemy(e,rewardPower(p,1.4)*p.level*g.field.attack);
+      hitEnemy(e,rewardPower(p,1.4)*p.level*g.field.attack,"","field");
       if(up){
         e.slow=Math.max(e.slow||0,1.2);
         const a=Math.atan2(e.y-p.y,e.x-p.x);
@@ -261,7 +261,7 @@ function tickWorkshop(p, dt, moved) {
     p.travel += moved;
     if (p.travel >= 650) {
       p.travel = 0;
-      blast(p, 95, 10 * g.coal.support*rewardPower(p));
+      blast(p, 95, 10 * g.coal.support*rewardPower(p),0,undefined,"coal");
     }
   }
   if (nearest && g.steel.attack && ready("steel", 1.45)) launch("steel", 0, 390, 10 * g.steel.attack*rewardPower(p), nearest);
@@ -293,7 +293,7 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       const x = e.x - p.x, y = e.y - p.y;
       if (x * dx + y * dy > 0 && Math.abs(x * dy - y * dx) < 12 + e.type.size) {
-        hitEnemy(e, 25 * g.beam.attack*rewardPower(p));
+        hitEnemy(e, 25 * g.beam.attack*rewardPower(p),"","beam");
         if (g.beam.evolved) e.slow = 3;
       }
     }
@@ -306,7 +306,7 @@ function tickWorkshop(p, dt, moved) {
     run.decals.push(wheel);
     for (const e of enemies) {
       if (distance(wheel, e) < 9 + e.type.size && !(e.gearUntil > run.t)) {
-        hitEnemy(e, g.gear.attack * (g.gear.evolved ? 6 : 3)*rewardPower(p,3.5));
+        hitEnemy(e, g.gear.attack * (g.gear.evolved ? 6 : 3)*rewardPower(p,3.5),"","gear");
         e.gearUntil = run.t + .25;
       }
     }
@@ -343,7 +343,7 @@ function tickWorkshop(p, dt, moved) {
           dog.hp = Math.max(0, dog.hp - 2);
           if (!dog.hp) dog.revive = 10;
           cancelSmallShots({},shot=>distance(dog,shot)<=20+shot.radius);
-          hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1));
+          hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1),"","dog");
           if (g.dog.evolved) {
             nearest.slow = 2;
             nearest.poisonUntil = run.t + 1;
@@ -374,12 +374,12 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > (bouncing ? 12 : 9) + e.type.size) continue;
       item.hits.add(e);
-      hitEnemy(e, bouncing ? p.level * g.ball.attack*rewardPower(p,1.25) : item.damage);
+      hitEnemy(e, bouncing ? p.level * g.ball.attack*rewardPower(p,1.25) : item.damage,"",item.id);
       if (item.id === "steel") {
-        blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack*rewardPower(p), 4);
+        blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack*rewardPower(p), 4,undefined,"steel");
         if (g.steel.evolved) run.embers.push({x:item.x, y:item.y, start:run.t});
       }
-      if (item.id === "pen" && g.pen.evolved) blast(item, 54, item.damage*.35);
+      if (item.id === "pen" && g.pen.evolved) blast(item, 54, item.damage*.35,0,undefined,"pen");
       if (!bouncing && item.id !== "rail") return false;
     }
     return bouncing || (item.life -= dt) > 0;

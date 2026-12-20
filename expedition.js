@@ -44,6 +44,7 @@ function writeMarch(o,state){
   }catch{o.saveError=true}
 }
 function marchSnapshot(i,leg){
+  syncLedger();
   const p=run.player,hero={};
   for(const key of ["weapon","skills","orders","research","maxHp","hp","level","goal","xp","power","rate","speed","magnet","aura","lastPair"])hero[key]=p[key];
   hero.skills=p.skills.map(({attack,support,evolved})=>({attack,support,evolved}));
@@ -93,28 +94,33 @@ function setupMarch(state){
     }
     p.goal=xpGoal(p.level);researchData(p).points=o.i*6200;
   }
+  initLedger(o,p);
   applyRelics();p.hurt=2;
   run.chests=[];
   chooseBeacon();
   checkpoint();
 }
 function applyRelics(){
-  const o=run.op,b=o.bag;
-  const stats=o.stats={guard:0,stride:0,dash:0,boss:0,rp:0,mob:0,power:0,crit:0};
+  const o=run.op;
+  o.stats=relicStats(o.bag,run.player.weapon);
+  run.player.skills[0].evolved=o.stats.smith;
+}
+function relicStats(b,weapon){
+  const stats={guard:0,stride:0,dash:0,boss:0,rp:0,mob:0,power:0,crit:0};
   const forged=id=>b.mods[id]?.every(x=>x===3)?id:null;
-  stats.armed=forged(run.player.weapon);stats.armor=forged(b.slots[0]);stats.medal=forged(b.slots[1]);
+  stats.armed=forged(weapon);stats.armor=forged(b.slots[0]);stats.medal=forged(b.slots[1]);
   for(const id of b.slots)if(id!=null){
     const [,slot,,key,base,gain]=relics[id],mod=b.mods[id]||[0,0];
     stats[key]+=base+gain*mod[0];
     if(slot==="防具")stats.stride+=.035*mod[1];
     else stats.crit+=.04*mod[1];
   }
-  const mod=b.mods[run.player.weapon]||[0,0];
+  const mod=b.mods[weapon]||[0,0];
   stats.power=mod[0]*.1;stats.crit+=mod[1]*.05;
-  stats.smith=b.forged.includes(run.player.weapon);
-  run.player.skills[0].evolved=stats.smith;
+  stats.smith=b.forged.includes(weapon);
   caches.forEach(([,,key,gain],j)=>stats[key]+=gain*b.extras[j]);
   stats.guard=Math.min(.75,stats.guard);
+  return stats;
 }
 function equipMarch(id){
   const p=run.player,b=run.op.bag;
@@ -141,9 +147,9 @@ function marchItem(id,sub,act){
   name.textContent=marchName(id);note.textContent=sub;
   el.append(marchIcon(id),name,note);return el;
 }
-function openKit(){
+function openKit(forge=false){
   const p=run.player,o=run.op,b=o.bag,data=researchData(p),panel=ui.kit;
-  let crafting=false;
+  let crafting=forge===true;
   function render(){
     const body=panel.querySelector("section");body.replaceChildren();
     panel.querySelector("output").textContent=data.points.toLocaleString()+" RP";
@@ -166,14 +172,19 @@ function openKit(){
         const cost=[400,900,1800][mod[j]];
         const upgrade=button(label+"　"+mod[j]+"/3"+(cost?"　"+cost+" RP":"　MAX"),"tool",()=>{
           if(!cost||data.points<cost)return;
-          data.points-=cost;mod[j]++;applyRelics();run.refreshPauseInventory?.();sample("loot");render();
+          syncLedger();data.points-=cost;syncLedger();mod[j]++;applyRelics();run.refreshPauseInventory?.();sample("loot");render();
         });
         upgrade.disabled=!cost||data.points<cost;row.append(upgrade);
       });
       const perk=document.createElement("small");
       perk.className="perk";
       perk.textContent=(mod.every(x=>x===3)?"★ 覚醒済み　":"◇ 両方Lv.3で覚醒　")+marchSpecial[id];
-      row.append(perk);body.append(row);
+      row.append(perk);
+      if(!active){
+        const delta=equipmentDelta(id,p,o);
+        if(delta){const preview=document.createElement("small");preview.className="perk";preview.textContent="交換後　"+delta;row.append(preview)}
+      }
+      body.append(row);
     }
   }
   render();panel.showModal();
@@ -195,7 +206,7 @@ function marchLoot(){
       (typeof id==="string"?b.arms:b.owned).push(id);equipMarch(id);
     }
     b.stock[0]++;b.extras[extra]++;applyRelics();
-    o.leg++;o.count=0;o.zone=null;
+    o.leg++;journalSector(o);o.count=0;o.zone=null;
     p.hurt=2;run.magnetUntil=run.t+4;
     chooseBeacon();checkpoint();sample("loot");
     setMode("playing");updateHud();
@@ -447,6 +458,7 @@ function marchHit(e,p,amount,critical,s){
 function marchKill(enemy){
   const o=run.op;
   o.total++;
+  journalKill(enemy);
   if(run.finalBattle)return;
   if(o.site?.k===1&&distance(run.player,o.site)<145)o.site.progress=Math.min(5,o.site.progress+1);
   marchTaskKill(o,enemy);

@@ -149,10 +149,10 @@ function tickResonance(p,dt){
         e.x=fieldBound(e.x+dx/d*74,arena.x);
         e.y=fieldBound(e.y+dy/d*74,arena.y);
       }
-      hitEnemy(e,f.dmg*(k===3&&e.slow>0?2:k===4&&e.type.boss&&d<=e.type.size+36?3:1),k===4||k===1&&f.step===2?"blast":"");
+      hitEnemy(e,f.dmg*(k===3&&e.slow>0?2:k===4&&e.type.boss&&d<=e.type.size+36?3:1),k===4||k===1&&f.step===2?"blast":"",resonances[k].name);
       if(k===0&&bolts++<6){
         run.spells.push(makeBolt({x:e.x+30,y:e.y-210},e,true));
-        e.chillUntil=run.t+1;hitEnemy(e,f.dmg*.85);
+        e.chillUntil=run.t+1;hitEnemy(e,f.dmg*.85,"",resonances[k].name);
       }
       if(k===1&&f.step===2)e.burn=Math.max(e.burn||0,3);
     }
@@ -771,7 +771,7 @@ function updateFireDive(p, dt) {
   let hit = false;
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(dive, enemy) > radius + enemy.type.size) continue;
-    hitEnemy(enemy,dive.damage,radius>=120||dive.evolved?"blast":"");
+    hitEnemy(enemy,dive.damage,radius>=120||dive.evolved?"blast":"","火球");
     hit = true;
   }
   if (dive.evolved && hit) restoreHp(p, 3);
@@ -825,7 +825,7 @@ function castSpells(p, dt) {
       const bolt=makeBolt(start,target,lightning.evolved);
       run.spells.push(bolt);
       cancelAlong(bolt,start.x,start.y,8);
-      hitEnemy(target, (17 + lightning.attack * 8) * boost * (1+.1*p.gear.coil.support));
+      hitEnemy(target, (17 + lightning.attack * 8) * boost * (1+.1*p.gear.coil.support),"","落雷");
       origin = target;
     }
   }
@@ -1652,6 +1652,7 @@ function duelDamage(p, power, duel) {
 }
 
 function perfectEvade(p){
+  if(run.op)run.op.bag.log.perfect++;
   if(run.op?.rank===5)earnStar(run.op);
   p.perfectUntil=run.t+3;
   p.evadeCD*=run.op?.stats.armor===2?0:.5;
@@ -1724,7 +1725,9 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
   const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
+  const hpBefore=p.hp;
   p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1:1-(run.op?.stats.guard||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
+  if(run.op)run.op.bag.log.hurt+=hpBefore-p.hp;
   if(run.op&&(run.op.rank===3||run.op.rank===6)&&loss>0)run.op.streak=0;
   p.hurt = run.op?.stats.armor===0 ? .83 : .58;
   if(run.finale){p.lastNaitoHit=run.t;p.cleanCount=0}
@@ -1873,7 +1876,7 @@ function incomingDamage(enemy, amount) {
 }
 
 let nextHitSound=0;
-function hitEnemy(enemy, amount, source="") {
+function hitEnemy(enemy, amount, source="", weapon="その他") {
   if(run.release||enemy.reveal>0)return;
   if (enemy.hp <= 0 || enemy.air || enemy.flashTime>0 && enemy.type.skill==="polar") return;
   const p = run.player;
@@ -1883,13 +1886,13 @@ function hitEnemy(enemy, amount, source="") {
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
   if(stats){
-    amount*=1+stats.power+(enemy.type.boss?stats.boss:stats.mob);
+    amount*=gearFactor(stats,enemy.type.boss);
   }
-  const critical=(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random() < .05 + .04 * g.dice.support+(stats?.crit||0);
+  const critical=(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats);
   if(stats)amount=marchHit(enemy,p,amount,critical,stats);
   if (critical) {
     if (g.dice.attack) workshopMark("dice",enemy.x,enemy.y);
-    amount *= (2 + .2 * g.dice.attack) * (g.dice.evolved ? 2 : 1);
+    amount *= heroCritPower(p);
   }
   if(p.perfectUntil>run.t)amount*=1.5;
   if(eventActive(4))amount*=1.4;
@@ -1908,6 +1911,7 @@ function hitEnemy(enemy, amount, source="") {
   if(shatter)enemy.chillUntil=0;
   showDamage(enemy,amount,shatter?"ice":critical?"critical":"normal");
   if(run.partner)enemy.lastHit=p;
+  if(stats)journalHit(enemy,amount,weapon);
   enemy.hp -= amount;
   enemy.hit = .11;
   if (g.union.attack) {
@@ -1916,6 +1920,7 @@ function hitEnemy(enemy, amount, source="") {
       if (other === enemy || other.hp <= 0 || distance(enemy, other) > reach) continue;
       const splash = incomingDamage(other, 5 * p.level);
       showDamage(other, splash);
+      if(stats)journalHit(other,splash,"union");
       other.hp -= splash;
       other.hit = .11;
       workshopMark("union",enemy.x,enemy.y,other);
@@ -2169,6 +2174,7 @@ function moveHero(p,dt,input){
   if (p.poison > 0) {
     p.poisonTick -= dt;
     if (p.poisonTick <= 0) {
+      if(run.op)run.op.bag.log.hurt+=Math.min(3,p.hp);
       p.hp = Math.max(0, p.hp - 3);
       p.flash = .15;
       p.toxicHit = true;
@@ -2189,7 +2195,7 @@ function moveHero(p,dt,input){
       const len=Math.hypot(tap.x,tap.y);
       const fallback={left:[-1,0],right:[1,0],front:[0,1],back:[0,-1]};
       [p.evadeX,p.evadeY]=len>.05?[tap.x/len,tap.y/len]:fallback[p.face]||[0,1];
-      p.evadeLeft=.16;p.evadeSafe=.26;p.evadeCD=3*(1-(run.op?.stats.dash||0));
+      p.evadeLeft=.16;p.evadeSafe=.26;p.evadeCD=heroRecovery();
     }
   }
   const step=Math.min(dt,p.evadeLeft||0);
@@ -2197,7 +2203,7 @@ function moveHero(p,dt,input){
   p.evadeLeft=Math.max(0,(p.evadeLeft||0)-dt);
   const oldX = p.x;
   const oldY = p.y;
-  const speed = step?900*step/dt:p.speed*(1+(run.op?.stats.stride||0)) * ([1,.9,1.2,.92,1][p.orders?.policy]||1) * (p.frost > 0 && run.op?.stats.armor!==1 ? .61 : 1);
+  const speed = step?900*step/dt:heroStride(p);
   p.x = fieldBound(p.x + move.x * speed * dt, arena.x);
   p.y = fieldBound(p.y + move.y * speed * dt, arena.y);
   const distanceMoved = Math.hypot(p.x - oldX, p.y - oldY);
@@ -2221,7 +2227,7 @@ function shootCrystal(p,dt){
         struck: p.skills[0].evolved ? new Set() : null, damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
     }
     sample("beam",.065,.18,1.3);
-    p.shot = p.rate * Math.max(.25, 1 - .15 * p.gear.ball.support);
+    p.shot = attackInterval(p,Math.max(.25, 1 - .15 * p.gear.ball.support));
   }
 }
 function heroAttacks(p,dt,distanceMoved){
@@ -2237,7 +2243,7 @@ function heroAttacks(p,dt,distanceMoved){
     if (p.skills[1].evolved) run.threats = run.threats.filter(shot => shot.piercing || shot.delay > 0 || distance(p, shot) > 122);
     for (const enemy of run.enemies) {
       if (distance(p, enemy) < auraRadius(p) + enemy.type.size) {
-        hitEnemy(enemy, (32 + 24 * p.aura) * rewardPower(p,3.2) * (p.buff > 0 ? 1.5 : 1));
+        hitEnemy(enemy, (32 + 24 * p.aura) * rewardPower(p,3.2) * (p.buff > 0 ? 1.5 : 1),"","光の輪");
       }
     }
   }
@@ -2259,14 +2265,14 @@ function tickBullets(dt){
         const back=clamp(-(dx*bullet.vx+dy*bullet.vy)/(680*680),0,dt);
         if ((dx+back*bullet.vx)**2+(dy+back*bullet.vy)**2>reach*reach||bullet.struck.has(e)) continue;
         bullet.struck.add(e);
-        hitEnemy(e,bullet.damage);
+        hitEnemy(e,bullet.damage,"","bow");
         starImpact(bullet);
       }
       return bullet.life>0;
     }
     const enemy = run.enemies.find(e => e.hp > 0 && squaredGap(e,bullet)<(e.type.size+5)**2 && !bullet.struck?.has(e));
     if (enemy) {
-      hitEnemy(enemy, bullet.damage);
+      hitEnemy(enemy, bullet.damage,"","crystal");
       starImpact(bullet);
     }
     if (enemy && bullet.struck) bullet.struck.add(enemy);
@@ -2293,6 +2299,7 @@ function update(dt) {
   if(run.finale&&enterRelease(run.enemies.find(e=>e.type.skill==="naito")))return;
   if (run.duelIntro > 0) { run.duelIntro=Math.max(0,run.duelIntro-dt); return; }
   run.t += dt;
+  if(run.op){run.op.bag.log.time+=dt;run.op.bag.log.current.time+=dt}
   if(run.ex && run.polarStop==null && run.enemies.some(e=>e.type.boss)){
     run.polarStop=stageClock();
   }
@@ -2352,6 +2359,7 @@ function update(dt) {
     if (enemy.bleedUntil && enemy.bleedTick <= run.t && enemy.bleedTick <= enemy.bleedUntil) {
       enemy.bleedTick += .5;
       const bleed = incomingDamage(enemy, enemy.bleedPower);
+      if(run.op)journalHit(enemy,bleed,"出血");
       enemy.hp -= bleed;
       showDamage(enemy, bleed,"bleed");
       for (let i=0;i<3;i++) run.particles.push({x:enemy.x+i*4,y:enemy.y,vx:i*9-9,vy:42+i*14,life:.28,color:"#ff4865"});
@@ -2360,10 +2368,13 @@ function update(dt) {
     const beforeStatus = enemy.hp;
     if (enemy.burn > 0) {
       enemy.burn -= dt;
-      enemy.hp -= incomingDamage(enemy, percentBase(enemy) * .03 * dt);
+      const burn=incomingDamage(enemy, percentBase(enemy) * .03 * dt);
+      if(run.op)journalHit(enemy,burn,"炎上");
+      enemy.hp -= burn;
     }
     const poison=enemy.poisonUntil>run.t?incomingDamage(enemy,percentBase(enemy)*.1*dt):0;
     if(poison>0){
+      if(run.op)journalHit(enemy,poison,"毒");
       enemy.hp-=poison;
       enemy.poisonTotal=(enemy.poisonTotal||0)+poison;
       enemy.poisonAge=(enemy.poisonAge||0)+dt;
@@ -2962,7 +2973,7 @@ function pauseInventory(){
   }).filter(Boolean).join("\n");
 }
 function pauseGame() {
-  if (ui.lab.open||ui.research.open||ui.kit.open) return;
+  if (journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
   if (mode === "pause") {
@@ -2976,7 +2987,7 @@ function pauseGame() {
   run.refreshPauseInventory=()=>{ui["modal-copy"].textContent=inventory();ui["modal-copy"].scrollTop=0;};
   run.refreshPauseInventory();
   ui.actions.append(button("再開する", "primary", pauseGame),effectsSwitch());
-  if(run.op)ui.actions.append(button("装備庫・研究","primary",openKit));
+  if(run.op)ui.actions.append(button("★ 遠征手帳  J","journal-entry",openJournal),button("装備庫・研究","primary",openKit));
   ui.actions.append(button("特殊共鳴","tool",event=>{
     const copy=ui["modal-copy"],show=copy.textContent===inventory();
     copy.textContent=show?resonanceGuide(run.player):inventory();
@@ -4073,6 +4084,7 @@ window.addEventListener("keydown", event => {
   }
   if (event.repeat) return;
   if(coop.watching)return;
+  if(event.code==="KeyJ"&&run?.op&&!document.querySelector("dialog[open]")){if(mode==="playing")pauseGame();if(mode==="pause")openJournal();return}
   if (event.code === "Escape" || event.code === "KeyP") pauseGame();
   if (mode === "upgrade" && /^Digit[123]$/.test(event.code)) chooseUpgrade(Number(event.code.at(-1)) - 1);
 });
