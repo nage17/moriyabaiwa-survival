@@ -268,7 +268,7 @@ function openJournal(direct=false){
       note("第"+(o.leg+1)+"区　"+marchGoal(o)+"　｜　"+districts[o.i][0]);
       note("赤星 "+o.stars+"/3　"+starTasks[o.rank-1]+"　／　対ボス ＋"+starBonus(o)+"%");
       note("探索 "+fieldCount(b)+"/48　"+(fieldJobs[b.sites[o.i]]||"本面の探索完了"));
-      note("地下鉄道跡　下の階段で途中帰還。探索は次の星灯で保存。"+(o.sortiePower>1?" 工廠・攻撃＋15%":"")+(o.sortieGuard<1?" 変電所・直撃−20%":""));
+      note(vault.title(o)+"　下の階段で途中帰還。探索は次の星灯で保存。"+(o.sortiePower>1?" 工廠・攻撃＋15%":"")+(o.sortieGuard<1?" 変電所・直撃−20%":""));
       const map=document.createElement("div");map.className="j-map";right.append(map);
       operations.forEach(([name],i)=>{
         const a=document.createElement("div");a.className=i===o.i?"here":i<o.i?"past":"";

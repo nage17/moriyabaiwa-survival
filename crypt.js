@@ -59,7 +59,7 @@ const crypt=(()=>{
  function tick(o,d,p,dt){
    const q=d.boss,id=q.idCrypt;
    if(q.hp<=0){
-     if(o.trial&&!o.trial.chain)return true;
+     if(o.trial?!o.trial.chain:o.i<15)return true;
      if(!d.transition){d.fx=[];run.threats=[];d.transition=id===2?2.25:1.1;sample("boom");announce(["封印解除","封印解除","生贄の儀式　破壊神召喚","破壊神消滅"][id],d.transition)}
      d.transition-=dt;
      if(d.transition<=0){if(id===3)return true;start(o,d,id<2?2:3)}

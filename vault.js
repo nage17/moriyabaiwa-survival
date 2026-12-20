@@ -1,5 +1,110 @@
 "use strict";
 const vault=(()=>{
+  // 名称、設備、床材、灯色、設備操作、危険区域、守護者
+  const zones=[
+    ["赤旗地下司令部","通信機","452637","ffb856","touch","砲撃",0],
+    ["廃棄された地下鉄","転轍機","293746","ffd056","order","暴走列車",0],
+    ["三面石像の納骨堂","石面","453e35","ffd78b","dash","石柱落下",1],
+    ["永久凍土の封印研究所","解凍炉","183951","83eeff","hold","氷結帯",0],
+    ["極秘兵器庫","弾薬箱","394036","ff9d49","dash","十字砲火",1],
+    ["地底溶鉱炉","圧力弁","462a29","ff682c","order","溶岩噴出",1],
+    ["深海隔離ドック","排水機","133c49","46e6ed","hold","高圧水流",0],
+    ["装甲列車の地下整備廠","制動機","343440","ff7744","touch","装甲列車",1],
+    ["地底に広がる巨大生物の巣","卵嚢","293c29","aafa69","dash","毒胞子",0],
+    ["地下暗号通信局","復号盤","183739","4bf3aa","order","走査光",1],
+    ["赤星皇帝の地下宝殿","王印","442136","ffd673","hold","星の裁き",1],
+    ["三竜の地下孵化場","竜卵","342347","ef92ff","dash","竜炎",0],
+    ["無名戦士の地下霊廟","慰霊灯","263445","94bdff","touch","亡霊の行進",0],
+    ["冬宮地下の氷晶回廊","氷晶","233558","9eeaff","order","氷槍",1],
+    ["禁断の実験区画","培養槽","362048","ed79ff","dash","変異毒",0],
+    ["破壊神の封印施設","封印石","401927","ff4858","hold","黒陽の刻印",1]
+  ];
+  const title=o=>zones[o.i][0];
+  function setupRoom(o,d){
+    const i=o.i,[,device,,,mode]=zones[i],a=i*.83+d.kind*.48;
+    d.nodes=Array.from({length:3},(_,j)=>({x:Math.round(217*Math.cos(a+j*2.094)),y:Math.round(145*Math.sin(a+j*2.094)),charge:0}));
+    d.done=0;d.danger=[];d.clock=.86;
+    d.task=device+"を"+({dash:"回避で破壊",order:"番号順に起動",hold:"踏んで充電",touch:"回収"})[mode]
+  }
+  function hazards(o,d,p,dt){
+    const i=o.i,[,,,,mode,hazard]=zones[i];
+    for(const [j,n] of d.nodes.entries()){
+      if(n.done||mode==="order"&&j!==d.done)continue;
+      if(distance(n,p)>39||mode==="dash"&&!(p.evadeSafe>0))continue;
+      if(mode==="hold"&&(n.charge+=dt)<.7)continue;
+      n.done=true;d.done++;sample("shock");
+      for(const e of run.enemies.slice()){
+        e.slow=2; e.ward=0;hitEnemy(e,e.maxHp*.18,"","地下設備")
+      }
+      if(d.done===3){d.danger=[];run.threats=[];announce("制御完了　"+hazard+"停止",1.5)}
+    }
+    if(d.done===3)return;
+    if((d.clock-=dt)<=0){
+      const a=d.wave++%3;
+      d.clock=3.1;
+      const zone=(x,y,w,h,delay=0)=>d.danger.push({x,y,w,h,t:-1.2-delay});
+      switch(i){
+        case 1:case 7:zone(0,(a-1)*128,650,74);break;
+        case 3:case 6:case 12:zone(0,p.y,640,68);if(i===12)zone(0,p.y-104,640,52,.45);break;
+        case 4:case 10:case 15:zone(p.x,0,54,430);zone(0,p.y,640,54,i===4?0:.55);break;
+        case 9:case 13:for(let j=-2;j<=2;j++)if(j!==a-1)zone(j*130,0,66,430,j*.14+.28);break;
+        default:for(let j=0;j<[1,2,3,2,2,4,2,2,3,2,2,5,2,2,4][i];j++)
+          zone(clamp(p.x+Math.sin(j*2+a)*j*54,-280,280),clamp(p.y+Math.cos(j*2+a)*j*44,-170,170),i===8?116:84,i===8?116:84,j*.18)
+      }
+    }
+    for(const v of d.danger){
+      v.t+=dt;
+      if(v.t>=0&&Math.abs(p.x-v.x)<v.w/2&&Math.abs(p.y-v.y)<v.h/2&&hurt(9+o.rank*2,undefined,p,true)&&i===3)p.frost=.6
+    }
+    d.danger=d.danger.filter(v=>v.t<(i===8||i===14?1.2:.42))
+  }
+  function showRoom(o,d){
+    const [,,,color,mode,hazard]=zones[o.i],c="#"+color;
+    for(const {x,y,w,h,t} of d.danger){
+      ctx.fillStyle=t<0?"#ff532332":"#ff4829aa";ctx.fillRect(x-w/2,y-h/2,w,h);
+      ctx.fillStyle=t<0?"#ff9860":"#fff7ae";
+      for(const s of [-1,1]){
+        ctx.fillRect(x-w/2,y+s*h/2-1,w,2);ctx.fillRect(x+s*w/2-1,y-h/2,2,h)
+      }
+      if(t<0)label({x,y},hazard,4,"#ffbf78");
+      else if(o.i===1||o.i===7){
+        for(let j=-4;j<=4;j++){const X=x+j*102+Math.round(260*t)%102;
+          ctx.fillStyle=ink;ctx.fillRect(X-49,y-34,100,68);ctx.fillStyle=c;ctx.fillRect(X-45,y-31,91,62);
+          ctx.fillStyle=iron;ctx.fillRect(X-43,y-26,87,52);
+          for(let n=-3;n<=3;n++){ctx.fillStyle=rim;ctx.fillRect(X+n*11,y-23,3,46)}
+        }
+      }else for(let j=0;j<24;j++)plot(x+Math.sin(j*37)*w*.46,y+Math.sin(j*7+t*10)*h*.43,5,8,c)
+    }
+    d.nodes.forEach((n,j)=>{
+      const active=!n.done&&(mode!=="order"||j===d.done);
+      pixelRing(n.x,n.y,38,n.done?"#69ffa9":active?c:rim,3);
+      ctx.drawImage(deviceArt(o.i),n.x-26,n.y-26,52,52);
+      label(n,n.done?"済":mode==="order"?String(j+1):mode==="hold"?Math.floor(n.charge/.7*100)+"%":mode==="dash"?"回避":"接触",49,active?c:cream)
+    })
+  }
+  function deviceArt(i){
+    return marchArt.stamp("device"+i,32,32,({rect:R,line:L,disk:D,edge:E,star:S})=>{
+      const c="#"+zones[i][3];
+      E(3,26,26,5,iron,rim,ink);
+      if([8,11,14,3].includes(i)){
+        if(i===14||i===3)E(5,2,22,26,iron,rim,ink);
+        for(let y=-11;y<=11;y++){let w=Math.round(Math.sqrt(121-y*y)*(.8+y*.016));R(16-w,15+y,2*w+1,1,c);R(17-w,15+y,Math.max(1,w),1,"#ffffff66")}
+        D(17,18,5,ink);D(16,17,3,c);R(11,9,2,5,cream);R(18,10,2,2,cream)
+      }else if([2,10,12,13,15].includes(i)){
+        for(let y=1;y<26;y++){const w=Math.min(11,y,27-y);R(16-w,y,w,1,c);R(16,y,w+1,1,"#804468")}
+        S(16,15,8,ink,cream);L(16,2,16,7,cream)
+      }else if([1,5,6,7].includes(i)){
+        D(16,16,13,ink);D(16,16,11,c);D(16,16,8,iron);
+        for(let k=-1;k<=1;k++)L(16+7*k,23,16-7*k,9,rim,2);
+        L(16,16,24,4,cream,3);D(24,4,4,red);D(23,3,2,c)
+      }else{
+        E(3,6,26,21,iron,rim,ink);E(6,9,20,11,ink,c,ink);
+        for(let j=0;j<5;j++){R(8+3*j,17-j%3*2,2,2+j%3*2,c);R(8+3*j,22,2,2,j%2?red:cream)}
+        L(7,6,5,0,rim);L(23,6,25,0,rim)
+      }
+    })
+  }
+
   const rooms=[
     ["弾薬工廠","火薬庫を奪取","本面の攻撃力＋15%","#ff9654"],
     ["医療棟","衛生班を救出","全回復・残機＋1／満タン時1,500 RP","#66efbb"],
@@ -41,7 +146,7 @@ const vault=(()=>{
   function enter(o,p){
     o.depth={home:{x:p.x,y:p.y,enemies:run.enemies,gems:run.gems},kind:-1,time:0};
     o.zone=null;o.debris=[];reset(p,0,77);
-    announce("地下鉄道跡　上の扉で進路選択 ／ 下の階段で帰還",3)
+    announce(title(o)+"　上の扉で進路選択 ／ 下の階段で帰還",3)
   }
   function leave(o,p){
     const h=o.depth.home;
@@ -55,17 +160,17 @@ const vault=(()=>{
     Object.assign(d,{kind:id,time:0,fire:1.3,wave:0});
     reset(p,0,92);
     const boss=id===4,n=boss?1:5+o.rank+(o.site.k===2?6:1);
-    d.breaker=boss?null:{x:Math.random()<.5?228:-228,y:-105};
+    if(!boss)setupRoom(o,d);
     for(let i=0;i<n;i++){
       const a=i*6.283/n;
       spawnEnemy(boss?0:(id+i)%3,190,a);
       const e=run.enemies.at(-1);
       e.x=boss?0:245*Math.cos(a);e.y=boss?-78:118*Math.sin(a)-48;
       e.hp=e.maxHp=Math.ceil(e.maxHp*(boss?20+o.rank*3:i%3===0?2.4:1));
-      if(boss)crypt.start(o,d,o.trial?.id??o.i%2)
-      else if(i%3===0){e.unit=[0,2,1,1][id];e.fire=.8+i*.14}
+      if(boss)crypt.start(o,d,o.trial?.id??zones[o.i][6])
+      else if(i%3===0){e.unit=(id+o.i+i/3)%3;e.fire=.8+i*.14}
     }
-    if(!boss)announce(rooms[id][0]+"　"+rooms[id][1]+" ／ 敵を全滅させよ",2)
+    if(!boss)announce(rooms[id][0]+"　"+d.task+" ／ 敵を全滅させよ",2)
   }
   function clear(o,p,d){
     const id=d.kind,r=record(o);
@@ -122,6 +227,7 @@ const vault=(()=>{
       if(d.time<.65)return;
       if(s.k===2&&distance(p,lock)<36)begin(o,p,4);
       else if(s.k===2&&!r.secret&&p.evadeSafe>0&&distance(p,passage(r))<45)begin(o,p,r.deck[2]);
+      label({x:0,y:0},title(o),-35,"#"+zones[o.i][3]);
       if(s.k===1)doors.forEach((door,i)=>{if(distance(p,door)<36)begin(o,p,r.deck[i])});
       return
     }
@@ -133,25 +239,8 @@ const vault=(()=>{
     }
     for(const e of run.enemies){e.x=clamp(e.x,-X+3,X-3);e.y=clamp(e.y,-Y+19,Y-20)}
     if(d.kind===4){if(crypt.tick(o,d,p,dt)){if(o.trial)cryptResult(true);else clear(o,p,d)}return}
-    if(!run.enemies.length){clear(o,p,d);return}
-    if(d.breaker&&distance(p,d.breaker)<35){
-      d.breaker=null;run.threats=[];d.fire+=3;sample("shock");
-      for(const e of run.enemies){e.slow=3;e.ward=0;hitEnemy(e,e.maxHp*.32,"","地下変圧器")}
-      announce("逆流放電　敵を減速・弾幕停止",1.8);return
-    }
-    if((d.fire-=dt)>0)return;
-    d.wave++;
-    {
-      d.fire=1.6;
-      const side=d.wave%2?1:-1;
-      if(d.kind===1){p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.025);return}
-      for(let i=-4;i<=4;i++){
-        if(Math.abs(i-d.wave%5+2)<=1)continue;
-        if(d.kind===0)addShot(i*70,-210,Math.PI/2,150,9+o.rank,"orb",6);
-        else if(d.kind===3)addShot(side*310,i*45,side>0?Math.PI:0,165,9+o.rank,"orb",6);
-        else addShot(side*275,-165,Math.atan2(p.y+165,p.x-side*275)+i*.17,125,8+o.rank,"orb",5)
-      }
-    }
+    hazards(o,d,p,dt);
+    if(d.done===3&&!run.enemies.length){d.nodes=null;clear(o,p,d)}
   }
 
   const ink="#100f20",iron="#36374a",rim="#848698",gold="#efa64e",cream="#fff5be",red="#b42035",cyan="#66f5ff";
@@ -196,9 +285,9 @@ const vault=(()=>{
     ctx.fillStyle=ink;ctx.fillRect(x,y-17,w,24);ctx.fillStyle=col;ctx.fillRect(x,y+5,w,2);ctx.fillText(str,q.x,y)
   }
   function floor(d){
-    const id=d.kind,c=rooms[id]?.[3]||(id===4?"#ff573c":cyan);
+    const id=d.kind,i=run.op.i,c="#"+zones[i][3];
     ctx.fillStyle="#0a0914";ctx.fillRect(-4000,-4000,8000,8000);
-    const tile=marchArt.stamp("bunker"+id,360,270,({rect:R,line:L,disk:D,edge:E,glow:G,star:S})=>{
+    const tile=marchArt.stamp("bunkerArea"+i,360,270,({rect:R,line:L,disk:D,edge:E,glow:G,star:S})=>{
       R(0,0,360,270,ink);
       for(let y=8;y<260;y+=12)for(let x=2;x<348;x+=18){
         const n=(x*13+y*17)%31;
@@ -207,6 +296,29 @@ const vault=(()=>{
       }
       for(let r of [66,62,50]){D(180,135,r,"#514253");D(180,135,r-1,"#2d293e")}
       S(180,135,48,"#703246","#492639");
+      R(20,25,320,220,"#"+zones[i][2]+"99");
+      if(i===1||i===7){
+        for(const y of [71,135,199]){
+          R(20,y-18,320,36,ink);
+          for(let x=20;x<340;x+=9){R(x,y-16,6,32,"#583e37");R(x,y-16,1,32,"#876551")}
+          for(const dy of [-12,12]){R(20,y+dy,320,4,iron);R(20,y+dy,320,1,rim)}
+          for(let x=21;x<335;x+=12)R(x,y-20,6,2,c)
+        }
+      }else if([3,6,8,11,14].includes(i)){
+        for(let j=0;j<76;j++){
+          const x=28+(j*103)%301,y=32+(j*73)%204;
+          if(i===8||i===11){L(x,y,x+7,y-6,"#100f20",3);D(x,y,j%5+2,ink);D(x,y-1,j%5+1,c+"66");R(x-1,y-2,2,1,c)}
+          else{R(x,y,7+j%9,1,c+"68");R(x-3,y+2,6,1,c+"39");if(i===3)L(x,y,x+4,y-5,c+"55")}
+        }
+      }else if([0,4,5,9].includes(i)){
+        for(let j=0;j<4;j++){
+          const x=35+j*93;
+          R(x,25,12,220,ink);R(x+2,25,8,220,i===5?"#a32717":iron);R(x+3,25,2,220,c+"aa");
+          for(let y=28;y<240;y+=27)E(x-1,y,14,5,iron,rim,ink)
+        }
+      }else{
+        for(let j=0;j<16;j++){const a=j*Math.PI/8,x=180+Math.round(91*Math.cos(a)),y=135+Math.round(91*Math.sin(a));L(x,y,360-x,270-y,c+"40");D(x,y,6,ink);S(x,y,5,c,red)}
+      }
       for(let x of [0,340])for(let y=0;y<260;y+=26){E(x,y,20,28,iron,rim,ink);E(x+4,y,9,28,"#783c32",gold,ink);R(x+5,y,3,28,"#ba6445");E(x+2,y+12,14,5,iron,rim,ink)}
       for(let x=16;x<340;x+=36)for(let y of [0,245]){
         E(x,y,36,25,iron,rim,ink);E(x+3,y+4,30,17,ink,"#606177",ink);
@@ -215,18 +327,18 @@ const vault=(()=>{
       }
       for(let x of [26,308])for(let y of [27,206]){
         E(x,y,26,35,iron,rim,ink);
-        if(id===1||id===3){E(x+5,y+3,16,27,"#124657",c,ink);R(x+8,y+6,3,19,c);D(x+15,y+12,3,c)}
-        else if(id===2){for(let j=0;j<3;j++)for(let i=0;i<6;i++)E(x+2+i*4,y+2+j*10,4,10,i%2?red:"#82502e",gold,ink)}
+        if([1,3,6,7,9,14].includes(i)){E(x+5,y+3,16,27,"#124657",c,ink);R(x+8,y+6,3,19,c);D(x+15,y+12,3,c)}
+        else if([4,5,8,11].includes(i)){for(let j=0;j<3;j++)for(let i=0;i<6;i++)E(x+2+i*4,y+2+j*10,4,10,i%2?red:"#82502e",gold,ink)}
         else{E(x+2,y+2,22,29,"#722232",gold,ink);S(x+13,y+15,10,gold,cream)}
         G(x+12,y+19,36,c+"33")
       }
     });
-    ctx.save();ctx.imageSmoothingEnabled=false;if(id===4){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=i===-1?20:0,h=j===-1?30:0,w=320+l+(i===1?20:0),b=210+h+(j===1?30:0);ctx.drawImage(tile,20-l,30-h,w,b,i*640-320-2*l,j*420-210-2*h,w*2,b*2)}}else ctx.drawImage(tile,-360,-270,720,540);ctx.restore()
+    ctx.save();ctx.imageSmoothingEnabled=false;if(id===4){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=i===-1?20:0,h=j===-1?30:0,w=320+l+(i===1?20:0),b=210+h+(j===1?30:0);ctx.drawImage(tile,20-l,30-h,w,b,i*640-320-2*l,j*420-210-2*h,w*2,b*2)}}else {ctx.drawImage(tile,-360,-270,720,540);for(const x of [-310,264])for(const y of [-184,132])ctx.drawImage(deviceArt(i),x,y,48,48)}ctx.restore()
   }
   function marks(o,p){
     const d=o.depth,s=o.site;
     if(!d){
-      if(s.k){put("gate",s);label(s,"地下鉄道跡　▼ 進入");return}
+      if(s.k){put("gate",s);label(s,title(o)+"　▼ 進入");return}
       if(s.truck){
         ctx.strokeStyle="#ffe09566";ctx.setLineDash([6,7]);ctx.beginPath();ctx.ellipse(s.x,s.y,157,100,0,0,7);ctx.stroke();ctx.setLineDash([]);
         put("car",s.car||s,88);label(s,"輸送車に接触して鍵を奪え",-135)
@@ -237,7 +349,7 @@ const vault=(()=>{
       }
       return
     }
-    if(d.breaker){put("tower",d.breaker,60);label(d.breaker,"触れて放電",-48,cyan)}
+    if(d.nodes){showRoom(o,d);label({x:0,y:-195},d.done===3?"設備停止　残敵 "+run.enemies.length:d.task+"　"+d.done+"/3",0)}
     if(d.kind===4)crypt.paint(d);
     if(!o.trial){const stairs=d.kind===4?{x:0,y:618}:exit;put("exit",stairs,70);label(stairs,d.kind>=0&&d.kind<5?"回避で地上へ":"地上へ戻る",28,gold)}
     if(d.kind===-1){
@@ -255,13 +367,13 @@ const vault=(()=>{
           ctx.restore();
           if(distance(p,q)<180)label({x:q.x*.63,y:0},"回避で突破　"+rooms[r.deck[2]][0],-30,gold)
         }
-        put("gate",lock);label(lock,"封印の間　地下三連戦",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[o.i]),63)}
+        put("gate",lock);label(lock,o.i===15?"封印の間　地下三連戦":zones[o.i][6]?"共産色の巨人":"モズクイズミ",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[o.i]),63)}
     }else if(d.kind===5){marchArt.drawBeacon(ctx,false,true,run.t);label({x:0,y:0},"大宝物庫　報酬を回収",-102)}
   }
   function goal(o){
     const d=o.depth;
-    return d.kind===-1?"地下・進路選択":d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":rooms[d.kind][0]+" 残"+run.enemies.length
+    return d.kind===-1?title(o):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
   function practice(o,p){crypt.load();enter(o,p);begin(o,p,4)}
-  return {record,site,tick,marks,floor,goal,practice,warden:crypt.body}
+  return {title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
 })();
