@@ -115,9 +115,9 @@ const vault=(()=>{
       }
       return
     }
-    p.x=clamp(p.x,-310,310);p.y=clamp(p.y,-210,210);
+    const wide=d.kind===4,X=wide?930:310,Y=wide?630:210; p.x=clamp(p.x,-X,X);p.y=clamp(p.y,-Y,Y);
     d.time+=dt;
-    if(!o.trial&&distance(p,exit)<32&&d.time>.6&&(d.kind===-1||d.kind===5||p.evadeSafe>0)){leave(o,p);return}
+    if(!o.trial&&distance(p,wide?{x:0,y:618}:exit)<32&&d.time>.6&&(d.kind===-1||d.kind===5||p.evadeSafe>0)){leave(o,p);return}
     if(d.kind===-1){
       if(d.time<.65)return;
       if(s.k===2&&distance(p,lock)<36)begin(o,p,4);
@@ -131,7 +131,7 @@ const vault=(()=>{
       }
       return
     }
-    for(const e of run.enemies){e.x=clamp(e.x,-307,307);e.y=clamp(e.y,-191,190)}
+    for(const e of run.enemies){e.x=clamp(e.x,-X+3,X-3);e.y=clamp(e.y,-Y+19,Y-20)}
     if(d.kind===4){if(crypt.tick(o,d,p,dt)){if(o.trial)cryptResult(true);else clear(o,p,d)}return}
     if(!run.enemies.length){clear(o,p,d);return}
     if(d.breaker&&distance(p,d.breaker)<35){
@@ -221,7 +221,7 @@ const vault=(()=>{
         G(x+12,y+19,36,c+"33")
       }
     });
-    ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(tile,-360,-270,720,540);ctx.restore()
+    ctx.save();ctx.imageSmoothingEnabled=false;if(id===4){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=i===-1?20:0,h=j===-1?30:0,w=320+l+(i===1?20:0),b=210+h+(j===1?30:0);ctx.drawImage(tile,20-l,30-h,w,b,i*640-320-2*l,j*420-210-2*h,w*2,b*2)}}else ctx.drawImage(tile,-360,-270,720,540);ctx.restore()
   }
   function marks(o,p){
     const d=o.depth,s=o.site;
@@ -239,7 +239,7 @@ const vault=(()=>{
     }
     if(d.breaker){put("tower",d.breaker,60);label(d.breaker,"触れて放電",-48,cyan)}
     if(d.kind===4)crypt.paint(d);
-    if(!o.trial){put("exit",exit,70);label(exit,d.kind>=0&&d.kind<5?"回避で地上へ":"地上へ戻る",28,gold)}
+    if(!o.trial){const stairs=d.kind===4?{x:0,y:618}:exit;put("exit",stairs,70);label(stairs,d.kind>=0&&d.kind<5?"回避で地上へ":"地上へ戻る",28,gold)}
     if(d.kind===-1){
       if(s.k===1)doors.forEach((q,i)=>{const id=record(o).deck[i],r=rooms[id];put(id,q);label(q,r[0],-65,r[3]);label(q,r[2],43,r[3])});
       else{
