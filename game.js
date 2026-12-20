@@ -1865,6 +1865,7 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
+  if(enemy.warden)return enemy.air?0:enemy.armored?amount/1.5:amount;
   if(enemy.reveal>0||enemy.endSignal)return 0;
   // The six guards share incoming area attacks, so give them stronger armor.
   if(enemy.type.skill==="guardArm")return amount*.45;
@@ -1893,7 +1894,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
   if(stats){
-    amount*=gearFactor(stats,enemy.type.boss,p)*(run.op.sortiePower||1);
+    amount*=gearFactor(stats,enemy.type.boss||enemy.warden,p)*(run.op.sortiePower||1);
   }
   const critical=p.focusEnd>run.t||(stats?.armed==="spear"&&p.perfectUntil>run.t)||Math.random()<heroCrit(p,stats)+(stats?.aim&&squaredGap(enemy,p)>=180*180?stats.aim:0);
   if(stats)amount=marchHit(enemy,p,amount,critical,stats);
@@ -2443,6 +2444,7 @@ function update(dt) {
       }
       continue;
     }
+    if(enemy.warden)continue;
     if(enemy.type.boss)tickBossBasic(enemy,p,dt);
     const range = distance(target, enemy);
     let speed = (eventActive(1)&&!enemy.type.boss?1.2:1)*enemy.type.speed * enemy.tuning.speed * (1 + Math.min(.85, run.wave * .055));

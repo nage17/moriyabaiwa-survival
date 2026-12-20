@@ -14,6 +14,7 @@ const vault=(()=>{
   function passage(r){return {x:r.deck[2]%2?302:-302,y:0}}
   function site(o){
     const k=o.bag.sites[o.i],r=record(o);
+    if(k===2)crypt.load();
     o.sortiePower=r.perk.includes(0)?1.15:1;o.sortieGuard=r.perk.includes(3)?.8:1;
     if(k===3){o.site=null;return}
     const a=o.i*1.73+.32;
@@ -61,10 +62,10 @@ const vault=(()=>{
       const e=run.enemies.at(-1);
       e.x=boss?0:245*Math.cos(a);e.y=boss?-78:118*Math.sin(a)-48;
       e.hp=e.maxHp=Math.ceil(e.maxHp*(boss?20+o.rank*3:i%3===0?2.4:1));
-      if(boss){e.warden=true;e.type={...e.type,size:34,speed:34,name:"封印機関・モロト"};d.boss=e}
+      if(boss)crypt.start(o,d,o.i%2)
       else if(i%3===0){e.unit=[0,2,1,1][id];e.fire=.8+i*.14}
     }
-    announce(boss?"封印機関・モロト　回転弾と狙撃に注意":rooms[id][0]+"　"+rooms[id][1]+" ／ 敵を全滅させよ",2)
+    if(!boss)announce(rooms[id][0]+"　"+rooms[id][1]+" ／ 敵を全滅させよ",2)
   }
   function clear(o,p,d){
     const id=d.kind,r=record(o);
@@ -131,6 +132,7 @@ const vault=(()=>{
       return
     }
     for(const e of run.enemies){e.x=clamp(e.x,-307,307);e.y=clamp(e.y,-191,190)}
+    if(d.kind===4){if(crypt.tick(o,d,p,dt))clear(o,p,d);return}
     if(!run.enemies.length){clear(o,p,d);return}
     if(d.breaker&&distance(p,d.breaker)<35){
       d.breaker=null;run.threats=[];d.fire+=3;sample("shock");
@@ -139,14 +141,7 @@ const vault=(()=>{
     }
     if((d.fire-=dt)>0)return;
     d.wave++;
-    if(d.kind===4){
-      const q=d.boss,hot=q.hp<q.maxHp*.5;
-      d.fire=hot?.68:1;
-      const aim=Math.atan2(p.y-q.y,p.x-q.x);
-      if(d.wave%3===0){
-        for(let i=-2;i<=2;i++)addShot(q.x,q.y,aim+i*.22,213,12+o.rank,"orb",7)
-      }else for(let i=0;i<12;i++)addShot(q.x,q.y,d.wave*.27+i*Math.PI/6,hot?153:118,10+o.rank,"orb",6)
-    }else{
+    {
       d.fire=1.6;
       const side=d.wave%2?1:-1;
       if(d.kind===1){p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.025);return}
@@ -243,7 +238,7 @@ const vault=(()=>{
       return
     }
     if(d.breaker){put("tower",d.breaker,60);label(d.breaker,"触れて放電",-48,cyan)}
-    if(d.kind===4&&d.boss.hp>0){const q=d.boss;ctx.fillStyle=ink;ctx.fillRect(q.x-41,q.y-67,82,8);ctx.fillStyle=gold;ctx.fillRect(q.x-40,q.y-66,80*q.hp/q.maxHp,6)}
+    if(d.kind===4)crypt.paint(d);
     put("exit",exit,70);label(exit,d.kind>=0&&d.kind<5?"回避で地上へ":"地上へ戻る",28,gold);
     if(d.kind===-1){
       if(s.k===1)doors.forEach((q,i)=>{const id=record(o).deck[i],r=rooms[id];put(id,q);label(q,r[0],-65,r[3]);label(q,r[2],43,r[3])});
@@ -260,12 +255,12 @@ const vault=(()=>{
           ctx.restore();
           if(distance(p,q)<180)label({x:q.x*.63,y:0},"回避で突破　"+rooms[r.deck[2]][0],-30,gold)
         }
-        put("gate",lock);label(lock,"封印の間　モロト",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[o.i]),63)}
+        put("gate",lock);label(lock,"封印の間　地下三連戦",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[o.i]),63)}
     }else if(d.kind===5){marchArt.drawBeacon(ctx,false,true,run.t);label({x:0,y:0},"大宝物庫　報酬を回収",-102)}
   }
   function goal(o){
     const d=o.depth;
-    return d.kind===-1?"地下・進路選択":d.kind===5?"宝物庫":d.kind===4?"モロト "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":rooms[d.kind][0]+" 残"+run.enemies.length
+    return d.kind===-1?"地下・進路選択":d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":rooms[d.kind][0]+" 残"+run.enemies.length
   }
-  return {record,site,tick,marks,floor,goal,warden:e=>put("warden",e,98)}
+  return {record,site,tick,marks,floor,goal,warden:crypt.body}
 })();
