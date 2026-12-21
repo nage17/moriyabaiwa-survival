@@ -7,7 +7,9 @@ const eight=(()=>{
  async function unlock(key){
    const bytes=fromBase64(encryptedEightArt);
    const raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.subarray(0,12)},key,bytes.subarray(12));
-   eightArt=JSON.parse(new TextDecoder().decode(raw))
+   const {faces,trident,track}=JSON.parse(new TextDecoder().decode(raw));
+   eightArt=faces;
+   return {trident,track}
  }
  function load(){if(eightArt&&!images.length)for(const src of eightArt){const im=new Image();im.src=src;images.push(im)}}
  function init(q,d){

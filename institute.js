@@ -300,9 +300,18 @@ const institute=(()=>{
     const bag=run.op.bag,data=researchData(run.player);
     slot??=Math.max(0,bag.slots.findIndex(id=>id!=null));
     let chosen=0;
-    el.innerHTML='<header><strong>★ 国家研究機関</strong><span>部位研究</span><output></output><button>戻る ×</button></header><nav></nav><main><section></section><aside></aside></main><footer>各項目を1段階研究すると次の枝へ進めます。合流は片方で開放。全分岐を取得可能。装備を替えても遠征中は有効です。</footer>';
+    el.innerHTML='<header><strong>★ 国家研究機関</strong><span>部位研究</span><output></output><button class="inst-weapons">武器研究</button><button class="inst-back">戻る ×</button></header><nav></nav><main><section></section><aside></aside></main><footer>各項目を1段階研究すると次の枝へ進めます。合流は片方で開放。全分岐を取得可能。装備を替えても遠征中は有効です。</footer>';
     const q=s=>el.querySelector(s),map=q("section"),info=q("aside"),nav=q("nav");
-    q("header button").onclick=()=>el.close();
+    q(".inst-back").onclick=()=>el.close();
+    const weapons=q(".inst-weapons");
+    weapons.prepend(skillIcon(0,"attack",run.player.weapon));
+    weapons.onclick=()=>{
+      ui.research.openTree();
+      if(ui.research.open)ui.research.addEventListener("close",()=>{
+        if(!el.open)return;
+        run.refreshPauseInventory?.();render();weapons.focus({preventScroll:true});
+      },{once:true});
+    };
     el.onclose=()=>{el.replaceChildren();onReturn?.()};
     el.onkeydown=e=>e.stopPropagation();
     function invest(i){

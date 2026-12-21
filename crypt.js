@@ -4,7 +4,20 @@ const crypt=(()=>{
  const skills=[["モリ投げ","深海潜行","モリ突き"],["通常突進","火炎突進","岩石突進"],["魔導ミサイル","四連一斉発射","暗黒重力場","ミサイル豪雨","六芒封殺陣","分裂魔導弾","終末奥義・天罰"],["電撃戦","焦土の咆哮","冥界報復弾","暗黒再生","千年帝国の崩壊"]];
  names.push("布施神（ぬのほどこしん）");skills.push(eight.names);
  const tau=2*Math.PI,aim=(q,p)=>Math.atan2(p.y-q.y,p.x-q.x),pos=(q,a,r)=>({x:q.x+r*Math.cos(a),y:q.y+r*Math.sin(a)});
- const frames=new Map();
+ const frames=new Map(),trident=new Image();
+ // Pre-render the luminous rim once at double gameplay resolution.
+ let thrown;
+ trident.onload=()=>{
+   thrown=document.createElement("canvas");
+   thrown.width=64;thrown.height=274;
+   const pen=thrown.getContext("2d");
+   pen.imageSmoothingQuality="high";
+   for(const [x,y] of [[2,4],[6,4],[4,2],[4,6]])pen.drawImage(trident,x,y,56,266);
+   pen.globalCompositeOperation="source-in";
+   pen.fillStyle="#77edffbb";pen.fillRect(0,0,64,274);
+   pen.globalCompositeOperation="source-over";
+   pen.drawImage(trident,4,4,56,266);
+ };
  function load(){
    if(frames.size)return;eight.load();
    for(const [key,src] of Object.entries(cryptArt)){const im=new Image();im.src=src;frames.set(Number(key),im)}
@@ -15,6 +28,7 @@ const crypt=(()=>{
    const q=d.boss=run.enemies.at(-1);
    const hp=id>=2?[720000,980000][id-2]:Math.round([3300,4800,7300,12000,20000,33000,52000,67000,82000,99000,117000,135000,155000,176000,198000,225000][o.i]*(1+.08*o.leg)*[.82,.92,1.15,1.45][id]);
    Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36][id],speed:0,name:names[id]}});
+   syncMusic();
    if(id===4)eight.init(q,d);
    if(o.trial?.hot&&o.trial.id===id)q.hp=Math.ceil(q.maxHp*.5)-1;
    Object.assign(d,{fx:[],next:0,cd:1,age:0,transition:0,skill:-1});
@@ -204,7 +218,14 @@ const crypt=(()=>{
      }
      if(k==="fork"||k==="stab"){
        const tip=pos(f,a,k==="stab"?f.len:0);
-       ctx.save();ctx.translate(tip.x,tip.y);ctx.rotate(a);plot(-23,0,52,4,"#ce964b");
+       ctx.save();ctx.translate(tip.x,tip.y);
+       if(k==="fork"&&thrown){
+         // The collision centre follows the prongs, not the middle of the shaft.
+         ctx.rotate(a+Math.PI/2);ctx.imageSmoothingEnabled=true;
+         ctx.drawImage(thrown,-16,-26,32,137);
+         ctx.restore();continue
+       }
+       ctx.rotate(a);plot(-23,0,52,4,"#ce964b");
        for(let i=-1;i<=1;i++){plot(-7,i*7,17,3,c);plot(-14,i*4,3,8,"#ffe3ae")}ctx.restore()
      }else if(k==="rocket"||k==="rise"||k==="split")missile(x,y,a,1.2,c);
      else if(k==="soul"){pixelRing(x,y,13,"#d599ff",6);plot(x,y,15,14,"#e7c1ff");for(const s of [-1,1])plot(x+s*4,y-1,4,5,"#441155");for(let j=0;j<6;j++)plot(x+Math.sin(run.t*12+j)*4,y+7+j*3,12-j*2,3,"#b271ee")}
@@ -242,5 +263,5 @@ const crypt=(()=>{
    ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff3cb";
    ctx.fillText((id===4&&q.last?q.linked.filter(e=>e.hp>0).length+"体残存　":"")+((id===1||id===4)&&q.hp<=q.maxHp*.5?"激昂　":"")+(id===3&&d.skill===4&&d.age>2.56?"反動・攻撃好機":skills[id][d.skill]||"出現"),q.x,q.y-76)
  }
- return {start,tick,paint,body,load,names,skills}
+ return {start,tick,paint,body,load,names,skills,trident}
 })();

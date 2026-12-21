@@ -56,10 +56,13 @@ function prerequisites(n){
   if(n>=14)return [researchRoutes[n-14][3]];
   return n<4?[]:stages[tierOf(n)-1];
 }
+function hasResearchWeapon(p,id){
+  if(run?.op&&p===run.player&&run.op.bag.arms.includes(id))return true;
+  return !!p.skills[treeIndex(p,id)]?.attack;
+}
 function canStudy(p,id,n){
   if(!Object.hasOwn(schools,id)||!Number.isInteger(n)||n<0||n>=researchTotal)return false;
-  const s=p.skills[treeIndex(p,id)];
-  if(!s?.attack)return false;
+  if(!hasResearchWeapon(p,id))return false;
   const t=p.research?.trees[id]||{};
   if(rankOf(t,n)>=maxRank(n))return false;
   return n<4||prerequisites(n).some(k=>rankOf(t,k)>0);
@@ -78,8 +81,8 @@ function study(p,id,n,free=false){
   else if(n<8)t.seal=n-4;
   else if(n<14)t[Math.floor(n/2)-4]=n;
   p.orders.routes[id]=t.form*4+(t.seal??0);
-  p.skills[treeIndex(p,id)].branchTime=0;
-  p.skills[treeIndex(p,id)].volley=null;
+  const skill=p.skills[treeIndex(p,id)];
+  if(skill){skill.branchTime=0;skill.volley=null}
   return true;
 }
 function maxResearch(p,id,n){
@@ -94,7 +97,7 @@ function presetResearch(p,id,route,full){
   study(p,id,route>>2,true);study(p,id,4+route%4,true);
 }
 function researchCount(p,id,free){
-  if(!p.skills[treeIndex(p,id)]?.attack)return 0;
+  if(!hasResearchWeapon(p,id))return 0;
   const t=p.research?.trees[id];
   let count=0;
   for(let n=0;n<researchTotal;n++)if(canStudy(p,id,n)&&(free||treePrice(n,t)<=(p.research?.points||0)))count++;
@@ -273,8 +276,8 @@ function initResearch(){
     }
     const tabs=el("nav","rt-tabs",body);
     for(const k of Object.keys(schools)){
-      if(!debug&&!p.skills[treeIndex(p,k)]?.attack)continue;
-      const b=button(starterLabels[k],"tool",()=>{id=k;selected=null;render()});
+      if(!debug&&!hasResearchWeapon(p,k))continue;
+      const b=button((run?.op&&k===p.weapon?"装着中　":"")+starterLabels[k],"tool",()=>{id=k;selected=null;render()});
       b.dataset.weapon=k;b.prepend(skillIcon(0,"attack",k));
       b.setAttribute("aria-pressed",String(k===id));tabs.append(b);
     }
@@ -395,10 +398,11 @@ function initResearch(){
     if(!coop.watching&&run?.op&&mode==="playing"){pauseGame();openJournal(true);return}
     panel.openTree();
   };
+  const inResearchMenu=()=>journalOpen()||ui.institute.open;
   panel.openTree=()=>{
-    if(!hero()||(!coop.watching&&mode!=="playing"&&!journalOpen()))return;
+    if(!hero()||(!coop.watching&&mode!=="playing"&&!inResearchMenu()))return;
     keys.clear();pointer=null;id=hero().weapon;selected=null;
-    if(!researchCount(hero(),id,false))id=researchWeapons.find(k=>researchCount(hero(),k,false))||id;
+    if(!run?.op&&!researchCount(hero(),id,false))id=researchWeapons.find(k=>researchCount(hero(),k,false))||id;
     render();panel.showModal();panel.scrollTop=0;
   };
   ui["research-close"].onclick=()=>panel.close();
@@ -412,7 +416,7 @@ function initResearch(){
     const p=hero();
     const active=coop.watching?!!p:mode==="playing";
     ui.rp.hidden=!active;
-    if(!active&&!journalOpen()){if(panel.open)panel.close();return}
+    if(!active&&!inResearchMenu()){if(panel.open)panel.close();return}
     const free=!coop.watching&&run.lab?.allWeapons&&run.lab.free;
     const count=Object.keys(schools).reduce((v,k)=>v+researchCount(p,k,free),0);
     hudValue(ui.rp,"textContent",(run?.op&&!coop.watching?"遠征手帳 ":"研究 ")+count+" ｜ "+(free?"∞":(p.research?.points||0).toLocaleString())+" RP");

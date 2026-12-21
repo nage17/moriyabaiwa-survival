@@ -1012,7 +1012,7 @@ function playTone(freq, length = .1, type = "triangle") {
 }
 
 let musicEnabled = true;
-let musicUrl,polarUrl,minceUrl;
+let musicUrl,polarUrl,minceUrl,cryptTrackUrl;
 let musicSession = 0;
 const music = new Audio();
 music.loop = true;
@@ -1024,7 +1024,9 @@ function shouldPlayMusic() {
 
 function syncMusic() {
   const science=!!run?.guard||run?.enemies?.some(e=>e.type.skill==="mince"&&e.hp>0);
-  const desired=run?.polarMusic==="battle" && polarUrl ||
+  const depth=run?.op?.depth,warden=depth?.boss?.idCrypt;
+  const desired=depth?.kind===4&&(warden===2||warden===3)&&cryptTrackUrl ||
+    run?.polarMusic==="battle" && polarUrl ||
     science && !(run.morph>1.35) && minceUrl ||
     (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired)music.src=desired;
@@ -1070,7 +1072,6 @@ async function prepareMusic(key) {
     const track = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
     if (session !== musicSession) return;
     musicUrl = URL.createObjectURL(new Blob([track], { type: "audio/mpeg" }));
-    music.src = musicUrl;
     syncMusic();
   } catch {
     if (session !== musicSession) return;
@@ -3908,7 +3909,10 @@ function flashSprite(source, color) {
 
 async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
-  await eight.unlock(key);
+  const underground=await eight.unlock(key);
+  crypt.trident.src=underground.trident;
+  if(cryptTrackUrl)URL.revokeObjectURL(cryptTrackUrl);
+  cryptTrackUrl=URL.createObjectURL(new Blob([fromBase64(underground.track)],{type:"audio/ogg"}));
   coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
   if(minceUrl)URL.revokeObjectURL(minceUrl);

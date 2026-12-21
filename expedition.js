@@ -205,7 +205,7 @@ function openKit(forge=false,slot=null){
       tile.append(id==null?"未装着":marchName(id));rack.append(tile);
     });
     body.append(rack);
-    body.append(button("★ 国家研究機関　／　部位研究","inst-enter",()=>institute.open(filter!=null&&filter>=0?filter:undefined,render)));
+    body.append(button("★ 国家研究機関　／　武器・部位研究","inst-enter",()=>institute.open(filter!=null&&filter>=0?filter:undefined,render)));
     body.append(button(crafting?"◀ 装備と研究に戻る":"★ 星鉄鍛造所　"+b.forged.length+"/8　｜　探索 "+fieldCount(b)+"/48","primary",()=>{
       crafting=!crafting;render();panel.scrollTop=0;
     }));

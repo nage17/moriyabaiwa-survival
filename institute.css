@@ -7,6 +7,10 @@
 #institute header strong{letter-spacing:.12em;font-size:21px}
 #institute output{margin-left:auto;font:bold 20px var(--mono)}
 #institute header button{background:#3d1720;border:1px solid #dc9844;color:#ffedbf;padding:5px 10px}
+#institute header{flex-wrap:wrap}
+#institute header .inst-weapons{display:flex;align-items:center;gap:5px;background:#ffce70;color:#3d1420;border:2px outset #ffe9a6;font-weight:900}
+#institute header .inst-weapons:hover{background:#ffe3a0}
+#institute header .inst-weapons canvas{width:22px;height:22px}
 #institute nav{gap:3px;padding:4px 0}
 #institute nav button{display:grid;grid-template-columns:42px auto 1fr;align-items:center;text-align:left;gap:6px;flex:1;padding:4px 8px;background:#1e2c36;color:#ffefcb;border:1px solid #816248;border-bottom:4px solid #100e19}
 #institute nav button[aria-pressed=true]{background:#712123;border-color:#ffcb65}
@@ -47,6 +51,8 @@
  #institute{padding:3px}
  #institute header{font-size:12px;gap:4px;padding:5px}
  #institute header span{display:none}
+ #institute header button{font-size:12px;padding:4px}
+ #institute header .inst-weapons canvas{width:16px;height:16px}
  #institute header strong,#institute output{font-size:14px}
  #institute main{display:block;overflow-x:auto}
  #institute section{min-width:540px}

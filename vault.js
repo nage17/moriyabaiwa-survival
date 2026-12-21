@@ -174,7 +174,7 @@ const vault=(()=>{
   function leave(o,p){
     const h=o.depth.home;
     reset(p,h.x,h.y);run.enemies=h.enemies;run.gems=h.gems;
-    o.depth=null;o.next=run.t+5;
+    o.depth=null;o.next=run.t+5;syncMusic();
     if(o.site)o.site.block=true;
     announce("地上へ帰還　次の星灯で保存",2)
   }
@@ -205,7 +205,7 @@ const vault=(()=>{
         leave(o,p);site(o);if(o.site)o.site.block=true;
         announce(isGod?"布施神撃破　＋8000 RP　遠征手帳に解読電文":"黒陽計画終結　＋16000 RP　遠征手帳に最終記録",4);return
       }
-      d.kind=5;run.threats=[];sample("loot");announce("封印解除　中央の宝物庫へ",2);return
+      d.kind=5;syncMusic();run.threats=[];sample("loot");announce("封印解除　中央の宝物庫へ",2);return
     }
     r.perk.push(id);
     if(id===1){p.hp=p.maxHp;if(o.lives===2)researchData(p).points+=1500;else o.lives++}
