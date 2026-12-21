@@ -411,7 +411,7 @@ function quickCrypt(config){
   vault.practice(run.op,p);updateSkillBar();updateHud()
 }
 crypt.names.forEach((name,id)=>{
-  const el=button(["モズクイズミ","共産色の巨人","暗黒魔術師","破壊神"][id],"tool",()=>{
+  const el=button(["モズクイズミ","共産色の巨人","暗黒魔術師","破壊神","布施神"][id],"tool",()=>{
     const levels=labLevels(),stage=+cryptStage.value;
     let level=clamp(+ui["lab-level"].value,1,999);
     if(!levels.some(s=>s.attack)){

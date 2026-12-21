@@ -19,15 +19,30 @@ const vault=(()=>{
     ["禁断の実験区画","培養槽","362048","ed79ff","dash","変異毒",0],
     ["破壊神の封印施設","封印石","401927","ff4858","hold","黒陽の刻印",1]
   ];
-  const title=o=>zones[o.i][0];
+  const area=o=>o.site?.target??o.i;
+  const complete=b=>b.sites.filter(v=>v===3).length;
+  function report(o){
+    const b=o.bag,n=complete(b);
+    return "黒陽計画　宝物庫 "+n+"/16　生首 "+Math.min(n,8)+"/8　"+(b.blackSun?"封印完了":n>=8&&!b.eightWon?"布施神の祭壇へ":n===16?"封印の奥へ":b.eightWon?"残りの宝物庫を探せ":"各宝物庫に一つ")
+  }
+  function story(b){
+    const n=complete(b);
+    return b.blackSun?"通信記録 00　黒い太陽が消えた。十六の地下駅に、朝の始発を告げるベルが鳴った。":
+      n===16&&b.eightWon?"最終電文　錠が外れた。魔術師は笑っている。「最後の生贄は、私だ」":
+      b.eightWon?"解読済み電文　布施神は門番だった。十六の宝物庫は、黒い太陽を閉じ込める錠だ。":
+      n>=8?"通信傍受　八つの声がそろった。青い入口で『ぬのほどこしん』を呼べ。":
+      n>=4?"回収日誌　袋の中から同じ声がする。「八つに分けたのは、誰を守るためだ？」":
+      "極秘指令　地下に散った八つの首を回収せよ。どの宝物庫から始めてもよい。"
+  }
+  const title=o=>zones[area(o)][0];
   function setupRoom(o,d){
-    const i=o.i,[,device,,,mode]=zones[i],a=i*.83+d.kind*.48;
+    const i=area(o),[,device,,,mode]=zones[i],a=i*.83+d.kind*.48;
     d.nodes=Array.from({length:3},(_,j)=>({x:Math.round(217*Math.cos(a+j*2.094)),y:Math.round(145*Math.sin(a+j*2.094)),charge:0}));
     d.done=0;d.danger=[];d.clock=.86;
     d.task=device+"を"+({dash:"回避で破壊",order:"番号順に起動",hold:"踏んで充電",touch:"回収"})[mode]
   }
   function hazards(o,d,p,dt){
-    const i=o.i,[,,,,mode,hazard]=zones[i];
+    const i=area(o),[,,,,mode,hazard]=zones[i];
     for(const [j,n] of d.nodes.entries()){
       if(n.done||mode==="order"&&j!==d.done)continue;
       if(distance(n,p)>39||mode==="dash"&&!(p.evadeSafe>0))continue;
@@ -59,7 +74,7 @@ const vault=(()=>{
     d.danger=d.danger.filter(v=>v.t<(i===8||i===14?1.2:.42))
   }
   function showRoom(o,d){
-    const [,,,color,mode,hazard]=zones[o.i],c="#"+color;
+    const [,,,color,mode,hazard]=zones[area(o)],c="#"+color;
     for(const {x,y,w,h,t} of d.danger){
       ctx.fillStyle=t<0?"#ff532332":"#ff4829aa";ctx.fillRect(x-w/2,y-h/2,w,h);
       ctx.fillStyle=t<0?"#ff9860":"#fff7ae";
@@ -67,7 +82,7 @@ const vault=(()=>{
         ctx.fillRect(x-w/2,y+s*h/2-1,w,2);ctx.fillRect(x+s*w/2-1,y-h/2,2,h)
       }
       if(t<0)label({x,y},hazard,4,"#ffbf78");
-      else if(o.i===1||o.i===7){
+      else if(area(o)===1||area(o)===7){
         for(let j=-4;j<=4;j++){const X=x+j*102+Math.round(260*t)%102;
           ctx.fillStyle=ink;ctx.fillRect(X-49,y-34,100,68);ctx.fillStyle=c;ctx.fillRect(X-45,y-31,91,62);
           ctx.fillStyle=iron;ctx.fillRect(X-43,y-26,87,52);
@@ -78,7 +93,7 @@ const vault=(()=>{
     d.nodes.forEach((n,j)=>{
       const active=!n.done&&(mode!=="order"||j===d.done);
       pixelRing(n.x,n.y,38,n.done?"#69ffa9":active?c:rim,3);
-      ctx.drawImage(deviceArt(o.i),n.x-26,n.y-26,52,52);
+      ctx.drawImage(deviceArt(area(o)),n.x-26,n.y-26,52,52);
       label(n,n.done?"済":mode==="order"?String(j+1):mode==="hold"?Math.floor(n.charge/.7*100)+"%":mode==="dash"?"回避":"接触",49,active?c:cream)
     })
   }
@@ -114,25 +129,32 @@ const vault=(()=>{
   const exit={x:0,y:206},doors=[{x:-156,y:-167},{x:156,y:-167}],lock={x:0,y:-165};
   function record(o){
     const book=o.bag.tunnels??={};
-    return book[o.i]??={truck:Math.random()<.5,deck:[0,1,2,3].map(i=>[Math.random(),i]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]),perk:[]}
+    return book[area(o)]??={truck:Math.random()<.5,deck:[0,1,2,3].map(i=>[Math.random(),i]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]),perk:[]}
   }
   function passage(r){return {x:r.deck[2]%2?302:-302,y:0}}
   function site(o){
-    const k=o.bag.sites[o.i],r=record(o);
-    if(k===2)crypt.load();
+    const b=o.bag,n=complete(b);
+    let target=o.i,k=b.sites[target];
+    const r=record({i:o.i,bag:b});
+    if(!o.trial&&k===3){
+      if(n>=8&&!b.eightWon)k=4;
+      else if(n===16&&!b.blackSun)k=5;
+      else if(o.i===15&&n<16){target=b.sites.findIndex(v=>v!==3);k=b.sites[target]}
+    }
+    if(k>=2)crypt.load();
     o.sortiePower=r.perk.includes(0)?1.15:1;o.sortieGuard=r.perk.includes(3)?.8:1;
     if(k===3){o.site=null;return}
-    const a=o.i*1.73+.32;
-    o.site={k,x:Math.round(705*Math.cos(a)),y:Math.round(488*Math.sin(a)),clock:0,fire:.5,pads:[],truck:r.truck}
+    const a=target*1.73+.32;
+    o.site={target,k,x:Math.round(705*Math.cos(a)),y:Math.round(488*Math.sin(a)),clock:0,fire:.5,pads:[],truck:record({i:target,bag:b}).truck}
   }
   function reward(o){
     const s=o.site,b=o.bag,p=run.player,k=s.k,rp=750+o.rank*250;
-    b.sites[o.i]=k+1;b.stock[k+1]++;
+    b.sites[area(o)]=k+1;b.stock[k+1]++;
     researchData(p).points+=rp;p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.25);
     let msg=ores[k+1]+" ＋1　HP＋25%　＋"+rp+" RP";
     if(k===2){
       if(o.lives<2){o.lives++;msg+="　残機＋1"}else{researchData(p).points+=1500;msg+="　＋1500 RP"}
-      msg=regalia.grant(o)+msg
+      const n=complete(b);msg=(n<=8?"布施の生首 "+n+"/8　":"")+regalia.grant({i:area(o),bag:b})+msg
     }
     site(o);sample("loot");return msg
   }
@@ -167,14 +189,21 @@ const vault=(()=>{
       const e=run.enemies.at(-1);
       e.x=boss?0:245*Math.cos(a);e.y=boss?-78:118*Math.sin(a)-48;
       e.hp=e.maxHp=Math.ceil(e.maxHp*(boss?20+o.rank*3:i%3===0?2.4:1));
-      if(boss)crypt.start(o,d,o.trial?.id??zones[o.i][6])
-      else if(i%3===0){e.unit=(id+o.i+i/3)%3;e.fire=.8+i*.14}
+      if(boss)crypt.start(o,d,o.trial?.id??(d.ritual===4?4:d.hiddenBoss?2:zones[area(o)][6]))
+      else if(i%3===0){e.unit=(id+area(o)+i/3)%3;e.fire=.8+i*.14}
     }
     if(!boss)announce(rooms[id][0]+"　"+d.task+" ／ 敵を全滅させよ",2)
   }
   function clear(o,p,d){
     const id=d.kind,r=record(o);
     if(id===4){
+      if(d.ritual){
+        const isGod=d.ritual===4;
+        o.bag[isGod?"eightWon":"blackSun"]=true;
+        researchData(p).points+=isGod?8000:16000;
+        leave(o,p);site(o);if(o.site)o.site.block=true;
+        announce(isGod?"布施神撃破　＋8000 RP　遠征手帳に解読電文":"黒陽計画終結　＋16000 RP　遠征手帳に最終記録",4);return
+      }
       d.kind=5;run.threats=[];sample("loot");announce("封印解除　中央の宝物庫へ",2);return
     }
     r.perk.push(id);
@@ -194,7 +223,10 @@ const vault=(()=>{
       const dist=distance(p,s);
       if(s.k){
         if(dist>78)s.block=false;
-        if(dist<42&&!s.block)enter(o,p);
+        if(dist<42&&!s.block){
+          enter(o,p);
+          if(s.k>=4){o.depth.ritual=s.k;o.depth.hiddenBoss=s.k===5;begin(o,p,4)}
+        }
         return
       }
       if(dist>450)return;
@@ -227,7 +259,7 @@ const vault=(()=>{
       if(d.time<.65)return;
       if(s.k===2&&distance(p,lock)<36)begin(o,p,4);
       else if(s.k===2&&!r.secret&&p.evadeSafe>0&&distance(p,passage(r))<45)begin(o,p,r.deck[2]);
-      label({x:0,y:0},title(o),-35,"#"+zones[o.i][3]);
+      label({x:0,y:0},title(o),-35,"#"+zones[area(o)][3]);
       if(s.k===1)doors.forEach((door,i)=>{if(distance(p,door)<36)begin(o,p,r.deck[i])});
       return
     }
@@ -285,7 +317,7 @@ const vault=(()=>{
     ctx.fillStyle=ink;ctx.fillRect(x,y-17,w,24);ctx.fillStyle=col;ctx.fillRect(x,y+5,w,2);ctx.fillText(str,q.x,y)
   }
   function floor(d){
-    const id=d.kind,i=run.op.i,c="#"+zones[i][3];
+    const id=d.kind,i=area(run.op),c="#"+zones[i][3];
     ctx.fillStyle="#0a0914";ctx.fillRect(-4000,-4000,8000,8000);
     const tile=marchArt.stamp("bunkerArea"+i,360,270,({rect:R,line:L,disk:D,edge:E,glow:G,star:S})=>{
       R(0,0,360,270,ink);
@@ -338,6 +370,7 @@ const vault=(()=>{
   function marks(o,p){
     const d=o.depth,s=o.site;
     if(!d){
+      if(s.k>=4){put("gate",s,112);if(s.k===4)for(let j=0;j<8;j++){const a=j*Math.PI/4+run.t*.45;const im=eight.icons[j+1];if(im?.naturalWidth)ctx.drawImage(im,s.x+Math.cos(a)*78-14,s.y+Math.sin(a)*56-24,28,34)}label(s,s.k===4?"八首融合　布施神を召喚":"黒陽の奥殿　暗黒魔術師", -85,gold);return}
       if(s.k){put("gate",s);label(s,title(o)+"　▼ 進入");return}
       if(s.truck){
         ctx.strokeStyle="#ffe09566";ctx.setLineDash([6,7]);ctx.beginPath();ctx.ellipse(s.x,s.y,157,100,0,0,7);ctx.stroke();ctx.setLineDash([]);
@@ -367,13 +400,13 @@ const vault=(()=>{
           ctx.restore();
           if(distance(p,q)<180)label({x:q.x*.63,y:0},"回避で突破　"+rooms[r.deck[2]][0],-30,gold)
         }
-        put("gate",lock);label(lock,o.i===15?"封印の間　地下三連戦":zones[o.i][6]?"共産色の巨人":"モズクイズミ",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[o.i]),63)}
+        put("gate",lock);label(lock,zones[area(o)][6]?"共産色の巨人":"モズクイズミ",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[area(o)]),63)}
     }else if(d.kind===5){marchArt.drawBeacon(ctx,false,true,run.t);label({x:0,y:0},"大宝物庫　報酬を回収",-102)}
   }
   function goal(o){
     const d=o.depth;
-    return d.kind===-1?title(o):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
+    return d.kind===-1?title(o):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
   function practice(o,p){crypt.load();enter(o,p);begin(o,p,4)}
-  return {title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
+  return {report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
 })();

@@ -2,10 +2,11 @@
 const crypt=(()=>{
  const names=["二浪受験海洋獣 モズクイズミ","右腕に羽生えてるし右翼かもしれない共産色の巨人","暗黒魔術師「金正恩」","破壊神アドルフ・ヒトラー"];
  const skills=[["モリ投げ","深海潜行","モリ突き"],["通常突進","火炎突進","岩石突進"],["魔導ミサイル","四連一斉発射","暗黒重力場","ミサイル豪雨","六芒封殺陣","分裂魔導弾","終末奥義・天罰"],["電撃戦","焦土の咆哮","冥界報復弾","暗黒再生","千年帝国の崩壊"]];
+ names.push("布施神（ぬのほどこしん）");skills.push(eight.names);
  const tau=2*Math.PI,aim=(q,p)=>Math.atan2(p.y-q.y,p.x-q.x),pos=(q,a,r)=>({x:q.x+r*Math.cos(a),y:q.y+r*Math.sin(a)});
  const frames=new Map();
  function load(){
-   if(frames.size)return;
+   if(frames.size)return;eight.load();
    for(const [key,src] of Object.entries(cryptArt)){const im=new Image();im.src=src;frames.set(Number(key),im)}
  }
  function start(o,d,id){
@@ -14,9 +15,10 @@ const crypt=(()=>{
    const q=d.boss=run.enemies.at(-1);
    const hp=id>=2?[720000,980000][id-2]:Math.round([3300,4800,7300,12000,20000,33000,52000,67000,82000,99000,117000,135000,155000,176000,198000,225000][o.i]*(1+.08*o.leg)*[.82,.92,1.15,1.45][id]);
    Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36][id],speed:0,name:names[id]}});
+   if(id===4)eight.init(q,d);
    if(o.trial?.hot&&o.trial.id===id)q.hp=Math.ceil(q.maxHp*.5)-1;
    Object.assign(d,{fx:[],next:0,cd:1,age:0,transition:0,skill:-1});
-   announce(names[id],2);sample("nova")
+   if(id!==4)announce(names[id],2);sample("nova")
  }
  function cast(d,q,p){
    const id=q.idCrypt,k=d.skill=d.next++%skills[id].length,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
@@ -59,16 +61,16 @@ const crypt=(()=>{
  function tick(o,d,p,dt){
    const q=d.boss,id=q.idCrypt;
    if(q.hp<=0){
-     if(o.trial?!o.trial.chain:o.i<15)return true;
+     if(id===4||(o.trial?!o.trial.chain:!d.hiddenBoss))return true;
      if(!d.transition){d.fx=[];run.threats=[];d.transition=id===2?2.25:1.1;sample("boom");announce(["封印解除","封印解除","生贄の儀式　破壊神召喚","破壊神消滅"][id],d.transition)}
      d.transition-=dt;
      if(d.transition<=0){if(id===3)return true;start(o,d,id<2?2:3)}
      return false
    }
    d.age+=dt;q.hit-=dt;q.armored=false;
-   if((d.cd-=dt)<=0)cast(d,q,p);
+   d.cd-=dt;if(id===4)eight.act(d,q,p,dt);else if(d.cd<=0)cast(d,q,p);
    if(id===0&&!q.air&&d.skill!==2&&distance(q,p)>90){const v=pos(q,aim(q,p),dt*83);Object.assign(q,v)}
-   if(id>=2&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash"||f.kind==="flame")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if(id>=2&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
+   if(id!==4&&id>=2&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash"||f.kind==="flame")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if(id!==4&&id>=2&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
    for(const f of d.fx){
      const {kind:k,r,a}=f;
      f.t+=dt;
@@ -77,7 +79,7 @@ const crypt=(()=>{
        continue
      }
      if(!f.began){
-       f.began=true;
+       f.began=true;if(k==="halo")eight.halo(f,p);
        if(f.origin)sample("boom",.2,.12);
        if(k==="dive"){q.air=false;q.x=f.x;q.y=f.y}
        if(!f.origin&&["rain","sun","dive"].includes(k))sample("boom",.18,.12)
@@ -114,7 +116,7 @@ const crypt=(()=>{
 
  function body(q){
    const d=run.op.depth,id=q.idCrypt,k=d.skill,t=d.age;
-   if(q.air)return;
+   if(id===4)return eight.body(q);if(q.air)return;
    let sheet=id,row=0,col=0;
    if(id>=2){
      sheet=id===2?2:4;col=Math.floor(run.t*6)%5;
@@ -179,6 +181,7 @@ const crypt=(()=>{
    if(d.transition){body(q);sigil(q.x,q.y,67+9*Math.sin(run.t*6),"#ff315e");return}
    for(const f of d.fx){
      const {x,y,a,r,t,kind:k}=f,warn=t<0;
+     if(id===4&&eight.fx(f,run.player))continue;
      const c=k==="dive"||k==="fork"||k==="stab"?"#46f4ff":id===2?"#df75ff":"#ff6436";
      if(k==="dash"&&!warn){for(let i=1;i<=6;i++){const v=pos(f,a+Math.PI,i*12);plot(v.x,v.y,31-i*3,31-i*3,f.style===2?"#c2a58099":"#ff632799")}}
      if(k==="dash"||f.len||warn&&(k==="rocket"||k==="fork")){
@@ -237,7 +240,7 @@ const crypt=(()=>{
    ctx.fillStyle="#120c21";ctx.fillRect(q.x-93,q.y-91,186,25);
    ctx.fillStyle="#ffcc74";ctx.fillRect(q.x-90,q.y-72,180*Math.max(0,q.hp/q.maxHp),4);
    ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff3cb";
-   ctx.fillText((id===1&&q.hp<=q.maxHp*.5?"激昂　":"")+(id===3&&d.skill===4&&d.age>2.56?"反動・攻撃好機":skills[id][d.skill]||"出現"),q.x,q.y-76)
+   ctx.fillText((id===4&&q.last?q.linked.filter(e=>e.hp>0).length+"体残存　":"")+((id===1||id===4)&&q.hp<=q.maxHp*.5?"激昂　":"")+(id===3&&d.skill===4&&d.age>2.56?"反動・攻撃好機":skills[id][d.skill]||"出現"),q.x,q.y-76)
  }
  return {start,tick,paint,body,load,names,skills}
 })();

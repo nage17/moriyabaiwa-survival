@@ -1866,6 +1866,7 @@ function drainHeal(p, amount) {
 }
 
 function incomingDamage(enemy, amount) {
+  if(enemy.idCrypt===4)return eight.damage(enemy,amount);
   if(enemy.warden)return enemy.air?0:enemy.armored?amount/1.5:amount;
   if(enemy.reveal>0||enemy.endSignal)return 0;
   // The six guards share incoming area attacks, so give them stronger armor.
@@ -1939,6 +1940,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
 
 function releaseGems() {
   run.enemies = run.enemies.filter(enemy => {
+    if(enemy.idCrypt===4&&enemy.hp<=0&&(!enemy.last||enemy.linked.some(e=>e.hp>0)))enemy.hp=1;
     if(enemy.type.skill==="guardArm"){
       if(enemy.hp>0)return true;
       sample("boom",.2);return false;
@@ -3904,6 +3906,7 @@ function flashSprite(source, color) {
 
 async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
+  await eight.unlock(key);
   coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
   if(minceUrl)URL.revokeObjectURL(minceUrl);

@@ -407,7 +407,7 @@ function drawMarchMarks(o,p){
     if(o.open&&o.leg===2&&distance(p,b)<320){
       ctx.font="bold 14px sans-serif";ctx.textAlign="center";
       ctx.fillStyle="#131126ed";ctx.fillRect(b.x-89,b.y-118,178,22);
-      ctx.fillStyle="#8af7ff";ctx.fillText("門の先は戻れません　"+o.site.k+"/3",b.x,b.y-102);
+      ctx.fillStyle="#8af7ff";ctx.fillText(o.site.k===4?"布施神の祭壇が出現":o.site.k===5?"黒陽の奥殿が出現":"地下 第"+(o.site.target+1)+"面　"+o.site.k+"/3",b.x,b.y-102);
     }
   }
   if(o.rank===2&&!o.starred&&!o.open)pixelRing(b.x,b.y,140,"#ffdd807f",2);
