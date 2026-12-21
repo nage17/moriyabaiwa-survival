@@ -1889,6 +1889,7 @@ function drainHeal(p, amount) {
 
 function incomingDamage(enemy, amount) {
   if(enemy.idCrypt===4)return eight.damage(enemy,amount);
+  if(enemy.idCrypt===2||enemy.idCrypt===3)return crypt.sealedHit(enemy,amount);
   if(enemy.warden)return enemy.air?0:enemy.armored?amount/1.5:amount;
   if(enemy.reveal>0||enemy.endSignal)return 0;
   // The six guards share incoming area attacks, so give them stronger armor.

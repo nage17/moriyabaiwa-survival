@@ -24,21 +24,38 @@ const crypt=(()=>{
    if(frames.size)return;eight.load();
    for(const [key,src] of Object.entries(cryptArt)){const im=new Image();im.src=src;frames.set(Number(key),im)}
  }
+ // A short burst gets through in full. Sustained attacks meet the seal
+ // until the rite ends. Damage never stops and the pool is per boss.
+ const opening=30000;
+ function sealedHit(q,amount){
+   if(q.exposed)return amount*1.25;
+   const direct=Math.min(q.opening,amount);
+   q.opening-=direct;
+   return direct+(amount-direct)*.08;
+ }
  function start(o,d,id){
    load();
    if(id>=2)spawnEnemy(0,190,0);
    const q=d.boss=run.enemies.at(-1);
-   const hp=id>=2?[1450000,1900000,480000][id-2]:
+   const hp=id>=2?[1800000,1750000,480000][id-2]:
      Math.round(guardianHp[o.i]*(1+.08*o.leg)*[.82,.92][id]);
    Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36][id],speed:0,name:names[id]}});
+   if(id===2||id===3)Object.assign(q,{opening,exposed:false,recovered:0});
    syncMusic();
    if(id===4)eight.init(q,d);
    if(o.trial?.hot&&o.trial.id===id)q.hp=Math.ceil(q.maxHp*.5)-1;
    Object.assign(d,{fx:[],next:0,cd:1,age:0,transition:0,skill:-1});
-   if(id!==4)announce(names[id],2);sample("nova")
+   if(id!==4)announce(names[id]+(id===2||id===3?"　奥義の直後に結界が崩れる！":""),2);sample("nova")
  }
+ // Each cycle ends in the ultimate, leaving a predictable counter window.
+ const rotations={
+   2:[[0,1,2,3,4,5,6],[5,3,0,4,2,1,6],[1,4,3,5,2,0,6]],
+   3:[[0,1,2,3,4],[2,1,3,0,4],[1,0,3,2,4]]
+ };
  function cast(d,q,p){
-   const id=q.idCrypt,k=d.skill=d.next++%skills[id].length,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
+   const id=q.idCrypt,n=d.next++,count=skills[id].length;
+   const order=rotations[id]?.[Math.floor(n/count)%3];
+   const k=d.skill=order?order[n%count]:n%count,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
    d.age=0;d.cd=[2.15,hot?1.38:1.7,hot?1.64:1.98,hot?1.92:2.36][id];
    const add=(kind,at,delay,life,r,power,extra={})=>d.fx.push({kind,x:at.x,y:at.y,t:-delay,delay,life,r,power:id>=2?Math.round(power*(hot?1.95:1.6)):power,a,...extra});
    const drop=(at,delay,r)=>add("rain",at,delay,.3,r,r>100?38:15);
@@ -86,6 +103,10 @@ const crypt=(()=>{
    }
    d.age+=dt;q.hit-=dt;q.armored=false;
    d.cd-=dt;if(id===4)eight.act(d,q,p,dt);else if(d.cd<=0)cast(d,q,p);
+   if(id===2||id===3){
+     q.exposed=id===2?d.skill===6&&d.age>=2.25:d.skill===4&&d.age>=2.57;
+     q.opening=Math.min(opening,q.opening+dt*20000);
+   }
    if(id===0&&!q.air&&d.skill!==2&&distance(q,p)>90){const v=pos(q,aim(q,p),dt*83);Object.assign(q,v)}
    if(id!==4&&id>=2&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash"||f.kind==="flame")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if(id!==4&&id>=2&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
    for(const f of d.fx){
@@ -121,7 +142,10 @@ const crypt=(()=>{
      if(k==="soul"){
        if(gap<26){f.t=f.life;continue}
        Object.assign(f,pos(f,aim(f,q),distance(f,q)*dt/Math.max(dt,f.life-f.t)));
-       if(f.t>=f.life)q.hp=Math.min(q.maxHp,q.hp+q.maxHp*.025)
+       if(f.t>=f.life){
+         const heal=Math.min(q.maxHp-q.hp,q.maxHp*.005,Math.max(0,q.maxHp*.12-q.recovered));
+         q.hp+=heal;q.recovered+=heal;
+       }
      }
      if(k==="split"&&f.t>=f.life)for(let j=0;j<20;j++)d.fx.push({kind:"shard",x:f.x,y:f.y,t:0,life:2.6,a:j*tau/20,speed:305,r:8,power:24});
      const len=f.len?clamp((p.x-f.x)*Math.cos(a)+(p.y-f.y)*Math.sin(a),0,f.len):0;
@@ -263,8 +287,13 @@ const crypt=(()=>{
    }
    ctx.fillStyle="#120c21";ctx.fillRect(q.x-93,q.y-91,186,25);
    ctx.fillStyle="#ffcc74";ctx.fillRect(q.x-90,q.y-72,180*Math.max(0,q.hp/q.maxHp),4);
-   ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff3cb";
-   ctx.fillText((id===4&&q.last?q.linked.filter(e=>e.hp>0).length+"体残存　":"")+((id===1||id===4)&&q.hp<=q.maxHp*.5?"激昂　":"")+(id===3&&d.skill===4&&d.age>2.56?"反動・攻撃好機":skills[id][d.skill]||"出現"),q.x,q.y-76)
+   if(id===2||id===3){
+     ctx.fillStyle="#1c1430";ctx.fillRect(q.x-93,q.y-66,186,5);
+     ctx.fillStyle=q.exposed?"#ffe376":"#80dcff";
+     ctx.fillRect(q.x-90,q.y-65,180*(q.exposed?Math.min(1,d.cd/1.25):q.opening/opening),3);
+   }
+   ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.fillStyle=q.exposed?"#ffe376":"#fff3cb";
+   ctx.fillText((id===4&&q.last?q.linked.filter(e=>e.hp>0).length+"体残存　":"")+((id===1||id===4)&&q.hp<=q.maxHp*.5?"激昂　":"")+(q.exposed?"結界崩壊　攻撃好機！":skills[id][d.skill]||"出現"),q.x,q.y-76)
  }
- return {start,tick,paint,body,load,names,skills,trident}
+ return {start,tick,paint,body,load,names,skills,trident,sealedHit}
 })();
