@@ -177,7 +177,7 @@ function tickDistrictVolley(o,p,dt){
     o.volley=null;o.cooldown=3;return;
   }
   if(!o.volley){
-    o.cooldown=(o.cooldown??3)-dt;
+    o.cooldown=(o.cooldown??2.3)-dt;
     if(o.cooldown>0||run.threats.length>95)return;
     o.volley={x:boss.x,y:boss.y,px:p.x,py:p.y,t:-1,n:0,aim:Math.atan2(p.y-boss.y,p.x-boss.x)};
     announce(districts[o.i][4],1);
@@ -191,7 +191,7 @@ function tickDistrictVolley(o,p,dt){
     Object.assign(run.threats.at(-1),{turn,returning,life:3.8,piercing:true,
       ink:["#54e6ff","#ffb050","#b5ff54","#5fffc4","#ffcc54","#f495ff","#ff9268","#8fddff","#cd91ff","#ff638f"][o.i-6]});
   });
-  if(++v.n>=count){o.volley=null;o.cooldown=9-o.rank*.5}
+  if(++v.n>=count){o.volley=null;o.cooldown=8-o.rank*.55}
 }
 // Preview and live bullets share origins and launch angles.
 function districtBurst(i,v,emit){

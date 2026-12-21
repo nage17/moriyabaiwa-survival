@@ -110,13 +110,13 @@ function tickResonance(p,dt){
     if(!targets.length){state.cd[k]=.1;continue}
     targets.sort((a,b)=>((k===4||k===1)?Number(!!b.type.boss)-Number(!!a.type.boss):0)||squaredGap(p,a)-squaredGap(p,b));
     state.cd[k]=r.cd;
-    const dmg=rewardPower(p,2.15)*(160+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
+    const dmg=rewardPower(p,run.op?1.65:2.15)*(160+Math.min(100,p.level)*2)*(p.buff>0?1.5:1);
     function add(center,radius,delay,scale,step=0){
       fx.push({k,x:center.x,y:center.y,radius,age:-delay,dmg:dmg*scale,step});
     }
     if(k===0)add(targets[0],218,.21,1.45*(1+.1*p.gear.coil.support));
     if(k===1)for(let i=0;i<3;i++)add(targets[0],112+i*60,.31+i*.24,1+i*.55,i);
-    if(k===2)add(p,202,0,1.45+p.level*.015);
+    if(k===2)add(p,202,0,1.45+combatLevel(p)*.015);
     if(k===3){
       add(p,615,0,2.4);
       fx.at(-1).angle=Math.atan2(targets[0].y-p.y,targets[0].x-p.x);
@@ -343,7 +343,14 @@ const swordPair = {
 const extraStart=skillPairs.length;
 function skillPair(index,p=run.player) {
   if(index>=extraStart){const id=extraId(index,p.weapon),pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);return branchPair({...pair,support:starterLabels[id]+"・"+pair.support},p,id)}
-  if (index !== 0) return skillPairs[index];
+  if (index !== 0){
+    const pair=skillPairs[index];
+    if(run?.op&&pair.id==="ball")return {...pair,supportEffect:"主武器の攻撃速度＋25%ずつ（武器別の最短間隔あり）"};
+    if(run?.op&&pair.id==="dice")return {...pair,effect:"会心威力をさらに＋50ポイント"};
+    if(run?.op&&pair.id==="cloak")return {...pair,supportEffect:"雑魚への追加ダメージ（元の威力のLv×6%まで）"};
+    if(run?.op&&pair.id==="union")return {...pair,attackEffect:"近くの敵に伝播（同じ敵へは0.15秒ごと）"};
+    return pair;
+  }
   const pair=branchPair(starterPairs[p.weapon] || (p.weapon==="sword" ? swordPair : skillPairs[0]),p,p.weapon);
   if(run?.op&&p.skills[0].evolved){
     const [name,,bonus]=blueprints[p.weapon];
@@ -800,6 +807,10 @@ function timedRules(){
   if(run.op||run.rush||run.endless||(run.lab&&!run.lab.profile&&!run.lab.exPractice))return;
   return timedTuning[run.limit];
 }
+// Expeditions carry levels across stages. Stop passive damage growth, not skill purchases.
+function combatLevel(p){
+  return run.op?Math.min(100,p.level):p.level;
+}
 // Flat-damage level rewards keep pace with late battles. Already scaling attacks
 // use a lower ceiling. Healing, status damage and branch hits never pass here.
 function rewardPower(p,ceiling=5){
@@ -1155,7 +1166,7 @@ function requestContinue(){
       writeMarch(run.op,run.op.saved);
     }else run.retries=(run.retries||0)+1;
     for(const p of [run.player,run.partner])if(p){
-      Object.assign(p,{hp:p.maxHp,hurt:3,flash:0,evadeCD:0,poison:0,frost:0,paralyzed:0,frozen:0,bound:0,infected:0,fusionBleed:0});
+      Object.assign(p,{hp:p.maxHp,hurt:3,flash:0,evadeCD:0,suppressedUntil:0,poison:0,frost:0,paralyzed:0,frozen:0,bound:0,infected:0,fusionBleed:0});
     }
     setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回");
   }),button(run.op&&!run.op.practice?"遠征を放棄":"終了","tool",()=>{if(!run.op||run.op.practice||confirm("遠征のセーブを消去して終了しますか？"))finish(false)}));
@@ -1362,6 +1373,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     // The EX core already received its own 15% reduction. Keep its saved HP ratio.
     if(index!==23)bossFactor*=finale?rules.final:1+rules.boss*clamp(progress/run.limit,0,1);
   }
+  if(run.op&&run.finalBattle&&index===run.op.boss)bossFactor*=marchBossScale[run.op.i];
   const hp=type.boss?Math.round(scaledHp*(run.op?2:1)*bossFactor):run.op?marchMobHp(run.op,index,rawHp):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
@@ -1549,7 +1561,7 @@ function tickBossBasic(e,p,dt){
   run.threats.at(-1).tint=color;
   if(run.ex&&e.type.skill==="tank")run.threats.at(-1).piercing=true;
   if(e.type.skill==="legend")run.threats.at(-1).duel=duelPower(e);
-  e.basicTimer=period;
+  e.basicTimer=period*(run.op?1-.045*(run.op.rank-1):1);
 }
 function drawBossBasic(s){
   const x=Math.round(s.x),y=Math.round(s.y);
@@ -1656,6 +1668,7 @@ function duelDamage(p, power, duel) {
 }
 
 function perfectEvade(p){
+  if(run.op)p.suppressedUntil=0;
   if(run.op){run.op.bag.log.perfect++;institute.perfect(p,run.op);if(run.op.stats.regiments[0]===4)for(const e of run.enemies)if(squaredGap(e,p)<240*240)e.slow=Math.max(e.slow||0,2)}
   if(run.op?.rank===5)earnStar(run.op);
   p.perfectUntil=run.t+3+(run.op?.stats.pursuit||0);
@@ -1730,8 +1743,16 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
   const hpBefore=p.hp;
-  p.hp = Math.max(0, p.hp - (fixed?damage:loss*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(run.op?.sortieGuard||1)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
+  const pressure=run.op?marchPressure(run.op,p,boss):1;
+  p.hp = Math.max(0, p.hp - (fixed?damage:loss*pressure*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(run.op?.sortieGuard||1)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
   if(run.op){
+    if(!fixed&&run.op.rank>=2&&p.hp<hpBefore){
+      p.suppressedUntil=run.t+3;
+      if(!run.op.recoveryHint&&!boss&&!run.op.depth){
+        run.op.recoveryHint=true;
+        announce("自動回復低下　ジャスト回避で解除",2);
+      }
+    }
     if(!fixed)regalia.rescue(p,run.op);
     run.op.bag.log.hurt+=hpBefore-p.hp;
     if(institute.has(run.op.stats,9))p.evadeCD=Math.max(0,(p.evadeCD||0)-.4);
@@ -1858,7 +1879,7 @@ function drainHeal(p, amount) {
     p.drainReset = run.t + 1;
     p.drainUsed = 0;
   }
-  const remaining = Math.max(0, p.maxHp * .03 - p.drainUsed);
+  const remaining = Math.max(0, p.maxHp * .03 * marchRecovery(p) - p.drainUsed);
   if (!remaining) return;
   const before = p.hp;
   restoreHp(p, amount);
@@ -1892,7 +1913,10 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   if (enemy.hp <= 0 || enemy.air || enemy.flashTime>0 && enemy.type.skill==="polar") return;
   const p = run.player;
   const g = p.gear;
-  if (!enemy.type.skill && g.cloak.support) amount += g.cloak.support * (p.level + Math.random() * 10);
+  if(!enemy.type.skill&&g.cloak.support&&!(run.op&&(enemy.warden||enemy.type.boss))){
+    const bonus=combatLevel(p)+Math.random()*10;
+    amount+=g.cloak.support*(run.op?Math.min(amount*.06,bonus):bonus);
+  }
   if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
@@ -1927,7 +1951,11 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
     const reach = 40 + 10 * g.union.attack;
     for (const other of run.enemies) {
       if (other === enemy || other.hp <= 0 || distance(enemy, other) > reach) continue;
-      const splash = incomingDamage(other, 5 * p.level);
+      if(stats){
+        if(other.unionUntil>run.t)continue;
+        other.unionUntil=run.t+.15;
+      }
+      const splash = incomingDamage(other, 5 * combatLevel(p));
       showDamage(other, splash);
       if(stats)journalHit(other,splash,"union");
       other.hp -= splash;
@@ -2236,7 +2264,7 @@ function shootCrystal(p,dt){
         struck: p.skills[0].evolved ? new Set() : null, damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
     }
     sample("beam",.065,.18,1.3);
-    p.shot = attackInterval(p,Math.max(.25, 1 - .15 * p.gear.ball.support));
+    p.shot = attackInterval(p,heroHaste(p));
   }
 }
 function heroAttacks(p,dt,distanceMoved){
@@ -2559,7 +2587,7 @@ function update(dt) {
       burstOre(shot,p);return false;
     }
     if (distance(p, shot) >= 11 + shot.radius) return shot.life > 0;
-    if (hurt(shot.damage,shot.duel,p,!["orb","poison","water"].includes(shot.kind))) {
+    if (hurt(shot.damage,shot.duel,p,!["orb","poison","water","piercer"].includes(shot.kind))) {
       if (shot.kind === "poison") {
         p.poison = 3.5;
         p.poisonTick = .5;
@@ -2674,7 +2702,10 @@ function renderStats(p,kills,magnet,dogs,evolved,shiba=false){
   hudValue(ui.kills, "textContent", String(kills));
   hudValue(ui["status-magnet"], "hidden", !magnet);
   if (magnet) hudValue(ui["status-magnet"], "textContent", "磁石 " + magnet + "秒");
-  hudValue(ui.effects, "hidden", !(magnet || p.venom || p.poison > 0 || p.frost > 0 || p.buff > 0));
+  const recovery=marchRecovery(p);
+  hudValue(ui["status-recovery"],"hidden",recovery===1);
+  if(recovery<1)hudValue(ui["recovery-time"],"textContent","−"+Math.round(100*(1-recovery))+"% "+Math.ceil(p.suppressedUntil-run.t)+"秒");
+  hudValue(ui.effects, "hidden", !(recovery<1 || magnet || p.venom || p.poison > 0 || p.frost > 0 || p.buff > 0));
   for (const key of ["poison","frost","buff"]) {
     const badge = ui["status-" + key];
     const venom=key==="poison" && p.venom;
@@ -3786,7 +3817,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>viewWidth/2+60 || Math.abs(shot.y-camera.y)>viewHeight/2+60) continue;
       if(shot.kind==="district"){districtPixel(shot);continue;}
-      if(shot.kind==="basic"){drawBossBasic(shot);continue;}
+      if(shot.kind==="basic"||shot.kind==="piercer"){drawBossBasic(shot);continue;}
       if(shot.kind==="ore"){drawOre(shot.x,shot.y,"#9ffaff",5);continue;}
       if(shot.kind==="hair"){drawNeedle(shot);continue;}
       if(shot.kind==="spit"){drawSpit(shot);continue;}

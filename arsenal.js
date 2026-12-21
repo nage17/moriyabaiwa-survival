@@ -428,7 +428,7 @@ function swingStarter(p,enemies,ready,haste){
   const interval=attackInterval(p,haste);
   if (!targets.length || !ready("starter",interval)) return;
   const extra=ration.support===5?7:ration.support;
-  const power=(p.power+1.4*p.level)*(p.buff>0?1.5:1);
+  const power=(p.power+1.4*combatLevel(p))*(p.buff>0?1.5:1);
   const hit=new Set();
   for(const target of targets.slice(0,1+extra)){
     const aim=Math.atan2(target.y-p.y,target.x-p.x);
@@ -588,7 +588,7 @@ function strikeStarter(p,enemies,target,ready,haste){
   const aim=Math.atan2(target.y-p.y,target.x-p.x);
   const width=(spear?(up?55:30):26)+ration.support*3;
   const ray={x:p.x,y:p.y,aim,length};
-  const power=(p.power+p.level*1.4)*(p.buff>0?1.5:1)*(spear?1:fistMultiplier(run.kills));
+  const power=(p.power+combatLevel(p)*1.4)*(p.buff>0?1.5:1)*(spear?1:fistMultiplier(run.kills));
   p.strikeHand=-(p.strikeHand||1);
   const strike={...ray,move:p.weapon,up,life:.21,width,hand:p.strikeHand,
     contact:clamp(distance(p,target)-target.type.size*.6,22,length),finish:spear&&p.combo===0};

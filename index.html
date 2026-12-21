@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=49">
+<link rel="stylesheet" href="style.css?v=50">
 <script src="enemy-art.js?v=25" defer></script>
-<script src="workshop.js?v=52" defer></script>
-<script src="arsenal.js?v=31" defer></script>
+<script src="workshop.js?v=53" defer></script>
+<script src="arsenal.js?v=32" defer></script>
 <script src="skill-art.js?v=6" defer></script>
 <script src="indica.js?v=4" defer></script>
 <script src="skill-fx.js?v=9" defer></script>
@@ -30,14 +30,14 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=9" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=34" defer></script>
+<script src="orders.js?v=35" defer></script>
 <script src="research.js?v=16" defer></script>
-<script src="sectors.js?v=6" defer></script>
+<script src="sectors.js?v=7" defer></script>
 <script src="march-art.js?v=5" defer></script>
-<script src="expedition.js?v=21" defer></script>
+<script src="expedition.js?v=22" defer></script>
 <script src="garlic.js?v=1" defer></script>
 <link rel="stylesheet" href="journal.css?v=2">
-<script src="journal.js?v=9" defer></script>
+<script src="journal.js?v=10" defer></script>
 <link rel="stylesheet" href="institute.css?v=2">
 <script src="institute.js?v=2" defer></script>
 <script src="regalia.js?v=2" defer></script>
@@ -47,7 +47,7 @@
 <script src="crypt-art.js?v=1" defer></script>
 <script src="eight-art.js?v=3" defer></script>
 <script src="eight.js?v=3" defer></script>
-<script src="crypt.js?v=6" defer></script>
+<script src="crypt.js?v=7" defer></script>
 <script src="vault.js?v=8" defer></script>
 <link rel="stylesheet" href="dispatch.css?v=1">
 <script src="station-art.js?v=1" defer></script>
@@ -55,7 +55,7 @@
 <script src="sortie-logic.js?v=1" defer></script>
 <script src="sortie-escape.js?v=1" defer></script>
 <script src="dispatch.js?v=1" defer></script>
-<script src="game.js?v=177" defer></script>
+<script src="game.js?v=178" defer></script>
 <script src="lab.js?v=36" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <style>body.atomic .hud-player>progress~*{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
@@ -92,6 +92,7 @@
         <span id="status-magnet" hidden></span>
         <span id="status-poison" title="継続ダメージ"><i></i><span id="poison-label">毒 </span><b id="poison-time"></b></span>
         <span id="status-frost" title="移動速度低下"><i></i>凍傷 <b id="frost-time"></b></span>
+        <span id="status-recovery" hidden title="被弾後3秒、吸収・撃破回復の上限と配給・鐘の自動回復が低下。ジャスト回避で解除"><i></i>自動回復 <b id="recovery-time"></b></span>
         <span id="status-buff" title="与ダメージ1.5倍"><i></i>強化 <b id="buff-time"></b></span>
       </p>
       <ul id="skill-bar" aria-label="取得スキル"></ul>

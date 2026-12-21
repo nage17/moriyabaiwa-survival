@@ -1,7 +1,11 @@
 "use strict";
 // Shared with combat. Ratings are display units, never a second source of buffs.
 function heroCrit(p,s){return .05+.04*p.gear.dice.support+(s?.crit||0)+(s?.regiments?.[5]===4&&p.hp<=p.maxHp*.5?.25:0)}
-function heroCritPower(p,s=run.op?.stats){return (2+.2*p.gear.dice.attack)*(p.gear.dice.evolved?2:1)+(s?.strike||0)}
+function heroCritPower(p,s=run.op?.stats){
+  const dice=p.gear.dice,base=2+.2*dice.attack;
+  if(!s)return dice.evolved?base*2:base;
+  return base+(dice.evolved?.5:0)+(s.strike||0);
+}
 function marchRP(o,units){return Math.round(units*o.front.rp*(1+o.stats.rp))}
 function heroRecovery(s=run.op?.stats){return 3*(1-(s?.dash||0))}
 function heroStride(p,s=run.op?.stats){return p.speed*(1+(s?.stride||0))*([1,.9,1.2,.92,1][p.orders?.policy]||1)*(p.frost>0&&s?.boots!==1?.61:1)}
@@ -36,6 +40,10 @@ function journalKill(e){
   if(l.weapons[k])l.weapons[k].kills++;
   if(l.current.weapons[k])l.current.weapons[k].kills++;
 }
+function heroHaste(p){
+  // Expedition attack speed grows linearly, unlike stacking interval reductions.
+  return run.op?1/(1+.25*p.gear.ball.support):Math.max(.25,1-.15*p.gear.ball.support);
+}
 function attackInterval(p,haste,base=false){
   const a=base ? .71 : p.rate;
   switch(p.weapon){
@@ -50,24 +58,37 @@ function attackInterval(p,haste,base=false){
   }
 }
 function gearFactor(s,boss,p){return 1+s.power+(p?.furnaceEnd>run.t&&s.regiments[1]===4?.25:0)+(boss?s.boss:s.mob)}
+// Keep the first +75% intact. Every further bonus still increases damage.
+function marchPower(scale){
+  if(scale<=1.75)return Math.max(.1,scale);
+  const extra=scale-1.75;
+  return 1.75+extra/(1+extra/1.6);
+}
+function marchBaseScale(o,s,boss,p){
+  return gearFactor(s,boss,p)+((o.sortiePower||1)-1)+(boss?institute.stars(s,o.stars)-1:0);
+}
 function journalStats(p,o){
   const g=p.gear,s=o.stats,policy=p.orders?.policy,just=p.perfectUntil>run.t;
   const pct=x=>+(x*100).toFixed(2)+"%",num=x=>+x.toFixed(2),seconds=x=>num(x)+"秒";
   const add=x=>(x>=0?"+":"")+pct(x);
-  const w=p.weapon,haste=Math.max(.25,1-.15*g.ball.support);
+  const w=p.weapon,haste=heroHaste(p);
   const cd=attackInterval(p,haste),base=attackInterval(p,1,true);
-  const damage=b=>gearFactor(s,b,p)*(o.sortiePower||1)*(1+.02*g.steel.support)*orderDamage(p,b)*(b?institute.stars(s,o.stars):1);
+  const damage=b=>marchPower(marchBaseScale(o,s,b,p))*(1+.02*g.steel.support)*orderDamage(p,b);
+  function damageNote(boss){
+    const scale=marchBaseScale(o,s,boss,p);
+    return "装備・研究・地下支援"+(boss?"・赤星":"")+" 合計"+add(scale-1)+"（＋75%を超えた分は伸びが緩やかに）。実効 "+pct(marchPower(scale))+" × 圧延機 "+pct(1+.02*g.steel.support)+" × 国家方針 "+pct(orderDamage(p,boss))+"。技ごとの条件・敵の耐性を除く。";
+  }
   const defense=1-(1-.08*g.field.support)*(1-s.guard)*(policy===3?.7:1);
   const crit=p.focusEnd>run.t||just&&s.armed==="spear"?1:Math.min(1,heroCrit(p,s));
   const factor=heroCritPower(p,s),speed=heroStride(p,s),rp=marchRP(o,1);
   // Percentage chance uses 10 points per percentage point. Multipliers use 100 as base.
   return [
     ["生命力",p.maxHp,"HP "+Math.ceil(p.hp)+"/"+p.maxHp,"基礎HP 100　装甲・強化 ＋"+(p.maxHp-100)+"。現在の残機は "+o.lives+"。"],
-    ["防御力",Math.round(defense*1000),"軽減"+pct(defense),"防御10点で1%。雑魚の通常被害を軽減。鋼板 "+pct(.08*g.field.support)+"、装備 "+pct(s.guard)+"、方針 "+(policy===3?"30":"0")+"% を残りの被害に順に適用。固定被害は対象外。"],
-    ["攻撃力",num(100*damage(false)),pct(damage(false)),"基準100から "+add(damage(false)-1)+"。対雑魚の共通倍率。研究・装備 "+add(s.power+s.mob)+" × 圧延機 "+pct(1+.02*g.steel.support)+" × 国家方針 "+pct(orderDamage(p,false))+"。個別の技・一時強化を除く。"],
-    ["対ボス",num(100*damage(true)),pct(damage(true)),"基準100から "+add(damage(true)-1)+"。研究・装備 "+add(s.power+s.boss)+"、圧延機 "+add(.02*g.steel.support)+"、国家方針 "+add(orderDamage(p,true)-1)+"、赤星 "+add(institute.stars(s,o.stars)-1)+"。敵側の耐性適用前。"],
+    ["防御力",Math.round(defense*1000),"軽減"+pct(defense),"防御10点で1%。雑魚の通常被害を軽減。鋼板 "+pct(.08*g.field.support)+"、装備 "+pct(s.guard)+"、方針 "+(policy===3?"30":"0")+"% を残りの被害に順に適用。固定被害は対象外。★2以降は被弾後3秒間、自動回復が低下。ジャスト回避で解除。"],
+    ["攻撃力",num(100*damage(false)),pct(damage(false)),damageNote(false)],
+    ["対ボス",num(100*damage(true)),pct(damage(true)),damageNote(true)],
     ["会心値",Math.round(crit*1000),pct(crit),"10点で会心率1%。基礎 50 ＋ 幸運の硬貨 "+40*g.dice.support+" ＋ 装備・研究 "+Math.round(s.crit*1000)+"。"+(just&&s.armed==="spear"?"覚醒槍で確定会心。":"上限100%。")],
-    ["会心威力",Math.round(factor*100),"×"+num(factor),"基礎 200 ＋ 真鍮のサイコロ "+20*g.dice.attack+"。"+(g.dice.evolved?"進化でさらに2倍。":"100点あたり通常の1倍。")+" 部位研究 ＋"+num(s.strike*100)+"pt。"],
+    ["会心威力",Math.round(factor*100),"×"+num(factor),"基礎 200 ＋ 真鍮のサイコロ "+20*g.dice.attack+"。"+(g.dice.evolved?"進化で＋50点。":"100点あたり通常の1倍。")+" 部位研究 ＋"+num(s.strike*100)+"pt。"],
     ["攻撃速度",Math.round(100*base/cd),seconds(cd),"主武器の"+(w==="spear"?"連突の再使用":"攻撃間隔")+"。基準 "+seconds(base)+" → "+seconds(cd)+"。速度指数は基準間隔 ÷ 現在間隔 × 100。"],
     ["機動力",num(speed),add(speed/182-1),"基準 182 px/秒。成長後 "+num(p.speed)+" × 装備 "+pct(1+s.stride)+" × 方針 "+pct([1,.9,1.2,.92,1][policy]||1)+(p.frost>0&&s.boots!==1?" × 凍結 61%":"")+"。"],
     ["回避短縮",Math.round(s.dash*1000),seconds(heroRecovery(s)),"10点で1%短縮。基礎3秒 × "+pct(1-s.dash)+"。再使用まで "+seconds(p.evadeCD||0)+"。"],
@@ -79,7 +100,7 @@ function journalStats(p,o){
     ["毒耐性",Math.round(1000*s.toxin),"軽減"+pct(s.toxin),"10点で1%軽減。毒・竜毒・胞子感染の継続被害に適用。毒1回 3 → "+num(3*(1-s.toxin))+"。着弾時の直接被害は対象外。"],
     ["止血力",Math.round(1000*s.bleedGuard),"軽減"+pct(s.bleedGuard),"10点で1%軽減。科学部の合挽肉による出血1回の被害は最大HPの "+pct(.012*(1-s.bleedGuard))+"。"],
     ["行動耐性",Math.round(1000*s.control),"短縮"+pct(s.control),"10点で1%短縮。拘束・麻痺・凍結で動けない時間を短縮。移動の減速には耐寒値を適用。"],
-    ["対精鋭",Math.round(100+100*s.elite),pct(1+s.elite),"守衛と精鋭に追加で適用する倍率。通常100。"],
+    ["対精鋭",Math.round(100+100*s.elite),pct(1+s.elite),"守衛と精鋭への攻撃補正。装備・研究の合計に加算し、＋75%を超えた分は伸びが緩やかに。"],
     ["遠隔会心",Math.round(Math.min(1,crit+s.aim)*1000),pct(Math.min(1,crit+s.aim)),"距離180以上の会心率。通常会心値に観測兵の帽子の "+Math.round(1000*s.aim)+" 点を加算。上限100%。"],
     ["復活値",100*g.bell.support,pct(.1*g.bell.support),"守りの聖像1段階につき復活率＋10%。残機を使う前に判定。"]
   ];

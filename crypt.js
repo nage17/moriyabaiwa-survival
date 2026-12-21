@@ -4,6 +4,8 @@ const crypt=(()=>{
  const skills=[["モリ投げ","深海潜行","モリ突き"],["通常突進","火炎突進","岩石突進"],["魔導ミサイル","四連一斉発射","暗黒重力場","ミサイル豪雨","六芒封殺陣","分裂魔導弾","終末奥義・天罰"],["電撃戦","焦土の咆哮","冥界報復弾","暗黒再生","千年帝国の崩壊"]];
  names.push("布施神（ぬのほどこしん）");skills.push(eight.names);
  const tau=2*Math.PI,aim=(q,p)=>Math.atan2(p.y-q.y,p.x-q.x),pos=(q,a,r)=>({x:q.x+r*Math.cos(a),y:q.y+r*Math.sin(a)});
+ // Use the current stage for revisited vaults as well as local guardians.
+ const guardianHp=[3300,6000,11000,20000,32000,45000,72000,105000,145000,190000,240000,275000,310000,350000,400000,460000];
  const frames=new Map(),trident=new Image();
  // Pre-render the luminous rim once at double gameplay resolution.
  let thrown;
@@ -26,7 +28,8 @@ const crypt=(()=>{
    load();
    if(id>=2)spawnEnemy(0,190,0);
    const q=d.boss=run.enemies.at(-1);
-   const hp=id>=2?[720000,980000][id-2]:Math.round([3300,4800,7300,12000,20000,33000,52000,67000,82000,99000,117000,135000,155000,176000,198000,225000][o.i]*(1+.08*o.leg)*[.82,.92,1.15,1.45][id]);
+   const hp=id>=2?[1450000,1900000,480000][id-2]:
+     Math.round(guardianHp[o.i]*(1+.08*o.leg)*[.82,.92][id]);
    Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36][id],speed:0,name:names[id]}});
    syncMusic();
    if(id===4)eight.init(q,d);

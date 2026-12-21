@@ -310,6 +310,8 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #effects b { font-size:11px; color:#fff; }
 #status-poison { color:#c0ff58; background:#304319; }
 #status-frost { color:#9ceaff; background:#163956; }
+#status-recovery { color:#ff9680; background:#491b25; }
+#status-recovery i { clip-path:polygon(35% 0,65% 0,65% 30%,100% 30%,100% 55%,70% 55%,70% 70%,100% 70%,50% 100%,0 70%,30% 70%,30% 55%,0 55%,0 30%,35% 30%); }
 #status-buff { color:#ffda78; background:#56331b; }
 #effects i { display:inline-block; width:14px; height:14px; background:currentColor; }
 #status-poison i { clip-path:polygon(14% 0,86% 0,86% 14%,100% 14%,100% 65%,75% 65%,75% 100%,60% 100%,60% 81%,42% 81%,42% 100%,25% 100%,25% 65%,0 65%,0 14%,14% 14%); position:relative; }

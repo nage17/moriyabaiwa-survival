@@ -75,6 +75,8 @@ function checkpoint(){
   o.saved=marchSnapshot(o.i,o.leg);
   writeMarch(o,o.saved);
 }
+// Compensate for weak encounters at the start of chapters 2 and 3.
+const marchBossScale=[1,1,1.12, 2.1,1.18,1.12, 2.05,1.28,1.65, 1.32,1.18,1.08, 1,1,1, 1];
 // Per-star baseline before difficulty, within-chapter and seal modifiers.
 const marchFronts=[
   {hp:1,   cap:26,pack:5, gap:.92,rp:30},
@@ -299,6 +301,8 @@ function marchLoot(){
 }
 
 // Seal progress advances on kills. Its sentry can be hunted before the quota is met.
+// Keep seal guardians alive long enough to signal their opening move.
+const marchSentryFloor=[0,0,0,900,1500,2700,4300,6700,9600,15500,22000,32000,46000,54000,64000,78000];
 const marchRoles=["突撃兵","呪弓兵","結界兵"];
 function chooseBeacon(){
   const o=run.op,p=run.player;
@@ -316,8 +320,8 @@ function chooseBeacon(){
   }
   spawnEnemy(role,100);
   const e=run.enemies.at(-1);
-  const hp=Math.max(Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1))),Math.round(e.maxHp*1.32));
-  Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:1.4});
+  const hp=Math.max(Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1))),Math.round(e.maxHp*1.32),Math.round(marchSentryFloor[o.i]*(1+.08*o.leg)));
+  Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:o.rank>=2?.55:1.4});
   o.sentry=e;
 }
 function marchLimit(o){
@@ -344,11 +348,11 @@ function marchWave(dt){
   if(o.spawnIn<=0){
     const {pack,gap}=o.front,step=o.i%3;
     const size=pack+Math.floor(o.leg/2)+step;
-    const limit=marchLimit(o);
+    const limit=marchLimit(o),spacing=[12,11,9,8,7,6][o.rank-1];
     o.spawnIn=o.open?1.4:gap-step*.025;
     const angle=Math.random()*Math.PI*2;
     for(let k=0;k<size&&run.enemies.length<limit;k++){
-      const n=++o.seq,elite=n%Math.max(6,13-o.rank)===0;
+      const n=++o.seq,elite=n%spacing===0;
       const type=elite?(n+o.leg)%3:districtEnemy(n%7===0,o.i>=2&&n%17===0);
       const dir=angle+k*.23+(k%2?Math.PI:0);
       const d=235+Math.random()*130;
@@ -357,7 +361,8 @@ function marchWave(dt){
       spawnEnemy(type,d,Math.atan2(y,x));
       const e=run.enemies.at(-1);
       if(elite){
-        e.unit=(Math.floor(n/(13-o.rank))+o.i+o.leg)%3;
+        e.unit=(n/spacing+o.i+o.leg)%3;
+        if(o.rank>=2)e.fire=.55+Math.random()*.55;
         e.type={...e.type,size:15};
         e.hp=e.maxHp=Math.round(e.maxHp*2.7);
       }
@@ -365,23 +370,37 @@ function marchWave(dt){
   }
   return false;
 }
+// Ordinary attacks stay more survivable with higher HP, even at the final front.
+function marchPressure(o,p,boss){
+  const tier=o.rank-1;
+  if(boss)return 1+.04*tier;
+  return 1+tier*(.08+.09*Math.max(0,p.maxHp-100)/100);
+}
+function marchRecovery(p){
+  return run.op&&p.suppressedUntil>run.t?1-.15*(run.op.rank-1):1;
+}
 function marchUnit(e,p,dt,angle,range){
   if(e.charge>0)return;
+  const rank=run.op.rank;
   if(e.wind>0){
     e.wind-=dt;
     if(e.wind<=0){
       if(e.unit===0){
         e.dx=Math.cos(e.dir);e.dy=Math.sin(e.dir);
-        e.charge=e.dashTime=.38;e.dashSpeed=590;
+        e.charge=e.dashTime=.38;e.dashSpeed=590+32*(rank-1);
       }else if(e.unit===1){
-        for(let k=-1;k<=1;k++)addShot(e.x,e.y,e.dir+k*.32,205,11*e.tuning.damage,"orb",6);
+        for(let k=-1;k<=1;k++){
+          const pierce=rank>=3&&k===0;
+          addShot(e.x,e.y,e.dir+k*.32,205+12*(rank-1),11*e.tuning.damage,pierce?"piercer":"orb",6);
+          if(pierce)Object.assign(run.threats.at(-1),{piercing:true,tint:"#ff5967"});
+        }
       }else{
         for(const other of run.enemies)if(other!==e&&other.hp>0&&distance(e,other)<150)other.ward=run.t+2.5;
         e.ward=run.t+1.6;
       }
-      e.fire=e.sentry?1.8:3.2;
+      e.fire=e.sentry?1.8-.1*(rank-1):3.2-.18*(rank-1);
     }
-  }else if(e.fire<=0&&range<(e.unit===0?235:350)){
+  }else if(e.fire<=0&&range<(e.unit===0?235+12*(rank-1):350)){
     e.wind=.75;e.dir=angle;
   }
 }
@@ -397,8 +416,12 @@ function drawMarchMarks(o,p){
     const color=["#ff8061","#f6bcfc","#61e5f1"][e.unit];
     if(e.wind>0){
       if(e.unit===2)pixelRing(e.x,e.y,150,color,2);
-      else for(let j=e.unit?-1:0;j<=e.unit;j++)
-        for(let r=20;r<225;r+=12)box(e.x+r*Math.cos(e.dir+j*.32),e.y+r*Math.sin(e.dir+j*.32),4,4,color);
+      else for(let j=e.unit?-1:0;j<=e.unit;j++){
+        const piercing=e.unit===1&&j===0&&o.rank>=3;
+        const dx=Math.cos(e.dir+j*.32),dy=Math.sin(e.dir+j*.32);
+        const reach=e.unit===0?225+12*(o.rank-1):350;
+        for(let r=20;r<reach;r+=12)box(e.x+r*dx,e.y+r*dy,piercing?6:4,4,piercing?"#ff5967":color);
+      }
     }
   }
   if(o.depth){vault.marks(o,p);ctx.restore();return}
@@ -524,7 +547,7 @@ const marchSpecial={
 let earnedAttacks;
 function marchHit(e,p,amount,critical,s,weapon){
   const boss=e.type.boss||e.warden;
-  let scale=gearFactor(s,boss,p)+(run.op.sortiePower||1)-1;
+  let scale=marchBaseScale(run.op,s,boss,p);
   scale+=institute.damage(e,p,s,1,critical)-1;
   scale+=regalia.hit(e,p,s,critical)-1;
   if(e.sentry||e.unit!=null)scale+=s.elite;
@@ -542,7 +565,6 @@ function marchHit(e,p,amount,critical,s,weapon){
     case "hammer": if(e.hp>=e.maxHp*.75)scale+=.6;break;
     case "fist": if(p.hp<=p.maxHp*.5)scale+=.8;break;
   }
-  if(boss)scale+=institute.stars(s,run.op.stars)-1;
   if(s.medal===3&&boss&&e.hp<e.maxHp*.5)scale+=.35;
   if(s.medal===5&&critical&&!boss)e.burn=2;
   earnedAttacks??=new Set([...skillPairs.slice(1).map(a=>a.id||a.attack),...resonances.map(r=>r.name),"光の輪","落雷","火球"]);
@@ -554,7 +576,7 @@ function marchHit(e,p,amount,critical,s,weapon){
     scale+=s.regiments[4]>=2&&!boss?.30:0;
   }
   if(e.ward>run.t&&s.armed!=="axe")amount*=institute.has(s,5)?.7:.4;
-  return amount*Math.max(.1,scale);
+  return amount*marchPower(scale);
 }
 function marchKill(enemy){
   const o=run.op;

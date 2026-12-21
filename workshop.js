@@ -147,7 +147,7 @@ function swordStrike(p,enemies,nearest,ready,haste){
         if (struck.has(enemy) || distance(p, enemy) > reach + enemy.type.size) continue;
         if (along >= 0 && across <= along * 1.15 + enemy.type.size) {
           struck.add(enemy);
-          hitEnemy(enemy, (p.power + 2 * p.level) * (p.buff > 0 ? 1.5 : 1),"","sword");
+          hitEnemy(enemy, (p.power + 2 * combatLevel(p)) * (p.buff > 0 ? 1.5 : 1),"","sword");
         }
       }
     }
@@ -223,14 +223,15 @@ function tickWorkshop(p, dt, moved) {
   function launch(id, angle, speed, damage, target = null) {
     run.tools.push({ id, x: p.x, y: p.y, angle, speed, damage, target, hits: new Set(), life: 3 });
   }
-  const haste = Math.max(.25, 1 - .15 * g.ball.support);
+  const haste = heroHaste(p);
   tickArsenal(p,enemies,nearest,ready,haste);
   swordStrike(p,enemies,nearest,ready,haste);
   if(nearest)extraAttacks(p,dt,enemies,nearest,haste);
-  if (g.ration.attack === 5 && ready("ration", 5)) rationHeal(p, p.maxHp * (g.ration.evolved ? .1 : .05));
+  if (g.ration.attack === 5 && ready("ration", 5)) rationHeal(p, p.maxHp * (g.ration.evolved ? .1 : .05) * marchRecovery(p));
   if (g.bell.attack && ready("bell", 1)) {
     const factor = g.bell.attack * (g.bell.evolved ? 2 : 1);
-    restoreHp(p, (p.maxHp - p.hp) * .01 * factor, p.maxHp * .04);
+    const recovery=marchRecovery(p);
+    restoreHp(p, (p.maxHp - p.hp) * .01 * factor * recovery, p.maxHp * .04 * recovery);
     blast(p, 70, rewardPower(p,2.5) * p.hp * (g.bell.evolved ? .04 : .01) * factor, 0, "#ffe19d","bell");
   }
   if (g.field.attack && !resonating(p,2) && ready("field", 1)) {
@@ -238,7 +239,7 @@ function tickWorkshop(p, dt, moved) {
     cancelSmallShots({},shot=>distance(p,shot)<=radius+shot.radius);
 
     for(const e of enemies)if(distance(p,e)<=radius+e.type.size){
-      hitEnemy(e,rewardPower(p,1.4)*p.level*g.field.attack,"","field");
+      hitEnemy(e,rewardPower(p,1.4)*combatLevel(p)*g.field.attack,"","field");
       if(up){
         e.slow=Math.max(e.slow||0,1.2);
         const a=Math.atan2(e.y-p.y,e.x-p.x);
@@ -345,7 +346,7 @@ function tickWorkshop(p, dt, moved) {
           dog.hp = Math.max(0, dog.hp - 2);
           if (!dog.hp) dog.revive = 10;
           cancelSmallShots({},shot=>distance(dog,shot)<=20+shot.radius);
-          hitEnemy(nearest, (p.level + g.dog.attack) * (g.dog.evolved ? 3 : 1),"","dog");
+          hitEnemy(nearest, (combatLevel(p) + g.dog.attack) * (g.dog.evolved ? 3 : 1),"","dog");
           if (g.dog.evolved) {
             nearest.slow = 2;
             nearest.poisonUntil = run.t + 1;
@@ -377,7 +378,7 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       if (e.hp <= 0 || item.hits.has(e) || distance(e, item) > (bouncing ? 12 : 9) + e.type.size) continue;
       item.hits.add(e);
-      hitEnemy(e, bouncing ? p.level * g.ball.attack*rewardPower(p,1.25) : item.damage,"",item.id);
+      hitEnemy(e, bouncing ? combatLevel(p) * g.ball.attack*rewardPower(p,1.25) : item.damage,"",item.id);
       if (item.id === "steel") {
         blast(item, g.steel.evolved ? 105 : 54, 12 * g.steel.attack*rewardPower(p), 4,undefined,"steel");
         if (g.steel.evolved) run.embers.push({x:item.x, y:item.y, start:run.t});
