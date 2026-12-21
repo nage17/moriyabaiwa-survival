@@ -30,14 +30,14 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=9" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=32" defer></script>
+<script src="orders.js?v=33" defer></script>
 <script src="research.js?v=15" defer></script>
 <script src="sectors.js?v=6" defer></script>
 <script src="march-art.js?v=5" defer></script>
-<script src="expedition.js?v=19" defer></script>
+<script src="expedition.js?v=20" defer></script>
 <script src="garlic.js?v=1" defer></script>
 <link rel="stylesheet" href="journal.css?v=2">
-<script src="journal.js?v=8" defer></script>
+<script src="journal.js?v=9" defer></script>
 <link rel="stylesheet" href="institute.css?v=1">
 <script src="institute.js?v=1" defer></script>
 <script src="regalia.js?v=2" defer></script>
@@ -48,8 +48,14 @@
 <script src="eight-art.js?v=2" defer></script>
 <script src="eight.js?v=2" defer></script>
 <script src="crypt.js?v=5" defer></script>
-<script src="vault.js?v=6" defer></script>
-<script src="game.js?v=175" defer></script>
+<script src="vault.js?v=7" defer></script>
+<link rel="stylesheet" href="dispatch.css?v=1">
+<script src="station-art.js?v=1" defer></script>
+<script src="sortie-battle.js?v=1" defer></script>
+<script src="sortie-logic.js?v=1" defer></script>
+<script src="sortie-escape.js?v=1" defer></script>
+<script src="dispatch.js?v=1" defer></script>
+<script src="game.js?v=176" defer></script>
 <script src="lab.js?v=36" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <style>body.atomic .hud-player>progress~*{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
@@ -156,6 +162,9 @@
   <div class="lab-body">
     <section id="lab-seal" hidden style="border:1px solid #a27abc;padding:9px;margin-bottom:12px;background:#231932">
       <button class="primary" id="lab-operations" style="width:100%;margin-bottom:8px">★ 全16ステージから練習出撃</button>
+      <fieldset id="mission-picker"><legend>★ 地下任務訓練 ／ 全48種</legend>
+        <select aria-label="地下任務" id="mission-index"></select> <button id="mission-go" type="button">訓練開始</button>
+      </fieldset>
       <fieldset id="crypt-lab" style="border:1px solid #a87846;margin:6px 0 14px;padding:10px">
         <legend>★ 地下ボス直行</legend>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div>

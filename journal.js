@@ -268,6 +268,9 @@ function openJournal(direct=false){
       note("第"+(o.leg+1)+"区　"+marchGoal(o)+"　｜　"+districts[o.i][0]);
       note("赤星 "+o.stars+"/3　"+starTasks[o.rank-1]+"　／　対ボス ＋"+starBonus(o)+"%");
       note("探索 "+fieldCount(b)+"/48　"+(fieldJobs[b.sites[o.i]]||"本面の探索完了"));
+      const memo=o.bag.tunnels?.[o.site?.target??o.i]?.mission;
+      if(memo)note("地下任務　"+dispatch.name(o.site?.target??o.i,memo)+(memo.won?"　完了":""));
+      dispatch.archive(right,o);
       note(vault.report(o));note(vault.story(b));
       if(!b.blackSun)note("青矢印　"+(o.site?.k===4?"八首融合の祭壇へ":o.site?.k===5?"黒陽の奥殿へ":"第16面で未回収の地下に再接続")+"　／　未回収 "+(b.sites.flatMap((v,i)=>v===3?[]:[i+1]).join("・")||"なし"));
       note(vault.title(o)+"　下の階段で途中帰還。探索は次の星灯で保存。"+(o.sortiePower>1?" 工廠・攻撃＋15%":"")+(o.sortieGuard<1?" 変電所・直撃−20%":""));

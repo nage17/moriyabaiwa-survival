@@ -602,7 +602,7 @@ function starStatus(o){
 }
 
 // The three optional sites stay available until the boss gate. Once per map.
-const fieldJobs=["輸送車か暗号盤から鍵を奪取","地下で部屋を選び制圧","封印機関を倒し宝物庫を回収"];
+const fieldJobs=["輸送車か暗号盤から鍵を奪取","地下任務を達成して報酬選択","封印機関を倒し宝物庫を回収"];
 const ores=["星鉄","蒼晶","竜火","雷芯"];
 const blueprints={
   sword:["曙光の軍刀",[3,2,1],"近距離で威力＋40%"],

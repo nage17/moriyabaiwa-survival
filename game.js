@@ -2982,6 +2982,7 @@ function pauseInventory(){
   }).filter(Boolean).join("\n");
 }
 function pauseGame() {
+  if(dispatch.active)return;
   if (ui.institute.open||journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
@@ -3858,6 +3859,7 @@ function showIncident(ev){
   if(eventHud.textContent!==text)eventHud.textContent=text;
 }
 function frame(now) {
+  if(dispatch.active){dispatch.frame(Math.min(.05,(now-lastTime)/1000));lastTime=now;requestAnimationFrame(frame);return}
   if(!coop.watching)showIncident(mode==="playing"?run?.incident:null);
   if(!coop.watching)showEvade(run?.player,mode==="playing");
   const dt = Math.min(.034, (now - lastTime) / 1000);
