@@ -2,7 +2,8 @@
 // The expedition's story: short radio scenes above ground, sixteen diary pages below.
 // Scenes play once, never in practice, and can be read again from the map.
 const saga=(()=>{
-  const key="soviet-story-1",buildKey="soviet-final-build-1";
+  // The record began again for everyone on 2026-12-24. The first one stays untouched under "soviet-story-1".
+  const key="soviet-story-2",buildKey="soviet-final-build-1";
   const cast={
     a:["通信手　笹見もも","live"],
     v:["技術顧問（映像なし）","live"],
@@ -145,16 +146,7 @@ const saga=(()=>{
   function save(){try{localStorage.setItem(key,JSON.stringify(book))}catch{}}
   function load(){
     try{book=JSON.parse(localStorage.getItem(key))}catch{}
-    const fresh=!book||!Array.isArray(book.seen);
-    if(fresh)book={seen:[],vaults:0,won:false};
-    // Vaults opened before the story existed still count.
-    let vaults=book.vaults|0;
-    readMarch()?.bag.sites?.forEach((n,i)=>{if(n===3)vaults|=1<<i});
-    if(fresh&&clearedOps===16)try{
-      const old=JSON.parse(localStorage.getItem("soviet-assignments-1"))||{};
-      for(let i=0;i<16;i++)if(old.seen?.[i]||old[i]?.length)vaults|=1<<i;
-    }catch{}
-    if(fresh||vaults!==book.vaults){book.vaults=vaults;save()}
+    if(!book||!Array.isArray(book.seen)){book={seen:[],vaults:0,won:false};save()}
   }
   // The title screen loads the record, once the save and the clear count are known.
   const pages=()=>{let n=0;for(let i=0;i<16;i++)n+=book.vaults>>i&1;return n};
@@ -193,16 +185,16 @@ const saga=(()=>{
     },40);
   }
   // Speech keeps its own pace: it breathes at commas and hesitates at dots.
-  const pause=c=>"。？！".includes(c)?300:c==="、"?150:c==="…"?130:c==="　"?120:34;
+  const pause=c=>"。？！".includes(c)?300:c==="、"?150:c==="…"?130:c==="　"?120:42;
   function type(){
     clearTimeout(timer);
-    const {text,speaker,has}=lines[at];
+    const {text,speaker,has}=lines[at],mood=["sad","shock","glad"].find(m=>has.has(m));let spoken=0;
     typed=0;words.textContent="";
     if(theatre.calm){typed=text.length;words.textContent=text;return}
     const step=()=>{
       words.textContent=text.slice(0,++typed);
       const c=text[typed-1];
-      if(typed%2&&!"。、…　「」？！".includes(c))theatre.blip(speaker);
+      if(speaker&&!"。、…　「」？！".includes(c)&&spoken++%2===0)theatre.voice(speaker,c,typed-1,text,mood);
       if(typed<text.length)timer=setTimeout(step,has.has("page")?pause(c)*1.5:pause(c));
     };
     if(!has.has("decode")){timer=setTimeout(step,at&&lines[at-1].id===lines[at].id?60:450);return}
@@ -351,19 +343,18 @@ const saga=(()=>{
     const list=document.createElement("dialog");list.id="saga-shelf";list.setAttribute("aria-label","物語の記録");
     const header=document.createElement("header"),body=document.createElement("section");
     header.append("★ 物語の記録",button("閉じる","tool",()=>list.close()));
-    const reach=Math.max(clearedOps,readMarch()?.i+1||0);
     const add=(parent,id,label,open)=>{
       const b=button(open?label+"　"+scene(id)[0].replace(/^日誌　/,""):label+"　？？？","tool",()=>play([id],null,true));
       b.disabled=!open;parent.append(b);
     };
     const group=name=>{const h=document.createElement("h3"),d=document.createElement("div");h.textContent=name;body.append(h,d);return d};
     const top=group("地上の通信");
-    for(let i=1;i<=16;i++)add(top,"s"+i,"第"+i+"面",i<=reach||seen("s"+i));
+    for(let i=1;i<=16;i++)add(top,"s"+i,"第"+i+"面",seen("s"+i));
     const low=group("地下の日誌　"+pages()+" / 16");
     diary.forEach((_,i)=>add(low,"d"+(i+1),"日誌",i<pages()));
     const last=group("結末");
-    add(last,"after","遠征のあと",clearedOps>=16);add(last,"black","黒陽計画",seen("black"));
-    add(last,"gate","第十七炉",ready());add(last,"final","第17面",seen("final"));add(last,"end","終章",book.won);
+    add(last,"after","遠征のあと",seen("after"));add(last,"black","黒陽計画",seen("black"));
+    add(last,"gate","第十七炉",seen("gate"));add(last,"final","第17面",seen("final"));add(last,"end","終章",book.won);
     list.append(header,body);list.addEventListener("close",()=>list.remove());
     document.body.append(list);list.showModal();
   }

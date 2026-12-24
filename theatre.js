@@ -377,11 +377,12 @@ const theatre=(()=>{
     if(n===lastBeat||!audible())return;lastBeat=n;
     pluck(62,.22,.5,"sine",fxBus,40);setTimeout(()=>{if(audible()&&timer)pluck(54,.26,.36,"sine",fxBus,36)},270);
   }
-  function blip(who){
+  // A line falls a little toward its end and lifts on a question. Moods move the whole voice.
+  let vowel;
+  function voice(who,c,at,text,mood){
     if(!audible())return;
-    if(who==="a")pluck(640+Math.random()*90,.05,.028,"triangle");
-    else if(who==="v")pluck(170+Math.random()*30,.06,.03,"sawtooth");
-    else if(who==="d")pluck(205+Math.random()*24,.07,.05,"triangle");
+    const u=at/text.length,asks=/？[」]?$/.test(text)&&text.length-at<7;
+    vowel=voices.speak(who,c,{last:vowel,rise:({sad:.93,shock:1.1,glad:1.06}[mood]||1)*(1.04-.09*u)*(asks?1.14:1)});
   }
   // One lullaby. It belongs to the sister: thin in the diary, whole again in the morning.
   const melody=[[7,1],[10,1],[12,1],[10,2],[7,1],[5,1],[7,1],[3,1],[0,3],[3,1],[5,1],[7,1],[10,2],[5,1],[7,1],[5,1],[3,1],[5,3],
@@ -429,6 +430,6 @@ const theatre=(()=>{
     },
     look(x){focus=x;if(calm.matches)cameraX=x},
     warm(ids){for(const id of ids)load(id)},
-    speak,tune,blip,hit,get calm(){return calm.matches}
+    speak,tune,voice,hit,get calm(){return calm.matches}
   };
 })();
