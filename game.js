@@ -1042,7 +1042,7 @@ function playTone(freq, length = .1, type = "triangle") {
 }
 
 let musicEnabled = readFlag("ussr-bgm");
-let musicUrl,polarUrl,minceUrl,cryptTrackUrl;
+let musicUrl,polarUrl,minceUrl,cryptTrackUrl,angelUrl;
 let musicSession = 0;
 const music = new Audio();
 music.loop = true;
@@ -1058,6 +1058,7 @@ function syncMusic() {
   const depth=run?.op?.depth,warden=depth?.boss?.idCrypt;
   const desired=depth?.kind===4&&(warden===2||warden===3)&&cryptTrackUrl ||
     run?.polarMusic==="battle" && polarUrl ||
+    run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
     (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired){music.volume=trackVolume(desired);music.src=desired}
@@ -1084,6 +1085,35 @@ function clearMusic() {
   music.load();
   if (musicUrl) URL.revokeObjectURL(musicUrl);
   musicUrl = undefined;
+}
+
+// The angel track is sealed with material that only an unlocked edition holds.
+// If it cannot be opened, the previous fusion track keeps playing.
+async function prepareAngelTrack(secrets) {
+  if(angelUrl)return;
+  try {
+    if (typeof sealedAngelTrack === "undefined") {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "angel-track.js?v=1";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+    const open = async (secret, text) => {
+      const bytes = fromBase64(text), digest = await crypto.subtle.digest("SHA-256", secret);
+      const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt"]);
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+    };
+    for (const [i, secret] of secrets.entries()) {
+      const seed = await open(secret, sealedAngelTrack.wraps[i]).catch(() => null);
+      if (!seed) continue;
+      angelUrl = URL.createObjectURL(new Blob([await open(seed, sealedAngelTrack.data)], { type: "audio/mpeg" }));
+      syncMusic();
+      return;
+    }
+  } catch {}
 }
 
 async function prepareMusic(key) {
@@ -4195,6 +4225,7 @@ async function readEnemyArt(key, pack) {
   cryptTrackUrl=URL.createObjectURL(new Blob([fromBase64(underground.track)],{type:"audio/ogg"}));
   coop.secret = new Uint8Array(await crypto.subtle.digest("SHA-256",decrypted));
   const artwork = JSON.parse(new TextDecoder().decode(decrypted));
+  const angelSecrets=["angel"+Array.from(coop.secret).join(),artwork.minceTrack+artwork.polarTrack+artwork.finaleTrack].map(s=>new TextEncoder().encode(s));
   if(minceUrl)URL.revokeObjectURL(minceUrl);
   minceUrl=URL.createObjectURL(new Blob([fromBase64(artwork.minceTrack)],{type:"audio/mpeg"}));
   delete artwork.minceTrack;
@@ -4235,6 +4266,7 @@ async function readEnemyArt(key, pack) {
   enemyArt.player.hit = flashSprite(enemyArt.player.image, "#fff8e6a8");
   enemyArt.player.toxic = flashSprite(enemyArt.player.image, "#b7ff688c");
   prepareMusic(key);
+  prepareAngelTrack(angelSecrets);
 }
 
 async function entryStorage(mode, operation) {
