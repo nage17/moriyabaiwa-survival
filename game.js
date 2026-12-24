@@ -4263,6 +4263,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     const veil=run.enemies.find(e=>e.cast?.kind==="veil");
     if(veil)drawVeil(veil.cast,leadHero());
     });
+    // Shots from the hidden wardens stay above the hero's own auras.
+    if(run.op?.depth?.kind===4)crypt.paint(run.op.depth,true);
     if(signal)drawSignal(signal,camera,viewWidth,viewHeight);
     if(run.partner)drawPartner();else drawPlayer(run.player);
     if(run.op)marchCompass(run.op,run.player);

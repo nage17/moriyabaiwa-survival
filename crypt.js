@@ -177,12 +177,13 @@ const crypt=(()=>{
      plot(x-s*.15,y+(j-3)*s*.28,w*1.24,Math.ceil(s*.32),j<4?"#fff6c4":"#ffad45")
    }
  }
- function paint(d){
+ function paint(d,front=false){
    const q=d.boss,id=q.idCrypt;
+   if(front&&(d.transition||id!==2&&id!==3))return;
    if(d.transition){body(q);sigil(q.x,q.y,67+9*Math.sin(run.t*6),"#ff315e");return}
    for(const f of d.fx){
      const {x,y,a,r,t,kind:k}=f,warn=t<0;
-     if((id===2||id===3)&&tyrant.paint(f,d,q,missile))continue;
+     if((id===2||id===3)&&(tyrant.layer(f,front)||tyrant.paint(f,d,q,missile,front)||front))continue;
      if(id===3){abyss.paint(f);continue}
      if(id===4&&eight.fx(f,run.player))continue;
      const c=k==="dive"||k==="fork"||k==="stab"?"#46f4ff":id===2?"#df75ff":"#ff6436";

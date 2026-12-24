@@ -47,10 +47,22 @@ const tyrant=(()=>{
  const inside=(x,y)=>({x:clamp(x,-925,925),y:clamp(y,-625,625)});
  const strength=(q,power)=>Math.round(power*(q.hp<=q.maxHp*.5?1.95:1.6));
 
- const balloon=()=>tile("balloon",["...00000...","..0111100..",".011221100.",".012211100.",".011111000.",".011110000.","..0111000..","...00000...",".....3.....","....3.3....","...44444...","..4454544..","..4544454..","..4454544..","...44444..."],["#a9b8bd","#dfe9e4","#ffffff","#8a7f73","#6d5c49","#b9a37c"]);
+ const balloon=()=>tile("balloon",["...00000...","..0111100..",".011221100.",".012211100.",".011111000.",".011110000.","..0111000..","...00000...",".....3.....","....3.3....","...44444...","..4454544..","..4544454..","..4454544..","...44444..."],["#8fb6c4","#e6f7f4","#ffffff","#e8d6b0","#a3642e","#ffc46b"]);
  // A clockwork toy in step, with the key still in its back.
- const toy=n=>tile("toy"+n,["...00000...","...01110...","....222....","....222....","..3333333..","55.33433.3.","5533343333.","55.33433.3.","...33333...",...(n?["...666.....","...66.666..","...77....77","...77......"]:["...666666..","...66...777","...77......","...77......"])],["#6b1420","#ffd166","#e8b98a","#c2263a","#ffd166","#b9c1c8","#3c4456","#1d1a26"]);
- const hand=()=>tile("hand",["..1.1.1..","..1.1.1.1","1.1111111","111111111",".11111111","..111111.","..222222.","..333333."],["","#f4c79a","#fff3e0","#6f2a86"]);
+ const toy=n=>tile("toy"+n,["...00000...","...01110...","....222....","....222....","..3333333..","55.33433.3.","5533343333.","55.33433.3.","...33433...",...(n?["...666.....","...66.666..","...77....77","...77......"]:["...666666..","...66...777","...77......","...77......"])],["#ffd23e","#ff3b30","#ffd9ae","#ff3b30","#ffe680","#ffd23e","#ffffff","#8a2230"]);
+ const hand=()=>tile("hand",["..1.1.1..","..1.1.1.1","1.1111111","111111111",".11111111","..111111.","..333333.","..333333."],["","#ffffff","","#ff2f5e"]);
+ // Pale rim around the dark one, so a small shape reads on any floor.
+ function lit(im,color){
+   const key="lit"+color+[...tiles].find(e=>e[1]===im)?.[0];
+   let c=tiles.get(key);
+   if(c)return c;
+   c=document.createElement("canvas");c.width=im.width+4;c.height=im.height+4;
+   const g=c.getContext("2d");
+   for(const [x,y] of [[1,2],[3,2],[2,1],[2,3]])g.drawImage(im,x,y);
+   g.globalCompositeOperation="source-in";g.fillStyle=color;g.fillRect(0,0,c.width,c.height);
+   g.globalCompositeOperation="source-over";g.drawImage(im,2,2);
+   tiles.set(key,c);return c
+ }
  const gauge=(f,k=1)=>clamp(1+f.t/(f.delay*k),0,1);
 
  function cast(id,k,d,q,p,a,hot,add){
@@ -74,13 +86,15 @@ const tyrant=(()=>{
        const c=inside(p.x,p.y);
        for(let b=0;b<beats;b++)for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++){
          const on=b===2?(abs(i)+turn)%2===0:(i+j+b+turn+8)%2===0;
-         if(on)add("card",{x:c.x+i*92,y:c.y+j*92},.9+b*.66,.24,44,12,{i,j,beat:b,mark:mark[b%2],shape:true});
+         if(!on)add("safe",{x:c.x+i*92,y:c.y+j*92},.9+b*.66,.12,44,0,{beat:b});
+         else add("card",{x:c.x+i*92,y:c.y+j*92},.9+b*.66,.24,44,12,{i,j,beat:b,mark:mark[b%2],shape:true});
        }
      }
      if(k===4)for(let n=0;n<3;n++){
-       const side=n%2?-1:1,hole=floor(Math.random()*5)-2;
+       const side=n%2?-1:1,hole=floor(Math.random()*5)-2,from=p.x-side*400,pace=hot?300:265;
+       add("rank",{x:from,y:p.y},.6+n*.62,2.7,0,0,{side,from,pace,hole});
        for(let j=-5;j<=5;j++)if(j!==hole&&j!==hole+1)
-         add("toy",{x:p.x-side*400,y:p.y+j*52},.6+n*.62,2.7,15,16,{side,from:p.x-side*400,pace:hot?300:265});
+         add("toy",{x:p.x-side*400,y:p.y+j*52},.6+n*.62,2.7,15,16,{side,from,pace});
      }
      if(k===5)add("booster",q,.5,2.15,16,12,{stage:0,ax:p.x,ay:p.y,sx:q.x,sy:q.y});
      if(k===6){add("button",p,1.95,.3,177,38);add("backfire",q,2.25,.75,60,0);d.cd=3.5}
@@ -134,7 +148,7 @@ const tyrant=(()=>{
      f.gap+=f.spin*.2*dt;
      if(floor(n)!==f.beat){f.beat=floor(n);sample("punch",.12,.08,1.5)}
    }
-   if(k==="toy"){
+   if(k==="toy"||k==="rank"){
      const n=f.t/.34;
      f.x=f.from+f.side*f.pace*.34*(floor(n)+min(1,(n%1)*2.4));
    }
@@ -199,17 +213,24 @@ const tyrant=(()=>{
    const g=c.getContext("2d",{willReadFrequently:true});
    g.font="bold 52px 'MS Gothic',monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(mark,c.width/2,c.height/2+3);
    const im=g.getImageData(0,0,c.width,c.height);
-   for(let i=0;i<im.data.length;i+=4){const on=im.data[i+3]>110;im.data.set(on?[255,214,92,255]:[190,24,44,255],i)}
+   for(let i=0;i<im.data.length;i+=4){const on=im.data[i+3]>110;im.data.set(on?[255,176,60,255]:[232,34,52,255],i)}
    g.putImageData(im,0,0);return picture[mark]=c
  }
 
- function paint(f,d,q,missile){
+ // Flying things go above the hero's auras. Floor markings stay below everyone.
+ const aloft=new Set(["clap","toy","balloon","booster","scrap","boast","lie","soul"]);
+ const layer=(f,front)=>f.kind==="card"||f.kind==="safe"?false:aloft.has(f.kind)!==front;
+ function frame(x,y,r,w,color){
+   for(const s of [-1,1]){plot(x,y+s*(r-w/2),r*2,w,color);plot(x+s*(r-w/2),y,w,r*2,color)}
+ }
+
+ function paint(f,d,q,missile,front){
    const {x,y,a,r,t,kind:k}=f,warn=t<0,u=warn?gauge(f):clamp(t/f.life,0,1);
    ctx.imageSmoothingEnabled=false;
    if(k==="balloon"){
      if(warn)return true;
      plot(x,y+48,24,6,"#0a061488");
-     stamp(balloon(),x,y-4+sin(t*5)*3,2.6);
+     stamp(lit(balloon(),"#ff5a5a"),x,y-4+sin(t*5)*3,3);
    }else if(k==="trash"){
      if(warn){target(f,"#d9a35c");for(let j=0;j<7;j++)plot(x+(j-3)*9,y-34*(1-u)-20+(j*13)%17,9,7,["#e9e2cc","#b89a6a","#8fa3a8"][j%3])}
      else bricks(f,u,"#e9e2cc","#8c7350");
@@ -217,49 +238,100 @@ const tyrant=(()=>{
      if(warn){
        if(!f.moved)target(f,"#ff6a58");
        else{pixelRing(f.ox,f.oy,40,"#8b93a0",3);target(f,"#ff3d6e")}
-       if(t>-.62)missile(x+(f.moved?sin(t*24)*16:0),y+t*640,PI/2+(f.moved?sin(t*19)*.5:0),1.5,"#df75ff");
+       if(t>-.62)missile(x+(f.moved?sin(t*24)*16:0),y+t*640,PI/2+(f.moved?sin(t*19)*.5:0),1.8,"#ff5a3c");
      }else blastArt.draw("fire",x,y,r*1.08,u);
      // The report was printed before launch.
      if(t>-.5)plate(f.ox,f.oy-r-12,"命中","#ffe27a","#a3172e",f.lie?1.5:1.5);
    }else if(k==="clap"){
-     const R=warn?f.far:f.radius,n=34;
+     const R=warn?f.far:f.radius,beat=t/f.life*9;
+     // Later rings wait as a faint line until their turn is near.
+     if(t<-.75)return true;
+     const edge=.5,steps=Math.ceil(R*tau/7);
+     ctx.globalAlpha=warn?.3+.4*u:1;
+     for(const [w,c] of [[r*2+2,"#1a0612"],[r*2-6,"#a30f36"],[8,"#ff4a6e"]]){
+       ctx.fillStyle=c;
+       for(let j=0;j<steps;j++){
+         const b=j*tau/steps;
+         if(cos(b-f.gap)>=cos(edge))continue;
+         ctx.fillRect(round(x+R*cos(b)-w/2),round(y+R*sin(b)-w/2),w,w)
+       }
+     }
+     // White gloves on top. Fewer hands as the ring tightens, never smaller ones.
+     const span=tau-edge*2,n=max(3,round(R*span/82)),open=warn?9:12*abs(cos(beat*PI));
      for(let j=0;j<n;j++){
-       const b=j*tau/n;
-       if(cos(b-f.gap)>=cos(.5))continue;
-       const open=warn?6:7*abs(cos(t/f.life*9*PI));
-       ctx.save();ctx.translate(round(x+R*cos(b)),round(y+R*sin(b)));ctx.rotate(b-PI/2);ctx.globalAlpha=warn?.35+.4*u:1;
-       for(const s of [-1,1]){ctx.save();ctx.scale(s,1);stamp(hand(),4+open,0,1.6);ctx.restore()}
-       ctx.restore();
+       const b=f.gap+edge+(j+.5)*span/n;
+       ctx.save();ctx.translate(round(x+R*cos(b)),round(y+R*sin(b)));ctx.rotate(b-PI/2);
+       for(const s of [-1,1]){ctx.save();ctx.scale(s,1);stamp(hand(),10+open,0,3.4);ctx.restore()}
+       ctx.restore()
      }
-     for(const s of [-1,1])for(let j=0;j<3;j++)plot(x+(R+j*11-11)*cos(f.gap+s*.5),y+(R+j*11-11)*sin(f.gap+s*.5),6,6,"#7dffee");
-   }else if(k==="card"){
-     const flip=warn?clamp((t+.62)/.4,0,1):1;
-     if(warn&&t<-.66){if(f.beat===0)pixelLine(x-r,y+r,x+r,y+r,"#ffd65c55",2);return true}
-     const w=round(r*abs(cos((1-flip)*PI/2))/2)*4+2;
-     plot(x,y,w+6,r*2+4,"#140a14");
-     if(warn){
-       plot(x,y,w,r*2-4,flip<.5?"#3a4a68":"#7a2136");
-       ctx.globalAlpha=.55;
+     ctx.globalAlpha=warn?.5+.5*u:1;
+     // The way out.
+     for(const s of [-1,1]){
+       const px=x+R*cos(f.gap+s*edge),py=y+R*sin(f.gap+s*edge);
+       plot(px,py,24,24,"#04222c");plot(px,py,16,16,"#4df5e2");plot(px,py,6,6,"#ffffff")
      }
-     if(!warn||flip>.5)ctx.drawImage(mosaic(f.mark),(f.i+3)*11,(f.j+2)*11,11,11,round(x-w/2),round(y-r+2),w,r*2-4);
+     if(R>70)for(let j=0;j<3;j++){
+       const d=R-26+j*24+(floor(run.t*6)%3)*4,px=x+d*cos(f.gap),py=y+d*sin(f.gap);
+       for(const s of [-1,1]){
+         const ax=px-13*cos(f.gap)+s*13*-sin(f.gap),ay=py-13*sin(f.gap)+s*13*cos(f.gap);
+         pixelLine(ax,ay,px,py,"#04222c",9);pixelLine(ax,ay,px,py,"#4df5e2",5)
+       }
+     }
      ctx.globalAlpha=1;
-     if(!warn&&u<.5){ctx.globalAlpha=.6*(1-u*2);plot(x,y,w,r*2-4,"#fff8d8");ctx.globalAlpha=1}
+   }else if(k==="safe"){
+     if(front||t<-.62)return true;
+     for(const s of [-1,1])for(const v of [-1,1]){
+       plot(x+s*(r-14),y+v*(r-7),18,5,"#4df5e2");plot(x+s*(r-7),y+v*(r-14),5,18,"#4df5e2")
+     }
+   }else if(k==="card"){
+     if(warn&&t<-.62)return true;
+     const rim=r-1;
+     if(front){
+       // Only the frame is lifted above auras, so the boss is never hidden.
+       frame(x,y,rim+1,warn?6:9,"#140a14");frame(x,y,rim-1,warn?3:5,warn?"#ff9a3c":"#ffffff");
+       return true
+     }
+     if(warn){
+       const v=1+t/.62;
+       plot(x,y,rim*2,rim*2,"#4a1420");
+       plot(x,y,round(rim*2*v),round(rim*2*v),"#a81c2e");
+     }else{
+       ctx.drawImage(mosaic(f.mark),(f.i+3)*11,(f.j+2)*11,11,11,round(x-rim),round(y-rim),rim*2,rim*2);
+       if(u<.35){ctx.globalAlpha=.75;plot(x,y,rim*2,rim*2,"#fff3d8");ctx.globalAlpha=1}
+     }
+   }else if(k==="rank"){
+     // Red file, cyan lane. The lane shows where the missing pair will pass.
+     if(t>2.1)return true;
+     const lane=y+(f.hole+.5)*52,flow=(run.t*60)%30;
+     ctx.globalAlpha=warn?.2+.25*u:.45;
+     for(const s of [-1,1]){
+       const a=s<0?y-5*52-24:lane+32,b=s<0?lane-32:y+5*52+24;
+       if(b>a){plot(x,(a+b)/2,44,b-a,"#c4123f");plot(x+f.side*24,(a+b)/2,5,b-a,"#ff6a6a")}
+     }
+     ctx.globalAlpha=warn?.3+.4*u:.8;
+     for(let j=0;j<11;j++){
+       const px=x+f.side*(j*30+flow);
+       for(const s of [-1,1])plot(px,lane+s*40,16,4,"#4df5e2");
+       if(j%3===1)for(let i=0;i<4;i++)for(const s of [-1,1])plot(px+f.side*(i*-5),lane+s*i*5,6,5,"#4df5e2")
+     }
+     ctx.globalAlpha=1;
    }else if(k==="toy"){
      const n=floor(max(0,t)/.34)%2;
-     if(warn){ctx.globalAlpha=.4+.3*u;pixelLine(x,y+20,x+f.side*120,y+20,"#ff6a58",2)}
-     ctx.save();ctx.translate(round(x),round(y));ctx.scale(f.side,1);stamp(toy(n),0,-3,2.5);ctx.restore();ctx.globalAlpha=1;
+     ctx.globalAlpha=warn?.35+.5*u:1;
+     plot(x,y+20,30,7,"#0a0612");
+     ctx.save();ctx.translate(round(x),round(y));ctx.scale(f.side,1);stamp(toy(n),0,-4,3.2);ctx.restore();ctx.globalAlpha=1;
    }else if(k==="booster"){
      if(warn){
-       pixelLine(f.sx,f.sy,f.ax,f.ay,"#df75ff66",3);pixelRing(f.ax,f.ay,26,"#ff6a58",3);
-       missile(x,y-10,-PI/2,1.9,"#df75ff");
+       pixelLine(f.sx,f.sy,f.ax,f.ay,"#ff8a5caa",4);pixelRing(f.ax,f.ay,26,"#ff6a58",4);
+       missile(x,y-10,-PI/2,2.4,"#ff5a3c");
      }else{
        for(let j=1;j<9;j++)plot(x-cos(a)*j*9+sin(j*5+t*30)*4,y-sin(a)*j*9+cos(j*7)*4,16-j,16-j,j>4?"#a898ae99":"#ffb04e");
-       missile(x,y,a,2-f.stage*.4,"#df75ff");
+       missile(x,y,a,2.6-f.stage*.4,"#ff5a3c");
        if(f.stage===2&&floor(t*8)%2)stamp(word("？","#ffe27a",16),x,y-34,2);
      }
    }else if(k==="scrap"){
      ctx.save();ctx.translate(round(x),round(y));ctx.rotate(t*9+a);
-     plot(0,0,20,14,"#140a14");plot(0,0,14,8,"#b7a9d6");plot(-3,-2,6,3,"#ffffff");plot(5,1,3,6,"#ff9a4e");ctx.restore()
+     plot(0,0,30,24,"#ff5a3c");plot(0,0,26,20,"#140a14");plot(0,0,20,14,"#ffd9a0");plot(-4,-3,9,4,"#ffffff");plot(7,0,5,14,"#ff7a3c");ctx.restore()
    }else if(k==="button"){
      if(warn){
        target(f,"#ff4a5e");
@@ -267,7 +339,7 @@ const tyrant=(()=>{
        plot(x,y+26,150,58,"#140a14");plot(x,y+26,142,50,"#7b4a2b");plot(x,y+8,142,8,"#a86b3d");
        plot(x,y+2,76,26,"#140a14");plot(x,y+2,68,20,"#c9ced6");
        plot(x,y-14+press,58,30-press,"#140a14");plot(x,y-14+press,50,24-press,"#d8182f");plot(x-8,y-20+press,22,6,"#ff8a8a");
-       if(u>.55)missile(x,y-(1-u)*1250,PI/2,4,"#df75ff");
+       if(u>.55)missile(x,y-(1-u)*1250,PI/2,4,"#ff5a3c");
      }else{blastArt.draw("fire",x,y,r*1.05,u);bricks(f,u,"#7b4a2b","#d8182f")}
    }else if(k==="backfire"){
      // What goes up comes down on the launch pad.
@@ -341,5 +413,5 @@ const tyrant=(()=>{
    return true
  }
  const sqrtish=v=>Math.sqrt(v);
- return {names,cast,tick,touch,paint}
+ return {names,cast,tick,touch,layer,paint}
 })();
