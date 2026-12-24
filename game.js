@@ -393,7 +393,6 @@ function updateSkillBar(player=run.player) {
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
-      slot.className=skill[kind]===5?"full":"";
       const pair = skillPair(index,player);
       const maximum = 5;
       const title = fusion?"◆ "+fusion.name:pair[iconKind] + "  " + level + "/" + maximum;
@@ -407,7 +406,7 @@ function updateSkillBar(player=run.player) {
         ui["tip-effect"].textContent = effect+(kind==="attack"&&(index===0?player.weapon:extraId(index,player.weapon))==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
-        const panel = bar.getBoundingClientRect();
+        const panel = bar.parentElement.getBoundingClientRect();
         const left = panel.right + 10;
         const beside = left + tip.offsetWidth <= innerWidth - 8;
         tip.style.left = (beside ? left : 8) + "px";
@@ -423,8 +422,8 @@ function updateSkillBar(player=run.player) {
         seal.width=seal.height=24;seal.className="skill-icon evolution";
         if(rk===5)shibaPack.icon(seal);
         else seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
-        slot.style.color=fusion.color;slot.append(seal);
-      }else slot.append(skillIcon(index, iconKind,player.weapon));
+        slot.style.color=fusion.color;slot.append(seal,"◆");
+      }else slot.append(skillIcon(index, iconKind,player.weapon), level);
       bar.append(slot);
     });
   }

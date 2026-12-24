@@ -82,7 +82,7 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #hud {
   position: absolute; z-index: 3; inset: calc(10px + env(safe-area-inset-top)) 12px auto; pointer-events: none;
   display: grid; gap: 7px 14px; align-items: start;
-  grid-template: "player mission ." auto "skills boss score" auto "skills incident score" auto "skills . ." 1fr / 270px minmax(0, 1fr) 270px;
+  grid-template: "player mission ." auto "player boss score" auto "player incident score" auto "player . ." 1fr / 270px minmax(0, 1fr) 270px;
 }
 .hud-player { grid-area: player; padding: 2px 5px 4px; }
 .hud-player > div { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; line-height: 1.2; }
@@ -147,19 +147,16 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #game:not(.full-hud) #hud.marching:not([data-fresh=true]) #clock { grid-row: 1; font-size: 20px; }
 #game:not(.full-hud) #effects > :is(#status-poison, #status-frost, #status-buff) { font-size: 0; gap: 0; }
 #game:not(.full-hud) #effects b { font-size: 13px; margin-left: 5px; }
-/* Off unless the player asks for it; the pause screen always lists skills. */
+/* Both can be switched off in settings; the pause screen always lists skills. */
 #game:not(.show-skills) #skill-bar, #game:not(.show-stick) #stick { display: none; }
-/* Icons only, in one scrolling column at the left edge. The card opens beside it. */
+/* The original skill list: icon over level, inside the health panel, scrolling when full. */
 #skill-bar {
-  grid-area: skills; justify-self: start; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 12px; list-style: none;
-  max-height: min(46dvh, 420px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; scrollbar-width: none;
-  mask-image: linear-gradient(#000 calc(100% - 18px), #0000);
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 4px; margin: 9px 0 0; padding: 0; list-style: none;
+  max-height: 132px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; scrollbar-width: thin; scrollbar-color: #806045 transparent;
 }
-#skill-bar::-webkit-scrollbar { display: none; }
-#skill-bar li { flex: none; display: grid; padding: 2px; background: #191924c4; border: 2px solid #5b4538; cursor: help; }
-#skill-bar .skill-icon { width: 26px; height: 26px; }
-#skill-bar li.full { border-color: var(--gold); }
-#skill-bar li:is(:hover, :focus-visible) { background: #64412b; border-color: #fff; outline: 0; }
+#skill-bar li { display: grid; justify-items: center; gap: 2px; font: bold 12px/1 monospace; color: #fff2d6; cursor: help; }
+#skill-bar .skill-icon { width: 24px; height: 24px; }
+#skill-bar li:is(:hover, :focus) { background: #64412b; outline: 1px solid #ffce73; outline-offset: -1px; }
 #skill-tip { position: fixed; z-index: 6; pointer-events: none; width: min(270px, 100vw - 16px); padding: 3px 7px; font-size: 14px; }
 #tip-name { display: block; font-weight: 400; font-size: 15px; color: #ffd67d; }
 #notice {
@@ -476,7 +473,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   .band h2 { font-size: 22px; letter-spacing: .02em; }
   #hud {
     inset: calc(8px + env(safe-area-inset-top)) 8px auto; gap: 5px 8px;
-    grid-template: "player ." auto "mission mission" auto "boss boss" auto "incident incident" auto "skills score" auto / minmax(0, 1fr) 136px;
+    grid-template: "player ." auto "mission mission" auto "boss boss" auto "incident incident" auto ". score" auto / minmax(0, 1fr) 136px;
   }
   .topline { padding: calc(8px + env(safe-area-inset-top)) 8px 0; }
   .tools { gap: 6px; }
@@ -497,9 +494,9 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   #star-task { font-size: 13px; margin: 0; grid-column: 2; grid-row: 1; justify-self: end; }
   .hud-clock:has(#star-task:not([hidden])) #clock { grid-row: 2; font-size: 20px; }
   .boss-hud { width: 100%; padding: 0 3px 2px; }
-  #skill-bar { max-height: 36dvh; }
-  #skill-bar li { padding: 1px; }
-  #skill-bar .skill-icon { width: 24px; height: 24px; }
+  #skill-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 1px; margin-top: 7px; max-height: 68px; }
+  #skill-bar li { font-size: 10px; }
+  #skill-bar .skill-icon { width: 16px; height: 16px; }
   #hud.marching .hud-score { display: none; }
   .hud-score strong { font-size: 18px; }
   #notice { font-size: 14px; max-width: 94%; }
@@ -524,7 +521,8 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 }
 /* Landscape phones */
 @media (max-height: 539px) and (min-width: 560px) {
-  #hud { grid-template: "player mission ." auto "skills boss ." auto "skills incident score" auto "skills . ." 1fr / 210px minmax(0, 1fr) 146px; }
+  #hud { grid-template: "player mission ." auto "player boss ." auto "player incident score" auto "player . ." 1fr / 210px minmax(0, 1fr) 146px; }
+  #skill-bar { max-height: 32px; }
   #evade { bottom: 14px; }
   .poster { height: 104px; }
   .poster h1 { font-size: 28px; }

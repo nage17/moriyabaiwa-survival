@@ -32,7 +32,7 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=11" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="news.js?v=13" defer></script>
+<script src="news.js?v=14" defer></script>
 <script src="orders.js?v=43" defer></script>
 <script src="research.js?v=18" defer></script>
 <script src="sectors.js?v=9" defer></script>
@@ -58,13 +58,13 @@
 <script src="sortie-logic.js?v=1" defer></script>
 <script src="sortie-escape.js?v=1" defer></script>
 <script src="dispatch.js?v=3" defer></script>
-<script src="game.js?v=196" defer></script>
+<script src="game.js?v=197" defer></script>
 <script src="drill.js?v=2" defer></script>
 <script src="lab.js?v=38" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
-<link rel="stylesheet" href="ui.css?v=6">
+<link rel="stylesheet" href="ui.css?v=7">
 <link rel="stylesheet" href="lab.css?v=2">
 <style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
@@ -100,6 +100,7 @@
         <span id="status-recovery" hidden title="被弾後3秒、吸収・撃破回復の上限と配給・鐘の自動回復が低下。ジャスト回避で解除"><i></i>自動回復 <b id="recovery-time"></b></span>
         <span id="status-buff" title="与ダメージ1.5倍"><i></i>強化 <b id="buff-time"></b></span>
       </p>
+      <ul id="skill-bar" aria-label="取得スキル"></ul>
     </div>
     <div class="hud-clock">
       <span id="clock-label">残り時間</span>
@@ -114,7 +115,6 @@
       <div id="crypt-status" hidden><span id="crypt-action"></span><progress id="crypt-seal" aria-label="結界・反撃の残り"></progress></div>
     </div>
     <div id="incident" hidden></div>
-    <ul id="skill-bar" aria-label="取得スキル"></ul>
     <aside id="skill-tip" hidden><strong id="tip-name"></strong><span id="tip-effect"></span></aside>
   </section>
   <p id="notice" hidden role="status"></p>
