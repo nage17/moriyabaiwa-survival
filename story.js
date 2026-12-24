@@ -214,7 +214,7 @@ const saga=(()=>{
     // Skipped scenes count as seen: they stay readable from the map.
     if(!lines.reading){for(const l of lines)if(l.id!=="recap"&&!seen(l.id))book.seen.push(l.id);save()}
     if(box.open)box.close();
-    if(run&&mode==="playing"){run.player.hurt=Math.max(run.player.hurt,1.5);lastTime=performance.now()}
+    if(run&&mode==="playing")run.player.hurt=Math.max(run.player.hurt,1.5)
     const then=done;done=null;then?.();
   }
   function play(ids,then,reading=false){
