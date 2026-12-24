@@ -17,6 +17,7 @@
 - `index.html` — 入場画面、タイトル、戦闘UI
 - `style.css` — 画面レイアウトと配色
 - `game.js` — 戦闘、描画、入場パスワード照合
+- `pixel-kit.js` — アイコンを描く共通の道具（素材ごとの色、光の向き、輪郭）
 - `gamepad.js` / `gamepad.css` — コントローラーの操作とボタン案内
 - `enemy-art.js` — パスワードで復号する敵画像データ
 

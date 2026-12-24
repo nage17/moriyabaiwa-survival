@@ -161,72 +161,52 @@ function tickResonance(p,dt){
   }
 }
 const resonanceArt=new Map();
-function resonanceSprite(key){
-  if(resonanceArt.has(key))return resonanceArt.get(key);
-  const tile=document.createElement("canvas");
-  tile.width=tile.height=128;
-  const g=tile.getContext("2d");
-  g.translate(64,64);
-  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
-  const poly=(c,...a)=>{
-    g.fillStyle=c;g.beginPath();
-    for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);
-    g.closePath();g.fill();
-  };
-  const gold="#ffdc6c",white="#fffce1",red="#d52d27",dark="#211326";
-  if(key==="train"){
-    for(let x=-61;x<10;x+=23){
-      box(x,-9,21,18,dark);box(x+1,-7,19,14,"#993341");
-      box(x+2,-5,17,10,"#344059");box(x+3,-4,15,2,"#a7c6ca");
-      for(let y of [-9,7])box(x+2,y,17,2,gold);
+// Seen from above, facing right: size, outline, frames, picture. Each size divides its
+// drawn size, so dots stay square. Waves of ice and the guard ring carry no dark outline.
+const resonanceDrawings={
+  train:[96,true,2,(k,f)=>{
+    for(let x=2;x<50;x+=16){
+      k.box("iron",x-2,46,6,4,{base:.5});k.box("red",x,40,14.4,16,{base:.5,bevel:1.6});
+      k.box("blue",x+2,42.4,10.4,11.2,{base:.3});k.box("steel",x+3,43.4,8.4,4,{base:.72});
+      for(let i=0;i<3;i++)k.px(x+4+i*3,51,"gold",4);k.row(x,40,14,"gold",4);k.row(x,55,14,"gold",2);
     }
-    box(8,-13,18,26,dark);box(10,-11,14,22,red);box(13,-8,8,16,"#ffd475");
-    box(25,-9,25,18,dark);box(26,-6,22,12,"#42597a");box(26,-4,22,3,"#95caff");
-    for(let i=29;i<48;i+=7)box(i,-8,2,16,gold);
-    poly(red,48,-13,62,0,48,13);box(48,-4,7,8,white);
-    for(let i=0;i<4;i++)box(-63,-3+i*2,9+i*3,1,"#b0f6ff");
-  }else if(key==="plane"){
+    k.rod("steel",64,48,84,48,14);for(const x of [67,73,79])k.box("gold",x,41,2,14,{base:.6});
+    k.box("red",50,37,15,22,{base:.56,bevel:2});k.box("gold",53.4,41,8,14,{base:.72,bevel:1.4});k.star("red",57.4,48.2,4.6,{base:.6});
+    k.ball("iron",77,48,3.2,3.2,{seam:true});k.ball("fire",77,48,f?1.4:2.2,f?1.4:2.2,{shade:false,dim:-.2});
+    k.slab("red",[83,38,94.6,48,83,58],{base:.6,bevel:2});k.box("paper",84,45,5,6,{base:.92});
+    for(let i=0;i<4;i++)k.row(0,42+i*4,3+(i+f)%2*3,"aqua",5);
+  }],
+  plane:[66,true,2,(k,f)=>{
     for(const s of [-1,1]){
-      g.save();g.scale(1,s);
-      poly(dark,-56,0,-61,25,-48,25,-31,8,-19,9,-28,57,-8,57,25,9,46,7,58,0);
-      poly("#8296a6",-54,0,-58,21,-49,21,-34,5,-13,6,-24,53,-10,53,24,6,46,4,54,0);
-      box(0,14,9,14,dark);box(1,14,7,6,gold);
-      poly(red,-15,30,-12,35,-6,35,-11,39,-10,45,-15,42,-21,45,-19,39,-24,35,-17,35);
-      box(-61,5,13,3,red);g.restore();
+      const f=a=>a.map((v,i)=>i%2?33+s*v:v),e=s<0?.68:.5;
+      k.slab("steel",f([5,1,3,11,8,11,16,3,26,3,20,28,28,28,45,4,56,2,56,0,5,0]),{base:e,bevel:1.6});
+      k.line(24,33+s*21,40,33+s*5,"steel",s<0?2:1);k.line(27,33+s*11,37,33+s*11,"steel",2);
+      k.rod("iron",29,33+s*10,41,33+s*10,5);k.ball("gold",42,33+s*10,2,2.4,{seam:true});
+      k.star("red",25.4,33+s*20,4.4,{base:.62,shade:false});k.box("red",3,s<0?28:35.4,6,2,{base:.6});
     }
-    box(16,-4,15,8,"#102438");box(23,-3,7,6,"#9dfbff");
-  }else if(key==="ice"){
+    for(const s of [-1,1])k.blaze("fire",[29,33+s*10-2,29-(f?8:4),33+s*10,29,33+s*10+2],{low:.55,gain:.3});
+    k.rod("steel",6,33,58,33,6,4,{shade:false});k.ball("iron",59,33,3,2.4);k.ball("blue",44,33,5,2.6,{seam:true});k.row(43,32,3,"blue",5);
+  }],
+  ice:[64,false,1,k=>{
     for(let i=0;i<6;i++){
-      g.rotate(Math.PI/3);
-      poly("#336affbb",0,0,41,-9,63,0,41,9);
-      poly("#78eaff",5,0,41,-6,63,0,41,6);
-      poly(white,7,0,41,-5,63,0);
-      for(const side of [-1,1])poly("#bcffff",15,0,35,side*17,30,side*6);
+      const a=i*Math.PI/3,c=Math.cos(a),s=Math.sin(a),at=(...p)=>p.map((v,j)=>j%2?32+p[j-1]*s+v*c:32+v*c-p[j+1]*s);
+      for(const d of [-1,1])k.slab("blue",at(8,0,18,d*9,15,d*2),{base:.93,shade:false});
+      k.slab("blue",at(0,0,20,-5,31.4,0,20,0),{base:.86,bevel:1.6,shade:false});k.slab("blue",at(0,0,20,0,31.4,0,20,5),{base:.62,bevel:1.6,shade:false});
+      k.line(...at(8,-.5).map(v=>v-.5),...at(28,-.2).map(v=>v-.5),"blue",5);
     }
-  }else if(key==="crest"){
+  }],
+  crest:[84,false,1,k=>{
     for(let i=0;i<10;i++){
-      g.rotate(Math.PI/5);
-      poly("#2ba99080",48,-14,58,-15,63,0,58,15,48,14,53,0);
-      poly("#a6ffcd",57,-14,63,0,57,14,60,0);
-      poly(gold,50,-3,56,0,50,3,47,0);
+      const a=i*Math.PI/5,c=Math.cos(a),s=Math.sin(a),at=(...p)=>p.map((v,j)=>j%2?42+p[j-1]*s+v*c:42+v*c-p[j+1]*s);
+      k.slab("aqua",at(31,-7.6,38,-9,41.4,0,38,9,31,7.6,35,0),{base:.62,bevel:1.6,seam:true});
+      k.slab("gold",at(32,-2.6,37,0,32,2.6,29.4,0),{base:.7,seam:true});
     }
-  }else if(key==="phoenix"){
-    for(const side of [-1,1]){
-      g.save();g.scale(side,1);
-      poly(red,0,10,62,-56,47,0,12,22,22,53);
-      poly("#ff7926",0,12,59,-46,38,-6,54,-21,39,10,6,16);
-      poly(gold,0,13,44,-25,23,5,45,-6,12,21);
-      g.restore();
-    }
-    poly(white,-9,3,-5,-29,12,-20,5,-16,9,6,0,58);
-  }else if(key==="star"){
-    for(let i=0;i<5;i++){
-      g.rotate(Math.PI*2/5);
-      poly(gold,-14,-16,0,-58,14,-16,0,0);
-      poly(white,0,-16,0,-53,11,-16);
-    }
-  }
-  resonanceArt.set(key,tile);return tile;
+  }],
+  star:[32,true,1,k=>k.star("gold",16,17,15.4,{base:.7,bevel:2.4})]
+};
+function resonanceSprite(key){
+  const [size,outline,frames,paint]=resonanceDrawings[key],f=frames>1?Math.floor(run.t*12)%frames:0;
+  return pixelKit.tile("sprite-"+key+f,size,k=>paint(k,f),{outline});
 }
 function raidBurst(frame){
   const key="raid"+frame;
@@ -422,7 +402,7 @@ function updateSkillBar(player=run.player) {
         const seal=document.createElement("canvas");
         seal.width=seal.height=24;seal.className="skill-icon evolution";
         if(rk===5)shibaPack.icon(seal);
-        else seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
+        else seal.getContext("2d").drawImage(resonanceTile(rk),0,0);
         slot.style.color=fusion.color;slot.append(seal,"◆");
       }else slot.append(skillIcon(index, iconKind,player.weapon), level);
       bar.append(slot);
@@ -710,10 +690,6 @@ const phoenixBody = [
   "2.....2", "32.2.23", ".32323.", ".24342.", ".34543.", ".34543.",
   "2345432", "3445443", "2345432", ".34543.", ".43534.", "..454..", "...4..."
 ];
-const fallingOrb = [
-  "....3....", "..2.43...", "..3243.2.", ".2345432.", ".3445443.",
-  "234555432", "345555543", "234555432", ".2344432.", "..22322.."
-];
 
 function flamePixels(rows, left, top, size) {
   rows.forEach((row, y) => {
@@ -757,7 +733,12 @@ function drawFireDive(dive) {
     }
     flamePixels(phoenixBody, -10, -21, 3);
   } else {
-    flamePixels(fallingOrb, -9, -12, 2);
+    const f=Math.floor(dive.elapsed*16)%3;
+    ctx.drawImage(pixelKit.tile("meteor"+f,16,k=>{
+      const tip=[0,2,-1.6][f];
+      k.blaze("fire",[2,10,3,4+f%2,5.4,6,8+tip,.4,10.6,5.4,12.6,3+f%2*2,14,10,11,14.6,5,14.6],{low:.16,gain:.13});
+      k.ball("fire",8,10,4.6,4.4,{shade:false,dim:-.16});k.px(6,8,"fire",5);k.px(7,8,"fire",5);
+    }),-16,-20,32,32);
   }
   ctx.restore();
 }
@@ -2250,20 +2231,16 @@ function openChest(box) {
 function drawChest(box) {
   const {x,y}=box;
   if(!run.partner && (Math.abs(x-run.player.x)>width/2+30 || Math.abs(y-run.player.y)>height/2+40)) return;
-  plot(x,y+10,38,8,"#141627aa");
-  plot(x,y,34,24,"#211727");
-  plot(x,y-12,28,4,"#211727");
-  plot(x,y,30,20,"#9a3722");
-  plot(x,y-9,26,5,"#e97632");
-  plot(x,y-10,26,2,"#ffe490");
-  plot(x,y+6,28,4,"#6d2631");
-  for(const dx of [-11,11]) plot(x+dx,y,4,20,"#ffbb44");
-  plot(x,y-1,30,5,"#402035");
-  plot(x,y-2,30,2,"#ffcc58");
-  plot(x,y+1,10,10,"#452035");
-  plot(x,y+1,8,8,"#ffe07b");
-  plot(x,y+2,3,5,"#5c3527");
-  const sy=y-23+Math.round(2*Math.sin(run.t*3+x));
+  const art=pixelKit.tile("chest",24,k=>{
+    k.box("hide",2.6,10,18.8,11,{base:.56,bevel:1.5});k.row(3,15,18,"hide",1);k.row(3,18,18,"hide",1);
+    k.slab("red",[4.6,3,19.4,3,21.6,6,21.6,11,2.4,11,2.4,6],{base:.6,bevel:2.2});
+    for(const u of [4,17]){k.box("gold",u,3,3,18,{base:.6});k.px(u+1,7,"gold",5);k.px(u+1,18,"gold",1)}
+    k.row(2,11,20,"iron",0);k.row(2,10,20,"gold",4);
+    k.ball("gold",12,12.4,4,4,{seam:true});k.row(11,11,2,"iron",0);k.row(11,12,2,"iron",0);k.px(11,13,"iron",0);
+  });
+  plot(x,y+13,42,8,"#141627aa");
+  ctx.drawImage(art,Math.round(x)-24,Math.round(y)-29,48,48);
+  const sy=y-32+Math.round(2*Math.sin(run.t*3+x));
   plot(x,sy,3,13,"#ffc34e");
   plot(x,sy,11,3,"#fff2aa");
   plot(x,sy,5,5,"#fffadc");

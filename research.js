@@ -111,71 +111,74 @@ function rankEffect(n,l,id){
   return ["威力＋"+(15+l*10)+"%","敵を"+(1.5+.5*l)+"秒遅くする","近くの敵へ最大"+(3+l)+"回飛び移る","出る間隔−"+(12+l*4)+"%",
     ][n-4];
 }
-// Pixel art is rasterized once, with a fixed light source at the top left.
-const labArt=new Map();
-function forgeArt(key){
-  if(labArt.has(key))return labArt.get(key);
-  const c=document.createElement("canvas");c.width=c.height=32;
-  const g=c.getContext("2d");
-  g.translate(16,16);
-  const W="#fff8cc",Y="#ffbf39",R="#fb4827",B="#5ddfff",S="#7896cd",D="#20142b",P="#ca80ff";
-  function poly(color,...p){
-    g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
-    g.closePath();g.fillStyle=color;g.fill();
-  }
-  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
-  function repeat(n,draw){g.save();for(let i=0;i<n;i++){draw(i);g.rotate(Math.PI*2/n)}g.restore()}
-  function circle(r,color,width=2,start=0,end=6.29){
-    g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(0,0,r,start,end);g.stroke();
-  }
-  function bolt(col){poly(col,-6,-13,7,-13,1,-3,10,-3,-6,14,-2,2,-10,2);poly(W,-4,-12,3,-12,-5,0,-8,0)}
-  function flame(col){poly(col,-12,4,-9,-7,-5,-2,0,-15,6,-3,10,-7,12,5,6,13,-6,13);poly(Y,-8,6,-2,-1,0,-7,7,6,4,13,-4,13);poly(W,-4,10,1,2,3,13,-3,13)}
-  function star(col){poly(col,0,-14,4,-5,15,-4,7,3,9,14,0,8,-10,14,-7,3,-15,-4,-4,-5);poly(W,0,-12,0,1,-11,-3,-3,-3)}
-  if(typeof key==="string"){
-    g.rotate(-.785);rect(-14,-1,20,3,Y);
-    if(key==="spear"||key==="bow"){
-      poly(R,-3,0,-12,-6,-7,-1,-13,5);
-      poly(S,-5,0,1,-5,16,0,1,5);poly(W,-5,0,1,-5,16,0);
-      rect(-6,-3,3,6,Y);
-    }else if(key==="axe"||key==="hammer"){
-      poly(S,1,-11,13,-14,10,0,13,14,1,11,3,0);rect(4,-11,5,22,Y);
-      if(key==="axe")repeat(2,()=>poly(W,0,-8,15,-13,7,-14,-2,-12,-8,-6));
-    }else if(key==="fist"){
-      for(let i=-2;i<2;i++){rect(-8,i*6,18,5,R);rect(-4,i*6,15,3,Y);rect(7,i*6,4,2,W)}
-      rect(-12,-9,4,18,S);
-    }else if(key==="scythe"){
-      poly(S,4,-11,11,-6,13,3,6,10,-10,12,3,5);
-      poly(W,10,-6,15,2,9,10,-10,12,6,7);
-    }else{
-      const h=key==="crystal"?10:4;
-      poly(S,-7,0,0,-h,16,0,0,h);poly(key==="crystal"?B:W,-7,0,0,-h,16,0);
-      rect(-7,-7,3,14,Y);
-    }
-  }else switch(key){
-    case 0:case 14:repeat(4,()=>{rect(-2,-10,4,10,Y);poly(W,0,-15,4,-8,-4,-8);if(key===14)rect(5,-10,3,6,R)});break;
-    case 1:case 15:g.rotate(-1);for(let i=0;i<(key===1?3:5);i++){poly(i%2?Y:W,-1,7,-1,-8,-3,-8,0,-15,3,-8,1,-8,1,7);g.rotate(key===1?1:.5)}break;
-    case 2:case 16:circle(12,B,2);repeat(3,()=>poly(W,0,-14,11,-8,13,1,8,-5));if(key===16)circle(7,Y);break;
-    case 3:circle(10,R,3);repeat(4,()=>rect(-1,-15,2,10,W));rect(-2,-2,4,4,Y);break;
-    case 4:flame(R);break;
-    case 5:repeat(6,()=>{rect(-1,-14,3,15,B);poly(W,-6,-12,0,-9,6,-12,0,-5)});break;
-    case 6:bolt(Y);break;
-    case 7:circle(10,P,3);repeat(12,()=>rect(-1,-14,2,3,W));rect(-1,-8,2,9,W);rect(0,-1,7,2,Y);break;
-    case 8:for(const y of [-7,3]){poly(S,-13,y,8,y-5,14,y,12,y+5,-11,y+7);poly(W,-13,y,7,y-5,13,y,-9,y+3)}break;
-    case 9:repeat(4,()=>poly(B,2,-4,8,-10,3,-10,13,-14,11,-3,9,-8,4,-2));circle(4,W);break;
-    case 10:for(const x of [-14,-6,2])poly(x===2?W:Y,x,-10,x+5,-10,x+13,0,x+5,10,x,10,x+8,0);break;
-    case 11:repeat(10,()=>rect(-2,-14,4,6,R));circle(9,Y,4);bolt(R);break;
-    case 12:for(const y of [5,-4]){poly(S,-14,y,0,y-8,14,y,0,y+8);poly(W,-14,y,0,y-8,14,y,0,y+4)}break;
-    case 13:star(R);circle(5,Y);break;
-    case 17:g.rotate(.7);poly(Y,-5,9,-5,-6,0,-15,5,-6,5,9);rect(-3,-6,2,13,W);rect(-7,10,14,3,R);break;
-    case 18:flame(P);rect(-12,9,24,3,R);break;
-    case 19:repeat(5,()=>poly(B,-4,-7,-2,-15,3,-10,1,-4));bolt(W);break;
-    case 20:repeat(3,()=>circle(12,B,3,0,1.4));bolt(P);break;
-    case 21:circle(10,P,5,.3,4.9);star(Y);break;
-  }
-  const im=g.getImageData(0,0,32,32),d=im.data;
-  for(let i=3;i<d.length;i+=4)d[i]=d[i]>95?255:0;
-  g.putImageData(im,0,0);labArt.set(key,c);return c;
-}
+// Forge emblems on the shared easel: eight weapon heads, then one emblem per branch.
+const forgePictures=(()=>{
+  const at=(x,y,a)=>(r,w=0)=>[x+Math.sin(a)*r+Math.cos(a)*w,y-Math.cos(a)*r+Math.sin(a)*w];
+  const around=(n,draw,turn=0)=>{for(let i=0;i<n;i++)draw(at(16,16,turn+i*2*Math.PI/n),i)};
+  const shot=(k,q,from,to,m="steel")=>{
+    k.rod("gold",...q(from),...q(to-3),2.6,2.6);
+    k.slab(m,[...q(to),...q(to-5,3.4),...q(to-3.6),...q(to-5,-3.4)],{base:.7,seam:true});
+  };
+  const haft=(k,to=9)=>{k.rod("hide",4,28,32-to,to,4);for(let i=0;i<3;i++)k.line(5+i*2,24-i*2,7+i*2,26-i*2,"gold",i%2?2:4);k.ball("gold",4.6,27.4,2.4)};
+  const blade=(k,m,wide)=>{
+    k.rod("hide",4,28,11,21,4);k.ball("gold",4.6,27.4,2.6);
+    k.slab(m,[29.6,2.4,25,13-wide*.2,14+wide*.5,21,11-wide*.1,18-wide*.5,19+wide*.2,7],{base:.7,bevel:2.6});
+    k.line(14,18,27,5,m,5);k.slab("gold",[6,15,9,14,18,23,17,26,14,26,6,18],{base:.62,seam:true});
+  };
+  const bolt=(k,m,x=6,y=2,s=1.6)=>{
+    k.slab(m,[6,0,13,0,8.6,6.4,13.6,6.4,3,17.6,6,10,.6,10].map((v,i)=>(i%2?y:x)+v*s),{base:.36,bevel:1.2,seam:true});
+    k.blaze(m,[6.8,1,11.2,1,7.4,7.2,11.2,7.2,5.6,13,7.4,9.2,2.2,9.2].map((v,i)=>(i%2?y:x)+v*s),{low:.6,gain:.16});
+  };
+  const orbit=(k,m,r)=>{
+    k.ring(m,16,16,r,r-2.6);
+    around(3,q=>k.slab("steel",[...q(r+2,-1),...q(r+1,5),...q(r-3,8),...q(r-2.6,1)],{base:.76,seam:true}));
+  };
+  const spear=k=>{k.rod("hide",3,29,18,14,3.6);k.slab("steel",[29.6,2.4,26,14,19,18,14,13,18,6],{base:.68,bevel:3});k.line(17,14,28,3,"steel",5);k.slab("red",[10,13,14,13,19,18,19,22,15,19,13,16],{base:.56,seam:true});k.line(9,20,12,23,"gold",4)};
+  const frost=k=>{
+    around(6,q=>{k.rod("blue",...q(0),...q(13.4),3.2,2.4,{shade:false});for(const r of [6,10])for(const s of [-1,1])k.line(...q(r).map(v=>v-.5),...q(r+3,s*3.4).map(v=>v-.5),"blue",4)});
+    k.ball("paper",16,16,3.6,3.6,{seam:true});
+  };
+  return {
+    spear,bow:k=>{
+      k.shape("hide",(x,y)=>{const q=Math.hypot(x-10,y-22),d=(q-16)/2.2;return Math.abs(d)>1||x<9||y>23?null:.44+.5*(d*((x-10)*-.56+(y-22)*-.64)/q+Math.sqrt(1-d*d)*.53)});
+      k.line(9,5,26,22,"paper",4);k.rod("gold",4,28,24,8,2.4);k.slab("steel",[29,3,27,11,21,5],{base:.74,seam:true});
+      k.slab("red",[3,23,9,20,9,23,12,23,9,29,3,29],{base:.56,seam:true});
+    },
+    axe:k=>{haft(k,5);k.slab("steel",[17,4,23,10,28,17,24,24,17,21,15,16,11,11,6,10,9,4],{base:.62,bevel:3});k.line(9,5,16,4,"steel",5);k.line(27,17,23,23,"steel",5);k.slab("red",[17,9,21,9,23,14,19,16,15,12],{base:.6,seam:true})},
+    hammer:k=>{haft(k,8);k.slab("steel",[13,2,28,17,22,24,7,9],{base:.6,bevel:2.8});k.slab("gold",[17,6,24,13,18,20,11,13],{base:.62,seam:true});k.star("red",17.6,13,4,{base:.6,shade:false})},
+    fist:k=>{
+      k.slab("steel",[4,17,28,17,27,24,23,29,9,29,5,24],{base:.6,bevel:2.2});k.slab("iron",[9,21,23,21,21,25.4,11,25.4],{base:.1,shade:false});
+      for(let i=0;i<4;i++){k.ring("gold",6+i*6.6,12,4.6,1.8,{seam:true});k.slab("red",[6+i*6.6-2,8,6+i*6.6,3,6+i*6.6+2,8],{base:.66,seam:true})}
+    },
+    scythe:k=>{k.rod("hide",6,30,20,8,3.6);k.line(9,20,13,22,"gold",4);k.shape("steel",(x,y)=>{const a=Math.hypot(x-13,y-17),b=Math.hypot(x-10.4,y-20.6);return a>14.6||b<13.4||x<3?null:.9-(a-9)*.02-(x+y)*.008});k.line(5,7,14,3,"steel",5);k.slab("gold",[17,6,23,9,21,13,15,10],{base:.6,seam:true})},
+    crystal:k=>blade(k,"blue",6),sword:k=>blade(k,"steel",1),
+    0:k=>{around(4,q=>shot(k,q,2,14));k.ball("red",16,16,3.6,3.6,{seam:true})},
+    14:k=>{around(4,q=>shot(k,q,3,14.6,"red"),Math.PI/4);around(4,q=>shot(k,q,2,14));k.ball("gold",16,16,4,4,{seam:true})},
+    1:k=>{for(const a of [-.75,.75,0])shot(k,at(16,28,a),2,a?22:26);k.ball("red",16,27,3.6,3.2,{seam:true})},
+    15:k=>{for(const a of [-1.1,1.1,-.55,.55,0])shot(k,at(16,28,a),2,a?21:26,Math.abs(a)===.55?"red":"steel");k.ball("gold",16,27,3.8,3.4,{seam:true})},
+    2:k=>orbit(k,"blue",11.6),16:k=>{orbit(k,"blue",11.8);k.ring("gold",16,16,6.6,3.6)},
+    3:k=>{k.ring("red",16,16,11.6,8);around(4,q=>k.rod("steel",...q(5),...q(15),2.6,2.6,{seam:true}));k.ball("gold",16,16,3,3)},
+    4:k=>k.flame(16,24,1.6),
+    18:k=>{k.flame(16,20,1.36,"violet");k.box("iron",3,24,26,5,{base:.6,bevel:1.5});for(let x=5;x<28;x+=4)k.row(x,26,2,"violet",4)},
+    5:frost,6:k=>bolt(k,"gold"),
+    7:k=>{k.gear("violet",16,16,14.6,12);k.ball("paper",16,16,8.8,8.8,{seam:true,dim:-.12});k.rod("iron",16,17,16,9.4,2);k.rod("red",16,16,21,18,2);for(const [x,y] of [[15,8],[22,15],[15,22],[8,15]])k.px(x,y,"iron",1);k.ball("gold",16,16,1.6,1.6)},
+    8:k=>{for(const y of [4,15]){k.slab("steel",[2,y+5,20,y,30,y+3,12,y+8],{base:.8});k.slab("steel",[2,y+5,12,y+8,12,y+13,2,y+10],{base:.52});k.slab("steel",[12,y+8,30,y+3,30,y+8,12,y+13],{base:.3});k.px(5,y+8,"gold",5);k.px(9,y+9,"gold",4);k.line(8,y+4,18,y+1,"steel",5)}},
+    12:k=>{for(const [y,m] of [[13,"steel"],[7,"red"],[1,"gold"]]){k.slab(m,[2,y+7,16,y+13,16,y+16.6,2,y+10.4],{base:.4,seam:true});k.slab(m,[30,y+7,16,y+13,16,y+16.6,30,y+10.4],{base:.2,shade:false});k.slab(m,[16,y+1,30,y+7,16,y+13,2,y+7],{base:.74,bevel:1.4,shade:false})}},
+    9:k=>{around(4,q=>{k.rod("blue",...q(3),...q(10),3,3);k.slab("blue",[...q(16),...q(8.6,5),...q(10.4),...q(8.6,-5)],{base:.7,seam:true})},Math.PI/4);k.ring("gold",16,16,5.4,2.4,{seam:true})},
+    10:k=>{for(let i=0;i<3;i++){const x=2+i*8.6;k.slab(["red","gold","paper"][i],[x,4,x+5.6,4,x+12,16,x+5.6,28,x,28,x+6,16],{base:.62,bevel:1.7,seam:true})}},
+    11:k=>{k.gear("red",16,16,15,10);k.ring("iron",16,16,10.6,8.6);bolt(k,"gold",7.4,3.6,1.38)},
+    13:k=>{k.star("red",16,17,15,{base:.56,bevel:2});k.ring("gold",16,17,7,4.8,{seam:true});k.star("gold",16,17,3.8,{base:.8})},
+    17:k=>{
+      k.slab("red",[9,20,4,28,10,27],{base:.5});k.slab("red",[23,20,28,28,22,27],{base:.4});
+      k.box("gold",10,13,12,13,{base:.56,bevel:3});k.slab("steel",[10,13,11.4,7,16,1.4,20.6,7,22,13],{base:.62,bevel:2.6});k.row(10,13,12,"gold",1);k.row(10,23,12,"gold",1);k.row(10,24,12,"gold",5);
+      k.star("red",16,18.6,4.4,{base:.6,shade:false});k.flame(16,30,.44);
+    },
+    19:k=>{around(5,q=>k.slab("blue",[...q(4,-4),...q(15,-1.6),...q(11,2.4),...q(5,4)],{base:.6,bevel:1.6}));bolt(k,"gold",6.4,3,1.46)},
+    20:k=>{around(3,q=>{for(let i=0;i<5;i++)k.ball("blue",...at(16,16,Math.atan2(q(1)[0]-16,16-q(1)[1])+i*.2)(13.4),2,2,{shade:false})});bolt(k,"violet",6.4,2.6,1.5)},
+    21:k=>{k.shape("violet",(x,y)=>Math.hypot(x-16,y-16)>14.4||Math.hypot(x-20,y-13)<10?null:.72-(x+y-20)*.012);k.star("gold",18,16,12,{base:.64,bevel:2.2,seam:true})}
+  };
+})();
+const forgeArt=key=>pixelKit.tile("forge"+key,32,forgePictures[key]);
 function insignia(key){
   const c=forgeArt(key);
   return '<img alt="" draggable="false" src="'+(c.url??=c.toDataURL())+'">';

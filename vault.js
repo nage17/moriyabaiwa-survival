@@ -93,32 +93,30 @@ const vault=(()=>{
     d.nodes.forEach((n,j)=>{
       const active=!n.done&&(mode!=="order"||j===d.done);
       pixelRing(n.x,n.y,38,n.done?"#69ffa9":active?c:rim,3);
-      ctx.drawImage(deviceArt(area(o)),n.x-26,n.y-26,52,52);
+      ctx.drawImage(deviceArt(area(o)),Math.round(n.x)-32,Math.round(n.y)-34,64,64);
       label(n,n.done?"済":mode==="order"?String(j+1):mode==="hold"?Math.floor(n.charge/.7*100)+"%":mode==="dash"?"回避":"接触",49,active?c:cream)
     })
   }
-  function deviceArt(i){
-    return marchArt.stamp("device"+i,32,32,({rect:R,line:L,disk:D,edge:E,star:S})=>{
-      const c="#"+zones[i][3];
-      E(3,26,26,5,iron,rim,ink);
-      if([8,11,14,3].includes(i)){
-        if(i===14||i===3)E(5,2,22,26,iron,rim,ink);
-        for(let y=-11;y<=11;y++){let w=Math.round(Math.sqrt(121-y*y)*(.8+y*.016));R(16-w,15+y,2*w+1,1,c);R(17-w,15+y,Math.max(1,w),1,"#ffffff66")}
-        D(17,18,5,ink);D(16,17,3,c);R(11,9,2,5,cream);R(18,10,2,2,cream)
-      }else if([2,10,12,13,15].includes(i)){
-        for(let y=1;y<26;y++){const w=Math.min(11,y,27-y);R(16-w,y,w,1,c);R(16,y,w+1,1,"#804468")}
-        S(16,15,8,ink,cream);L(16,2,16,7,cream)
-      }else if([1,5,6,7].includes(i)){
-        D(16,16,13,ink);D(16,16,11,c);D(16,16,8,iron);
-        for(let k=-1;k<=1;k++)L(16+7*k,23,16-7*k,9,rim,2);
-        L(16,16,24,4,cream,3);D(24,4,4,red);D(23,3,2,c)
-      }else{
-        E(3,6,26,21,iron,rim,ink);E(6,9,20,11,ink,c,ink);
-        for(let j=0;j<5;j++){R(8+3*j,17-j%3*2,2,2+j%3*2,c);R(8+3*j,22,2,2,j%2?red:cream)}
-        L(7,6,5,0,rim);L(23,6,25,0,rim)
-      }
-    })
-  }
+  // One machine per facility, in the order of zones.
+  const devices=[
+    k=>{k.rod("steel",7,9,4,1,2);k.box("iron",3,8,26,18,{base:.6,bevel:2});k.box("gold",6,11,11,7,{base:.7});for(let i=0;i<4;i++)k.line(7+i*2,17,8+i*3,12,"iron",i%2?0:2);for(const x of [20,25])k.ball("red",x+.5,13,2.4);for(let i=0;i<5;i++)k.row(7+i*4,22,2,"paper",i%2?3:5)},
+    k=>{k.box("iron",4,20,24,7,{base:.55,bevel:2});k.rod("steel",15,22,24,5,3.4);k.ball("red",24.4,5,3.6);k.gear("brass",12,21,6.6);k.ball("gold",12,21,2)},
+    k=>{k.slab("bone",[7,5,16,1,25,5,26,20,21,27,11,27,6,20],{base:.55,bevel:3});for(const x of [9,18]){k.box("bone",x,11,5,3,{base:.06});k.px(x+2,12,"gold",5);k.row(x,9,5,"bone",5)}k.slab("bone",[15,12,17,12,18.6,18,13.4,18],{base:.76});k.row(12,22,8,"bone",0);k.line(23,5,20,12,"bone",1)},
+    k=>{k.box("steel",4,3,24,24,{base:.5,bevel:2.4});k.box("blue",8,7,16,14,{base:.3});k.flame(16,18,.76);k.row(8,23,16,"blue",4);for(let x=9;x<24;x+=4)k.px(x,24,"fire",4);k.spark(26,3,"blue")},
+    k=>{k.box("green",3,9,26,17,{base:.5,bevel:2});k.row(4,15,24,"green",0);for(let i=0;i<4;i++){k.rod("gold",7.5+i*5.6,11,7.5+i*5.6,5,4);k.slab("red",[5.5+i*5.6,5,7.5+i*5.6,1.4,9.5+i*5.6,5],{base:.66})}k.star("gold",16,20.4,4.6,{base:.7})},
+    k=>{k.rod("iron",16,28,16,18,6);k.ring("red",16,13,12,8.4);for(let i=0;i<3;i++){const a=i*Math.PI/3,c=Math.cos(a)*9.4,s=Math.sin(a)*9.4;k.rod("red",16-c,13-s,16+c,13+s,2.6,2.6)}k.ball("gold",16,13,3.6,3.6,{seam:true})},
+    k=>{k.box("steel",4,12,24,14,{base:.52,bevel:2.2});k.ball("aqua",12,17,6.4,6.4,{seam:true});for(let i=0;i<4;i++){const a=i*Math.PI/2+.5;k.rod("steel",12,17,12+Math.cos(a)*5,17+Math.sin(a)*5,2)}k.rod("brass",24,14,24,3,5);k.rod("brass",22,4.4,29,4.4,5);k.ball("gold",22,21,2.6)},
+    k=>{k.box("iron",4,20,24,7,{base:.55,bevel:2});k.rod("steel",15,22,8,5,3.6);k.box("red",4,2,7,6,{base:.6});k.ball("steel",16,21,5);k.ball("paper",24,15,4.6,4.6,{seam:true});k.line(24,15,26,12,"red",3)},
+    k=>{k.ball("green",16,15,9.4,12.6);for(const [x,y,r] of [[12,10,2.6],[19,16,3],[13,21,2.4]])k.ball("green",x,y,r,r,{dim:-.24});for(const s of [-1,1]){k.line(16+s*8,24,16+s*13,27,"green",2);k.line(16+s*7,26,16+s*9,29,"green",1)}k.line(16,3,14,8,"green",1)},
+    k=>{k.box("iron",3,6,26,21,{base:.55,bevel:2});k.box("green",6,9,20,9,{base:.16});for(let i=0;i<6;i++)k.row(7+i*3,11+i%3*2,2,"green",i%2?5:4);for(let i=0;i<5;i++)k.ball(i===2?"red":"steel",8+i*4,22.4,1.8)},
+    k=>{k.slab("red",[5,20,27,20,29,27,3,27],{base:.5,bevel:2});k.box("gold",9,14,14,8,{base:.62,bevel:2});k.slab("gold",[7,14,5,4,11,9,16,2,21,9,27,4,25,14],{base:.66,bevel:1.8});for(const [x,y] of [[5,4],[16,2.6],[27,4]])k.ball("red",x,y,1.8);k.star("red",16,11,2.6,{base:.7})},
+    k=>{k.slab("hide",[3,21,29,21,26,28,6,28],{base:.5,bevel:2});k.ball("violet",16,14.4,8.6,11.6);for(let y=0;y<5;y++)for(let x=0;x<4;x++){const u=10+x*4+y%2*2,w=7+y*4;if(((u-16)/7.4)**2+((w-14.4)/10)**2<1){k.px(u,w,"violet",1);k.px(u+1,w-1,"violet",4)}}k.line(4,23,10,26,"gold",3);k.line(27,23,21,26,"gold",4)},
+    k=>{k.box("steel",6,24,20,4,{base:.5});k.box("iron",9,7,14,18,{base:.55,bevel:2});k.slab("steel",[7,8,16,2,25,8],{base:.66});k.box("blue",11.4,10,9.2,12,{base:.2});k.flame(16,19,.62,"blue");k.ring("iron",16,2.6,2.4,1)},
+    k=>{k.slab("blue",[16,1,24,11,21,28,11,28,8,11],{base:.6,bevel:3.2});k.slab("blue",[25,12,29,18,27,28,22,28],{base:.4,bevel:1.8,seam:true});k.slab("blue",[7,14,3,20,5,28,10,28],{base:.7,bevel:1.8,seam:true});k.line(16,3,13,22,"blue",5);k.spark(22,6,"paper")},
+    k=>{k.box("iron",6,24,20,4,{base:.6});k.box("iron",6,2,20,4,{base:.6});k.box("violet",8,6,16,18,{base:.34,bevel:1.6});k.ball("green",16,15,4.6,5.6,{dim:-.1});for(const [x,y] of [[11,10],[20,9],[19,20],[12,20]])k.ball("violet",x,y,1.5,1.5,{shade:false,dim:-.3});k.line(9,8,9,20,"violet",5);k.px(15,14,"red",4);k.px(18,14,"red",4)},
+    k=>{k.slab("iron",[8,3,24,3,28,10,26,28,6,28,4,10],{base:.6,bevel:3});k.ball("red",16,15,7,7,{seam:true});k.ball("iron",16,15,4.6,4.6,{dim:.3});for(let i=0;i<8;i++){const a=i*Math.PI/4;k.px(15.5+Math.cos(a)*9,14.5+Math.sin(a)*9,"red",4)}k.row(10,25,12,"red",3)}
+  ];
+  const deviceArt=i=>pixelKit.tile("device"+i,32,devices[i]);
 
   const rooms=[
     ["弾薬工廠","#ff9654"],["医療棟","#66efbb"],["禁書庫","#d4a0ff"],["変電所","#71dbff"]
@@ -428,5 +426,5 @@ const vault=(()=>{
     return d.kind===-1?(o.site.k===1?"恩恵を選ぶ":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
   function practice(o,p){crypt.load();enter(o,p);begin(o,p,0,true)}
-  return {guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
+  return {deviceArt,guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
 })();
