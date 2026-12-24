@@ -385,5 +385,8 @@ const saga=(()=>{
       list.append(spare);
     }
   }
-  return {unlock,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,finalResult,shelf,mapCard,load};
+  // Every scene by id, for the debug window. play([id],then,true) shows one without touching the record.
+  const catalogue=()=>[...Object.keys(scenes).filter(id=>/^s\d/.test(id)).map(id=>["地上",id]),...diary.map((_,i)=>["日誌","d"+(i+1)]),
+    ...["after","black","gate","final","end"].map(id=>["結末",id])].map(([group,id])=>({group,id,title:scene(id)[0]}));
+  return {unlock,catalogue,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,finalResult,shelf,mapCard,load};
 })();
