@@ -877,8 +877,23 @@ function writeFlag(key,on){
 }
 
 // Lazy, local sample bank. Keep synthesised cues as a fallback.
-let sampleLoad,fxBus,activeSamples=0,voiceTurn=0;
+let sampleLoad,fxBus,fxOut,activeSamples=0,voiceTurn=0;
 const fxLevel=.5;
+// The player's own volumes, in percent. 100 is the balance the game is tuned for.
+const volumeKeys={bgm:"ussr-bgm-volume",fx:"ussr-sound-volume"},volumes={bgm:100,fx:100};
+for(const id in volumes){
+  try{
+    const saved=parseInt(localStorage.getItem(volumeKeys[id]));
+    if(saved>=0&&saved<=200)volumes[id]=saved;
+  }catch{}
+}
+const loudness=id=>(volumes[id]/100)**1.5;
+function setVolume(id,percent){
+  volumes[id]=percent;
+  try{localStorage.setItem(volumeKeys[id],percent)}catch{}
+  if(id==="bgm")applyMusicVolume();
+  else if(fxOut)fxOut.gain.setTargetAtTime(fxLevel*loudness("fx"),audio.currentTime,.02);
+}
 const fxHeat=new Map(),tuned=new Set(["click","gem","level","loot","research","win","fail","ring","chain","evade"]);
 // Cues worth hearing over the music: how far it dips, and for how long.
 const spotlights={cry:[.3,1.1],win:[.35,1.1],hit:[.5,.3],level:[.5,.5],loot:[.5,.55],chain:[.6,.4],evade:[.5,.4],
@@ -894,11 +909,12 @@ function enableSamples(){
   if(!fxBus){
     fxBus=audio.createGain();
     // Crowded moments are pressed down instead of piling up over the music.
-    const press=audio.createDynamicsCompressor(),out=audio.createGain();
+    const press=audio.createDynamicsCompressor();
+    fxOut=audio.createGain();
     press.threshold.value=-20;press.knee.value=10;press.ratio.value=4;
     press.attack.value=.012;press.release.value=.14;
-    out.gain.value=fxLevel;
-    fxBus.connect(press).connect(out).connect(audio.destination);
+    fxOut.gain.value=fxLevel*loudness("fx");
+    fxBus.connect(press).connect(fxOut).connect(audio.destination);
   }
   fxBus.gain.setTargetAtTime(sound&&!silenced?1:0,audio.currentTime,.008);
   decodeFuseCry();
@@ -1071,8 +1087,9 @@ function easeMusic(){
   const goal=Math.min(dipDepth,1-.15*Math.min(1,fxCrowd/8));
   musicDip+=(goal-musicDip)*(goal<musicDip?.45:.09);
   if(goal>.99&&musicDip>.985){musicDip=1;clearInterval(dipTimer);dipTimer=undefined}
-  music.volume=musicBase*musicDip;
+  applyMusicVolume();
 }
+function applyMusicVolume(){music.volume=Math.min(1,musicBase*musicDip*loudness("bgm"))}
 
 function shouldPlayMusic() {
   return !run?.ascent && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
@@ -1086,7 +1103,7 @@ function syncMusic() {
     run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
     (coop.watching?coop.finale:run?.finale||run?.op?.final||science) && finaleUrl || musicUrl;
-  if(desired && music.src!==desired){musicBase=trackVolume(desired);music.volume=musicBase*musicDip;music.src=desired}
+  if(desired && music.src!==desired){musicBase=trackVolume(desired);applyMusicVolume();music.src=desired}
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
   ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
@@ -3268,9 +3285,28 @@ function pauseGame() {
   }));
   focusFirst(ui.actions.firstElementChild);
 }
+function volumeSlider(id,name,source){
+  const row=document.createElement("label"),title=document.createElement("span"),range=document.createElement("input"),out=document.createElement("output");
+  row.className="volume";title.textContent=name;
+  Object.assign(range,{type:"range",min:0,max:200,step:10,value:volumes[id]});
+  range.setAttribute("aria-label",name);
+  const show=()=>{
+    out.textContent=range.value+"%";range.setAttribute("aria-valuetext",range.value+"%");
+    range.style.setProperty("--fill",range.value/2+"%");
+  };
+  range.oninput=()=>{
+    setVolume(id,+range.value);show();
+    // Moving the slider means the player wants to hear it.
+    if(+range.value&&source.getAttribute("aria-pressed")==="false")source.click();
+  };
+  if(id==="fx")range.onchange=()=>sample("crit",.2,.05);
+  show();row.append(title,range,out);
+  return row;
+}
 // Every sound and display switch, for the settings window and the notebook.
 function settingSwitches(){
   const controls=document.createElement("div");controls.className="j-controls";
+  controls.append(volumeSlider("bgm","BGMの音量",ui.bgm),volumeSlider("fx","効果音の音量",ui.sound));
   for(const source of [ui.bgm,ui.sound,labEffects,...viewSwitches]){
     const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
   }
@@ -3278,7 +3314,7 @@ function settingSwitches(){
 }
 function openSettings(){
   const note=document.createElement("p");
-  note.textContent="「くわしい表示」をONにすると、戦闘中に経験値の数字、ペットの体力、連続撃破、すべてのダメージ数字なども出ます。";
+  note.textContent="音量は100%が標準です。BGMは、戦闘中に一時停止して開くと、聞きながら調整できます。「くわしい表示」をONにすると、戦闘中に経験値の数字、ペットの体力、連続撃破、すべてのダメージ数字なども出ます。";
   ui["order-title"].textContent="設定";ui.orders.className="settings";
   ui["order-content"].replaceChildren(settingSwitches(),note);
   if(!ui.orders.open)ui.orders.showModal();
@@ -4505,7 +4541,7 @@ showSound();
 for(const source of [ui.bgm,ui.sound]){
   const copy=mirrorSwitch(source);copy.classList.add("switch");ui.policy.parentElement.append(copy);
 }
-ui.policy.parentElement.append(button("表示設定","tool",openSettings));
+ui.policy.parentElement.append(button("音量・表示設定","tool",openSettings));
 ui["timed-fold"].onclick=()=>{
   const open=ui["timed-fold"].closest(".timed").classList.toggle("open");
   ui["timed-fold"].setAttribute("aria-expanded",String(open));

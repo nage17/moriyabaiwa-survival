@@ -563,3 +563,12 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 #orders.settings { width: min(560px, 96vw); }
 #orders.settings .j-controls { margin-top: 12px; }
 #orders.settings p { font-size: 14px; line-height: 1.6; color: var(--muted); }
+
+/* Volume sliders, shared by the settings window and the notebook. */
+.volume, #journal section .volume { grid-column: 1/-1; display: grid; grid-template-columns: 7em 1fr 3.2em; gap: 10px; align-items: center; min-height: 44px; margin: 0; padding: 0; }
+.volume output { text-align: right; }
+.volume input { appearance: none; width: 100%; height: 36px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.volume input::-webkit-slider-runnable-track { height: 12px; border: 2px solid var(--line); background: linear-gradient(90deg, var(--amber) var(--fill), var(--well) 0); }
+.volume input::-moz-range-track { height: 8px; border: 2px solid var(--line); background: linear-gradient(90deg, var(--amber) var(--fill), var(--well) 0); }
+.volume input::-webkit-slider-thumb { appearance: none; width: 18px; height: 28px; margin-top: -10px; border: 2px solid var(--night); border-radius: 0; background: var(--red-hi); box-shadow: inset 2px 2px var(--gold); }
+.volume input::-moz-range-thumb { width: 14px; height: 24px; border: 2px solid var(--night); border-radius: 0; background: var(--red-hi); box-shadow: inset 2px 2px var(--gold); }
