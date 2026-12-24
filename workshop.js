@@ -15,7 +15,7 @@ const workshop = [
   ["field", "蒸気圧場", "鋼板", "重力機関", "蒸気が、まわりの敵に毎秒ダメージを与える。強化すると威力が上がる", "ボス以外から受けるダメージが減る。強化ごとに8%", "範囲が25%広がり、敵を押し返して動きを遅くする"],
   ["pen", "製図鉛筆", "工業教本", "飛翔式削岩機", "近くの敵に鉛筆を続けて飛ばす。強化すると速くなり、Lv.3で2本、Lv.5で3本になる", "レベルが上がりやすくなる。強化ごとに経験値＋5%", "ドリルを4本ずつ高速で連射。当たると爆発する"],
   ["bell", "鐘楼の祈り", "守りの聖像", "黎明の鐘", "減ったHPを毎秒1%×Lv回復し、まわりに小さな爆発を起こす。HPが少ないほどよく回復", "倒れた時、10%×Lvの確率でHP10%で復活する", "回復が2倍、爆発の威力が8倍になる（回復は1秒に最大HPの4%まで）"],
-  ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が当たると、近くの敵1体にもダメージ。強化すると遠くの敵まで届く", "HPの回復量が増える。Lv.2から20%ずつ増え、Lv.5で2倍", "近くの敵1体だけでなく、まわりの敵全員にダメージが伝わる"]
+  ["union", "労働者の団結", "衛生班", "連帯の衝撃波", "攻撃が当たると、近くの敵1体にもダメージ。強化すると遠くの敵まで届く", "HPの回復量が増える。強化ごとに＋20%、Lv.5で2倍", "近くの敵1体だけでなく、まわりの敵全員にダメージが伝わる"]
 ].map(([id, attack, support, evolution, attackEffect, supportEffect, effect]) =>
   ({ id, attack, support, evolution, attackEffect, supportEffect, effect }));
 
@@ -32,8 +32,7 @@ function initWorkshop(p) {
 
 function restoreHp(p, amount, limit = Infinity, item = false) {
   if (p.hp<=0 || (!item && (run.finale || run.op?.final&&run.finalBattle || run.guard || run.enemies.some(e=>e.type.skill==="mince"&&e.hp>0) || legendActive()))) return;
-  const support = p.gear.union.support;
-  const multiplier = support === 5 ? 2 : 1 + Math.max(0, support - 1) * .2;
+  const multiplier = 1 + p.gear.union.support * .2;
   p.hp = Math.min(p.maxHp, p.hp + Math.min(limit, amount * multiplier * (1+(run.op?.stats?.heal||0))));
 }
 
