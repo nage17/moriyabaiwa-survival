@@ -24,7 +24,7 @@ function districtEnemy(medium,onigiri){
 }
 const railOffsets=[-288,288];
 function districtFloor(left,top,w,h){
-  if(run.op.final)return onigiri.floor(left,top,w,h);
+  if(run.op.final)return (run.finalBattle?onigiri:paddy).floor(left,top,w,h);
   const o=run.op,tile=o.tile??=marchArt.floor(o.i);
   for(let x=Math.floor((left+384)/768)*768-384;x<left+w;x+=768)
     for(let y=Math.floor((top+288)/576)*576-288;y<top+h;y+=576)
@@ -95,6 +95,7 @@ function tickSector(dt){
   const o=run.op,p=run.player,i=o.i;
   if(o.debris?.length)o.debris=o.debris.filter(e=>{railMove(e,dt);return !!e.railPush});
   if(run.finalBattle){o.zone=null;tickDistrictVolley(o,p,dt);return}
+  if(o.final)return paddy.tick(o,p,dt);
   if(run.enemies.some(e=>e.type.boss)){o.zone=null;return}
   if(!o.zone&&run.t>=(o.next??9)){
     o.turn=(o.turn||0)+1;
@@ -149,6 +150,7 @@ function tickSector(dt){
   if(z.t>(gift?5:persistent?4.5:i===14?2.5:i===4?2.15:1.52))o.zone=null;
 }
 function drawSector(z){
+  if(run?.op?.final)return paddy.marks(run.op);
   if(!z)return;
   const o=run.op,i=o.i,gift=[0,5,10].includes(i);
   const ink=gift?"#73ffad":i===3||i===13?"#84dfff":i===8?"#cbfa58":"#ff7959";

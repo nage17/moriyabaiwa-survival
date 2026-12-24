@@ -251,7 +251,7 @@ const onigiri=(()=>{
     // Fixed strength: the furnace does not care how the hero got here.
     e.hp=e.maxHp=9e6;
     e.x=0;e.y=120;
-    show={t:0,e};
+    show={t:0,e};ui.hud.classList.add("final");
     e.on={phase:0,rest:.8,rice:[],lanes:[],presses:[],sheets:[],slams:[],zones:[],flocks:[],bowls:[],deck:[],act:null,side:null,lull:1.2,t:0,budget:0,opened:false,clap:0};
     const p=run.player;Object.assign(p,{x:0,y:-100,hurt:Math.max(p.hurt,2)});
   }
@@ -723,7 +723,7 @@ const onigiri=(()=>{
     box=[];
   }
 
-  // Straight to the furnace: no seals, no sentry, no vault.
+  // Straight to the boss: no seals, no sentry, no vault.
   function enter(o,p){
     Object.assign(o,{final:true,boss:index,name:"第十七炉",lives:0,site:null,zone:null,starred:true,open:true,tile:null});
     o.sentry.hp=0;run.enemies=[];
@@ -731,12 +731,14 @@ const onigiri=(()=>{
     spawnWave(p,.01);
     ui.hud.classList.add("final");loadTrack();syncMusic();
   }
-  function launch(state,practice){
+  // "at" is the section to begin with. Three is the boss.
+  function launch(state,practice,at=0){
     const weapon=state.hero.weapon;
-    startGame(false,weapon,null,operationSeconds,{i:15,final:true,name:"第十七炉",boss:index,rank:6,practice,trial:null,drill:null},{...structuredClone(state),leg:2});
-    enter(run.op,run.player);
+    startGame(false,weapon,null,operationSeconds,{i:15,final:true,name:"第十七炉",boss:index,rank:6,practice,trial:null,drill:null},{...structuredClone(state),leg:Math.min(2,at),...at?{}:{spawned:0}});
+    if(at>2)enter(run.op,run.player);else paddy.begin(run.op,run.player);
+    paddy.keep(run.op,at);
     updateSkillBar();updateHud();
   }
   const left=()=>{const e=run.enemies.find(e=>e.on);return e?Math.max(0,e.hp)/e.maxHp:0};
-  return {index,reach,drawing:art.drawing,stage,front,unlock,loadTrack,hum,quietHum,attacks,get busy(){return !!show},get clock(){return show?.t??99},get track(){return track},get waiting(){return !!show&&!show.loud},start,tick,draw,damage,floor,portrait,launch,enter,left};
+  return {index,reach,bale:drawBale,drawing:art.drawing,stage,front,unlock,loadTrack,hum,quietHum,attacks,get busy(){return !!show},get clock(){return show?.t??99},get track(){return track},get waiting(){return !!show&&!show.loud},start,tick,draw,damage,floor,portrait,launch,enter,left};
 })();

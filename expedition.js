@@ -159,6 +159,8 @@ function relicStats(b,weapon){
   if(stats.boots===10)stats.control+=.15;
   if(stats.head===9)stats.boss+=.08;
   regalia.apply(b,stats);
+  // Rice balls eaten on the way to the seventeenth furnace.
+  if(b.meals){stats.power+=.1*b.meals[0];stats.stride+=.06*b.meals[1]}
   institute.apply(b,stats);
   return stats;
 }
@@ -331,7 +333,7 @@ function chooseBeacon(){
   o.beacon={x:p.x+(Math.abs(p.x+dx)>970?-dx:dx),y:p.y+(Math.abs(p.y+dy)>685?-dy:dy)};
   o.goal=marchQuota(o,o.leg);o.drained=false;
   o.streak=0;o.starred=false;o.open=false;o.spawnIn=0;o.seq=0;
-  const role=(o.i+o.leg)%3;
+  const role=o.final?[1,0,2][o.leg]:(o.i+o.leg)%3;
   if(o.i===8&&o.leg===1){
     spawnEnemy(24,100);
     o.sentry=Object.assign(run.enemies.at(-1),o.beacon,{sentry:true});
@@ -343,8 +345,9 @@ function chooseBeacon(){
   const hp=Math.max(Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1))),Math.round(e.maxHp*1.32),Math.round(marchSentryFloor[o.i]*(1+.08*o.leg)));
   Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:o.rank>=2?.55:1.4});
   o.sentry=e;
+  if(o.final)paddy.guard(o);
 }
-function marchQuota(o,leg){return 26+o.i*10+leg*12+8*(o.rank-1)}
+function marchQuota(o,leg){return o.final?paddy.quota(leg):26+o.i*10+leg*12+8*(o.rank-1)}
 // Each battlefield fields three times its kill goals, released seal by seal.
 // Unused reserves carry over. Underground rooms and boss escorts are separate.
 const marchReserve=3;
@@ -361,6 +364,7 @@ function marchRoom(o){
   return Math.max(budget,o.goal-o.count-alive);
 }
 function marchLimit(o){
+  if(o.final)return paddy.limit(o);
   return Math.round(2.5*(o.open?13:o.front.cap+o.i%3*4+o.leg*2));
 }
 function marchWave(dt){
@@ -371,10 +375,11 @@ function marchWave(dt){
   vault.tick(o,p,dt);
   if(below||o.depth)return false;
   if(!o.open&&o.count>=o.goal&&o.sentry.hp<=0){
-    o.open=true;sample("loot");announce(o.leg===2?(o.site?"未探索あり　門を通ると戻れません":"封印解除　赤星の門へ"):"封印解除　光る宝箱へ",2);
+    o.open=true;sample("loot");announce(o.final?(o.leg===2?"釜の蓋が開いた　中へ":"炊き出しの湯気が上がった"):o.leg===2?(o.site?"未探索あり　門を通ると戻れません":"封印解除　赤星の門へ"):"封印解除　光る宝箱へ",2);
   }
   if(o.open&&p.hp>0&&distance(p,o.beacon)<46){
-    if(o.leg<2){marchLoot();return false}
+    if(o.leg<2){if(o.final)paddy.rest(o);else marchLoot();return false}
+    if(o.final)paddy.arrive(o);
     p.x=0;p.y=140;p.hurt=1.5;p.railPush=null;o.debris=[];
     p.evadeLeft=0;p.evadeCD=0;
     run.gems.length=0;run.particles.length=0;run.magnetUntil=0;
@@ -403,11 +408,12 @@ function marchWave(dt){
       spawnEnemy(type,d,Math.atan2(y,x));o.spawned++;
       const e=run.enemies.at(-1);
       if(elite){
-        e.unit=(n/spacing+o.i+o.leg)%3;
+        e.unit=o.final?[0,1,0,1,2][n/spacing%5]:(n/spacing+o.i+o.leg)%3;
         if(o.rank>=2)e.fire=.55+Math.random()*.55;
         e.type={...e.type,size:15};
         e.hp=e.maxHp=Math.round(e.maxHp*2.7);
       }
+      if(o.final)paddy.dress(e);
     }
   }
   return false;
@@ -476,12 +482,14 @@ function drawMarchMarks(o,p){
     }
   }
   if(o.rank===2&&!o.starred&&!o.open)pixelRing(b.x,b.y,140,"#ffdd807f",2);
+  if(o.final){paddy.beacon(b,o,t);ctx.restore();return}
   ctx.translate(Math.round(b.x),Math.round(b.y));
   marchArt.drawBeacon(ctx,o.leg===2,o.open,t);
   ctx.restore();
 }
 function marchCompass(o,p){
   if(run.finalBattle||o.depth)return;
+  if(o.final)paddy.signs(o);
   const alive=o.sentry.hp>0,target=alive?o.sentry:o.beacon;
   if(distance(p,target)>72)marchArt.arrow(ctx,p,target,alive?0:o.open?1:3,82);
   const s=o.site;
@@ -493,8 +501,8 @@ function marchCompass(o,p){
 function marchGoal(o){
   if(o.depth)return vault.goal(o);
   if(run.finalBattle)return "最終決戦";
-  if(o.open)return o.leg===2?"門へ":"宝箱へ";
-  if(o.count>=o.goal)return o.sentry.type.boss?"中ボス討伐":marchRoles[o.sentry.unit];
+  if(o.open)return o.final?(o.leg===2?"釜へ":"炊き出しへ"):o.leg===2?"門へ":"宝箱へ";
+  if(o.count>=o.goal)return o.final?paddy.guards[o.leg]:o.sentry.type.boss?"中ボス討伐":marchRoles[o.sentry.unit];
   return o.count+"/"+o.goal;
 }
 
@@ -502,7 +510,7 @@ function marchGoal(o){
 function marchOrder(o){
   if(o.depth)return ["地下の任務を進めろ",1];
   if(run.finalBattle)return ["ボスを倒せ",1];
-  if(o.open)return [o.leg===2?"金の矢印の門へ進め":"金の矢印の宝箱へ進め",1];
+  if(o.open)return [o.final?(o.leg===2?"金の矢印の釜へ進め":"金の矢印の炊き出しへ進め"):o.leg===2?"金の矢印の門へ進め":"金の矢印の宝箱へ進め",1];
   const left=o.goal-o.count,done=o.count/o.goal,guard=o.sentry.hp>0;
   if(left<=0)return ["赤い矢印の"+(o.sentry.type.boss?"中ボス":"守衛")+"を倒せ",1];
   return [guard?"敵と赤い矢印の守衛を倒せ":"守衛撃破　あと"+left+"体倒せ",done];

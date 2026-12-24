@@ -84,7 +84,7 @@ function journalStats(p,o){
   const factor=heroCritPower(p,s),speed=heroStride(p,s),rp=marchRP(o,1);
   // Percentage chance uses 10 points per percentage point. Multipliers use 100 as base.
   return [
-    ["生命力",p.maxHp,"HP "+Math.ceil(p.hp)+"/"+p.maxHp,"基礎HP 100　装甲・強化 ＋"+(p.maxHp-100)+"。現在の残機は "+o.lives+"。"],
+    ["生命力",p.maxHp,"HP "+Math.ceil(p.hp)+"/"+p.maxHp,"基礎HP 100　装甲・強化 ＋"+(p.maxHp-100)+"。"+(o.final?"第17面に残機はなく、倒れた区間から再挑戦できます。":"現在の残機は "+o.lives+"。")],
     ["防御力",Math.round(defense*1000),"軽減"+pct(defense),"防御10点で1%。雑魚の通常被害を軽減。鋼板 "+pct(.08*g.field.support)+"、装備 "+pct(s.guard)+"、方針 "+(policy===3?"30":"0")+"% を残りの被害に順に適用。固定被害は対象外。★2以降は被弾後3秒間、自動回復が低下。ジャスト回避で解除。"],
     ["攻撃力",num(100*damage(false)),pct(damage(false)),damageNote(false)],
     ["対ボス",num(100*damage(true)),pct(damage(true)),damageNote(true)],
@@ -252,7 +252,7 @@ function openJournal(direct=false){
     }
 
     const who=make("div","j-id","赤衛隊");who.append(make("span","","Lv. "+p.level));
-    const place=make("div","j-id","第"+(o.i+1)+"面 "+o.name);place.append(make("span","","残機 "+o.lives));
+    const place=make("div","j-id","第"+(o.final?17:o.i+1)+"面 "+o.name);place.append(make("span","",o.final?"何度でも挑戦可":"残機 "+o.lives));
     const health=make("div","j-health"),fill=make("div");
     fill.style.width=Math.max(0,Math.min(100,p.hp/p.maxHp*100))+"%";
     health.append(fill,make("b","","HP　"+Math.ceil(p.hp)+" / "+p.maxHp));
@@ -371,18 +371,20 @@ function openJournal(direct=false){
 
     function mapPage(){
       leaf("今の面");
-      const now=make("div","j-now"),body=make("div"),name=make("strong","","第"+(o.i+1)+"面　"+o.name);
+      const now=make("div","j-now"),body=make("div"),name=make("strong","","第"+(o.final?17:o.i+1)+"面　"+o.name);
       const rows=make("dl");
       const row=(key,value,extra)=>{const el=make("div"),dd=make("dd","",value);if(extra)dd.prepend(extra);el.append(make("dt","",key),dd);rows.append(el)};
       row("次にすること",marchOrder(o)[0]);
       row("区間",(o.leg+1)+"/3　"+marchGoal(o),pips(o.leg+1,3,"区間"));
-      row("赤星",starTasks[o.rank-1]+"　対ボス ＋"+starBonus(o)+"%",pips(o.stars,3,"赤星"));
-      row("探索",fieldJobs[b.sites[o.i]]||"この面は完了",pips(b.sites[o.i],3,"探索"));
-      const memo=b.tunnels?.[o.site?.target??o.i]?.mission;
-      if(memo)row("地下任務",dispatch.name(o.site?.target??o.i,memo)+(memo.won?"　完了":""));
-      row("探索の報酬",marchName(regalia.siteIds[o.i])+(b.sites[o.i]===3?"　回収済":""));
-      row("仕掛け",districts[o.i][0]);
-      body.append(name,rows);now.append(marchArt.badge(o.i),body);right.append(now);
+      if(o.final)row("仕掛け",paddy.hint(o));else{
+        row("赤星",starTasks[o.rank-1]+"　対ボス ＋"+starBonus(o)+"%",pips(o.stars,3,"赤星"));
+        row("探索",fieldJobs[b.sites[o.i]]||"この面は完了",pips(b.sites[o.i],3,"探索"));
+        const memo=b.tunnels?.[o.site?.target??o.i]?.mission;
+        if(memo)row("地下任務",dispatch.name(o.site?.target??o.i,memo)+(memo.won?"　完了":""));
+        row("探索の報酬",marchName(regalia.siteIds[o.i])+(b.sites[o.i]===3?"　回収済":""));
+        row("仕掛け",districts[o.i][0]);
+      }
+      body.append(name,rows);now.append(o.final?onigiri.portrait(24):marchArt.badge(o.i),body);right.append(now);
 
       title("鍛造の素材");
       const stock=make("div","j-stock");right.append(stock);

@@ -3,7 +3,7 @@
 // Scenes play once, never in practice, and can be read again from the map.
 const saga=(()=>{
   // The record began again for everyone on 2026-12-24. The first one stays untouched under "soviet-story-1".
-  const key="soviet-story-2",buildKey="soviet-final-build-1";
+  const key="soviet-story-2",buildKey="soviet-final-build-1",campKey="soviet-final-camp-1";
   const cast={
     a:["通信手　笹見もも","live"],
     v:["技術顧問（映像なし）","live"],
@@ -94,8 +94,13 @@ const saga=(()=>{
       ["a","日誌が十六冊、そろいました。破れた端をつなぐと……地図になります。","x161"],
       ["a","第十七炉は、赤の広場の真下。ずっと、私たちの足の下にあったんです。","shock x161"],
       ["a","行きましょう、同志。朝ごはんの前に。","x161"]],"map"],
-    final:["第十七炉",7,[
+    road:["足の下の田んぼ",7,[
       ["","広場の真下に、田んぼが広がっていた。冷たい金色の稲が、風もないのに揺れている。"],
+      ["a","ずっと、この上を歩いていたんですね……。待って、同志。お米に、足が生えています！","shock"],
+      ["d","収穫前の米は、気が立っている。釜は、田んぼと米倉の、ずっと奥だ。"],
+      ["a","食べ物を粗末にする人は、許しません。行きましょう。"]]],
+    final:["第十七炉",7,[
+      ["","稲の道の終わりに、家ほどもある釜が待っていた。"],
       ["d","来たね。ここが第十七炉。いちばん大きな、釜だ。"],
       ["d","十七番目は違う。世界中が満腹になるまで止まらない。止め方は、私も知らない。"],
       ["a","やめてください！　そんなの、誰も頼んでいません！","shock"],
@@ -319,21 +324,36 @@ const saga=(()=>{
     keepBuild(state);
     play(fresh(ready()?["gate"]:["after"]));
   }
-  function startFinal(supplied=false){
-    const weapon=resolveStarter();
-    const state=!supplied&&savedBuild()||drill.build(15,weapon,2);
-    if(opDialog.open)opDialog.close();
-    onigiri.launch(state,false);
-    waiting=null;
-    queue([...(book.seen.length?[]:["recap"]),...fresh(["gate","final"])]);
+  // Where the last attempt at the seventeenth stage got to. It has its own drawer, apart from the travelling save.
+  function camp(state){try{if(state)localStorage.setItem(campKey,JSON.stringify(state));else localStorage.removeItem(campKey)}catch{}}
+  function savedCamp(){
+    try{const c=JSON.parse(localStorage.getItem(campKey));if([1,2,3].includes(c?.at)&&validMarch(c.state))return c}catch{}
+    return null;
   }
+  const spots=["足の下の田んぼ","集団農場の米倉","第十七炉の釜場","おにぎり"];
+  // from: "" goes on from the last camp, "road" starts over, "boss" skips the road, "supply" starts over with a lent build.
+  function startFinal(from="road"){
+    const old=from===""&&savedCamp(),lent=()=>drill.build(15,resolveStarter(),2);
+    const state=old?old.state:from!=="supply"&&savedBuild()||lent(),at=old?old.at:from==="boss"?3:0;
+    if(opDialog.open)opDialog.close();
+    begin(state,at);
+  }
+  function begin(state,at){
+    onigiri.launch(state,false,at);
+    waiting=null;
+    queue([...(book.seen.length?[]:["recap"]),...fresh(["gate","road",...(at>2?["final"]:[])])]);
+  }
+  const ignite=()=>queue(fresh(["final"]));
   function finalResult(win){
-    const p=run.player,first=win&&!book.won;
-    if(win){book.won=true;save()}
-    modal("result","★6　第17面",win?"ごちそうさまでした":"炊き直し",
-      (win?"The onigiri 撃破":"残りHP "+Math.max(1,Math.ceil(100*onigiri.left()))+"%")+"　"+clock(Math.floor(run.t))+
+    const p=run.player,o=run.op,first=win&&!book.won,fight=!!run.finalBattle,last=o.camp;
+    if(win){book.won=true;save();camp(null)}
+    modal("result","★6　第17面",win?"ごちそうさまでした":fight?"炊き直し":"おなかが鳴った",
+      (win?"The onigiri 撃破":fight?"おにぎりの残りHP "+Math.max(1,Math.ceil(100*onigiri.left()))+"%":paddy.place(o))+"　"+clock(Math.floor(run.t))+
       "\n"+starterLabels[p.weapon]+"　Lv."+p.level+(win?"":"\n遠征の記録は減りません。何度でも挑めます。"));
-    if(!win)ui.actions.append(button("もう一度挑む","primary",()=>startFinal(!savedBuild())));
+    if(!win){
+      ui.actions.append(button(fight?"おにぎりから再挑戦":last.at?"この区間からもう一度":"もう一度挑む","primary",()=>begin(last.state,last.at)));
+      if(last.at)ui.actions.append(button("田んぼからやり直す","tool",()=>startFinal("road")));
+    }
     ui.actions.append(button("作戦地図","tool",()=>{intro();marchMenu()}),button("タイトルへ","tool",intro));
     sample(win?"win":"fail",.2);focusFirst(ui.actions.firstElementChild);
     if(first||win&&!seen("end"))play(["end"]);
@@ -355,7 +375,7 @@ const saga=(()=>{
     diary.forEach((_,i)=>add(low,"d"+(i+1),"日誌",i<pages()));
     const last=group("結末");
     add(last,"after","遠征のあと",seen("after"));add(last,"black","黒陽計画",seen("black"));
-    add(last,"gate","第十七炉",seen("gate"));add(last,"final","第17面",seen("final"));add(last,"end","終章",book.won);
+    add(last,"gate","第十七炉",seen("gate"));add(last,"road","第17面",seen("road"));add(last,"final","第17面",seen("final"));add(last,"end","終章",book.won);
     list.append(header,body);list.addEventListener("close",()=>list.remove());
     document.body.append(list);list.showModal();
   }
@@ -364,12 +384,12 @@ const saga=(()=>{
     const n=pages(),open=ready();
     if(!open&&clearedOps<16&&n<16)return;
     const head=document.createElement("h3");head.textContent=open?"第十七炉":"？？？";head.dataset.rank="終章";
-    const card=button("","op-card wide final",()=>startFinal()),body=document.createElement("span");
+    const spot=savedCamp(),card=button("","op-card wide final",()=>startFinal(spot?"":"road")),body=document.createElement("span");
     card.disabled=!open;card.dataset.state=open?book.won?"踏破":"出現":"未踏";body.className="op-body";
     const line=(className,text)=>{const s=document.createElement("span");s.className=className;s.textContent=text;return s};
     const onigiriName=el=>{const b=document.createElement("b");b.className="oni-name";b.textContent="The onigiri";el.append(b);return el};
     if(open)body.append(line("op-name","最終兵器"),onigiriName(line("op-boss","ボス ")),
-      line("op-shots",savedBuild()?"第16面を制覇した時の装備で挑戦。失敗しても遠征の記録は減りません":"支給装備で挑戦。失敗しても遠征の記録は減りません"));
+      line("op-shots",(spot?"続きから　"+spots[spot.at]:"道中3区間と決戦　"+(savedBuild()?"第16面を制覇した時の装備で挑戦":"支給装備で挑戦"))+"。失敗しても遠征の記録は減りません"));
     else body.append(line("op-name","？？？"),line("op-gimmick","地上の踏破 "+clearedOps+" / 16　地下の日誌 "+n+" / 16"),
       line("op-shots","日誌は、地下の宝物庫を開けると手に入ります"));
     card.append(line("op-number","17"),open?onigiri.portrait(56):marchArt.badge(15),body,line("op-status",card.dataset.state));
@@ -382,13 +402,13 @@ const saga=(()=>{
         setTimeout(()=>theatre.hit("stamp"),1250);
       },350);
     }
-    if(open&&savedBuild()){
-      const spare=button("支給装備で挑む　初期武器「"+starterLabels[resolveStarter()]+"」","tool wide",()=>startFinal(true));
-      list.append(spare);
-    }
+    if(!open)return;
+    if(spot)list.append(button("田んぼから始める","tool wide",()=>startFinal("road")));
+    if(seen("final")&&spot?.at!==3)list.append(button("おにぎりとの決戦から始める","tool wide",()=>startFinal("boss")));
+    if(savedBuild())list.append(button("支給装備で挑む　初期武器「"+starterLabels[resolveStarter()]+"」","tool wide",()=>startFinal("supply")));
   }
   // Every scene by id, for the debug window. play([id],then,true) shows one without touching the record.
   const catalogue=()=>[...Object.keys(scenes).filter(id=>/^s\d/.test(id)).map(id=>["地上",id]),...diary.map((_,i)=>["日誌","d"+(i+1)]),
-    ...["after","black","gate","final","end"].map(id=>["結末",id])].map(([group,id])=>({group,id,title:scene(id)[0]}));
-  return {unlock,catalogue,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,finalResult,shelf,mapCard,load};
+    ...["after","black","gate","road","final","end"].map(id=>["結末",id])].map(([group,id])=>({group,id,title:scene(id)[0]}));
+  return {unlock,catalogue,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,ignite,camp,finalResult,shelf,mapCard,load};
 })();

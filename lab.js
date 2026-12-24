@@ -480,7 +480,7 @@ function showDrill(){
       b.append(n,drillPortrait({id:i===16?"oni":"boss"},i),label);return b;
     }));
   }
-  const foes=drill.foes(pick.stage),foe=drill.find(pick.stage,pick.foe),under=foe.crypt!=null,last=foe===drill.oni,tile=last?16:pick.stage;
+  const foes=drill.foes(pick.stage),foe=drill.find(pick.stage,pick.foe),under=foe.crypt!=null,last=foe===drill.oni||foe===drill.road,whole=foe===drill.opening||foe===drill.road,tile=last?16:pick.stage;
   [...stages.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===tile)));
   pick.foe=foe.id;
   drillChoice(ui["drill-sides"],[["stage","面を最初から"],["boss","ボスだけ"],["crypt","地下ボス"]],pick.side,side=>set(side==="crypt"?{side,foe:"crypt"+vault.guardian(pick.stage),phase:""}:drill.spot(tile,side)));
@@ -491,10 +491,10 @@ function showDrill(){
   }));
   [...wardens.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(drill.wardens[i]===foe)));
   stages.hidden=under;
-  const several=!last&&foe!==drill.opening&&foes.length>1;
+  const several=!last&&!whole&&foes.length>1;
   ui["drill-foes"].hidden=under||!several;
   ui["drill-about"].hidden=under||several;
-  ui["drill-about"].textContent=foe===drill.opening?"3つの区間を進み、最後に「"+foes.at(-1).name+"」と戦います。":last?"道中はなく、「"+foe.name+"」との決戦から始まります。":foe.name;
+  ui["drill-about"].textContent=foe===drill.opening?"3つの区間を進み、最後に「"+foes.at(-1).name+"」と戦います。":foe===drill.road?"田んぼ、米倉、釜場の3区間を進み、最後に「"+drill.oni.name+"」と戦います。":foe.name;
   wardens.hidden=ui["drill-depth"].hidden=!under;
   if(under){
     ui["drill-floors"].replaceChildren(...operations.map(([name],i)=>{
@@ -526,7 +526,7 @@ function showDrill(){
   const tuning=pick.tuning&&!!pick.tune;
   ui["drill-main"].hidden=tuning;ui["drill-tune"].hidden=!tuning;
   if(tuning)drillTune();
-  ui["drill-start"].textContent=foe===drill.opening?"第"+(tile+1)+"面を始める":"このボスと戦う";
+  ui["drill-start"].textContent=whole?"第"+(tile+1)+"面を始める":"このボスと戦う";
 }
 const drillPair=(i,weapon)=>i?skillPairs[i]:starterPairs[weapon]||(weapon==="sword"?swordPair:skillPairs[0]);
 // Hand tuning takes over the whole page, so only one job is on screen at a time.

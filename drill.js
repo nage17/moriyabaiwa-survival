@@ -121,12 +121,13 @@ const drill=(()=>{
     if(stage===8)list.unshift({id:"mid",tag:"中ボス",name:enemyTypes[24].name});
     return list;
   }
-  // The whole stage from its first section, and the seventeenth stage, which is one long duel.
+  // The whole stage from its first section, and the seventeenth stage, which has a road of its own.
   const opening={id:"stage",name:"面を最初から"};
+  const road={id:"road",name:"面を最初から"};
   const oni={id:"oni",tag:"第17面",name:enemyTypes[onigiri.index].name};
-  const find=(stage,id)=>[...foes(stage),opening,oni,...wardens].find(f=>f.id===id)||foes(stage)[0];
+  const find=(stage,id)=>[...foes(stage),opening,road,oni,...wardens].find(f=>f.id===id)||foes(stage)[0];
   // Tiles count 17 stages; the last one shares the sixteenth stage's build.
-  const spot=(tile,side)=>tile===16?{stage:15,foe:"oni",phase:"",side}:{stage:tile,foe:side==="stage"?"stage":"boss",phase:"",side};
+  const spot=(tile,side)=>tile===16?{stage:15,foe:side==="stage"?"road":"oni",phase:"",side}:{stage:tile,foe:side==="stage"?"stage":"boss",phase:"",side};
   // Underground bosses in the order a run meets them, with the stages where each really appears.
   const wardens=[[0,"モズクイズミ"],[1,"共産色の巨人"],[4,"布施神"],[2,"暗黒魔術師"],[3,"破壊神"]].map(([id,short])=>({
     id:"crypt"+id,crypt:id,short,name:crypt.names[id],
@@ -134,7 +135,7 @@ const drill=(()=>{
   }));
   const nearest=(warden,stage)=>warden.stages.reduce((a,b)=>Math.abs(b-stage)<Math.abs(a-stage)?b:a);
   function phases(stage,foe){
-    if(foe.id==="stage")return [];
+    if(foe.id==="stage"||foe.id==="road")return [];
     if(foe.crypt!=null)return [["half","残りHP50%"]];
     if(foe.id==="oni")return [["70","湯気"],["35","具"],["12","最後のひと口"]].map(([v,name])=>[v,name+"（HP"+v+"%）"]);
     const type=enemyTypes[foe.id==="mid"?24:operations[stage][1]];
@@ -148,6 +149,7 @@ const drill=(()=>{
     const whole=foe.id==="stage";
     const state=build(whole?stage-1:stage,weapon,config.style,config.variant,config.tune);
     if(whole&&state)Object.assign(state,{i:stage,leg:0,stars:0});
+    if(foe.id==="road")state.leg=0;
     if(foe.crypt!=null)state.bag.sites[stage]=2;
     if(foe.id==="mid"){state.leg=1;state.stars=Math.min(1,state.stars)}
     const trial=foe.crypt==null?null:{id:foe.crypt,hot:phase==="half",chain:!!config.chain&&foe.crypt<3};
@@ -157,6 +159,7 @@ const drill=(()=>{
     // The last seal's star is already counted in the build.
     if(!whole&&foe.id!=="mid")o.starred=true;
     if(trial)vault.practice(o,p);
+    else if(foe.id==="road")paddy.begin(o,p);
     else if(foe.id==="oni"){onigiri.enter(o,p);applyPhase(phase,0);announce("第17面　"+foe.name,3)}
     else if(whole)announce(operations[stage][0]+"　ボスまで進め",3);
     else if(foe.id==="mid"){
@@ -233,10 +236,10 @@ const drill=(()=>{
       const show=run.op.drill.reel;if(!show.won){show.won=true;show.t=show.still=show.calm=0}
       return;
     }
-    const o=run.op,d=o.drill,p=run.player,whole=d.foe==="stage",tile=d.foe==="oni"?16:o.i,time=run.t-d.since;
+    const o=run.op,d=o.drill,p=run.player,whole=["stage","road"].includes(d.foe),tile=["oni","road"].includes(d.foe)?16:o.i,time=run.t-d.since;
     const boss=o.depth?.boss||run.enemies.find(e=>e.type.boss&&e.hp>0);
     const left=win||!boss?"":"　ボスの残りHP "+Math.ceil(100*Math.max(0,boss.hp)/boss.maxHp)+"%";
-    const title=o.trial?.chain?boss.type.name:whole?operations[o.i][0]+(win?"":boss?"　"+boss.type.name:"　区間 "+(o.leg+1)+"/3"):d.name;
+    const title=o.trial?.chain?boss.type.name:whole?o.name+(win?"":boss?"　"+boss.type.name:"　区間 "+(o.leg+1)+"/3"):d.name;
     modal("result","第"+(tile+1)+"面　"+(o.trial?"地下ボス練習":"練習"),win?whole?"突破":"討伐完了":"戦闘不能",title+left+"\n時間 "+time.toFixed(1)+"秒　受けたダメージ "+Math.round(o.bag.log.hurt-(d.hurt||0)).toLocaleString("ja-JP")+
       "\n"+starterLabels[p.weapon]+"　Lv."+p.level+"　装備「"+styles[d.style].name+"」"+(d.god?"　無敵":""));
     const again=button("もう一度","primary",()=>start(latest));
@@ -247,5 +250,5 @@ const drill=(()=>{
     ui.actions.append(button("選び直す","tool",choose),button("タイトルへ","tool",intro));
     sample(win?"win":"fail",.2);focusFirst(again);
   }
-  return {styles,build,foes,find,spot,opening,oni,wardens,nearest,phases,start,direct,applyPhase,actions,result,get latest(){return latest}};
+  return {styles,build,foes,find,spot,opening,road,oni,wardens,nearest,phases,start,direct,applyPhase,actions,result,get latest(){return latest}};
 })();

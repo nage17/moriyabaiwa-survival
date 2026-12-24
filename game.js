@@ -1102,8 +1102,8 @@ function syncMusic() {
     run?.polarMusic==="battle" && polarUrl ||
     run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
-    run?.op?.final && onigiri.track ||
-    (coop.watching?coop.finale:run?.finale||run?.op?.final||science) && finaleUrl || musicUrl;
+    run?.op?.final && run.finalBattle && onigiri.track ||
+    (coop.watching?coop.finale:run?.finale||run?.op?.final&&run.finalBattle||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired){musicBase=trackVolume(desired);applyMusicVolume();music.src=desired}
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
@@ -1236,7 +1236,7 @@ function setMode(next) {
   ui.modal.hidden = ["gate", "intro", "playing"].includes(mode);
   ui.hud.hidden = mode !== "playing";
   ui.hud.classList.toggle("marching",!!run?.op);
-  ui.hud.classList.toggle("final",!!run?.op?.final);
+  ui.hud.classList.toggle("final",!!run?.op?.final&&!!run.finalBattle);
   ui["star-task"].hidden=!run?.op;
   ui.notice.hidden = mode !== "playing" || run.noticeTime <= 0;
   ui.pause.hidden = mode !== "playing";
@@ -2908,7 +2908,7 @@ function updateHud() {
   const gauge=Math.min(1,done||0).toFixed(2);
   if(ui.hud.style.getPropertyValue("--done")!==gauge)ui.hud.style.setProperty("--done",gauge);
   hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
-  hudValue(ui["clock-label"], "textContent", run.op?.final?"第17面　最終兵器":run.op?"第"+(run.op.i+1)+"面　区間 "+(run.op.leg+1)+"/3　残機 "+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  hudValue(ui["clock-label"], "textContent", run.op?.final?"第17面　"+paddy.place(run.op):run.op?"第"+(run.op.i+1)+"面　区間 "+(run.op.leg+1)+"/3　残機 "+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved,resonating(p,5));
   const depth=run.op?.depth;
   const warden=depth?.kind===4&&depth.boss?.hp>0?depth.boss:null;
@@ -3334,7 +3334,7 @@ function mirrorSwitch(source){
 function pauseStatus(){
   const o=run.op,chosen=run.player.orders?.policy||0,policy=chosen?[["国家方針",doctrines[chosen].join("　"),true]]:[];
   if(o)return [
-    ["現在地",o.final?"第17面　"+o.name:"第"+(o.i+1)+"面　区間 "+(o.leg+1)+"/3"],
+    ["現在地",o.final?"第17面　"+paddy.place(o):"第"+(o.i+1)+"面　区間 "+(o.leg+1)+"/3"],
     o.final?["再挑戦","何度でも"]:["残機",String(o.lives)],
     ["次にすること",marchOrder(o)[0],true],
     ...(o.final?[]:[["☆の条件",starTasks[o.rank-1]+"　"+o.stars+"/3（ボス威力＋"+starBonus(o)+"％）",true]]),
@@ -3779,6 +3779,7 @@ function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.type.skill==="master")return drawMaster(enemy);
   if(enemy.dummy) return drawDummy(enemy);
   if(enemy.type.skill==="indica") return drawIndica(enemy);
+  if(enemy.type.paddy) return paddy.drawMob(enemy,time);
   const { x, y, type } = enemy;
   const r = type.size * (type.boss ? 1.25 : 1);
   const bounce = Math.sin(time * 7 + x * .06) * 2;
