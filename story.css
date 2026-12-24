@@ -37,5 +37,4 @@
 }
 /* The last boss stands above the hero, so its gauge moves out of the way. */
 #hud.final .boss-hud { position: fixed; left: 50%; bottom: 18px; width: min(480px, calc(100vw - 230px)); transform: translateX(-50%); }
-#hud.final ~ #notice { bottom: 96px; }
 @media (max-width: 600px) { #hud.final .boss-hud { left: 12px; width: calc(100vw - 136px); transform: none; } }
