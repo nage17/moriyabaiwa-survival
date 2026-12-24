@@ -63,13 +63,13 @@
 <script src="story-face.js?v=1" defer></script>
 <script src="story.js?v=1" defer></script>
 <script src="game.js?v=200" defer></script>
-<script src="drill.js?v=3" defer></script>
-<script src="lab.js?v=39" defer></script>
+<script src="drill.js?v=4" defer></script>
+<script src="lab.js?v=40" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <link rel="stylesheet" href="ui.css?v=9">
-<link rel="stylesheet" href="lab.css?v=2">
+<link rel="stylesheet" href="lab.css?v=3">
 <style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
 <body>
@@ -201,26 +201,33 @@
   </nav>
   <div class="lab-body">
     <div data-tab="drill" hidden>
-      <div id="drill-sides" class="drill-row" role="group" aria-label="ボスの種類"></div>
-      <div id="drill-stages" role="group" aria-label="面"></div>
-      <div id="drill-wardens" role="group" aria-label="地下ボス" hidden></div>
-      <div class="drill-cols">
-        <section>
-          <h3 id="drill-stage"></h3>
-          <div id="drill-foes" class="drill-list" role="group" aria-label="相手"></div>
-          <div id="drill-depth" hidden>
-            <p>戦う面　<small>金色は実際に出る面</small></p>
-            <div id="drill-floors" role="group" aria-label="戦う面"></div>
-          </div>
-          <div id="drill-phases" class="drill-row" role="group" aria-label="開始する形態"></div>
-          <div id="drill-options" class="drill-row"></div>
-        </section>
-        <section>
-          <h3 id="drill-kit"></h3>
-          <div id="drill-styles" class="drill-row" role="group" aria-label="育ち方"></div>
-          <div id="drill-arms" role="group" aria-label="主武器"></div>
-          <div id="drill-build" aria-live="polite"></div>
-        </section>
+      <div id="drill-main">
+        <div id="drill-sides" class="drill-row" role="group" aria-label="ボスの種類"></div>
+        <div id="drill-stages" role="group" aria-label="面"></div>
+        <div id="drill-wardens" role="group" aria-label="地下ボス" hidden></div>
+        <div class="drill-cols">
+          <section>
+            <h3 id="drill-stage"></h3>
+            <div id="drill-foes" class="drill-list" role="group" aria-label="相手"></div>
+            <div id="drill-depth" hidden>
+              <p>戦う面　<small>金色は実際に出る面</small></p>
+              <div id="drill-floors" role="group" aria-label="戦う面"></div>
+            </div>
+            <div id="drill-phases" class="drill-row" role="group" aria-label="開始する形態"></div>
+            <div id="drill-options" class="drill-row"></div>
+          </section>
+          <section>
+            <h3 id="drill-kit"></h3>
+            <div id="drill-styles" class="drill-row" role="group" aria-label="育ち方"></div>
+            <div id="drill-arms" role="group" aria-label="主武器"></div>
+            <div id="drill-build" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+      <div id="drill-tune" hidden>
+        <div class="tune-head"><button class="tool" id="drill-tune-back" type="button">◀ ボス選びに戻る</button><h3>スキルの調整</h3></div>
+        <div id="drill-tune-all" class="drill-row"></div>
+        <div id="drill-pairs"></div>
       </div>
     </div>
     <div data-tab="free">

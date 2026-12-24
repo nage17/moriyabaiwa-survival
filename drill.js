@@ -42,8 +42,13 @@ const drill=(()=>{
     }
     return {skills,last};
   }
-  function makeHero(weapon,level,roll){
-    const {skills,last}=train(level,roll),at=id=>skills[skillPairs.findIndex(a=>a.id===id)];
+  // Skills chosen by hand; a pair evolves at 5 and 5, the main weapon only by forging.
+  function tuned(tune){
+    const skills=tune.levels.map(([attack,support],i)=>({attack,support,evolved:i>0&&attack===5&&support===5}));
+    return {skills,last:0};
+  }
+  function makeHero(weapon,level,roll,tune){
+    const {skills,last}=tune?tuned(tune):train(level,roll),at=id=>skills[skillPairs.findIndex(a=>a.id===id)];
     const maxHp=100+20*skills[3].support+100*at("beam").support;
     return {weapon,skills,orders:structuredClone(validOrders(orders)),research:{points:0,trees:{}},maxHp,hp:maxHp,level,goal:xpGoal(level),xp:0,
       power:20+7*(skills[0].attack-1),rate:.71*(["bow","sword","crystal"].includes(weapon)?.85**skills[0].support:1),
@@ -94,16 +99,20 @@ const drill=(()=>{
     worn.forEach((s,k)=>{left-=institute.fund(bag,s,left/(worn.length-k))});
     data.points=Math.max(0,Math.round(left));
   }
-  function build(stage,weapon,kind=1,variant=0){
-    if(stage<0)return null;
+  function build(stage,weapon,kind=1,variant=0,tune=null){
+    if(stage<0&&!tune)return null;
     const style=styles[kind],rank=1+Math.floor(stage/3);
     const roll=dice(7919*(variant+1)+97*researchWeapons.indexOf(weapon));
     roll();
     const {bag,digs}=pack(stage,weapon,style,dice(104729*(variant+1)+31*researchWeapons.indexOf(weapon)));
-    const hero=makeHero(weapon,Math.round(levels[stage]*style.level),roll);
+    const hero=makeHero(weapon,stage<0?1:Math.round(levels[stage]*style.level),roll,tune);
+    if(tune){
+      bag.forged=bag.forged.filter(id=>id!==weapon);
+      if(tune.forged)bag.forged.push(weapon);
+    }
     // One vault pays 1,000 RP plus 250 per chapter, three times, and the full-lives bonus.
-    invest(hero,bag,Math.round(income[stage]*style.rp+digs*(3*(750+250*rank)+1500)));
-    return {i:stage,leg:2,hero,bag,stars:style.stars,spawned:0,lives:2,total:kills[stage]};
+    invest(hero,bag,Math.round((income[stage]||0)*style.rp+digs*(3*(750+250*rank)+1500)));
+    return {i:stage,leg:2,hero,bag,stars:style.stars,spawned:0,lives:2,total:kills[stage]||0};
   }
 
   // Opponents available on a stage, in the order they are met.
@@ -133,7 +142,7 @@ const drill=(()=>{
     if(ui.lab.open)ui.lab.close();
     const {stage,weapon,phase}=config,foe=[...foes(stage),...wardens].find(f=>f.id===config.foe)||foes(stage)[0];
     const whole=foe.id==="stage";
-    const state=build(whole?stage-1:stage,weapon,config.style,config.variant);
+    const state=build(whole?stage-1:stage,weapon,config.style,config.variant,config.tune);
     if(whole&&state)Object.assign(state,{i:stage,leg:0,stars:0});
     if(foe.crypt!=null)state.bag.sites[stage]=2;
     if(foe.id==="mid"){state.leg=1;state.stars=Math.min(1,state.stars)}

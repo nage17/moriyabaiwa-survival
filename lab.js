@@ -428,7 +428,7 @@ crypt.names.forEach((name,id)=>{
 
 
 // Boss rehearsal page. One tap picks the boss, one more starts the fight.
-const drillPick={stage:0,foe:"boss",phase:"",style:1,weapon:"",variant:0,god:false,scene:true,chain:false};
+const drillPick={stage:0,foe:"boss",phase:"",style:1,weapon:"",variant:0,god:false,scene:true,chain:false,tune:null,tuning:false};
 function drillPortrait(foe,stage){
   const c=document.createElement("canvas");c.width=c.height=96;
   const g=c.getContext("2d");
@@ -518,17 +518,61 @@ function showDrill(){
     b.append(skillIcon(0,"attack",id));return b;
   }));
   drillSummary(foe);
+  const tuning=pick.tuning&&!!pick.tune;
+  ui["drill-main"].hidden=tuning;ui["drill-tune"].hidden=!tuning;
+  if(tuning)drillTune();
   ui["drill-start"].textContent=foe.id==="stage"?"この面に出撃":"このボスと戦う";
 }
+const drillPair=(i,weapon)=>i?skillPairs[i]:starterPairs[weapon]||(weapon==="sword"?swordPair:skillPairs[0]);
+// Hand tuning takes over the whole page, so only one job is on screen at a time.
+function drillTune(){
+  const {weapon,tune}=drillPick;
+  const change=(levels,forged=tune.forged)=>{
+    const spot=document.activeElement?.dataset.spot;
+    drillPick.tune={levels,forged};drillTune();
+    ui["drill-pairs"].querySelector('[data-spot="'+spot+'"]')?.focus({preventScroll:true});
+  };
+  const put=(i,pair)=>change(tune.levels.map((old,k)=>k===i?pair:old));
+  const all=n=>change(tune.levels.map((_,i)=>[Math.max(n,i?0:1),n]),n===5);
+  ui["drill-tune-all"].replaceChildren(button("全部最大","tool",()=>all(5)),button("全部なし","tool",()=>all(0)),
+    button("おまかせに戻す","tool",()=>{drillPick.tune=null;drillPick.tuning=false;showDrill()}));
+  ui["drill-pairs"].replaceChildren(...tune.levels.map((levels,i)=>{
+    const pair=drillPair(i,weapon),card=document.createElement("div"),done=i?levels[0]===5&&levels[1]===5:tune.forged;
+    card.className=done?"done":levels[0]||levels[1]?"owned":"";
+    ["attack","support"].forEach((kind,k)=>{
+      const line=document.createElement("div"),name=document.createElement("span"),value=document.createElement("b"),low=i||k?0:1;
+      line.title=pair[kind+"Effect"];name.textContent=pair[kind];value.textContent=levels[k];
+      const step=(text,by,label)=>{
+        const next=levels[k]+by,b=button(text,"tool",()=>put(i,levels.map((n,j)=>j===k?next:n)));
+        b.dataset.spot=i+kind+by;b.setAttribute("aria-label",pair[kind]+"を"+label);b.disabled=next<low||next>5;return b;
+      };
+      line.append(skillIcon(i,kind,weapon),name,step("−",-1,"下げる"),value,step("＋",1,"上げる"));card.append(line);
+    });
+    const name=i?pair.evolution:blueprints[weapon][0];
+    const top=i?button(done?"★ "+name:"最大にして進化","tool",()=>put(i,done?[0,0]:[5,5])):
+      button((done?"★ ":"")+name+(done?"":"に進化"),"tool",()=>change(tune.levels,!tune.forged));
+    top.dataset.spot=i+"top";top.title=done?"もう一度押すと外す":name;top.setAttribute("aria-pressed",String(done));
+    card.append(top);return card;
+  }));
+}
+function openTune(){
+  const {stage,foe,weapon,style,variant}=drillPick,from=foe==="stage"?stage-1:stage;
+  if(!drillPick.tune){
+    const state=drill.build(from,weapon,style,variant);
+    drillPick.tune={levels:skillPairs.map((_,i)=>state?[state.hero.skills[i].attack,state.hero.skills[i].support]:[i?0:1,0]),forged:!!state?.bag.forged.includes(weapon)};
+  }
+  drillPick.tuning=true;showDrill();ui.lab.querySelector(".lab-body").scrollTop=0;
+}
+ui["drill-tune-back"].onclick=()=>{drillPick.tuning=false;showDrill()};
 function drillSummary(foe){
-  const host=ui["drill-build"],{stage,weapon,style,variant}=drillPick;
-  const state=drill.build(foe.id==="stage"?stage-1:stage,weapon,style,variant);
+  const host=ui["drill-build"],{stage,weapon,style,variant,tune}=drillPick;
+  const state=drill.build(foe.id==="stage"?stage-1:stage,weapon,style,variant,tune);
   const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a};
-  if(!state){host.replaceChildren(el("p","最初の面なので、"+starterLabels[weapon]+"だけを持って始めます。"));return}
+  if(!state){host.replaceChildren(el("p","最初の面なので、"+starterLabels[weapon]+"だけを持って始めます。"),button("スキルを自分で調整","tool",openTune));return}
   const {hero,bag}=state,skills=el("div",null,"drill-skills"),gear=el("div",null,"drill-gear");
   hero.skills.map((s,i)=>({s,i})).filter(({s})=>s.attack||s.support).sort((a,b)=>b.s.attack+b.s.support-a.s.attack-a.s.support).forEach(({s,i})=>{
     const forged=i===0&&bag.forged.includes(weapon),done=s.evolved||forged;
-    const pair=i?skillPairs[i]:starterPairs[weapon]||(weapon==="sword"?swordPair:skillPairs[0]);
+    const pair=drillPair(i,weapon);
     const cell=el("span",null,done?"done":"");
     cell.title=done?(i?pair.evolution:blueprints[weapon][0]):pair.attack+" "+s.attack+"/5　"+pair.support+" "+s.support+"/5";
     cell.append(skillIcon(i,done?"evolution":s.attack?"attack":"support",weapon),done?"進化":s.attack+"・"+s.support);
@@ -539,7 +583,8 @@ function drillSummary(foe){
     const cell=el("span");cell.title=relics[id][1]+"　"+relics[id][2];
     cell.append(marchArt.relic(id),relics[id][0]);gear.append(cell);
   });
-  host.replaceChildren(el("p","Lv."+hero.level+"　HP "+hero.maxHp+"　"+drill.styles[style].note),skills,gear,
-    button("別のスキルと装備にする","tool",()=>{drillPick.variant++;showDrill()}));
+  host.replaceChildren(el("p","Lv."+hero.level+"　HP "+hero.maxHp+"　"+(tune?"スキルは自分で調整したもの":drill.styles[style].note)),skills,
+    button(tune?"スキルの調整を続ける":"スキルを自分で調整","tool",openTune),gear,
+    button(tune?"別の装備にする":"別のスキルと装備にする","tool",()=>{drillPick.variant++;showDrill()}));
 }
-ui["drill-start"].onclick=()=>drill.start({...drillPick});
+ui["drill-start"].onclick=()=>drill.start({...drillPick,tuning:false});
