@@ -1279,6 +1279,7 @@ function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,tri
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
   startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice,trial,drill},state);
   announce(run.op.saveError?"保存できません。端末の空き容量を確認してください":name+"　"+marchLore[i],4);
+  if(!practice&&!state)saga.newJourney();
   saga.enterStage(run.op,run.op.leg);
 }
 function requestContinue(){

@@ -1,6 +1,6 @@
 "use strict";
 // The expedition's story: short radio scenes above ground, sixteen diary pages below.
-// Scenes play once, never in practice, and can be read again from the map.
+// Scenes play once per expedition, never in practice, and can be read again from the map.
 const saga=(()=>{
   // The record began again for everyone on 2026-12-24. The first one stays untouched under "soviet-story-1".
   const key="soviet-story-2",buildKey="soviet-final-build-1",campKey="soviet-final-camp-1";
@@ -152,13 +152,26 @@ const saga=(()=>{
   function save(){try{localStorage.setItem(key,JSON.stringify(book))}catch{}}
   function load(){
     try{book=JSON.parse(localStorage.getItem(key))}catch{}
-    if(!book||!Array.isArray(book.seen)){book={seen:[],vaults:0,won:false};save()}
+    if(!book||!Array.isArray(book.seen)){book={seen:[],told:[],vaults:0,won:false};save()}
+    if(!Array.isArray(book.told)){book.told=toldSoFar();save()}
+  }
+  // "seen" is the lasting collection. "told" is only this expedition's part of it, and a new expedition empties it.
+  // Records without it get what a player at this point of the expedition has already heard.
+  function toldSoFar(){
+    const s=readMarch();if(!s)return [...book.seen];
+    const deep=s.bag.sites?.filter(n=>n===3).length||0;
+    return book.seen.filter(id=>/^s\d/.test(id)?id.slice(1)<=s.i+1:/^d\d/.test(id)?id.slice(1)<=deep:false);
+  }
+  function newJourney(){book.told=[];save()}
+  function mark(id){
+    if(id==="recap")return;
+    for(const list of [book.seen,book.told])if(!list.includes(id))list.push(id);
   }
   // The title screen loads the record, once the save and the clear count are known.
   const pages=()=>{let n=0;for(let i=0;i<16;i++)n+=book.vaults>>i&1;return n};
   const ready=()=>clearedOps>=16&&pages()===16;
   const seen=id=>book.seen.includes(id);
-  const fresh=ids=>ids.filter(id=>!seen(id));
+  const told=id=>book.told.includes(id),fresh=ids=>ids.filter(id=>!told(id));
   // Someone who joins mid-way hears the story so far in three lines.
   function recap(){
     const i=run?.op?.final?16:run?.op?.i||0;
@@ -215,7 +228,7 @@ const saga=(()=>{
   }
   function show(){
     const {speaker,title:name,picture,note,n,total,id,has}=lines[at],person=cast[speaker];
-    if(!n&&id!=="recap"&&!seen(id)&&!lines.reading){book.seen.push(id);save()}
+    if(!n&&!told(id)&&!lines.reading){mark(id);save()}
     if(title.textContent!==name){title.textContent=name;title.style.animation="none";title.offsetWidth;title.style.animation=""}
     let look=160,mood="calm",cue="",scenery=picture;
     for(const d of has){
@@ -250,7 +263,7 @@ const saga=(()=>{
   function close(){
     clearTimeout(timer);theatre.close();soften(1);
     // Skipped scenes count as seen: they stay readable from the map.
-    if(!lines.reading){for(const l of lines)if(l.id!=="recap"&&!seen(l.id))book.seen.push(l.id);save()}
+    if(!lines.reading){for(const l of lines)mark(l.id);save()}
     if(box.open)box.close();
     if(!theatre.calm&&!lines.reading){veil.hidden=true;veil.offsetWidth;veil.hidden=false}
     if(run&&mode==="playing")run.player.hurt=Math.max(run.player.hurt,1.5)
@@ -305,10 +318,15 @@ const saga=(()=>{
     if(!leg)queue(fresh([id]));
   }
   function vaultOpened(o,area){
-    if(o.practice||book.vaults>>area&1)return;
-    book.vaults|=1<<area;save();
-    queue(["d"+pages()]);
-    if(ready())queue(fresh(["gate"]));
+    if(o.practice)return;
+    if(!(book.vaults>>area&1)){
+      book.vaults|=1<<area;save();
+      queue(["d"+pages()]);
+      if(ready())queue(fresh(["gate"]));
+      return;
+    }
+    // A vault opened on an earlier expedition gives the next page not yet read on this one.
+    for(let n=1;n<=pages();n++)if(!told("d"+n))return queue(["d"+n]);
   }
   function blackSun(o){if(!o.practice)queue(fresh(["black"]))}
 
@@ -341,7 +359,7 @@ const saga=(()=>{
   function begin(state,at){
     onigiri.launch(state,false,at);
     waiting=null;
-    queue([...(book.seen.length?[]:["recap"]),...fresh(["gate","road",...(at>2?["final"]:[])])]);
+    queue([...(book.seen.length?[]:["recap"]),...(seen("gate")?[]:["gate"]),...fresh(["road",...(at>2?["final"]:[])])]);
   }
   const ignite=()=>queue(fresh(["final"]));
   function finalResult(win){
@@ -356,7 +374,7 @@ const saga=(()=>{
     }
     ui.actions.append(button("作戦地図","tool",()=>{intro();marchMenu()}),button("タイトルへ","tool",intro));
     sample(win?"win":"fail",.2);focusFirst(ui.actions.firstElementChild);
-    if(first||win&&!seen("end"))play(["end"]);
+    if(first||win&&!told("end"))play(["end"]);
   }
 
   // Everything met so far, to read again.
@@ -394,8 +412,9 @@ const saga=(()=>{
       line("op-shots","日誌は、地下の宝物庫を開けると手に入ります"));
     card.append(line("op-number","17"),open?onigiri.portrait(56):marchArt.badge(15),body,line("op-status",card.dataset.state));
     list.append(head,card);
-    if(open&&!seen("card")){
-      book.seen.push("card");save();card.classList.add("emerge");
+    // It rises the first time, and again whenever a later expedition reaches the end.
+    if(open&&(!seen("card")||told("gate")&&!told("card"))){
+      mark("card");save();card.classList.add("emerge");
       setTimeout(()=>{
         if(!card.isConnected)return;
         head.scrollIntoView({block:"center",behavior:theatre.calm?"auto":"smooth"});theatre.hit("lid");
@@ -410,5 +429,5 @@ const saga=(()=>{
   // Every scene by id, for the debug window. play([id],then,true) shows one without touching the record.
   const catalogue=()=>[...Object.keys(scenes).filter(id=>/^s\d/.test(id)).map(id=>["地上",id]),...diary.map((_,i)=>["日誌","d"+(i+1)]),
     ...["after","black","gate","road","final","end"].map(id=>["結末",id])].map(([group,id])=>({group,id,title:scene(id)[0]}));
-  return {unlock,catalogue,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,ignite,camp,finalResult,shelf,mapCard,load};
+  return {unlock,catalogue,newJourney,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,ignite,camp,finalResult,shelf,mapCard,load};
 })();
