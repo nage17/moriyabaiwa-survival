@@ -159,6 +159,8 @@ function sortieBattle(g){
      if(m.shield>0){panel(c,m.x-7,m.y-5,14,14,"#aa5a2c",gold);T(c,m.x,m.y+6,m.shield,white,10)}
      if(m.kind==="egg")T(c,m.x,m.y-20,Math.ceil(7-m.age))
    }
+   // Black edge along the whole shot, tail included.
+   for(const b of bullets)if(b.harm){L(c,b.x,b.y,b.x-b.dx*.042,b.y-b.dy*.042,"#0b0610",7);D(c,b.x,b.y,6,"#0b0610")}
    for(const b of bullets){L(c,b.x,b.y,b.x-b.dx*.042,b.y-b.dy*.042,b.color,3);D(c,b.x,b.y,b.harm?4:2,b.harm?red:white)}
    if(i===4||i===7)stationArt.actor(c,p.x,p.y,"armor",g.t,p.a,ice);else paint()
  }

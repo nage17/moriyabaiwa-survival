@@ -256,7 +256,6 @@ function districtPreview(o){
 }
 function districtPixel(s){
   const x=Math.round(s.x),y=Math.round(s.y);
-  ctx.fillStyle="#170f27";ctx.fillRect(x-7,y-4,14,8);ctx.fillRect(x-4,y-7,8,14);
   ctx.fillStyle=s.ink;ctx.fillRect(x-5,y-3,10,6);ctx.fillRect(x-3,y-5,6,10);
   ctx.fillStyle="#fff";ctx.fillRect(x-2,y-2,4,4);
 }

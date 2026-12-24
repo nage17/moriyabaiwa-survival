@@ -582,12 +582,11 @@ function pixelShot(shot, kind, size) {
   const y = Math.round(shot.y);
   ctx.save();
   ctx.fillStyle = color;
+  // Solid tapering tail, so the outline follows shot and tail as one shape.
   for (let i = 3; i > 0; i--) {
-    ctx.globalAlpha = .8 - i * .18;
-    ctx.fillRect(x - Math.round(shot.vx * i * .012) - size,
-      y - Math.round(shot.vy * i * .012) - size, size * 2, size * 2);
+    const r = size * (1.15 - i * .22);
+    ctx.fillRect(x - Math.round(shot.vx * i * .02) - r, y - Math.round(shot.vy * i * .02) - r, r * 2, r * 2);
   }
-  ctx.globalAlpha = 1;
   const key = kind + size;
   let tile = shotTiles.get(key);
   if (!tile) {
@@ -597,8 +596,9 @@ function pixelShot(shot, kind, size) {
     rows.forEach((row,j) => {
       for (let i=0; i<row.length; i++) {
         if (row[i] === ".") continue;
-        brush.fillStyle = row[i] === "@" ? "#fffbe3" : row[i] === "o" ? color : "#251e30";
+        brush.fillStyle = row[i] === "@" ? "#fffbe3" : color;
         brush.fillRect(i*size,j*size,size,size);
+        if (row[i] === "x") { brush.fillStyle = "#3a10304d"; brush.fillRect(i*size,j*size,size,size); }
       }
     });
     shotTiles.set(key,tile);
@@ -1574,8 +1574,7 @@ function tickBossBasic(e,p,dt){
 function drawBossBasic(s){
   const x=Math.round(s.x),y=Math.round(s.y);
   for(let i=3;i>0;i--)plot(x-s.vx*i*.022,y-s.vy*i*.022,7-i,7-i,s.tint);
-  plot(x,y,16,10,"#24192c");plot(x,y,10,16,"#24192c");
-  plot(x,y,12,8,s.tint);plot(x,y,8,12,s.tint);
+  plot(x,y,14,8,s.tint);plot(x,y,8,14,s.tint);
   plot(x,y,5,5,"#fffbed");
 }
 
@@ -3914,6 +3913,26 @@ function pixelPass(camera,w,h,paint,alpha=1){
   main.drawImage(combatSurface,camera.x-w/2,camera.y-h/2,cols*unit,rows*unit);
   main.restore();
 }
+// Black outline that follows whatever paint() draws. Call inside a pixelPass.
+const shotSurface=document.createElement("canvas"),rimSurface=document.createElement("canvas");
+const shotBrush=shotSurface.getContext("2d"),rimBrush=rimSurface.getContext("2d");
+const rimSteps=[[-2,0],[2,0],[0,-2],[0,2],[-1,-1],[1,-1],[-1,1],[1,1]];
+function outlined(paint){
+  const layer=ctx,w=layer.canvas.width,h=layer.canvas.height;
+  for(const [surface,brush] of [[shotSurface,shotBrush],[rimSurface,rimBrush]]){
+    if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+    else brush.clearRect(0,0,w,h);
+  }
+  shotBrush.save();shotBrush.imageSmoothingEnabled=false;shotBrush.setTransform(layer.getTransform());
+  ctx=shotBrush;
+  try{paint()}finally{ctx=layer;shotBrush.restore()}
+  for(const [x,y] of rimSteps)rimBrush.drawImage(shotSurface,x,y);
+  rimBrush.globalCompositeOperation="source-in";rimBrush.fillStyle="#0b0610";rimBrush.fillRect(0,0,w,h);
+  rimBrush.globalCompositeOperation="source-over";
+  layer.save();layer.setTransform(1,0,0,1,0,0);
+  layer.drawImage(rimSurface,0,0);layer.drawImage(shotSurface,0,0);
+  layer.restore();
+}
 function drawWorld(time,camera,viewWidth,viewHeight){
   if(run?.ascent)return showAscent(viewWidth,viewHeight);
   if(run?.morph)return drawAwakening(camera,viewWidth,viewHeight);
@@ -4016,21 +4035,17 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     ctx.restore();
     if(run.wyrms||run.waves.length||run.threats.length||run.particles.length||run.enemies.some(e=>e.claw||e.cast))effectsPass(()=>{
     drawWyrmField(camera,viewWidth,viewHeight);
+    for (const enemy of run.enemies) if (enemy.claw&&!enemy.claw.fired) drawClaw(enemy);
+    for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,leadHero());
+    if(run.wyrms||run.waves.length||run.threats.length||run.enemies.some(e=>e.claw?.fired))outlined(()=>{
+    if(run.wyrms)drawWyrmField(camera,viewWidth,viewHeight,true);
     for (const wave of run.waves) {
       if (wave.delay > 0) continue;
       pixelRing(wave.x,wave.y,wave.r,"#e64226",7);
       pixelRing(wave.x,wave.y,wave.r,"#ffda74",4);
       if (wave.r>12) pixelRing(wave.x,wave.y,wave.r-12,"#ff9262",3);
     }
-    for (const enemy of run.enemies) if (enemy.claw) drawClaw(enemy);
-    for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,leadHero());
-    // One dark halo pass lifts every hostile shot off the friendly glow.
-    ctx.fillStyle="#17060ad0";
-    for(const shot of run.threats){
-      if(shot.delay>0||shot.kind==="district"||Math.abs(shot.x-camera.x)>viewWidth/2+60||Math.abs(shot.y-camera.y)>viewHeight/2+60)continue;
-      const r=clamp(Math.round(shot.radius||6),5,24)+4,x=Math.round(shot.x),y=Math.round(shot.y);
-      ctx.fillRect(x-r,y-r/2,r*2,r);ctx.fillRect(x-r/2,y-r,r,r*2);ctx.fillRect(x-r*.8,y-r*.8,r*1.6,r*1.6);
-    }
+    for (const enemy of run.enemies) if (enemy.claw?.fired) drawClaw(enemy);
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>viewWidth/2+60 || Math.abs(shot.y-camera.y)>viewHeight/2+60) continue;
       if(shot.kind==="district"){districtPixel(shot);continue;}
@@ -4061,6 +4076,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       }
       pixelShot(shot, shot.kind, Math.round(shot.radius / 2.5));
     }
+    });
     if(showEffects)for (const spark of run.particles) {
       ctx.globalAlpha = Math.min(1, spark.life * 3);
       ctx.fillStyle = spark.color;
