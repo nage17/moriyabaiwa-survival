@@ -75,21 +75,8 @@ const vault=(()=>{
   }
   function showRoom(o,d){
     const [,,,color,mode,hazard]=zones[area(o)],c="#"+color;
-    for(const {x,y,w,h,t} of d.danger){
-      ctx.fillStyle=t<0?"#ff532332":"#ff4829aa";ctx.fillRect(x-w/2,y-h/2,w,h);
-      ctx.fillStyle=t<0?"#ff9860":"#fff7ae";
-      for(const s of [-1,1]){
-        ctx.fillRect(x-w/2,y+s*h/2-1,w,2);ctx.fillRect(x+s*w/2-1,y-h/2,2,h)
-      }
-      if(t<0)label({x,y},hazard,4,"#ffbf78");
-      else if(area(o)===1||area(o)===7){
-        for(let j=-4;j<=4;j++){const X=x+j*102+Math.round(260*t)%102;
-          ctx.fillStyle=ink;ctx.fillRect(X-49,y-34,100,68);ctx.fillStyle=c;ctx.fillRect(X-45,y-31,91,62);
-          ctx.fillStyle=iron;ctx.fillRect(X-43,y-26,87,52);
-          for(let n=-3;n<=3;n++){ctx.fillStyle=rim;ctx.fillRect(X+n*11,y-23,3,46)}
-        }
-      }else for(let j=0;j<24;j++)plot(x+Math.sin(j*37)*w*.46,y+Math.sin(j*7+t*10)*h*.43,5,8,c)
-    }
+    cryptFx.room(d);
+    for(const v of d.danger){cryptFx.hazard(d,area(o),v);if(v.t<0)label(v,hazard,4,"#ffbf78")}
     d.nodes.forEach((n,j)=>{
       const active=!n.done&&(mode!=="order"||j===d.done);
       pixelRing(n.x,n.y,38,n.done?"#69ffa9":active?c:rim,3);

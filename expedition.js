@@ -462,7 +462,8 @@ function drawMarchMarks(o,p){
     if(e.ward>t)pixelRing(e.x,e.y,e.type.size+5,"#63dbef",2);
     if(e.unit==null)continue;
     const color=["#ff8061","#f6bcfc","#61e5f1"][e.unit];
-    if(e.wind>0){
+    if(e.wind>0&&o.depth)cryptFx.guard(e,color,o.rank);
+    else if(e.wind>0){
       if(e.unit===2)pixelRing(e.x,e.y,150,color,2);
       else for(let j=e.unit?-1:0;j<=e.unit;j++){
         const piercing=e.unit===1&&j===0&&o.rank>=3;

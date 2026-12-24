@@ -1,7 +1,7 @@
 "use strict";
 const eight=(()=>{
  const names=["生首飛ばし","回転突撃","神の後光","硬化","超速回復","光線","切り刻む","虹色の滑走","最期の足搔き"];
- const colors=["#ff5059","#ff9451","#ffe968","#81fb8f","#61e0ec","#669dff","#c28cff","#ff98dc"];
+ const colors=cryptFx.rainbow;
  const images=[],tau=Math.PI*2;
  let eightArt;
  async function unlock(key){
@@ -70,6 +70,7 @@ const eight=(()=>{
    if(q.glide>0)for(let j=0;j<8;j++)pixelRing(0,0,78+j*4,colors[j]+"ac",3);
    if(q.guard>0)pixelRing(0,0,97,"#8beaff",6);
    if(q.heal>0)for(let j=0;j<8;j++){const x=Math.sin(j*5)*77,y=75-(t*90+j*31)%150;plot(x,y,12,4,"#70ffa1");plot(x,y,4,12,"#70ffa1")}
+   if(q.glide>0||q.spin>0)cryptFx.trail(q,j=>{pixelRing(0,0,70,colors[j],6);draw(0,0,0,220,166)});
    if(q.spin>0)ctx.rotate(q.spin*15);
    if(q.fuse>0){
      for(let j=0;j<8;j++){
@@ -80,19 +81,5 @@ const eight=(()=>{
    }
    draw(0,0,Math.sin(t*4)*5,220,166);ctx.restore()
  }
- function fx(f,p){
-   if(f.kind==="head"){
-     const c=colors[f.face];
-     if(f.t<0)pixelLine(f.x,f.y,f.x+150*Math.cos(f.a),f.y+150*Math.sin(f.a),c,2);
-     else{pixelRing(f.x,f.y,21,c,3);draw(f.face+1,f.x,f.y,36,41)}
-     return true
-   }
-   if(f.kind==="halo"){
-     const r=32+Math.max(0,-f.t)*103;
-     for(let j=0;j<8;j++){const a=j*tau/8+run.t;pixelLine(p.x+r*Math.cos(a),p.y+r*Math.sin(a),p.x+(r+25)*Math.cos(a),p.y+(r+25)*Math.sin(a),colors[j],5)}
-     pixelRing(p.x,p.y,r,"#ffe27e",3);ctx.fillStyle="#fff8cb";ctx.textAlign="center";ctx.font="bold 15px sans-serif";ctx.fillText(f.t<0?"全域・輪が閉じる瞬間に回避":"神の後光",p.x,p.y-62);return true
-   }
-   return false
- }
- return {unlock,icons:images,init,names,act,body,fx,damage,halo,load}
+ return {unlock,icons:images,init,names,act,body,face:draw,damage,halo,load}
 })();

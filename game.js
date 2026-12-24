@@ -4145,6 +4145,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     const t=run.t-run.kickAt;
     ctx.translate(0,Math.round(5*(1-t/.16)*Math.cos(t*93)));
   }
+  if(run?.op?.depth)cryptFx.shake();else cryptFx.hush();
   const signal=run?.enemies?.[0]?.endSignal;
   if(signal&&!stillCamera.matches)shakeSignal(signal);
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
