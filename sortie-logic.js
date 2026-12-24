@@ -42,7 +42,7 @@ function sortieLogic(g){
      const period=g.easy?1.25:.92,replay=()=>{clock=period*seq.length;lit=seq[0]};
      replay();
      tick=dt=>{
-       clock=Math.max(0,clock-dt);const j=Math.floor(seq.length-clock/period),u=period-clock%period;
+       g.score=[n,seq.length];clock=Math.max(0,clock-dt);const j=Math.floor(seq.length-clock/period),u=period-clock%period;
        lit=clock>0&&u<(seq[j]===0?.24:.62)?seq[j]:-1;
        if(lit>=0&&lit!==tick.prev)sample("gem",.13,.1,1+lit*.19);tick.prev=lit;
        top=clock>0?"受信中　"+(j+1)+" / "+seq.length:"記憶した順に入力　"+n+" / "+seq.length;
@@ -161,14 +161,14 @@ function sortieLogic(g){
      let heat=20,dir=1,t=0,mid=48+int(15);top="炉心圧力　金の枠に維持";
      row(["冷却 −","加熱 ＋"],166,132,j=>dir=j?1:-1);
      tick=dt=>{heat=clamp(heat+dt*dir*(g.easy?13:23),0,100);
-       if(Math.abs(heat-mid)<(g.easy?17:10)){t+=dt;if(t>12)done()}
+       if(Math.abs(heat-mid)<(g.easy?17:10)){t+=dt;if(t>12)done()}g.score=[t,12];
        if(t>4&&t<8)mid=32;else if(t>=8)mid=70;
        sub=(dir>0?"加熱":"冷却")+"　"+heat.toFixed(0)+"℃　安定 "+t.toFixed(1)+" / 12 秒"};
      scene=()=>{for(let j=0;j<=100;j++)R(c,90+j*3,93,2,34,Math.abs(j-mid)<(g.easy?17:10)?gold:j<mid?ice:red);
        R(c,88+heat*3,82,4,59,white)}
    }else if(k===8){
      g.action="心拍";let beat=2,rate=.84+int(4)*.055;
-     tick=()=>{if(g.t>beat+.32)beat+=rate;top="心拍　"+n+" / 12";sub="中央に来たら押す"};
+     tick=()=>{g.score=[n,12];if(g.t>beat+.32)beat+=rate;top="心拍　"+n+" / 12";sub="中央に来たら押す"};
      button(154,183,172,42,"心拍に合わせる",()=>{
        if(Math.abs(g.t-beat)<(g.easy?.31:.21)){n++;beat+=rate;correct();if(n>=12)done()}else wrong()
      });

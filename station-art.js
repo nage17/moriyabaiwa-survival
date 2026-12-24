@@ -225,6 +225,7 @@ const stationArt=(()=>{
    }
    function hit(){if(g.ifr<=0){g.hp--;g.ifr=1.2;g.miss();g.burst(p.x,p.y,red)}}
    function paint(key="man"){
+     if(g.t<2.6)text(g.ctx,p.x,p.y-19+Math.sin(g.t*8)*2,"▼あなた",ice,12);
      if(p.dash>0)line(g.ctx,p.x,p.y,p.x-23*Math.cos(p.a),p.y-23*Math.sin(p.a),ice,4);
      icon(g.ctx,key,p.x,p.y+(p.moving?Math.sin(g.t*18)*1.6:0),g.ifr>0?ice:red);
      rect(g.ctx,p.x-10,p.y+15,20,2,ink);rect(g.ctx,p.x-10,p.y+15,20*(1-Math.max(0,g.cd)/1.25),2,ice)

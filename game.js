@@ -996,7 +996,10 @@ function bossImpact(e){
   source.onended=()=>setTimeout(()=>{source.disconnect();for(const node of taps)node.disconnect()},800);
   source.start();
 }
+// The briefing demo plays a real assignment without sound.
+let hushed=false;
 function sample(id,volume=.13,interval=.12,rate=1){
+  if(hushed)return false;
   if(!sound||!audio||audio.state!=="running"||!fxBuffers.has(id))return false;
   const now=audio.currentTime;
   if((sampleCounts.get(id)||0)>=4||now<(fxNext.get(id)||0)||activeSamples>=16||activeSamples>=12&&volume<.14)return true;
@@ -1813,6 +1816,7 @@ function duelDamage(p, power, duel) {
 
 function perfectEvade(p){
   if(run.op)p.suppressedUntil=0;
+  if(run.op)boons.just(p);
   if(run.op){run.op.bag.log.perfect++;institute.perfect(p,run.op);if(run.op.stats.regiments[0]===4)for(const e of run.enemies)if(squaredGap(e,p)<240*240)e.slow=Math.max(e.slow||0,2)}
   if(run.op?.rank===5)earnStar(run.op);
   p.perfectUntil=run.t+3+(run.op?.stats.pursuit||0);
@@ -1873,7 +1877,7 @@ function drawCombatBonus(p){
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
   if(run.op?.trial?.god||run.op?.drill?.god||run.release||p.hurt>0||p.hp<=0)return false;
   if(p.evadeSafe>0){
-    if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8*(1-(run.op?.stats.dash||0)))perfectEvade(p);
+    if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>heroRecovery()*14/15)perfectEvade(p);
     return false;
   }
   if (!fixed && Math.random() < .06 * p.gear.cloak.attack) {
@@ -1882,12 +1886,13 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
     if (p.gear.cloak.evolved) blast(p, 90, 30*rewardPower(p));
     return false;
   }
+  if(!fixed&&run.op&&boons.block(p))return false;
   const loss = boss && duel===undefined ? p.maxHp*damage/100*(run.finale||legendActive()?1:1.25) : duel === undefined
     ? damage * (1 + .09 * run.wave) * (1 - .08 * p.gear.field.support)
     : duelDamage(p, damage, duel);
   const hpBefore=p.hp;
   const pressure=run.op?marchPressure(run.op,p,boss):1;
-  p.hp = Math.max(0, p.hp - (fixed?damage:loss*pressure*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(run.op?.sortieGuard||1)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
+  p.hp = Math.max(0, p.hp - (fixed?damage:loss*pressure*(boss?1-(run.op?.stats.shield||0):1-(run.op?.stats.guard||0))*institute.defense(p,run.op?.stats)*(run.op?boons.guard(run.op):1)*(1+(run.op?.stats.exposed||0))*(!boss&&p.orders?.policy===3?.7:1)*balance().damage*(!boss && run.partner ? .95 : 1)));
   if(run.op){
     if(!fixed&&run.op.rank>=2&&p.hp<hpBefore){
       p.suppressedUntil=run.t+3;
@@ -1898,6 +1903,7 @@ function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
     }
     if(!fixed)regalia.rescue(p,run.op);
     run.op.bag.log.hurt+=hpBefore-p.hp;
+    if(!fixed)boons.wounded(hpBefore-p.hp);
     if(institute.has(run.op.stats,9))p.evadeCD=Math.max(0,(p.evadeCD||0)-.4);
   }
   if(run.op&&(run.op.rank===3||run.op.rank===6)&&loss>0)run.op.streak=0;
@@ -2370,6 +2376,7 @@ function showEvade(p,active){
 function moveHero(p,dt,input){
   if(p.hp<=0)return 0;
   p.hurt -= dt;
+  if(run.op)boons.tick(p,dt);
   p.flash = Math.max(0, p.flash - dt);
   p.buff -= dt;
   p.frost -= dt;
@@ -2399,6 +2406,7 @@ function moveHero(p,dt,input){
       const fallback={left:[-1,0],right:[1,0],front:[0,1],back:[0,-1]};
       [p.evadeX,p.evadeY]=len>.05?[tap.x/len,tap.y/len]:fallback[p.face]||[0,1];
       p.evadeLeft=.16;p.evadeSafe=.26+(run.op?.stats.dodge||0);p.evadeCD=heroRecovery();
+      if(run.op)boons.dash(p);
     }
   }
   const step=Math.min(dt,p.evadeLeft||0);
@@ -2875,7 +2883,8 @@ function renderStats(p,kills,magnet,dogs,evolved,shiba=false){
   const recovery=marchRecovery(p);
   hudValue(ui["status-recovery"],"hidden",recovery===1);
   if(recovery<1)hudValue(ui["recovery-time"],"textContent","−"+Math.round(100*(1-recovery))+"% "+Math.ceil(p.suppressedUntil-run.t)+"秒");
-  hudValue(ui.effects, "hidden", !(recovery<1 || magnet || p.venom || p.poison > 0 || p.frost > 0 || p.buff > 0));
+  const gifts=boons.hud(p);
+  hudValue(ui.effects, "hidden", !(gifts || recovery<1 || magnet || p.venom || p.poison > 0 || p.frost > 0 || p.buff > 0));
   for (const key of ["poison","frost","buff"]) {
     const badge = ui["status-" + key];
     const venom=key==="poison" && p.venom;
@@ -3965,6 +3974,7 @@ function drawPlayer(p) {
     ctx.restore();
   }
   drawCombatBonus(p);
+  boons.aura(p);
   drawAfflictions(p);
   drawHeroBody(p);
   if (p.flash > 0) {

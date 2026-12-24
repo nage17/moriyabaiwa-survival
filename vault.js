@@ -121,15 +121,12 @@ const vault=(()=>{
   }
 
   const rooms=[
-    ["弾薬工廠","火薬庫を奪取","本面の攻撃力＋15%","#ff9654"],
-    ["医療棟","衛生班を救出","全回復・残機＋1／満タン時1,500 RP","#66efbb"],
-    ["禁書庫","呪術兵を撃破","追加4,000 RP","#d4a0ff"],
-    ["変電所","動力炉を制圧","本面の直撃被害−20%","#71dbff"]
+    ["弾薬工廠","#ff9654"],["医療棟","#66efbb"],["禁書庫","#d4a0ff"],["変電所","#71dbff"]
   ];
-  const exit={x:0,y:206},doors=[{x:-156,y:-167},{x:156,y:-167}],lock={x:0,y:-165};
+  const exit={x:0,y:206},doors=[{x:-105,y:-167},{x:105,y:-167}],lock={x:0,y:-165};
   function record(o){
     const book=o.bag.tunnels??={};
-    return book[area(o)]??={truck:Math.random()<.5,deck:[0,1,2,3].map(i=>[Math.random(),i]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]),perk:[]}
+    return book[area(o)]??={truck:Math.random()<.5,deck:boons.deck(),perk:[]}
   }
   function passage(r){return {x:r.deck[2]%2?302:-302,y:r.mission?((r.mission.seed%5)-2)*44:0}}
   function site(o){
@@ -143,7 +140,7 @@ const vault=(()=>{
     }
     if(k<2)dispatch.roll(o,target,record({i:target,bag:b}));
     if(k>=2)crypt.load();
-    o.sortiePower=r.perk.includes(0)?1.15:1;o.sortieGuard=r.perk.includes(3)?.8:1;
+    boons.activate(o,r.perk);
     if(k===3){o.site=null;return}
     const a=target*1.73+.32;
     o.site={target,k,x:Math.round(705*Math.cos(a)),y:Math.round(488*Math.sin(a)),clock:0,fire:.5,pads:[],truck:record({i:target,bag:b}).truck}
@@ -179,11 +176,13 @@ const vault=(()=>{
     if(o.site)o.site.block=true;
     announce("地上へ帰還　次の星灯で保存",2)
   }
-  function begin(o,p,id){
+  function begin(o,p,id,boss=false){
     const d=o.depth;
+    // Boon ids name a facility too; the room itself only needs the facility.
+    d.boon=id;id=boss?4:id%4;
     Object.assign(d,{kind:id,time:0,fire:1.3,wave:0});
     reset(p,0,92);
-    const boss=id===4,n=boss?1:5+o.rank+(o.site.k===2?6:1);
+    const n=boss?1:5+o.rank+(o.site.k===2?6:1);
     if(!boss)setupRoom(o,d);
     for(let i=0;i<n;i++){
       const a=i*6.283/n;
@@ -197,8 +196,8 @@ const vault=(()=>{
     if(!boss)announce(rooms[id][0]+"　"+d.task+" ／ 敵を全滅させよ",2)
   }
   function clear(o,p,d){
-    const id=d.kind,r=record(o);
-    if(id===4){
+    const id=d.boon,r=record(o);
+    if(d.kind===4){
       if(d.ritual){
         const isGod=d.ritual===4;
         o.bag[isGod?"eightWon":"blackSun"]=true;
@@ -216,7 +215,7 @@ const vault=(()=>{
     const msg=secret?"隠し区画制圧　＋3,000 RP":reward(o);
     if(secret){r.secret=true;researchData(p).points+=3000;site(o)}
     d.kind=-1;d.time=0;run.threats=[];run.magnetUntil=run.t+2;
-    announce(rooms[id][2]+"　"+msg,3)
+    announce(boons.list[id].name+"　"+boons.list[id].text+"　"+msg,4)
   }
   function tick(o,p,dt){
     if(p.hp<=0)return;
@@ -231,10 +230,10 @@ const vault=(()=>{
           if(s.k===1&&!r.mission?.won){
             dispatch.open(area(o),dispatch.roll(o,area(o),r),won=>{
               if(!won)leave(o,p);
-              else announce("上の扉から報酬を一つ選択",2)
+              else announce("上の扉から恩恵をひとつ選べ",2)
             })
           }
-          if(s.k>=4){o.depth.ritual=s.k;o.depth.hiddenBoss=s.k===5;begin(o,p,4)}
+          if(s.k>=4){o.depth.ritual=s.k;o.depth.hiddenBoss=s.k===5;begin(o,p,0,true)}
         }
         return
       }
@@ -266,10 +265,10 @@ const vault=(()=>{
     if(!o.trial&&distance(p,wide?{x:0,y:618}:exit)<32&&d.time>.6&&(d.kind===-1||d.kind===5||p.evadeSafe>0)){leave(o,p);return}
     if(d.kind===-1){
       if(d.time<.65)return;
-      if(s.k===2&&distance(p,lock)<36)begin(o,p,4);
+      if(s.k===2&&distance(p,lock)<36)begin(o,p,0,true);
       else if(s.k===2&&!r.secret&&p.evadeSafe>0&&distance(p,passage(r))<45)begin(o,p,r.deck[2]);
       if(s.k===1&&r.mission?.won)doors.forEach((door,i)=>{
-        if(distance(p,door)<36){d.kind=r.deck[i];reset(p,0,65);clear(o,p,d)}
+        if(distance(p,door)<36){d.boon=r.deck[i];d.kind=d.boon%4;reset(p,0,65);clear(o,p,d)}
       });
       return
     }
@@ -310,7 +309,7 @@ const vault=(()=>{
         for(let i=0;i<12;i++)D(32+11*Math.cos(i*.524),25+11*Math.sin(i*.524),2,gold);
         S(32,24,10,cream,red);E(21,34,23,8,ink,gold,iron);lamp(32,37,"#ff3425");R(24,37,17,1,cream)
       }else{
-        const c=id==="exit"?gold:rooms[id]?.[3]||cyan;
+        const c=id==="exit"?gold:rooms[id]?.[1]||cyan;
         E(4,43,56,14,iron,rim,ink);
         for(let y=49;y<=60;y+=3)E(12-(y-49)/3,y,40+2*(y-49)/3,4,iron,rim,ink);
         D(32,28,25,ink);D(32,28,23,rim);D(32,28,21,iron);D(32,28,17,ink);R(16,26,33,21,ink);
@@ -325,6 +324,16 @@ const vault=(()=>{
     ctx.font="bold 14px sans-serif";ctx.textAlign="center";
     const w=Math.ceil(ctx.measureText(str).width)+18,x=Math.round(q.x-w/2),y=Math.round(q.y+dy);
     ctx.fillStyle=ink;ctx.fillRect(x,y-17,w,24);ctx.fillStyle=col;ctx.fillRect(x,y+5,w,2);ctx.fillText(str,q.x,y)
+  }
+  // A door shows its picture and name, then the effect in two short lines.
+  function gift(id,q){
+    const b=boons.list[id],c=boons.tones[id%4];
+    put(id%4,q);
+    ctx.drawImage(boons.icon(id),Math.round(q.x-24),Math.round(q.y-46),48,48);
+    label(q,b.name,-65,c);
+    b.door.forEach((line,j)=>label(q,line,43+j*24,j||b.once?cream:c));
+    if(b.once)label(q,"その場で受け取る",91,"#a59c89");
+    else label(q,b.risk?"代償あり　この面の間":"この面の間",91,b.risk?"#ff8a7a":"#a59c89");
   }
   function floor(d){
     const id=d.kind,i=area(run.op),c="#"+zones[i][3];
@@ -396,8 +405,8 @@ const vault=(()=>{
     if(d.kind===4)crypt.paint(d);
     if(!o.trial){const stairs=d.kind===4?{x:0,y:618}:exit;put("exit",stairs,70);label(stairs,d.kind>=0&&d.kind<5?"回避で地上へ":"地上へ戻る",28,gold)}
     if(d.kind===-1){
-      label({x:0,y:0},s.k===1?"報酬を一つ選択":title(o),-35,"#"+zones[area(o)][3]);
-      if(s.k===1)doors.forEach((q,i)=>{const id=record(o).deck[i],r=rooms[id];put(id,q);label(q,r[0],-65,r[3]);label(q,r[2],43,r[3])});
+      label({x:0,y:0},s.k===1?"恩恵をひとつ選ぶ":title(o),-35,"#"+zones[area(o)][3]);
+      if(s.k===1)doors.forEach((q,i)=>{gift(record(o).deck[i],q)});
       else{
         const r=record(o),q=passage(r);
         if(!r.secret){
@@ -409,15 +418,15 @@ const vault=(()=>{
             if(j===10||j===16)for(let k=0;k<12;k++)ctx.fillRect(x-3*k,j*4-48+k*2,4,3)
           }
           ctx.restore();
-          if(distance(p,q)<180)label({x:q.x*.63,y:q.y},"回避で突破　"+rooms[r.deck[2]][0],-30,gold)
+          if(distance(p,q)<180)label({x:q.x*.63,y:q.y},"回避で突破　"+boons.list[r.deck[2]].name,-30,gold)
         }
         put("gate",lock);label(lock,zones[area(o)][6]?"共産色の巨人":"モズクイズミ",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[area(o)]),63)}
     }else if(d.kind===5){marchArt.drawBeacon(ctx,false,true,run.t);label({x:0,y:0},"大宝物庫　報酬を回収",-102)}
   }
   function goal(o){
     const d=o.depth;
-    return d.kind===-1?(o.site.k===1?"報酬選択":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
+    return d.kind===-1?(o.site.k===1?"恩恵を選ぶ":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
-  function practice(o,p){crypt.load();enter(o,p);begin(o,p,4)}
+  function practice(o,p){crypt.load();enter(o,p);begin(o,p,0,true)}
   return {guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
 })();

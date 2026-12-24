@@ -42,14 +42,15 @@ const dispatch=(()=>{
  const box=document.createElement("dialog");
  box.id="dispatch";box.setAttribute("aria-labelledby","dispatch-title");
  box.innerHTML=`<header><b>★</b><div><small></small><strong id="dispatch-title"></strong></div><output></output><button aria-label="中断">Ⅱ</button></header>
- <div class="scope"><canvas width="480" height="264"></canvas><div class="paper"><small></small><h2></h2><q></q><p></p><i></i><div></div></div></div>
+ <div class="gauge"><b></b><span></span></div>
+ <div class="scope"><canvas width="480" height="264"></canvas><div class="paper"><small></small><h2></h2><q></q><figure><canvas width="480" height="264" role="img" aria-label="お手本の動画"></canvas><dl></dl></figure><p></p><i></i><div></div></div></div>
  <footer><strong></strong><span></span><button>回避</button></footer>
  <div class="pad"><span class="stick" aria-label="移動パッド"><b></b></span><button></button></div>`;
  document.body.append(box);
  const $=s=>box.querySelector(s),canvas=$("canvas"),ctx=canvas.getContext("2d"),paper=$(".paper");
  const actions=[...box.querySelectorAll("footer button,.pad button")];
  ctx.imageSmoothingEnabled=false;
- let g=null,held=new Set(),finger=null,stick=null;
+ let g=null,film=null,held=new Set(),finger=null,stick=null;
  const touch=matchMedia("(pointer:coarse)");
  const historyKey="soviet-assignments-1";
  function history(){try{return JSON.parse(localStorage.getItem(historyKey))||{}}catch{return {}}}
@@ -101,11 +102,12 @@ const dispatch=(()=>{
  function overlay(tag,title,desc,call="",how=""){
    $(".paper q").textContent=call;$(".paper q").hidden=!call;$(".paper i").textContent=how;$(".paper i").hidden=!how;
    paper.hidden=false;$(".paper small").textContent=tag;$(".paper h2").textContent=title;
+   film=null;$(".paper figure").hidden=true;$(".paper p").hidden=!desc;
    $(".paper p").textContent=desc;$(".paper div").replaceChildren();held.clear();finger=stick=null;knob.style.transform="";g.tap=false;g.play=false;
    $("header button").disabled=true
  }
  function resume(){
-   g.play=true;g.halted=false;paper.hidden=true;$("header button").disabled=false;canvas.focus()
+   g.play=true;g.halted=false;film=null;paper.hidden=true;$("header button").disabled=false;canvas.focus()
  }
  function pause(){
    if(!g?.play)return;
@@ -114,7 +116,7 @@ const dispatch=(()=>{
    overlay("作戦中断",g.name,g.help+(risk?"　途中で離れるとHPを20%失います。":""),"",controls());button("再開",resume).focus();button("最初から"+cost,()=>abandon(()=>start(g.fallback)));button((g.lab?"任務選択":"地上へ帰還")+cost,()=>abandon(exit))
  }
  function exit(){
-   const old=g;g=null;box.close();held.clear();finger=stick=null;keys.clear();pointer=undefined;
+   const old=g;g=film=null;box.close();held.clear();finger=stick=null;keys.clear();pointer=undefined;
    if(old.muted!=null)music.muted=old.muted;
    if(old.lab){ui.lab.showModal();document.querySelector("#mission-index").focus()}
    else old.end(old.m.won)
@@ -150,34 +152,132 @@ const dispatch=(()=>{
      button(lab?"任務選択":"地上へ帰還",exit)
    }
  }
+ const roller=seed=>()=>(seed=seed*16807%2147483647)/2147483647;
+ // Everything an engine needs, shared by the real assignment and its silent demo.
+ function prepare(i,type,seed,{easy=false,lab=false,fallback=false}){
+   const rand=roller(seed),s={i,type,lab,fallback,easy,rand,int:n=>Math.floor(rand()*n),shuffle:a=>{for(let j=a.length-1;j>0;j--){const k=Math.floor(rand()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a},
+     t:0,left:(easy?120:80),errors:0,cd:0,ifr:0,toast:"",until:0,event:-1,
+     hp:easy?14:8,parts:[],status:"",hint:"",miss:()=>{s.errors++;sample("boom",.07)},say:(str,t=1.5)=>{s.toast=str;s.until=s.t+t},
+     burst:(x,y,c)=>{for(let n=0;n<10;n++)s.parts.push({x,y,u:rand()*92-46,v:-rand()*80,c,t:.45})}
+   };
+   return s
+ }
+ function ignite(s){
+   const v=s.i*3+s.type,made=!s.fallback&&(sortieField[v]||sortieDesk[v]);
+   s.engine=(made||[sortieBattle,sortieLogic,sortieEscape][s.type])(s);
+   if(s.limit)s.left=Math.round(s.limit*(s.easy?1.4:1))
+ }
+ function sparks(s,dt){
+   for(let n=s.parts.length-1;n>=0;n--){
+     const p=s.parts[n];p.t-=dt;p.x+=dt*p.u;p.y+=dt*p.v;p.v+=280*dt;
+     stationArt.rect(s.ctx,p.x,p.y,3,3,p.c);if(p.t<=0)s.parts.splice(n,1)
+   }
+ }
+ // The demo is the real assignment on a fixed seed, driven by recorded hands.
+ // Changing an engine means recording its tape again (see demo-record.cjs outside the public folder).
+ const screen=$("figure canvas").getContext("2d"),STEP=1/60;
+ screen.imageSmoothingEnabled=false;
+ const codes={l:"ArrowLeft",r:"ArrowRight",u:"ArrowUp",d:"ArrowDown",s:"Space"};
+ function rewind(){
+   const [seed,frames,text]=film.tape;
+   Object.assign(film,{n:0,due:0,rest:0,at:null,hit:-9,acts:text.split(" ").map(a=>{const [,gap,op,x,y]=a.match(/^(\d*)([a-zA-Z])(?:(-?\d+),(-?\d+))?$/);return [+gap,op,+x,+y]}),next:0,frames});
+   let sum=0;for(const a of film.acts)a[0]=sum+=a[0];
+   const s=film.s=prepare(film.i,film.type,seed,{lab:true});
+   Object.assign(s,{m:{seed},ctx:screen,held:new Set(),finger:null,stick:null,play:true,bg:film.bg,finish(){film.n=film.frames}});
+   ignite(s)
+ }
+ function act([,op,x,y]){
+   const s=film.s,code=codes[op.toLowerCase()];
+   if(code){
+     if(op===op.toLowerCase()){s.held.add(code);if(op==="s"){s.tap=true;film.hit=film.n}s.engine.key?.(code)}
+     else s.held.delete(code)
+   }else if(op==="p"){film.at=s.finger={x,y};film.hit=film.n;s.engine.click?.(x,y)}
+   else if(op==="m")film.at=s.finger={x,y};
+   else if(op==="q")s.finger=null
+ }
+ function project(dt){
+   if(film.rest>0){if((film.rest-=dt)<=0)rewind();return}
+   film.due=Math.min(film.due+dt,.1);
+   hushed=true;
+   try{
+     let moved=false;
+     while(film.due>=STEP&&film.n<film.frames){
+       const s=film.s;film.due-=STEP;moved=true;
+       while(film.next<film.acts.length&&film.acts[film.next][0]<=film.n)act(film.acts[film.next++]);
+       s.t+=STEP;s.left-=STEP;s.cd-=STEP;s.ifr-=STEP;
+       s.engine.update(STEP);s.tap=false;film.n++
+     }
+     if(moved){
+       screen.drawImage(film.bg,0,0);film.s.engine.draw();sparks(film.s,dt);hands()
+     }
+     if(film.n>=film.frames)film.rest=1.3
+   }catch(e){console.warn("demo",film.i*3+film.type,e);film=null;$("figure canvas").hidden=true}
+   finally{hushed=false}
+ }
+ // Show the hands as well: a stick and button on foot, a fingertip on the desk.
+ function hands(){
+   const {disk:D,rect:R,text:T,gold,red,ink,white}=stationArt,s=film.s,c=screen,fresh=film.n-film.hit;
+   R(c,0,0,58,17,"#9a3026");T(c,29,13,"お手本",white,12);
+   if(film.at){
+     const {x,y}=film.at;
+     if(fresh<16)pixelTap(c,x,y,8+fresh);
+     D(c,x,y,7,ink);D(c,x,y,5,fresh<16?gold:white);return
+   }
+   if(s.type===1)return;
+   const h=s.held,dx=h.has("ArrowRight")-h.has("ArrowLeft"),dy=h.has("ArrowDown")-h.has("ArrowUp");
+   c.globalAlpha=.85;
+   if(!(s.i===6&&s.type===2)){D(c,38,226,24,ink);D(c,38,226,21,"#39465a");D(c,38+dx*11,226+dy*11,10,dx||dy?gold:"#80715a")}
+   if(s.action!==""){const on=fresh<20;D(c,440,226,24,ink);D(c,440,226,21,on?red:"#5c2a2a");c.globalAlpha=1;T(c,440,230,s.action||"回避",on?white:"#c9b9a0",(s.action||"").length>3?10:12)}
+   else{const on=h.has("Space");D(c,440,226,24,ink);D(c,440,226,21,on?red:"#5c2a2a");c.globalAlpha=1;T(c,440,230,on?"押す":"離す",on?white:"#c9b9a0",12)}
+   c.globalAlpha=1
+ }
+ function pixelTap(c,x,y,r){for(let n=0;n<20;n++)stationArt.rect(c,x+r*Math.cos(n*.314)-1,y+r*Math.sin(n*.314)-1,3,3,stationArt.gold)}
+ function brief(){
+   const v=g.i*3+g.type,[goal,care]=dispatchBrief[v],tape=typeof demoTapes!=="undefined"&&demoTapes[v],list=$("figure dl");
+   list.replaceChildren();
+   for(const [key,name,text] of [["goal","目的",goal],["how","操作",controls()],["care","注意",care]]){
+     const a=document.createElement("dt"),b=document.createElement("dd");a.className=key;a.textContent=name;b.textContent=text;list.append(a,b)
+   }
+   const end=document.createElement("dd");end.className="end";
+   end.textContent=(g.type===1?"時間切れで失敗":"耐久 ◆ か時間がなくなると失敗")+(g.lab?"":"　HP −20%");list.append(end);
+   $(".paper figure").hidden=false;$("figure canvas").hidden=!tape;
+   if(tape){film={i:g.i,type:g.type,tape,bg:g.bg};rewind();project(STEP)}
+ }
+ // Goal and pips. An engine may set g.score; otherwise the count in its status is used.
+ function gauge(){
+   const m=g.score||/(\d+) ?\/ ?(\d+)/.exec(g.status)?.slice(1).map(Number),bar=$(".gauge span");
+   const key=m?Math.floor(m[0])+"/"+m[1]:"";
+   if(bar.dataset.now===key)return;
+   bar.dataset.now=key;bar.hidden=!m;
+   if(!m)return;
+   if(bar.childElementCount!==m[1])bar.replaceChildren(...Array.from({length:m[1]},()=>document.createElement("i")));
+   [...bar.children].forEach((b,j)=>b.className=j<Math.floor(m[0])?"on":"")
+ }
  function start(fallback=false,reroll=false){
    const {i,m,lab,end,muted}=g;
    if(reroll){m.seed=1+Math.floor(Math.random()*2147483645);m.fails=0}
    if(muted!=null)music.muted=muted;
-   let seed=m.seed;
-   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
    const type=fallback?0:m.type,easy=m.fails>=2;
-   g={i,m,lab,end,muted,type,fallback,easy,rand,int:n=>Math.floor(rand()*n),shuffle:a=>{for(let j=a.length-1;j>0;j--){const k=Math.floor(rand()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a},
-     name:fallback?"強行突破":book[i][type],t:0,left:(easy?120:80),errors:0,cd:0,ifr:0,toast:"",until:0,
-     hp:easy?14:8,parts:[],status:"",hint:"",finish,ctx,held,miss:()=>{g.errors++;sample("boom",.07);},say:(s,t=1.5)=>{g.toast=s;g.until=g.t+t},
-     burst:(x,y,c)=>{for(let n=0;n<10;n++)g.parts.push({x,y,u:rand()*92-46,v:-rand()*80,c,t:.45})}
-   };
-   g.event=fallback?-1:g.int(10)<3?g.int(7):-1;
-   g.bg=stationArt.floor(i,rand);
+   g=Object.assign(prepare(i,type,m.seed,{easy,lab,fallback}),{m,end,muted,finish,ctx,held,
+     name:fallback?"強行突破":book[i][type]});
+   // Surprises use their own numbers, so a demo of the same seed plays out the same way.
+   const luck=roller(m.seed%99991+7);
+   g.event=fallback?-1:Math.floor(luck()*10)<3?Math.floor(luck()*7):-1;
+   g.bg=stationArt.floor(i,luck);
    if(type===2&&i===14)music.muted=true;
-   const made=!fallback&&(sortieField[i*3+type]||sortieDesk[i*3+type]);
-   g.engine=(made||[sortieBattle,sortieLogic,sortieEscape][type])(g);
-   if(g.limit)g.left=Math.round(g.limit*(easy?1.4:1));
+   ignite(g);
    box.style.setProperty("--signal",tones[type]);
    $("header small").textContent="第"+(i+1)+"区　"+vault.title({i})+"　／　"+categories[type];
    $("#dispatch-title").textContent=g.name;
    const turret=type===0&&i===4&&!fallback;
    for(const b of actions){b.hidden=turret||g.action===""||type===1&&!g.action;b.textContent=g.action||"回避"}
    $(".pad").hidden=turret||type===1;
-   // While playing, one sentence is enough; the full rule waits in the pause sheet.
-   $("footer span").textContent=g.help.split("。")[0]+"。";
+   // While playing: the goal above the picture, the danger below it. The full rule waits in the pause sheet.
+   const [goal,care]=fallback?["敵を8体倒す","敵から離れて撃つ"]:dispatchBrief[i*3+type];
+   $(".gauge b").textContent=goal;$("footer span").textContent=care;
    frame(0);
-   overlay(lab?"訓練　／　進行記録に影響なし":m.fails?"再出撃　"+(m.fails+1)+" 回目":"地下作戦指令",g.name,g.help+(easy?"　支援中 "+g.hint:""),fallback?"":"通信　「"+calls[i][type]+"」",controls());
+   overlay(lab?"訓練　／　進行記録に影響なし":m.fails?"再出撃　"+(m.fails+1)+" 回目":"地下作戦指令",g.name,fallback?g.help:easy?"支援中　"+g.hint:"",fallback?"":"「"+calls[i][type]+"」",fallback?controls():"");
+   if(!fallback)brief();
    button("任務開始",resume).focus();
    if(m.fails>=3&&!fallback)button("強行突破",()=>start(true));
    button(lab?"任務選択":"地上へ帰還",exit)
@@ -188,7 +288,8 @@ const dispatch=(()=>{
    keys.clear();pointer=undefined;box.showModal();start()
  }
  function frame(dt){
-   if(!g||(!g.play&&dt))return;
+   if(!g)return;
+   if(!g.play&&dt){if(film&&!document.hidden)project(dt);return}
    if(dt){
      g.t+=dt;g.left-=dt;g.cd-=dt;g.ifr-=dt;
      if(g.event>=0&&g.t>5&&g.left>0){
@@ -217,14 +318,13 @@ const dispatch=(()=>{
    if(g.outage>g.t){ctx.fillStyle="#160e20a0";ctx.fillRect(0,0,480,264)}
    g.engine.draw();
    if(g.cache&&g.t<8)stationArt.icon(ctx,"crate",30,39,stationArt.gold);
-   for(let n=g.parts.length-1;n>=0;n--){
-     const p=g.parts[n];p.t-=dt;p.x+=dt*p.u;p.y+=dt*p.v;p.v+=280*dt;
-     stationArt.rect(ctx,p.x,p.y,3,3,p.c);if(p.t<=0)g.parts.splice(n,1)
-   }
+   sparks(g,dt);gauge();
    const msg=g.until>g.t?g.toast:g.status;
    if($("footer strong").textContent!==msg)$("footer strong").textContent=msg;
    const info=(g.type===1?"":"◆ "+g.hp+"　")+Math.ceil(g.left)+" 秒";
    if($("output").textContent!==info)$("output").textContent=info;
+   const low=String(g.left<10||g.type!==1&&g.hp<=2);
+   if(box.dataset.low!==low)box.dataset.low=low;
    for(const b of actions)b.disabled=g.cd>0||!g.play
  }
  function press(code){

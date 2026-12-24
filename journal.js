@@ -7,8 +7,8 @@ function heroCritPower(p,s=run.op?.stats){
   return base+(dice.evolved?.5:0)+(s.strike||0);
 }
 function marchRP(o,units){return Math.round(units*o.front.rp*(1+o.stats.rp))}
-function heroRecovery(s=run.op?.stats){return 3*(1-(s?.dash||0))}
-function heroStride(p,s=run.op?.stats){return p.speed*(1+(s?.stride||0))*([1,.9,1.2,.92,1][p.orders?.policy]||1)*(p.frost>0&&s?.boots!==1?.61:1)}
+function heroRecovery(s=run.op?.stats){return 3*(1-(s?.dash||0))*boons.recovery()}
+function heroStride(p,s=run.op?.stats){return p.speed*(1+(s?.stride||0))*([1,.9,1.2,.92,1][p.orders?.policy]||1)*(p.frost>0&&s?.boots!==1?.61:1)*boons.stride()}
 function journalOpen(){return document.getElementById("journal").open}
 function initLedger(o,p){
   const l=o.bag.log??={time:0,perfect:0,hurt:0,peak:0,weapons:{},chapters:{},balance:researchData(p).points};
@@ -66,7 +66,7 @@ function marchPower(scale,hex=0){
   return 1.75+extra/(1+extra/1.6)+hex;
 }
 function marchBaseScale(o,s,boss,p){
-  return gearFactor(s,boss,p)+((o.sortiePower||1)-1)+(boss?institute.stars(s,o.stars)-1:0);
+  return gearFactor(s,boss,p)+boons.power(o,p)+(boss?institute.stars(s,o.stars)-1:0);
 }
 function journalStats(p,o){
   const g=p.gear,s=o.stats,policy=p.orders?.policy,just=p.perfectUntil>run.t;
@@ -365,6 +365,7 @@ function openJournal(direct=false){
       if(p.buff>0)effect("一時","武器強化 ＋50% 残り"+p.buff.toFixed(1)+"秒");
       for(const k of [o.stats.armed,o.stats.armor,o.stats.head,o.stats.boots,o.stats.medal])if(k!=null)effect("覚醒",marchSpecial[k]);
       for(const text of activeRegalia(o,p))effect("装備",text);
+      for(const id of o.boons||[])effect("恩恵",boons.list[id].name+"　"+boons.list[id].text);
       if(o.stats.patents)effect("研究",institute.summary(o.stats));
       right.append(list);right.items=[...list.children];
     }
@@ -405,7 +406,12 @@ function openJournal(direct=false){
       right.append(bar("宝物庫",vaults,16),bar("生首",Math.min(vaults,8),8));
       note(vault.story(b)).className="j-wire";
       if(!b.blackSun)note("青い矢印は"+(o.site?.k===4?"八首融合の祭壇":o.site?.k===5?"黒陽の奥殿":"地下への入口")+"を指します。取り逃した地下には第16面から入れます。");
-      note("いまの地下施設　"+vault.title(o)+(o.sortiePower>1?"　工廠・攻撃＋15%":"")+(o.sortieGuard<1?"　変電所・直撃−20%":""));
+      note("いまの地下施設　"+vault.title(o)+(o.boons?.length?"":"　この面で効いている恩恵はまだありません。"));
+      for(const id of o.boons||[]){
+        const gift=note("");gift.className="j-boon";
+        const words=document.createElement("span");words.textContent=boons.list[id].name+"　"+boons.list[id].text;
+        gift.append(boons.picture(id),words)
+      }
       leaf("地下作戦");dispatch.archive(right,o);
       right.lastChild.open=wide.matches;right.items=[...right.lastChild.querySelectorAll("section")];
     }

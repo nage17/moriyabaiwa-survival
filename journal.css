@@ -281,3 +281,5 @@
  .arm-catalog{grid-template-columns:1fr}
  #kit .arm-heading button{padding:5px}
 }
+.j-boon{display:flex;gap:9px;align-items:center;text-align:left}
+.j-boon canvas{flex:none;width:36px;height:36px;image-rendering:pixelated}

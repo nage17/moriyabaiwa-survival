@@ -99,6 +99,11 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #effects { display: flex; flex-wrap: wrap; gap: 4px; margin: 7px 0 0; }
 #effects > span { display: inline-flex; align-items: center; gap: 5px; padding: 2px 5px; font-size: 13px; line-height: 1.2; border: 2px solid currentColor; }
 #effects b { font-weight: 400; color: #fff; }
+#effects > .boon { padding: 1px 5px 1px 1px; gap: 0; border-width: 1px; opacity: .72; }
+#effects > .boon[data-lit=true] { opacity: 1; }
+#effects .boon canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+#effects .boon:not(:has(b:empty)) b { margin-left: 5px; }
+#effects .boon:has(b:empty) { padding-right: 1px; }
 #effects i { width: 14px; height: 14px; background: currentColor; }
 #status-poison { color: #c0ff58; background: #304319; }
 #status-frost { color: #9ceaff; background: #163956; }

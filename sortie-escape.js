@@ -136,7 +136,8 @@ function sortieEscape(g){
    }
    for(const q of shade)stationArt.actor(c,q.x,q.y,"ghost",g.t,0,"#b784ff");
    D(c,target.x,target.y,20,ink);D(c,target.x,target.y,18,"#b7892c");D(c,target.x,target.y,16,ink);
-   I(c,i===2||i===14?"tower":"gem",target.x,target.y,gold);
+   if(i===0){R(c,target.x-7,target.y-9,14,18,white);for(let j=0;j<4;j++)R(c,target.x-4,target.y-5+j*4,8,1,"#6b5a4a")}
+   else I(c,{2:"tower",5:"crate",9:"tower",12:"tower",14:"tower"}[i]||"gem",target.x,target.y,gold);
    T(c,target.x,target.y-18+Math.sin(g.t*4)*2,"▼",gold,13);
    paint()
  }

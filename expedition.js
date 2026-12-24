@@ -667,6 +667,7 @@ function marchKill(enemy){
   const o=run.op;
   o.total++;
   journalKill(enemy);
+  boons.kill(enemy);
   if(o.stats.regiments[1]===4&&(enemy.sentry||enemy.unit!=null))run.player.furnaceEnd=run.t+6;
   if(enemy.sentry)institute.guardKill(o,run.player);
   if((enemy.sentry||enemy.unit!=null)&&o.stats.bounty)researchData(run.player).points+=o.stats.bounty;

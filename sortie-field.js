@@ -242,7 +242,7 @@ const sortieField=(()=>{
        p.a=0;
        if((shot-=dt)<=0){shot=.15;s.fire({x:p.x+20,y:p.y},0,420,false,ice,s.power);sample("beam",.03,.19)}
        s.step(dt,p,hit,(m,b)=>{m.hp-=b.damage;if(m.hp<=0)s.kill(m)});
-       g.status="出口まで "+Math.max(0,Math.ceil(100-way))+"%";
+       g.status="出口まで "+Math.max(0,Math.ceil(100-way))+"%";g.score=[way/10,10];
        if(way>=100)g.finish(true)
      },
      draw(){
@@ -427,7 +427,7 @@ const sortieField=(()=>{
          down++;s.kill(m);dir*=-1;w+=g.easy?.025:.04;
          if(down===8){s.foes.push(o);g.say("核が開いた　撃て！",1.6);sample("boom",.2)}
        });
-       g.status=down<8?"封印 "+down+"/8":"核 "+Math.max(0,Math.ceil(o.hp/o.max*100))+"%"
+       g.score=[down,8];g.status=down<8?"封印 "+down+"/8":"核 "+Math.max(0,Math.ceil(o.hp/o.max*100))+"%"
      },
      draw(){
        const n=down===8?3:2;
