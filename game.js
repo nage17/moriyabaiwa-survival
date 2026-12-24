@@ -66,13 +66,6 @@ function resonanceHint(index,p,finishing){
   const other=r.ids.find(i=>i!==index);
   return "　◆ "+(p.skills[other].evolved?(finishing?"共鳴発動！":"進化で共鳴！"):skillPairs[other].evolution+" と共鳴 → ")+r.name;
 }
-function resonanceGuide(p){
-  return "◆ 特殊共鳴　進化した2つの攻撃が共鳴技に変化。サポートは継続\n"+resonances.map(r=>{
-    const ready=r.ids.every(i=>p.skills[i].evolved);
-    return "\n"+(ready?"【発動中】":"◇ ")+r.name+"　"+r.cd+"秒ごと\n"+
-      r.ids.map(i=>(p.skills[i].evolved?"★":"☆")+skillPairs[i].evolution+"（"+skillPairs[i].attack+"）").join(" × ")+"\n"+r.desc;
-  }).join("\n");
-}
 function resonating(p,k){
   const [a,b]=resonances[k].ids;
   return !!(p.skills[a]?.evolved&&p.skills[b]?.evolved);

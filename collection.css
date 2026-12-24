@@ -1,27 +1,56 @@
-#journal nav{display:grid;grid-template-columns:repeat(10,1fr)}
-#journal nav button,.seals button,.j-controls button{display:flex;gap:4px;align-items:center;flex-direction:column;justify-content:center;font-size:13px}
-#journal nav canvas{width:28px}
-.inventory,.seals,.j-controls{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;background:#261c21;border:4px solid #38221d}
-.seals{grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid #bd8747}
-.seals button,.inventory button,.j-controls button{border:1px solid #70593d;background:#313e40;color:#ffe8b3;font-weight:bold;min-width:0;padding:3px;position:relative}
-.seals button{font-size:12px}
-.seals canvas{width:26px}
-.inventory canvas{display:block;width:100%;max-width:55px;margin:auto}
-.inventory .missing{background:#171d27}
-.inventory .found{border-color:#d7ac61}
-.inventory .worn{background:#286357;border-color:#79e8c9}
-.inventory .worn:after{content:"★";position:absolute;top:0;right:1px;color:#ffe075;text-shadow:1px 1px #1b1717}
-#journal :is(.inventory,.seals) button:is(:hover,[aria-pressed=true]){outline:2px solid #ffce61;outline-offset:-2px;background:#80302c}
-.dossier{margin-top:6px;border-top:3px double #74452a;padding:6px;line-height:1.55;font-weight:bold;font-size:13px;background:#f6dfae}
-.dossier>canvas{float:left;width:80px;background:#282329;border:2px solid #977143;margin-right:10px}
-.dossier:after{content:"";display:block;clear:both}
-.item-title,.penalty{color:#8e201e}.item-title{font-size:16px}.set-list{color:#215452}
-#journal .issue,#kit .release-gear{background:#872b22;color:#ffe5ae;padding:7px 14px;border:2px outset #d7984f;font-weight:bold;margin-top:5px}
+/* Equipment catalogue inside the notebook */
+.seals{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.seals button{display:grid;justify-items:center;gap:2px;min-width:0;padding:5px 1px;border:2px solid var(--rule);background:var(--sheet);color:var(--print);font-size:13px;line-height:1.2}
+.seals canvas{width:35px}
+.seals button[aria-pressed=true]{border-color:#5d1512;background:var(--stamp);color:#fff0cc}
+.j-catalog{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:10px}
+.inventory{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px;border:4px solid #4a2b22;background:#201b27}
+.inventory h4{grid-column:1/-1;font-weight:400;font-size:13px;color:#e6c48c}
+.inventory h4:not(:first-child){margin-top:5px}
+.inventory button{position:relative;aspect-ratio:1;min-width:0;padding:2px;border:2px solid #594a4c;background:#322c3a}
+.inventory canvas{display:block;width:100%;height:100%;object-fit:contain}
+.inventory .missing{background:#17141d;border-color:#352d37}
+.inventory .missing canvas{filter:brightness(0) invert(.38)}
+.inventory .worn{border-color:#79e8c9;background:#22584d}
+.inventory .worn::after{content:"装備";position:absolute;right:-2px;bottom:-2px;padding:0 3px;background:#79e8c9;color:#100f19;font-size:11px;line-height:14px}
+.inventory .kin{box-shadow:0 0 0 2px #d9973f}
+.inventory button:is(:hover,[aria-pressed=true]){border-color:#fff;box-shadow:0 0 0 2px #c8352a}
+.dossier{position:sticky;top:62px;padding:12px;border:4px solid #4a2b22;outline:2px solid #d59a4e;outline-offset:-4px;background:var(--sheet);line-height:1.5}
+.dossier>canvas{float:left;width:84px;height:84px;margin:0 12px 6px 0;padding:4px;background:#2a2330;border:2px solid #4a2b22}
+.item-title{font-size:18px;line-height:1.3;color:var(--stamp)}
+.item-title small{display:block;margin:2px 0;font-size:13px;color:var(--faded)}
+.item-title small[data-state=worn]{color:var(--good)}
+.item-effect{font-size:16px;color:var(--good)}
+.penalty{color:#b1271c}
+.dossier .penalty{clear:both;padding:5px 9px;background:#e9b9a0}
+.item-source{color:var(--faded)}
+.dossier .set-list{clear:both;margin-top:8px;padding-top:6px;border-top:2px dotted var(--rule);color:var(--stamp)}
+.dossier ul{margin:3px 0 0;padding:0;list-style:none;color:#8a6d50}
+.dossier li::before{content:"☆ "}
+.dossier li.on{color:var(--good)}
+.dossier li.on::before{content:"★ "}
+.item-change{padding-left:12px}
+#journal .issue{width:100%;margin-top:11px}
+
+/* Sound and effects page */
+.j-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.j-controls .tool{min-height:56px}
+#journal section label{display:grid;grid-template-columns:auto 1fr 3.4em;align-items:center;gap:12px;margin:22px 0;font-size:15px}
+#journal section input{width:100%;min-height:32px;accent-color:#9d241b}
+
+#kit .release-gear{background:#872b22;color:#ffe5ae;padding:7px 14px;border:2px outset #d7984f;margin-top:5px}
 #kit .perk.cursed{color:#ff9894}
-.j-controls{grid-template-columns:repeat(3,1fr)}
-#journal section label{display:flex;align-items:center;gap:8px;margin:20px 0;flex-wrap:wrap}
-#journal section input{accent-color:#9d241b}
-@media(max-width:810px){#journal nav{grid-template-columns:repeat(5,1fr)}#journal nav button{padding:3px 0;font-size:11px;flex-direction:row}#journal nav canvas{width:20px}.seals button{font-size:10px;padding:2px 0}.inventory button{padding:0}.inventory{gap:1px}}
-@media(max-width:520px){.inventory{grid-template-columns:repeat(5,1fr)}.inventory canvas{max-width:42px}#journal nav button{flex-direction:column}.dossier>canvas{width:60px}.seals button{font-size:9px}}
-.dossier .set-list{clear:both;border-top:1px solid #af8958;padding-top:4px}
-.dossier>canvas{margin-bottom:5px}
+
+@media(max-width:849px){
+  .seals{grid-template-columns:repeat(7,1fr);gap:2px}
+  .seals button{font-size:11px;letter-spacing:-1px}
+  .seals canvas{width:28px}
+  .j-catalog{display:block}
+  .inventory{grid-template-columns:repeat(6,minmax(0,1fr));padding:6px}
+  /* The card stays in view while browsing the shelves. */
+  .dossier{top:auto;bottom:0;z-index:2;max-height:40dvh;overflow:auto;margin:8px -6px -8px;padding:10px;font-size:13px}
+  .dossier>canvas{width:58px;height:58px}
+  .item-title{font-size:16px}
+  .item-effect{font-size:14px}
+  .j-controls .tool{padding:6px 3px;font-size:13px}
+}

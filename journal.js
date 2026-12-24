@@ -218,109 +218,179 @@ function equipmentDelta(id,p,o){
   const before=journalStats(p,o),after=journalStats(next,{...o,stats});
   return after.flatMap(([name,,result],i)=>before[i][2]===result?[]:[name+" "+before[i][2]+" → "+result]).join("　");
 }
+// Reading order of the status page. Numbers index journalStats().
+const statGroups=[["攻撃",[2,3,4,5,6,17,18]],["守り",[0,1,9,19,12,14,15,16]],["動き・育成",[7,8,10,11,13]]];
+const statBase=[100,0,100,100,50,200,100,182,0,0,79,100,0,100,0,0,0,100,50,0];
+const journalPages=[[0,"状態",0],[4,"作戦図",13],[5,"戦績",17],[6,"装備図鑑",19],[7,"共鳴",5],[8,"設定",8]];
+const journalWorks=[[1,"装備を替える",1],[3,"鍛造する",3],[2,"武器を研究",11],[9,"部位を研究",12]];
 function openJournal(direct=false){
   if(!run?.op||mode!=="pause"||journalOpen())return;
   const panel=ui.journal,o=run.op,p=run.player,b=o.bag,l=b.log;
   const fmt=n=>Math.round(n).toLocaleString("ja-JP");
+  const make=(tag,className="",text="")=>{const el=document.createElement(tag);el.className=className;el.textContent=text;return el};
   let tab=0,selected=4,scope=0,catalogId=b.owned.at(-1)??32;
   function render(){
     syncLedger();
     for(const el of panel.querySelectorAll(".j-controls button"))el.dispose();
-    panel.innerHTML='<header><strong>★ 遠征手帳</strong><span>СССР　 /　1922</span><b>'+fmt(p.research.points)+' RP</b><button type="button" aria-label="手帳を閉じる">戻る ×</button></header><nav></nav><div class="j-spread"><aside></aside><section></section></div>';
+    panel.dataset.page=tab;
+    panel.innerHTML='<header><strong>★ 遠征手帳</strong><b>'+fmt(p.research.points)+' RP</b><button type="button" class="tool" aria-label="手帳を閉じる">閉じる</button></header><nav aria-label="手帳のページ"></nav><div class="j-spread"><aside></aside><section></section></div>';
     panel.querySelector("header button").onclick=()=>panel.close();
-    let requestedSlot=null;
     const nav=panel.querySelector("nav"),left=panel.querySelector("aside"),right=panel.querySelector("section");
-    ["状態","装備","武器研究","鍛造","作戦図","戦績","装備図鑑","共鳴","設定","部位研究"].forEach((label,i)=>{
-      const el=button(label,"",()=>{
-        if(i===9){institute.open(undefined,()=>{render();navFocus(i)});return}
-        if(i===2||i===3||i===1){
-          const child=i===2?ui.research:ui.kit;
-          if(i===2)ui.research.openTree();else openKit(i===3,requestedSlot);
-          if(child.open)child.addEventListener("close",()=>{if(panel.open){run.refreshPauseInventory();render();navFocus(i)}},{once:true});
-        }else{tab=i;render();panel.scrollTop=0;navFocus(i)}
-      });
-      el.prepend(diaryIcon([0,1,11,3,13,17,19,5,8,12][i]));el.setAttribute("aria-pressed",String(tab===i));nav.append(el)
-    });
-    function navFocus(i){panel.querySelectorAll("nav button")[i].focus({preventScroll:true})}
-    left.innerHTML='<div class="j-id">赤衛隊　<span>Lv. '+p.level+'</span></div>';
-    left.append(diaryPortrait());
-    const summary=document.createElement("div");
-    summary.innerHTML='<div class="j-id">★'+o.rank+' '+o.name+'<span>残機 '+o.lives+'</span></div><div class="j-health"><div style="width:'+Math.max(0,Math.min(100,p.hp/p.maxHp*100))+'%"></div><b>HP　'+Math.ceil(p.hp)+' / '+p.maxHp+'</b></div>';
-    left.append(summary);
+    const focusTab=i=>panel.querySelector('[data-tab="'+i+'"]').focus({preventScroll:true});
+    for(const [i,label,icon] of journalPages){
+      const el=button(label,"",()=>{tab=i;render();panel.scrollTop=0;focusTab(i)});
+      el.dataset.tab=i;el.prepend(diaryIcon(icon));el.setAttribute("aria-pressed",String(tab===i));nav.append(el)
+    }
+    // These leave the notebook for a workshop and come back to the same page.
+    function visit(i,slot=null){
+      const back=()=>{if(panel.open){run.refreshPauseInventory();render();focusTab(i)}};
+      if(i===9){institute.open(undefined,back);return}
+      const child=i===2?ui.research:ui.kit;
+      if(i===2)ui.research.openTree();else openKit(i===3,slot);
+      if(child.open)child.addEventListener("close",back,{once:true});
+    }
+
+    const who=make("div","j-id","赤衛隊");who.append(make("span","","Lv. "+p.level));
+    const place=make("div","j-id","第"+(o.i+1)+"面 "+o.name);place.append(make("span","","残機 "+o.lives));
+    const health=make("div","j-health"),fill=make("div");
+    fill.style.width=Math.max(0,Math.min(100,p.hp/p.maxHp*100))+"%";
+    health.append(fill,make("b","","HP　"+Math.ceil(p.hp)+" / "+p.maxHp));
+    const worn=make("div","j-worn");
     [p.weapon,...b.slots].forEach((id,i)=>{
-      const item=button("","j-gear",()=>{requestedSlot=i-1;nav.children[1].click()});
-      if(id!=null)item.append(marchIcon(id));else item.append(document.createElement("i"));
-      const tag=document.createElement("small");tag.textContent=["武器",...gearSlots][i];
-      item.append(tag,id==null?"未装着":marchName(id));left.append(item)
+      const item=button("","j-gear"+(id==null?" empty":""),()=>visit(1,i-1)),name=make("span");
+      name.append(make("small","",["武器",...gearSlots][i]),id==null?"未装着":marchName(id));
+      item.append(id==null?make("i","","＋"):marchIcon(id),name);worn.append(item)
     });
-    const title=t=>{const h=document.createElement("h3");h.textContent=t;right.append(h)};
-    const note=t=>{const a=document.createElement("p");a.textContent=t;right.append(a);return a};
-    if(tab===0){
-      title("能力記録　／　数値 → 実効値");
-      const stats=journalStats(p,o),grid=document.createElement("div");grid.className="j-grid";right.append(grid);
-      const detail=note("");detail.className="j-detail";detail.setAttribute("aria-live","polite");
+    const works=make("div","j-works");
+    for(const [i,label,icon] of journalWorks){
+      const el=button(label,"tool",()=>visit(i));
+      el.dataset.tab=i;el.prepend(diaryIcon(icon));
+      if(i===2&&ui.rp.dataset.ready==="true"){el.append(make("b","","研究可"));}
+      works.append(el)
+    }
+    left.append(diaryPortrait(),who,place,health,worn,works);
+
+    const title=(text,extra="")=>{const h=make("h3","",text);if(extra)h.append(make("span","",extra));right.append(h);return h};
+    const note=text=>{const el=make("p","",text);right.append(el);return el};
+    const pips=(n,all,label)=>{
+      const row=make("span","j-pips");row.setAttribute("role","img");row.setAttribute("aria-label",label+" "+n+"/"+all);
+      for(let i=0;i<all;i++)row.append(make("i",i<n?"on":""));return row
+    };
+    const bar=(name,n,all)=>{
+      const row=make("div","j-bar"),track=make("span","track"),inner=make("i");
+      inner.style.width=Math.min(100,n/all*100)+"%";track.append(inner);
+      row.append(make("span","",name),track,make("b","",n+"/"+all));return row
+    };
+    ({0:statusPage,4:mapPage,5:battlePage,6:()=>collectionPage(right,o,p,render,catalogId,id=>catalogId=id),7:skillPage,8:()=>journalSettings(right,panel)})[tab]();
+
+    function statusPage(){
+      const stats=journalStats(p,o),detail=make("div","j-detail");detail.setAttribute("aria-live","polite");
+      const cells=[];
       function select(i){
-        selected=i;Array.from(grid.children).forEach((e,j)=>e.setAttribute("aria-pressed",String(i===j)));
-        detail.textContent=stats[i][0]+"　"+stats[i][3];
+        selected=i;cells.forEach((el,j)=>el.setAttribute("aria-pressed",String(i===j)));
+        const [name,value,result,text]=stats[i],head=make("strong","",name+"　"+result);
+        head.append(make("small","","能力値 "+value+"（初期値 "+statBase[i]+"）"));
+        detail.replaceChildren(head,make("span","",text));
       }
-      stats.forEach(([name,value,result],i)=>{
-        const a=button("","",()=>select(i));a.setAttribute("aria-label",name+" "+value+"、効果 "+result);
-        a.innerHTML="<span>"+name+"</span><b>"+value+"</b><em>"+result+"</em>";
-        a.prepend(diaryIcon(i));grid.append(a)
-      });select(selected);
-      const effects=[doctrines[p.orders?.policy||0].join("　")];
-      if(p.focusEnd>run.t)effects.push("鏡面装甲　確定会心 残り"+(p.focusEnd-run.t).toFixed(1)+"秒");
-      if(p.perfectUntil>run.t)effects.push("ジャスト回避 ＋50% 残り"+(p.perfectUntil-run.t).toFixed(1)+"秒");
-      if(p.buff>0)effects.push("武器強化 ＋50% 残り"+p.buff.toFixed(1)+"秒");
-      for(const k of [o.stats.armed,o.stats.armor,o.stats.head,o.stats.boots,o.stats.medal])if(k!=null)effects.push(marchSpecial[k]);
-      note("◆ "+effects.join("　／　"));
-      for(const text of activeRegalia(o,p))note(text);
-      if(o.stats.patents)note("★ 部位研究　"+institute.summary(o.stats));
-    }else if(tab===6){
-      collectionPage(right,o,p,render,catalogId,id=>catalogId=id);
-    }else if(tab===7){
-      title("特殊共鳴　／　発動条件");
-      note(resonanceGuide(p)).style.whiteSpace="pre-line";
-      title("現在の武器・補助スキル");note(pauseInventory()).style.whiteSpace="pre-line";
-    }else if(tab===8){
-      journalSettings(right,panel);
-    }else if(tab===4){
-      note("探索報酬　"+marchName(regalia.siteIds[o.i])+(b.sites[o.i]===3?"　回収済":"　"+b.sites[o.i]+"/3"));
-      title("第 "+o.rank+" 章　"+chapterNames[o.rank-1]);
-      note("第"+(o.leg+1)+"区　"+marchGoal(o)+"　｜　"+districts[o.i][0]);
-      note("赤星 "+o.stars+"/3　"+starTasks[o.rank-1]+"　／　対ボス ＋"+starBonus(o)+"%");
-      note("探索 "+fieldCount(b)+"/48　"+(fieldJobs[b.sites[o.i]]||"本面の探索完了"));
-      const memo=o.bag.tunnels?.[o.site?.target??o.i]?.mission;
-      if(memo)note("地下任務　"+dispatch.name(o.site?.target??o.i,memo)+(memo.won?"　完了":""));
+      for(const [name,list] of statGroups){
+        title(name,name==="攻撃"?"▲ 初期値より高い　▼ 低い":"");
+        const grid=make("div","j-grid");right.append(grid);
+        for(const i of list){
+          const [label,value,result]=stats[i],change=Math.sign(value-statBase[i]);
+          const el=button("","",()=>select(i)),body=make("span","j-stat");
+          el.dataset.change=change;el.setAttribute("aria-label",label+" "+result+(change?change>0?"、初期値より高い":"、初期値より低い":""));
+          body.append(make("small","",label),make("b","",result));
+          el.append(diaryIcon(i),body);cells[i]=el;grid.append(el)
+        }
+      }
+      select(selected);
+      title("いま効いている効果");
+      const list=make("ul","j-effects");
+      const effect=(kind,text)=>{const row=make("li","",text);row.prepend(make("b","",kind));list.append(row)};
+      effect("方針",doctrines[p.orders?.policy||0].join("　"));
+      if(p.focusEnd>run.t)effect("一時","鏡面装甲　確定会心 残り"+(p.focusEnd-run.t).toFixed(1)+"秒");
+      if(p.perfectUntil>run.t)effect("一時","ジャスト回避 ＋50% 残り"+(p.perfectUntil-run.t).toFixed(1)+"秒");
+      if(p.buff>0)effect("一時","武器強化 ＋50% 残り"+p.buff.toFixed(1)+"秒");
+      for(const k of [o.stats.armed,o.stats.armor,o.stats.head,o.stats.boots,o.stats.medal])if(k!=null)effect("覚醒",marchSpecial[k]);
+      for(const text of activeRegalia(o,p))effect("装備",text);
+      if(o.stats.patents)effect("研究",institute.summary(o.stats));
+      right.append(list,detail);
+    }
+
+    function mapPage(){
+      const now=make("div","j-now"),body=make("div"),name=make("strong","","第"+(o.i+1)+"面　"+o.name);
+      const rows=make("dl");
+      const row=(key,value,extra)=>{const el=make("div"),dd=make("dd","",value);if(extra)dd.prepend(extra);el.append(make("dt","",key),dd);rows.append(el)};
+      row("次にすること",marchOrder(o)[0]);
+      row("区間",(o.leg+1)+"/3　"+marchGoal(o),pips(o.leg+1,3,"区間"));
+      row("赤星",starTasks[o.rank-1]+"　対ボス ＋"+starBonus(o)+"%",pips(o.stars,3,"赤星"));
+      row("探索",fieldJobs[b.sites[o.i]]||"この面は完了",pips(b.sites[o.i],3,"探索"));
+      const memo=b.tunnels?.[o.site?.target??o.i]?.mission;
+      if(memo)row("地下任務",dispatch.name(o.site?.target??o.i,memo)+(memo.won?"　完了":""));
+      row("探索の報酬",marchName(regalia.siteIds[o.i])+(b.sites[o.i]===3?"　回収済":""));
+      row("仕掛け",districts[o.i][0]);
+      body.append(name,rows);now.append(marchArt.badge(o.i),body);right.append(now);
+
+      title("全16面の路線図","探索 "+fieldCount(b)+"/48");
+      const map=make("ol","j-map");right.append(map);
+      operations.forEach(([text],i)=>{
+        if(i%3===0)map.append(make("li","j-chapter","第"+(i/3+1)+"章　"+chapterNames[i/3]));
+        const stop=make("li",i===o.i?"here":i<o.i?"past":""),label=make("span","j-stop",text);
+        label.prepend(make("small","",i===o.i?"現在地":i<o.i?"通過":(i+1)+"面"));
+        stop.append(marchArt.badge(i),label,pips(b.sites[i],3,"探索"));map.append(stop)
+      });
+
+      title("鍛造の素材");
+      const stock=make("div","j-stock");right.append(stock);
+      ores.forEach((text,i)=>{const cell=make("span","",text);cell.prepend(marchArt.ore(i));cell.append(make("b","","×"+b.stock[i]));stock.append(cell)});
+
+      title("地下の黒陽計画");
+      const vaults=b.sites.filter(v=>v===3).length;
+      right.append(bar("宝物庫",vaults,16),bar("生首",Math.min(vaults,8),8));
+      note(vault.story(b)).className="j-wire";
+      if(!b.blackSun)note("青い矢印は"+(o.site?.k===4?"八首融合の祭壇":o.site?.k===5?"黒陽の奥殿":"地下への入口")+"を指します。取り逃した地下には第16面から入れます。");
+      note("いまの地下施設　"+vault.title(o)+(o.sortiePower>1?"　工廠・攻撃＋15%":"")+(o.sortieGuard<1?"　変電所・直撃−20%":""));
       dispatch.archive(right,o);
-      note(vault.report(o));note(vault.story(b));
-      if(!b.blackSun)note("青矢印　"+(o.site?.k===4?"八首融合の祭壇へ":o.site?.k===5?"黒陽の奥殿へ":"第16面で未回収の地下に再接続")+"　／　未回収 "+(b.sites.flatMap((v,i)=>v===3?[]:[i+1]).join("・")||"なし"));
-      note(vault.title(o)+"　下の階段で途中帰還。探索は次の星灯で保存。"+(o.sortiePower>1?" 工廠・攻撃＋15%":"")+(o.sortieGuard<1?" 変電所・直撃−20%":""));
-      const map=document.createElement("div");map.className="j-map";right.append(map);
-      operations.forEach(([name],i)=>{
-        const a=document.createElement("div");a.className=i===o.i?"here":i<o.i?"past":"";
-        a.textContent=(i===o.i?"▶ ":String(i+1).padStart(2,"0")+" ")+name+"　"+b.sites[i]+"/3";map.append(a)
-      });
-      note(ores.map((name,i)=>name+" ×"+b.stock[i]).join("　"));
-    }else{
-      title("戦闘報告　／　通算 "+fmt(o.total)+" 撃破");
-      note("最大単発 "+fmt(l.peak)+"　 被ダメージ "+fmt(l.hurt)+"　 ジャスト回避 "+fmt(l.perfect)+" 回");
-      const filter=document.createElement("div");filter.className="j-filter";right.append(filter);
-      [l,l.current,l.last].forEach((obj,i)=>{
-        const a=button(["通算","現在の区画","直前の区画"][i],"",()=>{scope=i;render()});
-        a.disabled=!obj;a.setAttribute("aria-pressed",String(scope===i));filter.append(a)
-      });
-      const group=[l,l.current,l.last][scope];
-      note((group.name||"遠征記録")+"　"+clock(Math.floor(group.time))+"　／　DPSは区間全体の平均。最大単発以外は超過分を除外");
-      const table=document.createElement("table");right.append(table);
-      table.innerHTML="<tr><th>攻撃元</th><th>ダメージ</th><th>DPS</th><th>撃破</th></tr>";
-      for(const [key,v] of Object.entries(group.weapons).sort((a,b)=>b[1].damage-a[1].damage)){
-        const name=starterLabels[key]||workshop.find(a=>a.id===key)?.attack||key;
-        const row=table.insertRow();for(const n of [name,fmt(v.damage),fmt(v.damage/Math.max(.01,group.time)),v.kills])row.insertCell().textContent=n;
+    }
+
+    function battlePage(){
+      const figures=make("dl","j-figures");right.append(figures);
+      for(const [key,value] of [["通算撃破",fmt(o.total)],["最大の一撃",fmt(l.peak)],["受けたダメージ",fmt(l.hurt)],["ジャスト回避",fmt(l.perfect)+"回"]]){
+        const cell=make("div");cell.append(make("dt","",key),make("dd","",value));figures.append(cell)
       }
-      if(!Object.keys(group.weapons).length)note("命中するとここに戦績が記録されます。");
-      title("研究費台帳");
-      for(const [k,v] of Object.entries(l.chapters))note("★"+k+"　獲得 "+fmt(v.earned)+"　支出 "+fmt(v.spent)+"　差引 "+fmt(v.earned-v.spent)+" RP");
+      title("攻撃ごとの戦績");
+      const filter=make("div","j-filter");right.append(filter);
+      [l,l.current,l.last].forEach((obj,i)=>{
+        const el=button(["通算","今の区画","前の区画"][i],"tool",()=>{scope=i;render()});
+        el.disabled=!obj;el.setAttribute("aria-pressed",String(scope===i));filter.append(el)
+      });
+      const group=[l,l.current,l.last][scope],rows=Object.entries(group.weapons).sort((x,y)=>y[1].damage-x[1].damage);
+      const sum=rows.reduce((n,[,v])=>n+v.damage,0)||1,top=rows[0]?.[1].damage||1;
+      note((group.name||"遠征全体")+"　"+clock(Math.floor(group.time)));
+      const chart=make("ol","j-ranking");right.append(chart);
+      for(const [key,v] of rows){
+        const row=make("li"),index=workshop.findIndex(x=>x.id===key),track=make("span","track"),inner=make("i");
+        const icon=starterLabels[key]?skillIcon(0,"attack",key):index>0?skillIcon(index,"attack"):make("i","j-mark");
+        inner.style.width=v.damage/top*100+"%";track.append(inner);
+        const head=make("div");head.append(make("strong","",starterLabels[key]||workshop[index]?.attack||key),make("b","",Math.round(v.damage/sum*100)+"%"));
+        const sub=make("small","","ダメージ "+fmt(v.damage)+"　毎秒 "+fmt(v.damage/Math.max(.01,group.time))+"　撃破 "+fmt(v.kills));
+        row.append(icon,head,track,sub);chart.append(row)
+      }
+      if(!rows.length)note("敵に攻撃が当たると、ここに戦績が出ます。");
+      else note("毎秒は区間全体の平均です。最大の一撃のほかは、敵の残りHPを超えた分を数えません。").className="j-small";
+      title("研究ポイントの収支");
+      const book=make("table");right.append(book);
+      book.innerHTML="<tr><th>章</th><th>獲得</th><th>支出</th><th>差引 RP</th></tr>";
+      for(const [k,v] of Object.entries(l.chapters)){
+        const row=book.insertRow();
+        for(const text of ["第"+k+"章","＋"+fmt(v.earned),"−"+fmt(v.spent),fmt(v.earned-v.spent)])row.insertCell().textContent=text
+      }
+    }
+
+    function skillPage(){
+      const owned=make("div","pause-kit"),fusions=make("div","pause-kit");
+      showResonances(fusions);showInventory(owned);
+      const pair=make("div","j-skills");pair.append(fusions,owned);right.append(pair);
     }
   }
   render();panel.showModal();panel.scrollTop=0;

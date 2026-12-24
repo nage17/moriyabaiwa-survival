@@ -2,7 +2,7 @@
 /* Interface theme: the pixel-art control room of a Soviet works.
    Plum iron plates, amber edges and rivets, red enamel signs, pressure gauges.
    One face (DotGothic16) and hard pixels everywhere; avoid soft blurs.
-   Loaded last. Journal, armory, research and institute keep their own sheets. */
+   Loaded last. Notebook, armory, research and institute keep their own sheets. */
 :root {
   color-scheme: dark;
   --ink: #10191b; --night: #100f19; --well: #191924; --plate: #24212c; --steel: #383440; --steel-hi: #5b5663;
@@ -201,13 +201,12 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #intro { width: min(100%, 1020px); }
 .poster { position: relative; display: grid; place-content: center; justify-items: center; height: 144px; margin: -14px -14px 0; overflow: hidden; background: url("ui-hall.png") center bottom/1032px 168px; image-rendering: pixelated; border-bottom: 4px solid var(--night); }
 .poster h1 {
-  position: relative; border: 16px solid; border-image: url("ui-sign.png") 8 fill/16px; padding: 4px 14px; margin-top: 20px; text-align: center;
+  position: relative; border: 16px solid; border-image: url("ui-sign.png") 8 fill/16px; padding: 4px 14px; margin-top: 6px; text-align: center;
   font-size: 40px; letter-spacing: .02em; line-height: 1.1; white-space: nowrap; text-shadow: 2px 2px #4c1720, 4px 4px #4c1720;
 }
 .poster h1::before, .poster h1::after { content: ""; position: absolute; bottom: 100%; margin-bottom: 14px; width: 6px; height: 40px; background: repeating-linear-gradient(#c9bfb6 0 4px, #100f19 4px 6px, #8c8490 6px 10px, #100f19 10px 12px); }
 .poster h1::before { left: 14px; }
 .poster h1::after { right: 14px; }
-.poster .eyebrow { order: 2; margin: 8px 0 0; padding: 0 12px; font-size: 14px; color: var(--gold); background: var(--night); }
 .front-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: auto auto auto 1fr; gap: 12px 26px; padding: 12px 0 0; }
 .front-desk > * { grid-column: 1; min-width: 0; }
 .front-desk h2 { font-size: 17px; letter-spacing: 0; text-shadow: none; font-synthesis-weight: none; color: var(--gold); }
@@ -342,7 +341,7 @@ dialog { border-radius: 0; }
 dialog::backdrop { background: #0b0a12d9 !important; }
 :is(#orders, #operations) { padding: 0; max-width: 100vw; }
 :is(#orders, #operations) > header {
-  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; margin: -8px -8px 0; padding: 0 0 0 8px;
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; margin: -8px 0 0; padding: 0 0 0 8px;
   border: 12px solid; border-image: url("ui-sign.png") 8 fill/16px; image-rendering: pixelated; font-size: 21px; line-height: 1.3; color: #ffe5a9; text-shadow: 2px 2px #4c1720;
 }
 #orders > header strong { font-weight: 400; }
@@ -358,7 +357,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 
 /* Change log: the notice board by the works gate */
 #orders.news { width: min(780px, 97vw); }
-.news-filter { position: sticky; top: 60px; z-index: 4; display: flex; gap: 6px; margin: 0 -4px; padding: 12px 4px 10px; background: var(--plate); border-bottom: 2px solid var(--bronze); }
+.news-filter { position: sticky; top: 60px; z-index: 4; display: flex; gap: 6px; padding: 12px 0 10px; background: var(--plate); border-bottom: 2px solid var(--bronze); }
 .news-filter button { flex: 1; min-height: 42px; padding: 4px 2px; font-size: 14px; white-space: nowrap; }
 .news-filter button[aria-pressed=true] { background: #692d29; color: #ffde87; border-color: #ffca70; box-shadow: inset 0 -4px #48202a; }
 .news-issue { margin-top: 12px; border: 2px solid var(--bronze); box-shadow: 0 0 0 2px var(--night); background: #191924d9; }
@@ -383,7 +382,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 
 /* Expedition map: chapters strung along one railway */
 #operations { width: min(980px, 97vw); max-height: 95dvh; overflow: auto; overscroll-behavior: contain; scrollbar-color: #a67845 #181a29; }
-#operations .flag { display: block; width: calc(100% + 28px); margin: 0 -14px; height: clamp(76px, 13vw, 128px); object-fit: cover; image-rendering: pixelated; border-bottom: 4px solid var(--night); }
+#operations .flag { display: block; width: 100%; height: clamp(76px, 13vw, 128px); object-fit: cover; image-rendering: pixelated; border-bottom: 4px solid var(--night); }
 #operations .op-note { margin: 12px 0 0; font-size: 14px; }
 .op-note:empty { display: none; }
 #operations nav { display: flex; gap: 10px; margin-block: 14px; }
@@ -428,7 +427,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 /* ---------- Lobby, armory, journal, institute: house buttons only ---------- */
 #lobby { padding: 0; width: min(500px, 97vw); }
 #lobby h2 { font-size: 24px; }
-#kit > header .tool, #research header .tool, #journal header button { min-height: 44px; }
+#kit > header .tool, #research header .tool { min-height: 44px; }
 #kit .primary { margin-top: 8px; min-height: 48px; }
 :is(#kit, #lab, #research) :is(.tool, .primary) { font-weight: 400; }
 
@@ -441,8 +440,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   .panel, #intro, #orders, #operations, #lobby { border-width: 20px; }
   .panel, #intro { box-shadow: none; }
   .poster { height: 128px; margin: -11px -11px 0; background-size: 688px 112px; }
-  .poster h1 { font-size: clamp(21px, 7.1vw, 42px); padding: 2px 4px; margin-top: 14px; border-width: 14px; }
-  .poster .eyebrow { margin-top: 6px; font-size: 13px; }
+  .poster h1 { font-size: clamp(21px, 7.1vw, 42px); padding: 2px 4px; margin-top: 4px; border-width: 14px; }
   .front-desk { display: flex; flex-direction: column; gap: 14px; }
   .order-bar { align-self: stretch; }
   .timed { margin: 2px; padding: 11px 10px 14px; }
@@ -482,8 +480,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   #modal[data-kind=pause] { grid-template-columns: 1fr; grid-template-rows: none; }
   .pause-kit { grid-column: 1; grid-row: auto; scroll-margin: 10px; max-height: none; }
   .op-brief { grid-template-columns: 1fr; gap: 6px; }
-  #operations .flag { width: calc(100% + 22px); margin: 0 -11px; }
-  :is(#orders, #operations) > header { margin: -6px -6px 0; }
+  :is(#orders, #operations) > header { margin: -6px 0 0; }
   #operations nav { flex-direction: column; }
   #operations section { grid-template-columns: 1fr; gap: 8px; }
   .op-rules dl > div { grid-template-columns: 1fr; gap: 0; }

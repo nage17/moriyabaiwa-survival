@@ -1,71 +1,165 @@
-.journal-entry,#journal header button{background:#931f20;color:#ffe39c;border:1px solid #f9b668;box-shadow:inset 0 0 0 3px #69151b;padding:8px 16px;font-weight:900}
-#journal{color:#37271e;width:min(976px,97vw);max-width:98vw;max-height:96dvh;padding:9px;background:repeating-linear-gradient(45deg,#431719 0 2px,#491719 2px 4px);border:3px solid #290f12;box-shadow:inset 0 0 0 2px #ce9851,inset 0 0 0 5px #731f20,0 18px 55px #000c;font-size:14px;scrollbar-color:#ab7648 #482026}
-#journal[open]{animation:j-turn .19s ease-out}
-@keyframes j-turn{from{transform:translateY(8px) perspective(800px) rotateX(5deg);opacity:.5}}
+.journal-entry{background:#931f20;color:#ffe39c;border:1px solid #f9b668;box-shadow:inset 0 0 0 3px #69151b;padding:8px 16px}
+
+/* Expedition notebook: red cover, riveted corners, ruled paper */
+#journal{
+  --page:#ecd3a0;--sheet:#fbebc4;--print:#35221b;--faded:#735340;--stamp:#8d231c;--rule:#c19c63;--good:#1c6150;
+  width:min(1020px,98vw);max-width:none;max-height:96dvh;padding:0;overflow:auto;color:var(--print);font-size:14px;line-height:1.5;
+  border:20px solid;border-image:url("ui-frame.png") 12/24px;background:#5a1a1c;image-rendering:pixelated;scrollbar-color:#ab7648 #482026;
+  background-clip:border-box;background-origin:border-box
+}
 #journal::backdrop{background:#0e131ad9}
-#journal header,#journal .j-id,#journal nav,#journal .j-filter{display:flex;align-items:center;gap:10px}
-#journal header{background:linear-gradient(110deg,#a42a22,#651a1c);color:#ffdb8a;padding:8px 15px;border:1px solid #cf8e49}
-#journal header strong{font-size:23px;letter-spacing:.14em;text-shadow:2px 2px #401419}
-#journal header span{font:bold 13px var(--mono);letter-spacing:.18em;opacity:.85}
-#journal header b{margin-left:auto;font:900 19px var(--mono);color:#fff0bb}
-#journal nav{gap:2px;background:#28191a;padding:5px 4px 0}
-#journal nav button,#journal .j-filter button{background:#394443;color:#f0dcad;font-weight:800;padding:8px 0;flex:1;border:none;border-top:2px solid #81734f}
-#journal nav [aria-pressed=true]{color:#862a21;background:#f5dcaa;border-color:#ffba48}
-#journal button:hover:not(:disabled){filter:brightness(1.12)}
-#journal button:focus-visible{outline:2px solid #eb7d24;outline-offset:-2px}
-.j-spread{display:grid;grid-template-columns:31% 1fr;background:#e9ce98;background-image:repeating-linear-gradient(0deg,#a26e3514 0 1px,transparent 1px 5px),repeating-linear-gradient(93deg,transparent 0 3px,#fff2c818 3px 5px)}
-#journal aside{padding:16px 18px;background:linear-gradient(90deg,#a4703f4d,transparent 8%,transparent 90%,#7b49175c);border-right:2px solid #754322}
-#journal .j-id{justify-content:space-between;font-weight:900;color:#7b231c;margin:5px 0 8px}
-#journal canvas,#journal img{image-rendering:pixelated}
-#journal aside>canvas{width:100%;display:block;outline:2px solid #66391e;outline-offset:2px;margin:13px auto 15px}
-.j-health{position:relative;background:#352422;color:#ffebbd;text-align:center;font:bold 14px/22px var(--mono);border:2px solid #512e1a;margin-bottom:12px}
-.j-health div{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ab2b20 0 9px,#95211b 9px 10px);border-top:2px solid #df5a38}
-.j-health b{position:relative;text-shadow:1px 1px #210e0c}
-#journal .j-gear{display:flex;align-items:center;width:100%;gap:8px;text-align:left;background:#50302110;border:0;border-bottom:1px solid #a98555;padding:5px;color:#35221b;font-weight:bold}
-#journal .j-gear:hover{background:#f9e3b7}
-#journal .j-gear :first-child{width:34px;height:34px;background:#392c26;border:2px solid #af7b3d}
-.j-gear small{color:#84291c}
-#journal section{padding:12px 20px 10px;min-width:0;background:linear-gradient(90deg,#73441f42,transparent 5%,transparent 96%,#94541e26)}
-#journal h3{font-size:15px;letter-spacing:.08em;margin:3px 0 9px;border-bottom:3px double #99422e;padding-bottom:5px;color:#86251d}
-.j-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 9px}
-.j-grid button{display:grid;align-items:center;grid-template-columns:40px 1fr auto minmax(84px,auto);text-align:left;padding:3px 7px 3px 3px;background:#fff1c16b;color:#35281c;border:1px solid #b6925b;box-shadow:0 1px #fbedc1;font-size:14px;font-weight:800}
-.j-grid canvas{width:36px}
-.j-grid b{font:900 16px var(--mono);text-align:right}
-.j-grid em{padding-left:4px;font:900 13px var(--mono);color:#18564b;text-align:right}
-.j-grid [aria-pressed=true],#journal .j-filter [aria-pressed=true]{background:#822823;color:#fff3c8;border-color:#75221e}
-.j-grid [aria-pressed=true] em{color:#ffdf82}
-#journal section p{font-size:13px;line-height:1.6;margin:8px 0;font-weight:600}
-#journal .j-detail{border-left:4px solid #95271f;padding:8px 10px;background:#fff1c38f;min-height:58px}
-#journal table{border-collapse:collapse;width:100%;text-align:right;margin-bottom:16px}
-#journal th,#journal td{padding:5px;border-bottom:1px solid #a67a43}
-#journal th:first-child,#journal td:first-child{text-align:left}
-.j-map{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.j-map div{background:#73452317;padding:7px;font-weight:bold}
-.j-map .here{background:#942a20;color:#fff0b0}
-.j-map .past{color:#456052}
-#journal button:disabled{opacity:.5}
-@media(max-width:900px){
- #journal section,#journal aside{padding:9px}
- .j-grid{gap:3px}.j-grid button{grid-template-columns:31px 1fr auto minmax(63px,auto);font-size:12px;padding:4px 2px}
- .j-grid canvas{width:28px}.j-grid b,.j-grid em{font-size:12px}
- #journal .j-gear,#journal .j-id{font-size:12px}
+#journal canvas{image-rendering:pixelated}
+#journal button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+#journal header{display:flex;align-items:center;gap:14px;margin:-6px 0 0;padding:0 0 0 8px;border:12px solid;border-image:url("ui-sign.png") 8 fill/16px;color:#ffe5a9}
+#journal header strong{font-weight:400;font-size:22px;text-shadow:2px 2px #4c1720}
+#journal header b{margin-left:auto;font-weight:400;font-size:18px}
+
+/* Index tabs along the top edge */
+#journal nav{position:sticky;top:-1px;z-index:4;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:8px 3px 0;background:#5a1a1c}
+#journal nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:46px;padding:4px 2px;border:2px solid #290f12;border-bottom:0;background:#8f6a45;color:#fff0cc;font-size:15px;box-shadow:inset 2px 2px #b98d5c}
+#journal nav button:hover{background:#a67c50}
+#journal nav canvas{width:33px}
+#journal nav button[aria-pressed=true]{background:var(--page);color:var(--stamp);box-shadow:inset 0 5px #c8352a}
+
+.j-spread{display:grid;grid-template-columns:270px 1fr;margin-bottom:-6px;background:var(--page) repeating-linear-gradient(0deg,#a26e351c 0 2px,transparent 2px 8px)}
+#journal aside{padding:12px 14px 8px;border-right:4px double #8a5a33;background:#d9b87f66}
+#journal aside>canvas{display:block;width:100%;height:124px;object-fit:cover;object-position:50% 54%;border:4px solid #4a2b22;outline:2px solid #d59a4e;outline-offset:-4px}
+.j-id{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:15px;color:var(--stamp)}
+.j-id span{color:var(--print)}
+.j-health{position:relative;margin:5px 0 7px;border:3px solid #35221b;background:#4a332c;color:#fff0cc;text-align:center;line-height:22px}
+.j-health div{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#c8352a 0 9px,#8e2620 9px 11px)}
+.j-health b{position:relative;font-weight:400;text-shadow:2px 0 #35110e,-2px 0 #35110e,0 2px #35110e,0 -2px #35110e}
+.j-worn{display:grid;gap:3px}
+.j-gear{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:0 6px 0 0;border:2px solid #b08a55;background:var(--sheet);color:var(--print);text-align:left;font-size:14px;line-height:1.2}
+.j-gear:hover{background:#fff6de;border-color:var(--stamp)}
+.j-gear>:first-child{flex:none;width:34px;height:34px;padding:1px;background:#2a2330}
+.j-gear>i{display:grid;place-items:center;font-style:normal;font-size:20px;color:#c39a62}
+.j-gear small{display:block;font-size:12px;color:var(--stamp)}
+.j-gear.empty{background:none;border-style:dashed;color:var(--faded)}
+.j-works{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.j-works .tool{position:relative;display:flex;align-items:center;gap:5px;padding:4px 5px;font-size:13px;line-height:1.2;text-align:left}
+.j-works canvas{flex:none;width:28px}
+.j-works b{position:absolute;right:-3px;top:-6px;padding:0 5px;border:2px solid #100f19;background:#69ffbe;color:#100f19;font-weight:400;font-size:12px;line-height:16px}
+
+#journal section{min-width:0;padding:4px 18px 18px}
+#journal h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 8px;padding-bottom:4px;border-bottom:4px double var(--stamp);font-weight:400;font-size:18px;color:var(--stamp)}
+#journal h3 span{font-size:13px;color:var(--faded)}
+#journal section>p{margin:9px 0;font-size:14px;line-height:1.65}
+#journal section>.j-small{font-size:13px;color:var(--faded)}
+
+/* Status */
+.j-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.j-grid button{display:flex;align-items:center;gap:8px;min-width:0;min-height:54px;padding:4px 6px;border:2px solid var(--rule);background:var(--sheet);color:var(--print);text-align:left}
+.j-grid button:hover{background:#fff6de}
+.j-grid canvas{flex:none;width:33px}
+.j-stat{min-width:0;line-height:1.25}
+.j-stat small{display:block;font-size:13px;color:var(--faded)}
+.j-stat b{font-weight:400;font-size:17px;white-space:nowrap}
+.j-grid [data-change="1"] b{color:var(--good)}
+.j-grid [data-change="1"] b::after{content:"▲";margin-left:3px;font-size:11px}
+.j-grid [data-change="-1"] b{color:#b1271c}
+.j-grid [data-change="-1"] b::after{content:"▼";margin-left:3px;font-size:11px}
+.j-grid button[aria-pressed=true]{border-color:#5d1512;background:var(--stamp)}
+.j-grid button[aria-pressed=true] :is(b,small){color:#fff0cc}
+.j-detail{position:sticky;bottom:0;z-index:2;margin:14px -8px -8px;padding:9px 13px;border:2px solid #100f19;border-left:8px solid #c8352a;background:#2c2430;color:#f6e5c4;font-size:14px;line-height:1.55}
+.j-detail strong{display:block;font-weight:400;font-size:16px;color:#ffd182}
+.j-detail small{margin-left:12px;font-size:13px;color:#cdb893}
+.j-effects{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.j-effects li{display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:start}
+.j-effects b{padding:1px 7px;background:var(--stamp);color:#fff0cc;font-weight:400;font-size:13px}
+
+/* Route map */
+.j-now{display:grid;grid-template-columns:108px 1fr;gap:16px;margin-top:14px;padding:12px;border:4px solid #4a2b22;outline:2px solid #d59a4e;outline-offset:-4px;background:var(--sheet)}
+.j-now>canvas{width:108px;height:108px;border:4px solid #4a2b22;background:#1d1a26}
+.j-now strong{font-weight:400;font-size:21px;line-height:1.3;color:var(--stamp)}
+.j-now dl{display:grid;gap:3px;margin:6px 0 0}
+.j-now dl>div{display:grid;grid-template-columns:6.4em 1fr;gap:8px}
+.j-now dt{color:var(--faded)}
+.j-now dd{margin:0}
+.j-now dl>div:first-child dd{font-size:16px;color:var(--stamp)}
+.j-pips{display:inline-flex;gap:3px;margin-right:9px;vertical-align:-1px}
+.j-pips i{width:12px;height:12px;border:2px solid #6d4a30;background:#cfae77}
+.j-pips i.on{background:#c8352a}
+.j-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 0;margin:0;padding:0;list-style:none}
+.j-map .j-chapter{grid-column:1/-1;margin-top:5px;color:var(--stamp);font-size:15px}
+.j-map li:not(.j-chapter){position:relative;display:grid;justify-items:center;text-align:center;padding:4px 1px}
+/* Track running behind the station badges */
+.j-map li:not(.j-chapter)::before{content:"";position:absolute;left:0;right:0;top:22px;height:16px;background:url("ui-rail.png") 0 0/24px 16px repeat-x;opacity:.8}
+.j-map canvas{position:relative;width:50px;height:50px;border:3px solid #4a2b22;background:#1d1a26;filter:grayscale(.85)}
+.j-map .past canvas,.j-map .here canvas{filter:none}
+.j-stop{position:relative;font-size:15px;line-height:1.25}
+.j-stop small{display:block;font-size:12px;color:var(--faded)}
+.j-map .j-pips{margin:2px 0 0}
+.j-map .past small{color:var(--good)}
+.j-map .here{background:var(--stamp);color:#fff0cc}
+.j-map .here small{color:#ffd182}
+.j-stock{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.j-stock span{display:flex;align-items:center;gap:8px;padding:6px 9px;border:2px solid var(--rule);background:var(--sheet)}
+.j-stock b{margin-left:auto;font-weight:400;font-size:18px;color:var(--stamp)}
+.j-bar{display:grid;grid-template-columns:4em 1fr 3.4em;gap:10px;align-items:center;margin:6px 0}
+.j-bar b{font-weight:400;text-align:right}
+#journal .track{display:block;height:14px;border:3px solid #35221b;background:#4a332c}
+#journal .track i{display:block;height:100%;background:repeating-linear-gradient(90deg,#c8352a 0 9px,#8e2620 9px 11px)}
+#journal section>.j-wire{padding:9px 13px;border:2px dashed #8a5a33;background:var(--sheet)}
+
+/* Battle record */
+.j-figures{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 0}
+.j-figures div{padding:7px 10px;border:2px solid #100f19;background:#2c2430;color:#f6e5c4}
+.j-figures dt{font-size:13px;color:#cdb893}
+.j-figures dd{margin:0;font-size:23px;line-height:1.25;color:#ffd182}
+.j-filter{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.j-filter .tool[aria-pressed=true]{background:var(--stamp);box-shadow:inset 0 -4px #5d1512,0 3px #100f19;color:#ffe5a9}
+.j-ranking{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.j-ranking li{display:grid;grid-template-columns:42px 1fr;gap:2px 10px;align-items:center;padding:6px 9px 6px 6px;border:2px solid var(--rule);background:var(--sheet)}
+.j-ranking li>:first-child{grid-row:1/4;width:42px;height:42px;padding:3px;background:#2a2330}
+.j-ranking .j-mark{background:#2a2330 url("ui-emblem.png") center/36px no-repeat}
+.j-ranking div{display:flex;justify-content:space-between;font-size:16px}
+.j-ranking :is(strong,b){font-weight:400}
+.j-ranking b{color:var(--stamp)}
+.j-ranking small{font-size:13px;color:var(--faded)}
+#journal table{width:100%;border-collapse:collapse;text-align:right}
+#journal :is(th,td){padding:6px 5px;border-bottom:2px dotted var(--rule);font-weight:400}
+#journal th{color:var(--faded);font-size:13px}
+#journal :is(th,td):first-child{text-align:left}
+
+/* Skills reuse the pause screen's lists */
+.j-skills{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#journal .pause-kit{grid-area:auto;margin:14px 0 0;max-height:none;color:#fff0d1}
+#journal .pause-kit h3{border-color:#956948;color:#ffd182;margin-top:0;font-size:16px}
+
+@media(max-width:849px){
+  #journal{width:100vw;max-height:100dvh;border-width:14px;border-image-width:18px}
+  #journal header{margin:-4px 0 0;border-width:10px;padding-left:4px}
+  #journal header strong{font-size:19px}
+  #journal header b{font-size:15px}
+  #journal nav{padding:6px 2px 0;gap:2px}
+  #journal nav button{flex-direction:column;gap:0;font-size:12px;letter-spacing:-.5px;padding:4px 0 3px}
+  #journal nav canvas{width:28px}
+  .j-spread{display:block;margin-bottom:-4px}
+  /* The soldier's page belongs to the first tab; the others start at once. */
+  #journal:not([data-page="0"]) aside{display:none}
+  #journal aside{display:grid;grid-template-columns:112px 1fr;gap:0 11px;align-content:start;padding:11px 10px 12px;border-right:0;border-bottom:4px double #8a5a33}
+  #journal aside>canvas{grid-row:1/4;align-self:center;height:auto}
+  .j-id{margin-top:0}
+  .j-health{margin:4px 0 0}
+  .j-worn{grid-column:1/-1;grid-template-columns:1fr 1fr;margin-top:9px}
+  .j-gear{font-size:13px}
+  .j-gear:first-child{grid-column:1/-1}
+  .j-works{grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:5px}
+  .j-works .tool{flex-direction:column;gap:2px;padding:6px 1px;font-size:12px;letter-spacing:-.5px}
+  #journal section{padding:0 10px 12px}
+  .j-grid{grid-template-columns:1fr 1fr}
+  .j-detail{margin:12px -6px -8px}
+  .j-now{grid-template-columns:62px 1fr;gap:10px;padding:10px}
+  .j-now>canvas{width:62px;height:62px}
+  .j-now dl{grid-column:1/-1}
+  .j-now>div{display:contents}
+  .j-now strong{align-self:center}
+  .j-stop{font-size:13px}
+  .j-stock{grid-template-columns:1fr 1fr}
+  .j-figures{grid-template-columns:1fr 1fr}
+  .j-skills{grid-template-columns:1fr}
 }
-@media(max-width:735px){
- .j-spread{display:block}#journal header span{display:none}#journal header strong,#journal header b{font-size:14px}
- #journal header{padding:6px;gap:4px}#journal header button{padding:6px;font-size:12px}
- #journal nav{position:sticky;top:0;z-index:2}#journal nav button{font-size:12px;padding:9px 0}
- #journal aside{display:grid;grid-template-columns:30% 1fr;column-gap:12px;border-right:0}
- #journal aside>canvas{grid-row:1/5;margin:4px auto;max-width:150px;align-self:center}
- #journal aside>.j-id{display:none}#journal .j-gear{padding:2px}#journal .j-gear :first-child{width:21px;height:21px}
- #journal .j-id{margin:0 0 3px}.j-health{margin:0;line-height:15px}
- #journal section{padding-top:0}.j-map{font-size:12px}
-}
-@media(max-width:510px){
- .j-grid button{grid-template-columns:32px 1fr auto}.j-grid canvas{grid-row:span 2}.j-grid em{grid-column:2/4;text-align:left}
- #journal .j-detail{position:sticky;bottom:0;background:#ffe8b4}
- #journal section{padding:5px}#journal{padding:6px}
-}
-@media(prefers-reduced-motion:reduce){#journal[open]{animation:none}}
 
 /* Red Army equipment locker */
 #kit{width:min(916px,97vw);padding:0 14px 16px;border:4px double #dda451;background:repeating-linear-gradient(0deg,#151e24 0 3px,#192329 3px 5px);box-shadow:0 0 0 5px #351917,0 18px 52px #000a}
@@ -98,11 +192,9 @@
  #kit .arm-rack{gap:3px}.arm-rack canvas,.arm-rack i{width:40px;height:40px;line-height:40px}
  .arm-rack small,.arm-rack button{font-size:11px;letter-spacing:0;padding:4px 1px}
  #kit .arm-heading,#kit header{font-size:12px;gap:5px}
- #journal aside>canvas{grid-row:1/7}
 }
 @media(max-width:510px){
  #kit{padding:0 6px 10px}#kit header{margin:0 -6px;padding:6px}
  .arm-catalog{grid-template-columns:1fr}
  #kit .arm-heading button{padding:5px}
- #journal .j-gear{font-size:11px;gap:4px}
 }

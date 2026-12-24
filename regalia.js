@@ -218,48 +218,62 @@ function activeRegalia(o,p){
 }
 function collectionPage(right,o,p,render,selected,remember){
   const b=o.bag;
-  right.innerHTML='<h3>赤軍装備図鑑　'+b.owned.length+' / 40</h3><div class="seals"></div><div class="inventory"></div><div class="dossier"></div>';
-  const [badges,grid,info]=right.querySelectorAll("div");
+  right.innerHTML='<h3>赤軍装備図鑑<span>入手 '+b.owned.length+' / 40</span></h3><div class="seals" role="group" aria-label="装備の系統"></div><div class="j-catalog"><div class="inventory"></div><div class="dossier" aria-live="polite"></div></div>';
+  const badges=right.querySelector(".seals"),grid=right.querySelector(".inventory"),info=right.querySelector(".dossier");
   regalia.sets.forEach(([name],i)=>{
     const el=button("","",()=>inspect(12+4*i));el.append(seal(i),name);badges.append(el)
   });
-  gearSlots.forEach((_,slot)=>relics.forEach((item,id)=>{
-    if(gearSlot(id)!==slot)return;
-    const el=button("","",()=>inspect(id));el.title=item[0];el.setAttribute("aria-label",item[0]);el.dataset.id=id;
-    el.className=b.slots.includes(id)?"worn":b.owned.includes(id)?"found":"missing";
-    el.append(marchIcon(id));grid.append(el)
-  }));
+  gearSlots.forEach((slotName,slot)=>{
+    const heading=document.createElement("h4");heading.textContent=slotName;grid.append(heading);
+    relics.forEach((item,id)=>{
+      if(gearSlot(id)!==slot)return;
+      const state=b.slots.includes(id)?"worn":b.owned.includes(id)?"found":"missing";
+      const el=button("",state,()=>inspect(id));el.title=item[0];
+      el.setAttribute("aria-label",item[0]+"　"+{worn:"装備中",found:"所持",missing:"未入手"}[state]);el.dataset.id=id;
+      el.append(marchIcon(id));grid.append(el)
+    })
+  });
   function inspect(id){
     remember(id);
     const g=regalia.group(id),active=b.slots.includes(id),owned=b.owned.includes(id);
-    for(const el of grid.children)el.setAttribute("aria-pressed",String(+el.dataset.id===id));
+    for(const el of grid.querySelectorAll("button")){
+      const kin=+el.dataset.id;
+      el.setAttribute("aria-pressed",String(kin===id));el.classList.toggle("kin",g>=0&&regalia.group(kin)===g)
+    }
     Array.from(badges.children).forEach((el,i)=>el.setAttribute("aria-pressed",String(g===i)));
     info.replaceChildren(marchIcon(id));
-    const text=(s,cls="")=>{const row=document.createElement("div");row.className=cls;row.textContent=s;info.append(row)};
-    text(marchName(id)+"　／　"+relics[id][1]+"　"+(active?"装備中":owned?"所持":"未入手"),"item-title");
-    text(regalia.source(id)+"　◆ "+relics[id][2]+"　覚醒 "+marchSpecial[id]);
+    const text=(s,cls="",tag="div")=>{const row=document.createElement(tag);row.className=cls;row.textContent=s;info.append(row);return row};
+    const title=text(marchName(id),"item-title"),state=document.createElement("small");
+    state.textContent=relics[id][1]+"　"+(active?"装備中":owned?"所持":"未入手");state.dataset.state=active?"worn":owned?"found":"missing";title.append(state);
+    text(relics[id][2],"item-effect");
+    text("覚醒　"+marchSpecial[id]);
     if(regalia.curse(id))text(regalia.curse(id),"penalty");
+    if(!owned)text("入手先　"+regalia.source(id),"item-source");
+    if(owned)info.append(button(active?"装備を外す":"装備する","primary issue",()=>{if(active)removeGear(id);else equipMarch(id);render()}))
     if(g>=0){
-      const count=regalia.size(b.slots,g);
-      text(regalia.sets[g][0]+"　"+count+"/4　"+regalia.sets[g].slice(1).map((effect,i)=>(i+2<=count?"★":"☆")+(i+2)+" "+effect).join("　"),"set-list")
+      const count=regalia.size(b.slots,g),list=document.createElement("ul");
+      text(regalia.sets[g][0]+"の系統　"+count+"/4 装備中","set-list");
+      regalia.sets[g].slice(1).forEach((effect,i)=>{
+        const row=document.createElement("li");row.className=i+2<=count?"on":"";row.textContent=(i+2)+"個　"+effect;list.append(row)
+      });
+      info.append(list)
     }
     if(!active&&owned){
       const changes=regalia.preview(id,b).split(" ／ ").filter(t=>/^(発動|解除)/.test(t));
       const diff=equipmentDelta(id,p,o);
-      if(changes.length)text(changes.join("　"));
-      if(diff)text(diff)
+      if(changes.length||diff)text("装備すると","set-list");
+      for(const line of [...changes,...(diff?diff.split("　"):[])])text(line,"item-change")
     }
-    if(owned)info.append(button(active?"装備を外す":"装備する","issue",()=>{if(active)removeGear(id);else equipMarch(id);render()}))
   }
   inspect(selected)
 }
 function journalSettings(right,panel){
-  right.innerHTML="<h3>通信・演出設定</h3>";
+  right.innerHTML="<h3>音と演出</h3>";
   const controls=document.createElement("div");controls.className="j-controls";right.append(controls);
   for(const [i,el] of [ui.bgm,ui.sound,ui.actions.querySelector('[aria-pressed]')].entries()){
     if(!el)continue;
-    const btn=button("","",()=>el.click());
-    function sync(){btn.replaceChildren(diaryIcon([7,8,12][i]),el.textContent)}
+    const btn=button("","tool switch",()=>el.click());
+    function sync(){btn.textContent=el.textContent;btn.setAttribute("aria-pressed",String(/ON/.test(el.textContent)))}
     sync();controls.append(btn);
     const observer=new MutationObserver(sync);observer.observe(el,{childList:true});
     btn.dispose=()=>{observer.disconnect();panel.removeEventListener("close",btn.dispose)};
@@ -268,6 +282,6 @@ function journalSettings(right,panel){
   const original=document.getElementById("branch-opacity"),copy=original.cloneNode(),label=document.createElement("label"),value=document.createElement("output");
   copy.removeAttribute("id");copy.value=original.value;value.value=copy.value+"%";
   copy.oninput=()=>{original.value=copy.value;original.oninput();value.value=copy.value+"%"};
-  label.append("追加攻撃の不透明度　",copy,value);right.append(label);
-  right.append(button("戦闘に戻る","issue",()=>{panel.close();if(mode==="pause")pauseGame()}))
+  label.append("追加攻撃の濃さ",copy,value);right.append(label);
+  right.append(button("戦闘に戻る","primary issue",()=>{panel.close();if(mode==="pause")pauseGame()}))
 }
