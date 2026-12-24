@@ -384,14 +384,14 @@ function drawWyrm(e){
   ctx.restore();
 }
 // Attacks already in flight are drawn separately so they can be outlined.
-const wyrmShots=new Set(["wave","vortex","pollen","shard","venom","ray"]);
+const wyrmShots=new Set(["vortex","pollen","shard","venom","ray"]);
 function drawWyrmField(camera,w,h,flying=false){
   const state=run.wyrms;
   if(!state)return;
   if(!flying)for(const b of state.bodies)wyrmSprite(b.role,b.x,b.y,113,.52);
   for(const q of state.fx){
     const {x,y,t,kind}=q;
-    if((t>=0&&wyrmShots.has(kind)&&!(kind==="wave"&&q.eye&&(q.r||52)<90))!==flying)continue;
+    if((t>=0&&wyrmShots.has(kind))!==flying)continue;
     if(Math.abs(x-camera.x)>w/2+140||Math.abs(y-camera.y)>h/2+140){
       if(kind!=="arm"&&kind!=="wave"&&kind!=="ray")continue;
     }

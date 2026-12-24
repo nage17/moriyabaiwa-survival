@@ -4052,14 +4052,14 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     drawWyrmField(camera,viewWidth,viewHeight);
     for (const enemy of run.enemies) if (enemy.claw&&!enemy.claw.fired) drawClaw(enemy);
     for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,leadHero());
-    if(run.wyrms||run.waves.length||run.threats.length||run.enemies.some(e=>e.claw?.fired))outlined(()=>{
-    if(run.wyrms)drawWyrmField(camera,viewWidth,viewHeight,true);
     for (const wave of run.waves) {
       if (wave.delay > 0) continue;
       pixelRing(wave.x,wave.y,wave.r,"#e64226",7);
       pixelRing(wave.x,wave.y,wave.r,"#ffda74",4);
       if (wave.r>12) pixelRing(wave.x,wave.y,wave.r-12,"#ff9262",3);
     }
+    if(run.wyrms||run.threats.length||run.enemies.some(e=>e.claw?.fired))outlined(()=>{
+    if(run.wyrms)drawWyrmField(camera,viewWidth,viewHeight,true);
     for (const enemy of run.enemies) if (enemy.claw?.fired) drawClaw(enemy);
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>viewWidth/2+60 || Math.abs(shot.y-camera.y)>viewHeight/2+60) continue;
