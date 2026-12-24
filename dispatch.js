@@ -94,6 +94,7 @@ const dispatch=(()=>{
  // The rule goes in the briefing; the keys that work here get their own line.
  function controls(){
    const puzzle=g.type===1&&!g.fallback,act=g.action||"回避";
+   if(gamepad.on)return gamepad.controls(g,act);
    if(g.hold)return g.hold;
    if(puzzle)return touch.matches?"画面を押して操作":"クリック、または矢印とSpaceキー";
    if(g.type===0&&g.i===4&&!g.fallback)return touch.matches?"画面をなぞって狙う":"マウスで押して狙う、または矢印";
@@ -151,6 +152,15 @@ const dispatch=(()=>{
      if(m.fails>=3)button("戦闘で強行突破",()=>start(true));
      button(lab?"任務選択":"地上へ帰還",exit)
    }
+ }
+ // What the player steers: a hero on foot, a puzzle desk, or a craft with one lever.
+ function steering(){return g.type===1&&!g.fallback?"desk":g.type===2&&g.i===6?"lever":"walk"}
+ // The controls line follows the device in use, even while the sheet is open.
+ function reword(){
+   if(!g||paper.hidden)return;
+   const line=$("figure dt.how+dd");
+   if(!$(".paper figure").hidden&&line)line.textContent=controls();
+   if(!$(".paper i").hidden)$(".paper i").textContent=controls();
  }
  const roller=seed=>()=>(seed=seed*16807%2147483647)/2147483647;
  // Everything an engine needs, shared by the real assignment and its silent demo.
@@ -311,7 +321,7 @@ const dispatch=(()=>{
        }
        g.event=-1
      }
-     g.finger=finger;g.stick=stick;g.engine.update(dt);g.tap=false;
+     g.finger=finger;g.stick=stick||(gamepad.lean.x||gamepad.lean.y?gamepad.lean:null);g.engine.update(dt);g.tap=false;
      if(g.left<=0||g.hp<=0)finish(false,g.hp<=0?"耐久限界":"時間切れ")
    }
    ctx.drawImage(g.bg,g.quake>g.t?Math.round(Math.sin(g.t*49)*2):0,0);
@@ -364,5 +374,5 @@ const dispatch=(()=>{
  book.forEach((row,i)=>{const group=document.createElement("optgroup");group.label=(i+1)+"　"+vault.title({i});select.append(group);
    row.slice(0,3).forEach((name,k)=>group.append(new Option((i+1)+"　"+categories[k]+"・"+name,i*3+k)))});
  document.querySelector("#mission-go").onclick=()=>{const v=+select.value;ui.lab.close();open(Math.floor(v/3),{type:v%3,fails:0,seed:1+Math.floor(Math.random()*2147483645)})};
- return {archive,get active(){return !!g},roll,open,frame,name:(i,m)=>book[i][m.type],log:i=>book[i][3]}
+ return {archive,get active(){return !!g},get playing(){return g?.play?steering():""},get erasable(){return g?.i===9},reword,roll,open,frame,name:(i,m)=>book[i][m.type],log:i=>book[i][3]}
 })();

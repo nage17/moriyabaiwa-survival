@@ -536,8 +536,8 @@ function marchMenu(practice=false,weapon){
   opDialog.querySelector("output").textContent=practice?"練習出撃":saga.won?"踏破 17 / 17":"踏破 "+clearedOps+" / 16";
   opDialog.classList.toggle("practice",practice);
   opDialog.querySelector(".op-note").textContent=practice?"全作戦を選択可能。後半の面には練習用の強化を付与。遠征記録には影響しません。":"";
-  function start(i,s){
-    if(!practice&&state&&!s&&!confirm("進行中の遠征を破棄して赤の広場から出発しますか？ 踏破記録は残ります。"))return;
+  async function start(i,s){
+    if(!practice&&state&&!s&&!await gamepad.ask("進行中の遠征を破棄して赤の広場から出発しますか？ 踏破記録は残ります。"))return;
     opDialog.close();
     if(practice&&ui.lab.open)ui.lab.close();
     launchOperation(i,s?.hero.weapon||weapon,practice,s);

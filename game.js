@@ -1301,7 +1301,7 @@ function requestContinue(){
     }
     const rallied=run.op&&rallyMarchBoss();
     setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回"+(rallied?"　ボスHP＋25%":""));
-  }),button(run.op&&!run.op.practice?"遠征を放棄":"終了","tool",()=>{if(!run.op||run.op.practice||confirm("遠征のセーブを消去して終了しますか？"))finish(false)}));
+  }),button(run.op&&!run.op.practice?"遠征を放棄":"終了","tool",async()=>{if(!run.op||run.op.practice||await gamepad.ask("遠征のセーブを消去して終了しますか？"))finish(false)}));
 }
 function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180, op=null, state=null) {
   const ex=limit===1200,rush=limit===-1;
@@ -1803,6 +1803,8 @@ function movement() {
     x += (pointer.x - pointer.startX) / 33;
     y += (pointer.y - pointer.startY) / 33;
   }
+  x += gamepad.lean.x;
+  y += gamepad.lean.y;
   const length = Math.max(1, Math.hypot(x, y));
   return { x: x / length, y: y / length };
 }
@@ -2366,7 +2368,7 @@ function showEvade(p,active){
   evadeButton.hidden=!active||!p||p.hp<=0;
   if(evadeButton.hidden)return;
   const cd=p.evadeCD||0;
-  const text=cd>0?(Math.ceil(cd*10)/10).toFixed(1):touchPlay.matches?"回避":"回避\nSPACE";
+  const text=cd>0?(Math.ceil(cd*10)/10).toFixed(1):gamepad.on?"回避\n"+gamepad.ok:touchPlay.matches?"回避":"回避\nSPACE";
   if(evadeButton.textContent!==text)evadeButton.textContent=text;
   const wait=Math.round(100*Math.min(1,cd/3))+"%";
   if(evadeButton.style.getPropertyValue("--wait")!==wait)evadeButton.style.setProperty("--wait",wait);
@@ -3107,7 +3109,7 @@ async function suspendRun(event, stay=false) {
   try {
     const previous = await entryStorage("readonly", store => store.get(saveSlot));
     if (previous && previous.saveId !== run.saveId &&
-        !window.confirm("前の保存データ（" + clock(Math.floor(stageClock(previous))) + "）を上書きしますか？")) return;
+        !await gamepad.ask("前の保存データ（" + clock(Math.floor(stageClock(previous))) + "）を上書きしますか？")) return;
     // IndexedDB preserves enemy references, hit sets and shared skill objects.
     // Exclude transient canvas labels and rebuild visible districts on resume.
     // Functions cannot be cloned. pauseGame installs a fresh inventory callback.
@@ -3292,7 +3294,7 @@ function pauseGame() {
   ui.actions.append(button("設定","tool wide",openSettings));
   if (run.partner) ui.actions.append(button("協力を終了", "tool quit", ()=>closeCoop()));
   else ui.actions.append(button("終了", "tool quit", async()=>{
-    if(savingRun || !window.confirm("このプレイを終了してホームへ戻りますか？"))return;
+    if(savingRun || !await gamepad.ask("このプレイを終了してホームへ戻りますか？"))return;
     savingRun=true;
     try{await clearFinishedRun(run.saveId,run.endless?0:run.limit);intro()}finally{savingRun=false}
   }));
@@ -3323,6 +3325,7 @@ function settingSwitches(){
   for(const source of [ui.bgm,ui.sound,labEffects,...viewSwitches]){
     const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
   }
+  controls.append(...gamepad.setting());
   return controls;
 }
 function openSettings(){

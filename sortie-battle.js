@@ -69,7 +69,7 @@ function sortieBattle(g){
      if(d<dd){near=m;dd=d}
    }
    if((shot-=dt)<=0&&near&&dd<range){
-     const aimByHand=i===4&&(g.finger||g.held.size);
+     const aimByHand=i===4&&(g.finger||g.stick||g.held.size);
      if(aimByHand)move(dt,0,true);
      const a=aimByHand?p.a:aim(p,near);p.a=a;
      if(lure){
