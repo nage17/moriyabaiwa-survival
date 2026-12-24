@@ -215,6 +215,7 @@ const stationArt=(()=>{
      const held=(a,b)=>g.held.has(a)||g.held.has(b);
      let dx=held("KeyD","ArrowRight")-held("KeyA","ArrowLeft"),dy=held("KeyS","ArrowDown")-held("KeyW","ArrowUp");
      if(g.finger){dx=g.finger.x-p.x;dy=g.finger.y-p.y;if(Math.hypot(dx,dy)<5)dx=dy=0}
+     if(g.stick){dx=g.stick.x;dy=g.stick.y}
      const n=Math.hypot(dx,dy);
      if(n)p.a=Math.atan2(dy,dx);
      if(!lock&&g.tap&&g.cd<=0){p.dash=.16;g.ifr=Math.max(g.ifr,.24);g.cd=1.25;sample("rush")}

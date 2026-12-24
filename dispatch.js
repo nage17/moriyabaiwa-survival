@@ -9,26 +9,48 @@ const dispatch=(()=>{
  ["固定砲座","時限装置の解除","雪中の地雷原","赤い封蝋の命令書。黒陽計画に武器の持ち込みを禁ず。"],
  ["溶岩への誘導","鋼の焼き入れ","落ちる足場","十六の錠は鋳造された。鍵の発注は一度もなかった。"],
  ["隔壁死守","排水網再接続","潜水回収","水深八百。海底ケーブルの向こうから、鐘が八度鳴った。"],
- ["装甲突破","機関部の組立","圧延機の谷","整備兵の日記。車両の窓が内側から溶けていた。"],
+ ["装甲突破","機関車の入換","圧延機の谷","整備兵の日記。車両の窓が内側から溶けていた。"],
  ["孵化阻止","心音同期","眠れる巨獣","記録紙に八本の脈。九本目は我々の足元から来ている。"],
  ["妨害局破壊","暗号鍵の復元","光の警戒網","復号結果。『彼は囚人ではない。扉を押さえている』"],
  ["黄金の近衛","贋作鑑定","金塊の搬出","国庫の台帳。黒い太陽の買い手は、名前のない魔術師。"],
- ["三色の竜","竜印の相剋","最後の竜卵","火の中に残った殻。内側に巨大な翼の影が焼き付いている。"],
+ ["三色の竜","竜印の陣","最後の竜卵","火の中に残った殻。内側に巨大な翼の影が焼き付いている。"],
  ["帰らぬ連隊","墓碑の記憶","昨日の自分","同じ筆跡で、違う日付の墓碑が十六。最後の一つは明日。"],
  ["反射の刃","冬宮の分光器","閉じる回廊","結晶の中で、太陽の光だけが逆向きに落ちていた。"],
- ["変異群体","血清調合","非常灯の下で","最後の培養記録。神は器を待っている。術者が笑っている。"],
+ ["変異群体","血清の分離","非常灯の下で","最後の培養記録。神は器を待っている。術者が笑っている。"],
  ["守護者の残響","黒陽の封印","空間崩落","『我々は神を封じた。だが、扉を開く者までは封じられなかった』"]
+ ];
+ // One radio line per assignment sets the scene before it starts.
+ const calls=[
+ ["送信機がまだ生きています。広場へ、短い電文を送れます。","誰かが打っています。同じ調子で返してみてください。","黒塗りの書類が残っています。照明の外を歩いてください。"],
+ ["終電が、時刻表どおりに走っています。乗客は敵だけです。","線路が切れています。つなげば、列車が道を開きます。","走る列車の屋根です。足元の切れ目に気をつけて。"],
+ ["石像の位置が、さっきと違います。目を離さないで。","石の顔が、ばらばらの方を向いています。","あの目が開いたら、動かないでください。"],
+ ["暖炉がひとつだけ残っています。火を絶やさないで。","床が全部凍っています。止まれる場所を探しましょう。","研究員が取り残されています。一緒に連れて帰りましょう。"],
+ ["砲座が動きます。そこなら持ちこたえられます。","時限装置です。命令書が半分だけ残っていました。","雪の下に地雷があります。探知機の数字を信じてください。"],
+ ["溶岩が近すぎます。……でも、押し返すには便利ですね。","星鉄がまだ熱いままです。温度を保ってください。","床板がもちません。同じ場所に戻らないで。"],
+ ["壁の外から叩かれています。穴を全部ふさいでください！","排水管が抜かれています。口どうしをつなぎ直しましょう。","沈んだ試料を拾います。酸素は長くもちません。"],
+ ["整備廠の扉が閉まります。戦車で突っ切ってください！","貨車が詰まって、機関車が出られません。","圧延機が止まりません。赤く光ったら離れて。"],
+ ["卵が脈を打っています。かえる前に壊してください。","記録紙の心音に、こちらから合わせてみてください。","大きいのが寝ています。足音を立てないで。"],
+ ["銃が鳴りません。飛んできた弾を、そのまま返しましょう。","番号は4桁です。間違えても、手がかりは残ります。","光に触れると警報が鳴ります。すき間を通ってください。"],
+ ["金の盾は正面からでは破れません。ぶつけてやりましょう。","宝箱のひとつが、妙に軽いんです。","全部は持てませんよ。欲張りすぎないで。"],
+ ["竜の色が違います。祭壇の火と水と木を借りてください。","封印の陣が欠けています。重ならないように埋めて。","卵がまだ温かいです。炎が来たら柱の裏へ。"],
+ ["もう亡くなった人たちです。灯りの中で眠らせてあげて。","墓碑が十六。同じ日付が、ふたつずつあります。","後ろから来るのは……昨日のあなたです。"],
+ ["壁に当てた刃は、強くなって戻ります。","鏡をそろえると、光が向こうへ届きます。","床も壁も氷です。滑り出したら止まれません。"],
+ ["倒すと増えます。小さいうちに片付けてください。","試験管の中身が混ざっています。色ごとに戻しましょう。","明かりが落ちました。何か、一緒にいます。"],
+ ["黒い太陽が回っています。光を追いかけないで。","紋章をなぞれば封印が開きます。同じ線は、二度なぞれません。","引き寄せられています！　石を集めて、早く外へ！"]
  ];
  const categories=["武力制圧","技術攻略","特殊任務"],tones=["#ff9960","#63eced","#ffe17c"];
  const box=document.createElement("dialog");
  box.id="dispatch";box.setAttribute("aria-labelledby","dispatch-title");
  box.innerHTML=`<header><b>★</b><div><small></small><strong id="dispatch-title"></strong></div><output></output><button aria-label="中断">Ⅱ</button></header>
- <div class="scope"><canvas width="480" height="264"></canvas><div class="paper"><small></small><h2></h2><p></p><div></div></div></div>
- <footer><strong></strong><span></span><button>回避</button></footer>`;
+ <div class="scope"><canvas width="480" height="264"></canvas><div class="paper"><small></small><h2></h2><q></q><p></p><i></i><div></div></div></div>
+ <footer><strong></strong><span></span><button>回避</button></footer>
+ <div class="pad"><span class="stick" aria-label="移動パッド"><b></b></span><button></button></div>`;
  document.body.append(box);
  const $=s=>box.querySelector(s),canvas=$("canvas"),ctx=canvas.getContext("2d"),paper=$(".paper");
+ const actions=[...box.querySelectorAll("footer button,.pad button")];
  ctx.imageSmoothingEnabled=false;
- let g=null,held=new Set(),finger=null;
+ let g=null,held=new Set(),finger=null,stick=null;
+ const touch=matchMedia("(pointer:coarse)");
  const historyKey="soviet-assignments-1";
  function history(){try{return JSON.parse(localStorage.getItem(historyKey))||{}}catch{return {}}}
  function roll(o,i,r){
@@ -68,9 +90,18 @@ const dispatch=(()=>{
  function button(text,fn){
    const b=document.createElement("button");b.textContent=text;b.onclick=fn;$(".paper div").append(b);return b
  }
- function overlay(tag,title,desc){
+ // The rule goes in the briefing; the keys that work here get their own line.
+ function controls(){
+   const puzzle=g.type===1&&!g.fallback,act=g.action||"回避";
+   if(g.hold)return g.hold;
+   if(puzzle)return touch.matches?"画面を押して操作":"クリック、または矢印とSpaceキー";
+   if(g.type===0&&g.i===4&&!g.fallback)return touch.matches?"画面をなぞって狙う":"マウスで押して狙う、または矢印";
+   return (g.type===0?"攻撃は自動　／　":"")+(touch.matches?"画面かパッドで移動、ボタンで"+act:"WASD・矢印・マウスで移動、"+act+"はSpaceキー")
+ }
+ function overlay(tag,title,desc,call="",how=""){
+   $(".paper q").textContent=call;$(".paper q").hidden=!call;$(".paper i").textContent=how;$(".paper i").hidden=!how;
    paper.hidden=false;$(".paper small").textContent=tag;$(".paper h2").textContent=title;
-   $(".paper p").textContent=desc;$(".paper div").replaceChildren();held.clear();finger=null;g.tap=false;g.play=false;
+   $(".paper p").textContent=desc;$(".paper div").replaceChildren();held.clear();finger=stick=null;knob.style.transform="";g.tap=false;g.play=false;
    $("header button").disabled=true
  }
  function resume(){
@@ -80,10 +111,10 @@ const dispatch=(()=>{
    if(!g?.play)return;
    g.halted=true;
    const risk=!g.lab&&g.t>0,cost=risk?"（失敗扱い）":"";
-   overlay("作戦中断",g.name,g.help+(risk?"　途中で離れるとHPを20%失います。":""));button("再開",resume).focus();button("最初から"+cost,()=>abandon(()=>start(g.fallback)));button((g.lab?"任務選択":"地上へ帰還")+cost,()=>abandon(exit))
+   overlay("作戦中断",g.name,g.help+(risk?"　途中で離れるとHPを20%失います。":""),"",controls());button("再開",resume).focus();button("最初から"+cost,()=>abandon(()=>start(g.fallback)));button((g.lab?"任務選択":"地上へ帰還")+cost,()=>abandon(exit))
  }
  function exit(){
-   const old=g;g=null;box.close();held.clear();finger=null;keys.clear();pointer=undefined;
+   const old=g;g=null;box.close();held.clear();finger=stick=null;keys.clear();pointer=undefined;
    if(old.muted!=null)music.muted=old.muted;
    if(old.lab){ui.lab.showModal();document.querySelector("#mission-index").focus()}
    else old.end(old.m.won)
@@ -134,15 +165,19 @@ const dispatch=(()=>{
    g.event=fallback?-1:g.int(10)<3?g.int(7):-1;
    g.bg=stationArt.floor(i,rand);
    if(type===2&&i===14)music.muted=true;
-   g.engine=[sortieBattle,sortieLogic,sortieEscape][type](g);
+   const made=!fallback&&(sortieField[i*3+type]||sortieDesk[i*3+type]);
+   g.engine=(made||[sortieBattle,sortieLogic,sortieEscape][type])(g);
+   if(g.limit)g.left=Math.round(g.limit*(easy?1.4:1));
    box.style.setProperty("--signal",tones[type]);
    $("header small").textContent="第"+(i+1)+"区　"+vault.title({i})+"　／　"+categories[type];
    $("#dispatch-title").textContent=g.name;
-   $("footer button").hidden=type===1&&!g.action;
-   $("footer button").textContent=g.action||"回避";
-   $("footer span").textContent=g.help;
+   const turret=type===0&&i===4&&!fallback;
+   for(const b of actions){b.hidden=turret||g.action===""||type===1&&!g.action;b.textContent=g.action||"回避"}
+   $(".pad").hidden=turret||type===1;
+   // While playing, one sentence is enough; the full rule waits in the pause sheet.
+   $("footer span").textContent=g.help.split("。")[0]+"。";
    frame(0);
-   overlay(lab?"訓練　／　進行記録に影響なし":m.fails?"再出撃　"+(m.fails+1)+" 回目":"地下作戦指令",g.name,g.help+(easy?"　支援中 "+g.hint:""));
+   overlay(lab?"訓練　／　進行記録に影響なし":m.fails?"再出撃　"+(m.fails+1)+" 回目":"地下作戦指令",g.name,g.help+(easy?"　支援中 "+g.hint:""),fallback?"":"通信　「"+calls[i][type]+"」",controls());
    button("任務開始",resume).focus();
    if(m.fails>=3&&!fallback)button("強行突破",()=>start(true));
    button(lab?"任務選択":"地上へ帰還",exit)
@@ -175,7 +210,7 @@ const dispatch=(()=>{
        }
        g.event=-1
      }
-     g.finger=finger;g.engine.update(dt);g.tap=false;
+     g.finger=finger;g.stick=stick;g.engine.update(dt);g.tap=false;
      if(g.left<=0||g.hp<=0)finish(false,g.hp<=0?"耐久限界":"時間切れ")
    }
    ctx.drawImage(g.bg,g.quake>g.t?Math.round(Math.sin(g.t*49)*2):0,0);
@@ -187,11 +222,10 @@ const dispatch=(()=>{
      stationArt.rect(ctx,p.x,p.y,3,3,p.c);if(p.t<=0)g.parts.splice(n,1)
    }
    const msg=g.until>g.t?g.toast:g.status;
-   if(g.instructions&&$("footer span").textContent!==g.instructions)$("footer span").textContent=g.instructions;
    if($("footer strong").textContent!==msg)$("footer strong").textContent=msg;
    const info=(g.type===1?"":"◆ "+g.hp+"　")+Math.ceil(g.left)+" 秒";
    if($("output").textContent!==info)$("output").textContent=info;
-   $("footer button").disabled=g.cd>0||!g.play
+   for(const b of actions)b.disabled=g.cd>0||!g.play
  }
  function press(code){
    if(code==="Escape"||code==="KeyP")return pause();
@@ -209,7 +243,16 @@ const dispatch=(()=>{
  window.addEventListener("blur",pause);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
  box.oncancel=e=>{e.preventDefault();pause()};
  $("header button").onclick=pause;
- $("footer button").onclick=()=>press("Space");
+ // On touch the action fires on contact, so a second finger never waits for a click.
+ for(const b of actions){b.onpointerdown=e=>{if(e.pointerType!=="mouse"){e.preventDefault();b.fired=true;press("Space")}};b.onclick=()=>{if(b.fired)b.fired=false;else press("Space")}}
+ const pad=$(".stick"),knob=$(".stick b");
+ function lean(e){
+   const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,n=Math.hypot(x,y),m=Math.min(1,34/(n||1));
+   stick={x:n<7?0:x/n,y:n<7?0:y/n};knob.style.transform="translate("+x*m+"px,"+y*m+"px)"
+ }
+ pad.onpointerdown=e=>{if(!g?.play)return;e.preventDefault();pad.setPointerCapture(e.pointerId);lean(e)};
+ pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId)&&g?.play)lean(e)};
+ pad.onlostpointercapture=()=>{stick=null;knob.style.transform=""};
  function coords(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*480/r.width,y:(e.clientY-r.top)*264/r.height}}
  canvas.onpointerdown=e=>{
    if(!g?.play)return;canvas.setPointerCapture(e.pointerId);
