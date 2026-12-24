@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#8f1710">
+<meta name="theme-color" content="#24212c">
 <title>ソヴィエトサバイバー</title>
 <link rel="stylesheet" href="style.css?v=52">
 <script src="enemy-art.js?v=25" defer></script>
@@ -30,7 +30,7 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=10" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="news.js?v=1" defer></script>
+<script src="news.js?v=2" defer></script>
 <script src="orders.js?v=43" defer></script>
 <script src="research.js?v=17" defer></script>
 <script src="sectors.js?v=8" defer></script>
@@ -56,12 +56,12 @@
 <script src="sortie-logic.js?v=1" defer></script>
 <script src="sortie-escape.js?v=1" defer></script>
 <script src="dispatch.js?v=2" defer></script>
-<script src="game.js?v=185" defer></script>
+<script src="game.js?v=186" defer></script>
 <script src="lab.js?v=36" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Russo+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
-<link rel="stylesheet" href="ui.css?v=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="ui.css?v=2">
 <style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
 <body>
@@ -131,23 +131,8 @@
     </div>
     <div id="intro" hidden>
       <div class="poster">
-        <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect width="600" height="560" fill="#e9d6ae"/>
-          <g fill="#d9bf8c"><path d="M430 210 700-60 760 20zM430 210 790 90 800 190zM430 210 800 260 780 350zM430 210 230-80 330-90zM430 210 700 480 600 560z"/></g>
-          <circle cx="430" cy="210" r="142" fill="#17120f"/>
-          <circle cx="430" cy="210" r="118" fill="#e9d6ae"/>
-          <path d="M-20 40 470 212-20 470z" fill="#c9281b"/>
-          <path d="M-20 40 470 212-20 250z" fill="#de3a26"/>
-          <g stroke="#17120f"><path stroke-width="13" d="M250 560 640 330"/><path stroke-width="5" d="M225 545 640 300"/></g>
-          <g fill="#17120f">
-            <path d="M0 560V470h40v-90h22v90h34V350h20v120h54v-36l44 36v-36l44 36v-36l44 36v-36l44 36v-40h26V330h20v100h40v-60h24v60h60v-34l42 34v130z"/>
-            <path d="M52 372q-26-30 6-46t-4-52q44 18 24 50t-2 48zM470 322q-20-26 8-40t-2-44q38 16 20 44t-6 40z" opacity=".55"/>
-          </g>
-          <g fill="#e9a13b"><path d="M16 492h12v16H16zM128 492h12v16h-12zM168 492h12v16h-12zM264 492h12v16h-12zM304 492h12v16h-12zM402 470h12v16h-12zM442 470h12v16h-12zM530 470h12v16h-12z"/></g>
-          <path fill="#c9281b" d="m430 118 21 65h68l-55 40 21 65-55-40-55 40 21-65-55-40h68z"/>
-        </svg>
+        <h1>ソヴィエトサバイバー</h1>
         <p class="eyebrow">1922年12月　モスクワ</p>
-        <h1><span>ソヴィエト</span><span>サバイバー</span></h1>
       </div>
       <div class="front-desk">
         <section aria-labelledby="arms-title">
@@ -170,7 +155,7 @@
             <button type="button" value="normal">ノーマル</button>
             <button type="button" value="hard">ハード</button>
           </div>
-          <p class="hint-line">難易度は時間制モードだけに効きます。赤星遠征は面ごとに決まっています。</p>
+          <p class="hint-line">難易度は時間制だけに効きます。赤星遠征は面ごとに固定です。</p>
           <div id="continue-run"></div>
           <div class="game-modes">
             <button id="start" type="button">3分<small>クイック・生存</small></button>
