@@ -108,10 +108,10 @@ function tickResonance(p,dt){
       fx.push({k,x:center.x,y:center.y,radius,age:-delay,dmg:dmg*scale,step});
     }
     if(k===0)add(targets[0],218,.21,1.45*(1+.1*p.gear.coil.support));
-    if(k===1)for(let i=0;i<3;i++)add(targets[0],112+i*60,.31+i*.24,1+i*.55,i);
-    if(k===2)add(p,202,0,1.45+combatLevel(p)*.015);
+    if(k===1)for(let i=0;i<3;i++)add(targets[0],112+i*60,.31+i*.24,1+i*.4,i);
+    if(k===2)add(p,202,0,.95+combatLevel(p)*.009);
     if(k===3){
-      add(p,615,0,2.4);
+      add(p,615,0,3.3);
       fx.at(-1).angle=Math.atan2(targets[0].y-p.y,targets[0].x-p.x);
     }
     if(k===4)for(const [i,e] of targets.slice(0,5).entries())add(e,105+p.gear.flare.support*12,.35+i*.115,1.65,i);
@@ -257,11 +257,15 @@ function drawResonance(p){
   const line=(x,y,a,b,c,w)=>pixelLine(x,y,a,b,c,w);
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(resonating(p,2)){
-    ctx.save();ctx.translate(p.x,p.y);pixelRing(0,0,202,"#8ffce67a",2);
-    ctx.globalAlpha*=.32;sprite("crest",0,0,252);ctx.restore();
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(run.t*.12);
+    for(let i=0;i<48;i++){
+      if(i%6>3)continue;
+      const a=i*Math.PI/24;plot(Math.cos(a)*202,Math.sin(a)*202,6,6,i%6===1?"#d6ffe0a0":"#4fcf9c80");
+    }
+    ctx.rotate(-run.t*.12);ctx.globalAlpha*=.32;sprite("crest",0,0,252);ctx.restore();
   }
   for(const {x,y,radius:r,k,age,step,angle} of p.resonance.fx){
-    if(k===2)continue;
+    if(k===2){if(age>=0){ctx.save();ctx.globalAlpha*=.6;blastArt.draw("mint",x,y,r,age/.62);ctx.restore()}continue}
     const t=Math.max(0,age/.62),u=1-t,c=resonances[k].color;
     ctx.save();ctx.translate(x,y);
     ctx.globalAlpha*=Math.min(1,u*2.8)*.9;
@@ -298,16 +302,12 @@ function drawResonance(p){
         sprite("train",Math.max(0,front-92),0,192);
       }
     }else{
-      pixelRing(0,0,s,c,4);
       if(k===0){
+        blastArt.draw("frost",0,0,r,t);
         ctx.rotate(t*.55);sprite("ice",0,0,s*1.98);
         sprite("star",0,0,73*u);
       }else if(k===1){
-        for(let i=0;i<16;i++){
-          const a=i*Math.PI/8,h=s*(.18+.11*Math.sin(5*i));
-          line(s*.76*Math.cos(a),s*.76*Math.sin(a),s*Math.cos(a),s*Math.sin(a)-h,"#ff541d",7);
-          line(s*.8*Math.cos(a),s*.8*Math.sin(a),s*Math.cos(a),s*Math.sin(a)-h,"#ffdf57",3);
-        }
+        blastArt.draw("fire",0,0,r,t);
         if(step===2){
           ctx.translate(0,-t*130);ctx.scale(2.4,2.4);
           for(const d of [-1,1]){
@@ -773,7 +773,7 @@ function updateFireDive(p, dt) {
   if (dive.elapsed < dive.duration) return;
   run.dive = null;
   const { x, y, radius } = dive;
-  run.spells.push({ x, y, radius, life: .32 });
+  run.spells.push({ x, y, radius, life: blastLife, fire: true });
   cancelSmallShots(dive,shot=>distance(dive,shot)<=radius+shot.radius);
   let hit = false;
   for (const enemy of run.enemies) {
@@ -1950,7 +1950,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
     const bonus=combatLevel(p)+Math.random()*10;
     amount+=g.cloak.support*(run.op?Math.min(amount*.06,bonus):bonus);
   }
-  if (enemy.slow > 0) amount *= 1 + .02 * g.rail.support;
+  if (enemy.slow > 0) amount *= 1 + .04 * g.rail.support;
   if (g.rail.support && Math.random() < .02 * g.rail.support) enemy.slow = 1;
   const stats=run.op?.stats;
 
@@ -1962,7 +1962,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   }
   if(p.perfectUntil>run.t)amount*=1.5;
   if(eventActive(4))amount*=1.4;
-  amount *= 1 + .02 * g.steel.support;
+  amount *= 1 + .03 * g.steel.support;
   if (enemy.type.boss && g.gear.support && !(enemy.gearBonusUntil > run.t)) {
     enemy.gearBonusUntil = run.t + .5;
     amount += percentBase(enemy) * .005 * g.gear.support;
@@ -1996,7 +1996,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
       workshopMark("union",enemy.x,enemy.y,other);
       if (!g.union.evolved) break;
     }
-    if (g.union.evolved) run.effects.push({ x: enemy.x, y: enemy.y, radius: reach, color: "#ffbb88", life: .3 });
+    if (g.union.evolved) run.effects.push({ x: enemy.x, y: enemy.y, radius: reach, blast: "union", life: blastLife });
   }
 }
 
@@ -2299,7 +2299,7 @@ function shootCrystal(p,dt){
     for (const target of targets) {
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
       run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle) * 515, vy: Math.sin(angle) * 515,
-        struck: p.skills[0].evolved ? new Set() : null, damage: p.power * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
+        struck: p.skills[0].evolved ? new Set() : null, damage: (p.power + 1.4 * combatLevel(p)) * (p.buff > 0 ? 1.5 : 1), life: 1.5 });
     }
     sample("beam",.065,.18,1.3);
     p.shot = attackInterval(p,heroHaste(p));
@@ -2447,7 +2447,7 @@ function update(dt) {
       if(run.op)journalHit(enemy,burn,"炎上");
       enemy.hp -= burn;
     }
-    const poison=enemy.poisonUntil>run.t?incomingDamage(enemy,percentBase(enemy)*.1*dt):0;
+    const poison=enemy.poisonUntil>run.t?incomingDamage(enemy,percentBase(enemy)*(run.op&&enemy.type.boss?.06:.1)*dt):0;
     if(poison>0){
       if(run.op)journalHit(enemy,poison,"毒");
       enemy.hp-=poison;
@@ -3862,6 +3862,7 @@ function drawHeroSkills(camera,viewWidth,viewHeight){
       drawResonance(run.player);
       if(run.dive)drawFireDive(run.dive);
       for(const spell of run.spells){
+        if(spell.fire)continue;
         if(spell.radius)drawExplosion(spell);
         else drawBolt(spell);
       }
@@ -3955,8 +3956,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
         ctx.fillRect(gx-5,gy-1,10,2);
       }
     }
-    if(run.finale||run.partner||run.embers.length||run.braziers?.length||run.player.gear.field.attack||
-       run.effects.some(e=>e.move==="cold"||e.move==="eruption"||(e.move==="axe"&&e.up))||
+    if(run.finale||run.partner||run.embers.length||run.braziers?.length||run.spells.length||run.player.gear.field.attack||
+       run.effects.some(e=>e.blast||e.move==="cold"||e.move==="eruption"||(e.move==="axe"&&e.up))||
        run.enemies.some(e=>e.group||e.cast?.kind==="doom"))effectsPass(()=>{
     if(run.finale){
       const boss=run.enemies.find(e=>e.type.skill==="naito");
@@ -3982,9 +3983,9 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     }
     effectsPass(()=>{
     if(run.player.hp>0)drawHeroSkills(camera,viewWidth,viewHeight);
-    else if(showEffects)for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
+    else if(showEffects)for(const spell of run.spells)if(spell.radius&&!spell.fire)drawExplosion(spell);
     if(run.partner?.hp>0)asPartner(()=>drawHeroSkills(camera,viewWidth,viewHeight));
-    },1-.34*clamp((run.enemies.length-25)/50,0,1));
+    },1-.34*clamp((run.enemies.length-25)/50,0,1)-.14*clamp((run.effects.length-10)/24,0,1));
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage(camera,viewWidth,viewHeight);
     ctx.save();

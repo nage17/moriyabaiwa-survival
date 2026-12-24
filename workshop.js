@@ -1,7 +1,7 @@
 "use strict";
 
 const workshop = [
-  ["steel", "焼けた鋼球", "圧延機", "赤熱鋼塊", "最寄りの敵に鋼球を飛ばし、炎上させる", "全ダメージ＋2%ずつ", "着弾時の爆発が広がる"],
+  ["steel", "焼けた鋼球", "圧延機", "赤熱鋼塊", "最寄りの敵に鋼球を飛ばし、炎上させる", "全ダメージ＋3%ずつ", "着弾時の爆発が広がる"],
   ["cloak", "雪中迷彩", "工兵の眼鏡", "白夜の幻影", "回避率＋6%ずつ", "雑魚に追加ダメージ", "回避すると周囲を攻撃"],
   ["ration", "配給チョコ", "工場の汽笛", "冬季配給箱", "最大HPの10%×Lvを回復。Lv.5で自動回復", "初期装備の攻撃本数を増やす", "自動回復が倍になる"],
   ["dog", "巡回犬", "休憩所", "電撃猟犬", "敵を追撃。Lv.3で2匹、Lv.5で3匹", "犬の体力を回復。Lv.5で持続回復", "電撃で足を鈍らせ、接触で毒を与える"],
@@ -56,7 +56,7 @@ function upgradeWorkshop(p, pair, kind) {
 
 function blast(center, radius, damage, burn = 0, color = "#ff9b50", weapon="その他") {
   cancelSmallShots({},shot=>distance(center,shot)<=radius+shot.radius);
-  run.effects.push({ x: center.x, y: center.y, radius, color, burn, life: .3 });
+  run.effects.push({ x: center.x, y: center.y, radius, color, burn, blast: weapon, life: blastLife });
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0 || distance(center, enemy) > radius + enemy.type.size) continue;
     hitEnemy(enemy,damage,radius>=120?"blast":"",weapon);
@@ -139,7 +139,7 @@ function swordStrike(p,enemies,nearest,ready,haste){
         const along=dx*Math.cos(angle)+dy*Math.sin(angle);
         return distance(p,shot)<=reach+shot.radius && along>=0 && Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle))<=along*1.15+shot.radius;
       });
-      if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, life: .24 });
+      if (!dance) run.effects.push({ x: p.x, y: p.y, angle, reach, side: p.strikeHand=-(p.strikeHand||1), life: .24 });
       for (const enemy of enemies) {
         const dx = enemy.x - p.x, dy = enemy.y - p.y;
         const along = dx * Math.cos(angle) + dy * Math.sin(angle);
@@ -294,7 +294,7 @@ function tickWorkshop(p, dt, moved) {
     for (const e of enemies) {
       const x = e.x - p.x, y = e.y - p.y;
       if (x * dx + y * dy > 0 && Math.abs(x * dy - y * dx) < 12 + e.type.size) {
-        hitEnemy(e, 25 * g.beam.attack*rewardPower(p),"","beam");
+        hitEnemy(e, (g.beam.evolved ? 40 : 25) * g.beam.attack*rewardPower(p),"","beam");
         if (g.beam.evolved) e.slow = 3;
       }
     }
@@ -307,7 +307,7 @@ function tickWorkshop(p, dt, moved) {
     run.decals.push(wheel);
     for (const e of enemies) {
       if (distance(wheel, e) < 9 + e.type.size && !(e.gearUntil > run.t)) {
-        hitEnemy(e, g.gear.attack * (g.gear.evolved ? 6 : 3)*rewardPower(p,3.5),"","gear");
+        hitEnemy(e, g.gear.attack * (g.gear.evolved ? 6 : 5)*rewardPower(p,3.5),"","gear");
         e.gearUntil = run.t + .25;
       }
     }
@@ -346,7 +346,7 @@ function tickWorkshop(p, dt, moved) {
           dog.hp = Math.max(0, dog.hp - 2);
           if (!dog.hp) dog.revive = 10;
           cancelSmallShots({},shot=>distance(dog,shot)<=20+shot.radius);
-          hitEnemy(nearest, (combatLevel(p) + g.dog.attack) * (g.dog.evolved ? 3 : 1),"","dog");
+          hitEnemy(nearest, (combatLevel(p) + g.dog.attack) * (g.dog.evolved ? 2 : 1),"","dog");
           if (g.dog.evolved) {
             nearest.slow = 2;
             nearest.poisonUntil = run.t + 1;
@@ -473,25 +473,7 @@ function drawStarDance(e) {
 }
 
 function drawSteelArc(effect) {
-  const progress = 1 - effect.life / .24;
-  const sweep = effect.angle + (progress - .5) * .85;
-  impactRays(effect.x+Math.cos(sweep)*effect.reach,effect.y+Math.sin(sweep)*effect.reach,progress*16,progress,"#ff9242",5,sweep);
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, effect.life * 9);
-  for (let i = -16; i <= 16; i++) {
-    const angle = sweep + i * .055;
-    const thickness = 1 - Math.abs(i) / 17;
-    const radius = effect.reach - 6 + 6 * thickness;
-    const x = Math.cos(angle), y = Math.sin(angle);
-    const inner = radius - 15 * thickness;
-    pixelLine(effect.x + inner * x, effect.y + inner * y,
-      effect.x + radius * x, effect.y + radius * y, "#da4931", 3);
-    pixelLine(effect.x + (radius - 7 * thickness) * x, effect.y + (radius - 7 * thickness) * y,
-      effect.x + radius * x, effect.y + radius * y, "#ffcd62", 3);
-    ctx.fillStyle = "#fff5cf";
-    ctx.fillRect(Math.round(effect.x + radius * x), Math.round(effect.y + radius * y), 3, 3);
-  }
-  ctx.restore();
+  blastArt.slash(effect.x,effect.y,effect.reach,effect.angle,1-effect.life/.24,effect.side||1);
 }
 
 
@@ -660,6 +642,7 @@ function drawWorkshop() {
     if(e.shibaBurst){if(showEffects)shibaImpact(x,y,life);continue}
     if(e.bite){drawBite(e);continue;}
     if(!showEffects && !(e.angle!==undefined||["spear","fist","axe","hammer","scythe"].includes(e.move)))continue;
+    if(e.blast)continue;
     if(e.move){ drawArsenal(e); continue; }
     if(e.dance){ drawStarDance(e); continue; }
     if(e.angle!==undefined){drawSteelArc(e);continue;}
@@ -689,37 +672,11 @@ function drawWorkshop() {
       pixelLine(x,y,e.end.x,e.end.y,tint,18);
       ctx.globalAlpha=Math.min(1,life*8);
       pixelLine(x,y,e.end.x,e.end.y,"#fffde3",5);
-    } else {
-      const t=1-life/.3, r=e.radius*(1-(1-t)**2);
-      const bell=color==="#ffe19d", fire=e.burn>0;
-      impactRays(x,y,r,t,color,bell?6:9,t*.55);
-      if((bell&&g.bell.evolved)||(fire&&e.radius>=100)){
-        const tint=bell?"#fff597":"#ff671b";
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4+t*.45;
-          const sx=x+Math.cos(a)*r*.8,sy=y+Math.sin(a)*r*.8;
-          pixelLine(sx,sy,sx,sy-26*(1-t),tint,5);
-          plot(sx,sy-26*(1-t),9,3,"#fffadb");
-        }
-      }
-      if(bell) stamp("bell",x+28,y-16-14*t);
-      pixelRing(x,y,r,color,3);
-      for(let i=0;i<12;i++){
-        const a=i*Math.PI/6, u=Math.cos(a),v=Math.sin(a);
-        const px=x+r*u,py=y+r*v;
-        if(fire){
-          const h=(1-t)*(15+i%3*9);
-          plot(px,py-h/2,9,h+3,"#f34124");
-          plot(px,py-h/3,5,h*.65+2,"#ffda51");
-          plot(px,py-h-6,3,3,"#fff8bd");
-        } else if(bell){
-          plot(px,py,3,11,color);plot(px,py,7,3,"#fffcd4");
-        } else pixelLine(px,py,px-10*u,py-10*v,"#fff1bd",3);
-      }
     }
     ctx.restore();
   }
   if(!showEffects)return;
+  paintBlasts(false);
   for(const item of run.tools) drawMachine(item);
   for(const item of run.decals) drawMachine(item);
 }

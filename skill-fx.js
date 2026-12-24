@@ -164,6 +164,7 @@ function drawSkillGround(){
     if(e.move==="cold")drawIce(e);
     if(e.move==="eruption")drawEruption(e);
   }
+  paintBlasts(true);
   for(const m of run.braziers||[]){
     const {x,y,life,up}=m;
     const hot=life<.55?"#fff4a2":up?"#ff5727":"#ffb638";

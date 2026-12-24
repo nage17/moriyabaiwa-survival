@@ -437,7 +437,7 @@ function swingStarter(p,enemies,ready,haste){
       for(let i=-spread;i<=spread;i++){
         const a=aim+i*.18;
         run.bullets.push({arrow:true,gold:up,x:p.x,y:p.y,vx:680*Math.cos(a),vy:680*Math.sin(a),
-          life:1.6,damage:power*1.55,struck:new Set()});
+          life:1.6,damage:power*(up?i?.8:1.55:1.8),struck:new Set()});
       }
       continue;
     }
@@ -446,7 +446,7 @@ function swingStarter(p,enemies,ready,haste){
     const center=hammer?target:p;
     const radius=hammer?48+lv*7+skill.support*12+(up?32:0):reach;
     if(hammer){
-      run.effects.push({move:id,x:center.x,y:center.y,aim,radius,up,drop:.16,duration:.57,life:.57,damage:power*2.15,m:up?2:0});
+      run.effects.push({move:id,x:center.x,y:center.y,aim,radius,up,drop:.16,duration:.57,life:.57,damage:power*2.5,m:up?2:0});
       continue;
     }
     run.effects.push({move:id,x:center.x,y:center.y,aim,half,radius,up,life:axe&&up?riftLife:.34});
@@ -467,7 +467,7 @@ function swingStarter(p,enemies,ready,haste){
       const fissure=axe&&up&&d<=reach*riftLength+e.type.size&&along>=0&&across*Math.cos(riftHalf)-along*Math.sin(riftHalf)<=e.type.size;
       if(!cone&&!fissure) continue;
       hit.add(e);
-      hitEnemy(e,power*(axe?2.55*(1+.2*skill.support):hammer?2.15:.83),"",id);
+      hitEnemy(e,power*(axe?2.55*(1+.2*skill.support)*(cone?1:.6):hammer?2.15:.83),"",id);
       if(id==="scythe"){
         if (!(e.bleedUntil >= run.t)) e.bleedTick = run.t+.5;
         e.bleedUntil=run.t+(up?4:2);
@@ -563,14 +563,14 @@ function tickExtras(p,enemies,target,ready,haste){
     for(const aim of flare.evolved?[list[0],list[Math.floor(list.length/2)],list.at(-1)].filter((v,i,a)=>a.indexOf(v)===i):[target]){
       const radius=55+12*flare.support;
       run.effects.push({move:"flare",x:aim.x,y:aim.y,radius,life:.36});
-      blast(aim,radius,27*flare.attack*rewardPower(p,6),0,undefined,"flare");
+      blast(aim,radius,(flare.evolved?27:40)*flare.attack*rewardPower(p,6),0,undefined,"flare");
     }
   }
   if(siren.attack&&!resonating(p,4)&&ready("siren",4-.3*siren.support)){
     const radius=siren.evolved?300:150;
     run.effects.push({move:"siren",x:p.x,y:p.y,radius,life:.36});
     for(const e of enemies)if(distance(e,p)<=radius+e.type.size)e.slow=Math.max(e.slow||0,siren.evolved?2:1);
-    blast(p,radius,40*siren.attack*rewardPower(p),0,"#92efff","siren");
+    blast(p,radius,(siren.evolved?25:40)*siren.attack*rewardPower(p),0,"#92efff","siren");
   }
   strikeStarter(p,enemies,target,ready,haste);
 }
@@ -598,7 +598,7 @@ function strikeStarter(p,enemies,target,ready,haste){
   let landed=false;
   for(const e of enemies){
     if(e.hp<=0||lineGap(e,ray)>width+e.type.size||(e.x-p.x)*Math.cos(aim)+(e.y-p.y)*Math.sin(aim)<0)continue;
-    hitEnemy(e,power*(spear?.72:1.65),"",p.weapon);landed=true;
+    hitEnemy(e,power*(spear?.72:1.35),"",p.weapon);landed=true;
   }
   strike.landed=landed;
   if(!spear&&landed){
@@ -614,8 +614,14 @@ function drawExtras(e){
   if(e.move==="flare"||e.move==="siren"){
     ctx.globalAlpha=1-t;
     if(e.move==="flare"){
-      pixelLine(0,-135,0,0,"#ff5c39",7);pixelLine(0,-108,0,0,"#fff4a0",3);
-    }else for(let i=0;i<3;i++)pixelRing(0,0,e.radius*(1-(1-t)**3)*(1-i*.18),"#9ef6ff",4);
+      // A signal rocket drops in and leaves a stepped, narrowing trail.
+      for(let i=0;i<18;i++){
+        const y=-8-i*9,w=Math.max(0,Math.round((10-i*.45)*(1-t*1.5)/2)*2);
+        if(!w||y<-170*(1-t*.6))continue;
+        plot(i%2*2-1,y,w+4,9,"#a81a38");plot(i%2*2-1,y,w,9,i<7?"#ff7a4e":"#ec3a3e");
+        if(i<11)plot(0,y,Math.max(2,w-6),9,"#fff6da");
+      }
+    }
   }else{
     ctx.rotate(e.aim);
     const u=clamp(t,0,1);
