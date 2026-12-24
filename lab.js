@@ -232,9 +232,10 @@ function labTab(name){
   for(const page of ui.lab.querySelectorAll("[data-tab]"))page.hidden=page.dataset.tab!==name;
   for(const id of labFoot)ui[id].hidden=name!=="free";
   ui["drill-start"].hidden=name!=="drill";
-  ui["drill-start"].parentElement.hidden=name==="misc"&&ui["lab-back"].hidden;
+  ui["drill-start"].parentElement.hidden=(name==="misc"||name==="reel")&&ui["lab-back"].hidden;
   ui.lab.dataset.page=name;ui.lab.querySelector(".lab-body").scrollTop=0;
   if(name==="drill")showDrill();
+  if(name==="reel")reel.show();
 }
 for(const b of labTabs.children)b.onclick=()=>labTab(b.value);
 function openLab(secret=false){

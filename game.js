@@ -2067,7 +2067,7 @@ function incomingDamage(enemy, amount) {
 
 let nextHitSound=0;
 function hitEnemy(enemy, amount, source="", weapon="その他") {
-  if(run.release||enemy.reveal>0)return;
+  if(run.release||enemy.reveal>0||run.op?.drill?.demo&&!run.op.drill.reel.striking)return;
   if (enemy.hp <= 0 || enemy.air || enemy.flashTime>0 && enemy.type.skill==="polar") return;
   const p = run.player;
   const g = p.gear;
@@ -2482,6 +2482,7 @@ function tickBullets(dt){
 
 }
 function update(dt) {
+  if(run.op?.drill?.demo&&drill.direct(dt))return;
   if(run.ascent)return riseAngel(dt);
   if(run.morph)return advanceMorph(dt);
   if(run.intercept)return advanceInterception(dt);
@@ -3244,6 +3245,7 @@ function pauseGame() {
   if(dispatch.active||saga.active)return;
   if (ui.orders.open||ui.institute.open||journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
+  if (run?.op?.drill?.demo) return void setTimeout(reel.back);
   if (savingRun) return;
   if (mode === "pause") {
     setMode("playing");

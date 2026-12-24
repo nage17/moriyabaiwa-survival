@@ -142,9 +142,9 @@ const drill=(()=>{
   }
   let latest=null;
   function start(config){
-    latest=config;
+    if(!config.demo)latest=config;
     if(ui.lab.open)ui.lab.close();
-    const {stage,weapon,phase}=config,foe=find(stage,config.foe);
+    const {stage,weapon}=config,phase=config.demo==="merge"?"":config.phase,foe=find(stage,config.foe);
     const whole=foe.id==="stage";
     const state=build(whole?stage-1:stage,weapon,config.style,config.variant,config.tune);
     if(whole&&state)Object.assign(state,{i:stage,leg:0,stars:0});
@@ -170,6 +170,11 @@ const drill=(()=>{
       applyPhase(phase,0);
     }
     if(!config.scene)for(const key of ["morph","labIntro","duelIntro"])if(run[key]>0)run[key]=.001;
+    if(config.demo){
+      o.drill.reel={t:0,still:0,calm:0,strike:.9};
+      const ready={mince:"end",fusion:"rage",onigiri:"12"}[run.enemies.at(-1)?.type.skill];
+      if(config.demo==="clear"&&ready&&foe.crypt==null)applyPhase(ready,0);
+    }
     o.drill.since=run.t;o.drill.hurt=o.bag.log.hurt;
     updateSkillBar();updateHud();
   }
@@ -191,6 +196,29 @@ const drill=(()=>{
     const fraction=phase==="merge"?1:phase==="rage"?.4:Number(phase)/100;
     for(const unit of run.enemies.slice(first))unit.hp=unit.maxHp*fraction;
   }
+  // A screening watches one moment, then returns to its list. True stops the current frame.
+  function direct(dt){
+    const o=run.op,{demo,reel:show}=o.drill,boss=o.depth?.boss,w=run.wyrms;
+    if(show.over)return true;
+    const scene=run.ascent||run.morph||run.intercept||run.fall||run.release||w?.merge!=null||run.exam?.question||run.labIntro>0||run.duelIntro>0||
+      onigiri.busy||o.depth?.transition>0||boss?.fuse>0;
+    const spoken=run.noticeTime>0||run.cue&&run.t-run.cue.start<2.2;
+    show.t+=dt;show.still=scene?0:show.still+dt;show.calm=scene||spoken?0:show.calm+dt;
+    const killing=!show.won&&(demo==="clear"||demo==="summon"&&boss?.idCrypt===2||demo==="merge"&&w&&!w.fused);
+    if(run.exam?.question)Object.assign(run.player,{x:run.exam.x+87,y:run.exam.y});
+    if(killing&&!scene&&(show.strike-=dt)<=0){
+      show.strike=.6;show.striking=true;
+      for(const e of run.enemies.slice())if(e.hp>0&&(e.type.boss||e.warden)){
+        if(e.idCrypt===4)Object.assign(e,{fuse:0,last:true,linked:[]});
+        e.hp=1;hitEnemy(e,1e6);
+        if(e.on)e.hp=0;
+      }
+      show.striking=false;
+    }
+    // Bosses keep naming their attacks, so a quiet moment is not always coming.
+    if(!killing&&show.t>2.4&&(show.calm>.9||show.still>5)||show.t>60){show.over=true;setTimeout(()=>{if(run?.op===o)reel.back()});return true}
+    return false;
+  }
   function choose(){Object.assign(drillPick,latest);intro();secretLab()}
   function actions(o){
     const list=[button("やり直す","tool",()=>start(latest)),button("選び直す","tool",choose)];
@@ -200,6 +228,11 @@ const drill=(()=>{
     return [...list,god];
   }
   function result(win){
+    if(run.op.drill.demo){
+      // Let the last blow play out before the list comes back.
+      const show=run.op.drill.reel;if(!show.won){show.won=true;show.t=show.still=show.calm=0}
+      return;
+    }
     const o=run.op,d=o.drill,p=run.player,whole=d.foe==="stage",tile=d.foe==="oni"?16:o.i,time=run.t-d.since;
     const boss=o.depth?.boss||run.enemies.find(e=>e.type.boss&&e.hp>0);
     const left=win||!boss?"":"　ボスの残りHP "+Math.ceil(100*Math.max(0,boss.hp)/boss.maxHp)+"%";
@@ -214,5 +247,5 @@ const drill=(()=>{
     ui.actions.append(button("選び直す","tool",choose),button("タイトルへ","tool",intro));
     sample(win?"win":"fail",.2);focusFirst(again);
   }
-  return {styles,build,foes,find,spot,opening,oni,wardens,nearest,phases,start,applyPhase,actions,result,get latest(){return latest}};
+  return {styles,build,foes,find,spot,opening,oni,wardens,nearest,phases,start,direct,applyPhase,actions,result,get latest(){return latest}};
 })();
