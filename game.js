@@ -1095,7 +1095,7 @@ function easeMusic(){
 function applyMusicVolume(){music.volume=Math.min(1,musicBase*musicDip*saga.hush*loudness("bgm"))}
 
 function shouldPlayMusic() {
-  return !run?.ascent && !onigiri.waiting && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
+  return !run?.ascent && !onigiri.waiting && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || siege.live || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
 }
 
 function syncMusic() {
@@ -4319,6 +4319,7 @@ function showIncident(ev){
 }
 function frame(now) {
   if(dispatch.active){dispatch.frame(Math.min(.05,(now-lastTime)/1000));lastTime=now;requestAnimationFrame(frame);return}
+  if(siege.live){lastTime=now;requestAnimationFrame(frame);return}
   if(!coop.watching)showIncident(mode==="playing"?run?.incident:null);
   if(!coop.watching)showEvade(run?.player,mode==="playing");
   showStick();
