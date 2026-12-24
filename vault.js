@@ -55,28 +55,30 @@ const vault=(()=>{
     }
     if(d.done===3)return;
     if((d.clock-=dt)<=0){
-      const a=d.wave++%3;
-      d.clock=3.1;
-      const zone=(x,y,w,h,delay=0)=>d.danger.push({x,y,w,h,t:-1.2-delay});
-      switch(i){
-        case 1:case 7:zone(0,(a-1)*128,650,74);break;
-        case 3:case 6:case 12:zone(0,p.y,640,68);if(i===12)zone(0,p.y-104,640,52,.45);break;
-        case 4:case 10:case 15:zone(p.x,0,54,430);zone(0,p.y,640,54,i===4?0:.55);break;
-        case 9:case 13:for(let j=-2;j<=2;j++)if(j!==a-1)zone(j*130,0,66,430,j*.14+.28);break;
-        default:for(let j=0;j<[1,2,3,2,2,4,2,2,3,2,2,5,2,2,4][i];j++)
-          zone(clamp(p.x+Math.sin(j*2+a)*j*54,-280,280),clamp(p.y+Math.cos(j*2+a)*j*44,-170,170),i===8?116:84,i===8?116:84,j*.18)
+      const wave=d.wave++,a=wave%3;
+      d.clock=deep.beat(o);
+      for(const [site,late] of deep.machines(o,wave)){
+        const zone=(x,y,w,h,delay=0)=>d.danger.push({x,y,w,h,site,t:-1.2-delay-late,from:late?-1.25:-9});
+        switch(site){
+          case 1:case 7:zone(0,(a-1)*128,650,74);break;
+          case 3:case 6:case 12:zone(0,p.y,640,68);if(site===12)zone(0,p.y-104,640,52,.45);break;
+          case 4:case 10:case 15:zone(p.x,0,54,430);zone(0,p.y,640,54,site===4?0:.55);break;
+          case 9:case 13:for(let j=-2;j<=2;j++)if(j!==a-1)zone(j*130,0,66,430,j*.14+.28);break;
+          default:for(let j=0;j<[1,2,3,2,2,4,2,2,3,2,2,5,2,2,4][site];j++)
+            zone(clamp(p.x+Math.sin(j*2+a)*j*54,-280,280),clamp(p.y+Math.cos(j*2+a)*j*44,-170,170),site===8?116:84,site===8?116:84,j*.18)
+        }
       }
     }
     for(const v of d.danger){
       v.t+=dt;
-      if(v.t>=0&&Math.abs(p.x-v.x)<v.w/2&&Math.abs(p.y-v.y)<v.h/2&&hurt(9+o.rank*2,undefined,p,true)&&i===3)p.frost=.6
+      if(v.t>=0&&Math.abs(p.x-v.x)<v.w/2&&Math.abs(p.y-v.y)<v.h/2&&hurt(9+o.rank*2,undefined,p,true)&&v.site===3)p.frost=.6
     }
-    d.danger=d.danger.filter(v=>v.t<(i===8||i===14?1.2:.42))
+    d.danger=d.danger.filter(v=>v.t<(v.site===8||v.site===14?1.2:.42))
   }
   function showRoom(o,d){
-    const [,,,color,mode,hazard]=zones[area(o)],c="#"+color;
+    const [,,,color,mode]=zones[area(o)],c="#"+color;
     cryptFx.room(d);
-    for(const v of d.danger){cryptFx.hazard(d,area(o),v);if(v.t<0)label(v,hazard,4,"#ffbf78")}
+    for(const v of d.danger){if(v.t<v.from)continue;cryptFx.hazard(d,v.site,v);if(v.t<0)label(v,zones[v.site][5],4,"#ffbf78")}
     d.nodes.forEach((n,j)=>{
       const active=!n.done&&(mode!=="order"||j===d.done);
       pixelRing(n.x,n.y,38,n.done?"#69ffa9":active?c:rim,3);
@@ -178,7 +180,7 @@ const vault=(()=>{
       if(boss)crypt.start(o,d,o.trial?.id??(d.ritual===4?4:d.hiddenBoss?2:zones[area(o)][6]))
       else if(i%3===0){e.unit=(id+area(o)+i/3)%3;e.fire=.8+i*.14}
     }
-    if(!boss)announce(rooms[id][0]+"　"+d.task+" ／ 敵を全滅させよ",2)
+    if(!boss)announce("地下"+(area(o)+1)+"階　"+rooms[id][0]+"　"+d.task+" ／ 敵を全滅させよ"+(deep.warn(o)&&"　"+deep.warn(o)),2.6)
   }
   function clear(o,p,d){
     const id=d.boon,r=record(o);
@@ -265,7 +267,7 @@ const vault=(()=>{
     }
     for(const e of run.enemies){e.x=clamp(e.x,-X+3,X-3);e.y=clamp(e.y,-Y+19,Y-20)}
     if(d.kind===4){if(crypt.tick(o,d,p,dt)){if(o.trial)cryptResult(true);else clear(o,p,d)}return}
-    hazards(o,d,p,dt);
+    hazards(o,d,p,dt);deep.guards(o,d,p,dt);
     if(d.done===3&&!run.enemies.length){d.nodes=null;clear(o,p,d)}
   }
 
@@ -390,7 +392,7 @@ const vault=(()=>{
     if(d.kind===4)crypt.paint(d);
     if(!o.trial){const stairs=d.kind===4?{x:0,y:618}:exit;put("exit",stairs,70);label(stairs,d.kind>=0&&d.kind<5?"回避で地上へ":"地上へ戻る",28,gold)}
     if(d.kind===-1){
-      label({x:0,y:0},s.k===1?"恩恵をひとつ選ぶ":title(o),-35,"#"+zones[area(o)][3]);
+      label({x:0,y:0},s.k===1?"恩恵をひとつ選ぶ":"地下"+(area(o)+1)+"階　"+title(o),-35,"#"+zones[area(o)][3]);
       if(s.k===1)doors.forEach((q,i)=>{gift(record(o).deck[i],q)});
       else{
         const r=record(o),q=passage(r);
@@ -413,5 +415,5 @@ const vault=(()=>{
     return d.kind===-1?(o.site.k===1?"恩恵を選ぶ":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
   function practice(o,p){crypt.load();enter(o,p);begin(o,p,0,true)}
-  return {deviceArt,guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
+  return {level:area,deviceArt,guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
 })();

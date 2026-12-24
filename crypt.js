@@ -2,6 +2,7 @@
 const crypt=(()=>{
  const names=["二浪受験海洋獣 モズクイズミ","右腕に羽生えてるし右翼かもしれない共産色の巨人","暗黒魔術師「金正恩」","破壊神アドルフ・ヒトラー"];
  const skills=[["モリ投げ","深海潜行","モリ突き"],["通常突進","火炎突進","岩石突進"],tyrant.names[2],tyrant.names[3]];
+ skills.forEach((list,id)=>{if(deep.arts[id])list.push(...deep.arts[id])});
  names.push("布施神（ぬのほどこしん）");skills.push(eight.names);
  const tau=2*Math.PI,aim=(q,p)=>Math.atan2(p.y-q.y,p.x-q.x),pos=(q,a,r)=>({x:q.x+r*Math.cos(a),y:q.y+r*Math.sin(a)});
  // Use the current stage for revisited vaults as well as local guardians.
@@ -45,7 +46,7 @@ const crypt=(()=>{
    if(id===4)eight.init(q,d);
    if(o.trial?.hot&&o.trial.id===id)q.hp=Math.ceil(q.maxHp*.5)-1;
    Object.assign(d,{fx:[],next:0,cd:1,age:0,transition:0,skill:-1});
-   if(id!==4)announce(names[id]+(id===2||id===3?"　奥義の直後に結界が崩れる！":""),2);sample("nova")
+   if(id!==4)announce((id<2?"地下"+(deep.level(o)+1)+"階　":"")+names[id]+(id<2?"　技"+deep.skills(id,o)+"種":"")+(id===2||id===3?"　奥義の直後に結界が崩れる！":""),2);sample("nova")
  }
  // Each cycle ends in the ultimate, leaving a predictable counter window.
  const rotations={
@@ -53,9 +54,9 @@ const crypt=(()=>{
    3:[[0,1,2,3,4],[2,1,3,0,4],[1,0,3,2,4]]
  };
  function cast(d,q,p){
-   const id=q.idCrypt,n=d.next++,count=skills[id].length;
+   const id=q.idCrypt,o=run.op,n=d.next++,count=skills[id].length;
    const order=rotations[id]?.[Math.floor(n/count)%3];
-   const k=d.skill=order?order[n%count]:n%count,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
+   const k=d.skill=id<2?deep.order(id,o,n):order?order[n%count]:n%count,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
    d.age=0;d.cd=[2.15,hot?1.38:1.7,hot?1.64:1.98,hot?1.92:2.36][id];
    const add=(kind,at,delay,life,r,power,extra={})=>d.fx.push({kind,x:at.x,y:at.y,t:-delay,delay,life,r,power:id>=2?Math.round(power*(hot?1.95:1.6)):power,a,...extra});
    const dash=(kind,delay,speed)=>add("dash",q,delay,.54,33,19,{speed,style:kind,turn:id===1&&hot&&kind===0});
@@ -63,8 +64,13 @@ const crypt=(()=>{
      if(!k)for(let i=-1;i<=1;i++)add("fork",q,.6,1.9,14,14,{a:a+i*.32,speed:310});
      if(k===1){q.air=true;add("dive",p,1.55,.33,89,23);d.cd=2.04}
      if(k===2)add("stab",q,.43,.25,18,13,{len:158})
-   }else if(id===1)dash(k,hot?.5:.65,hot&&k?940:718);
-   else if(id===2||id===3){
+   }else if(id===1&&k<3)dash(k,hot?.5:.65,hot&&k?940:718);
+   if(id<2){
+     if(k>2)deep.cast(id,k,d,q,p,a,hot,add,deep.tier(o));
+     // The dive keeps its own clock: the next art waits until the beast is back up.
+     if(id||k!==1)d.cd*=deep.tempo(o)*deep.link(o,k)
+   }
+   if(id===2||id===3){
      if(id===3)q.facing=Math.cos(a)<0?-1:1;
      tyrant.cast(id,k,d,q,p,a,hot,add);
    }
@@ -98,7 +104,7 @@ const crypt=(()=>{
      if(!f.began){
        f.began=true;if(k==="halo")eight.halo(f,p);
        if(k==="dive"){q.air=false;q.x=f.x;q.y=f.y}
-       if(["rain","dive"].includes(k))sample("boom",.18,.12)
+       if(["dive","geyser","meteor","hammer","tide","rift"].includes(k)&&!(d.hush>run.t)&&(d.hush=run.t+.1))sample("boom",.18,.12)
      }
      if(f.speed){
        if(f.turn)f.a+=clamp(Math.sin(aim(f,p)-a)*3,-2,2)*dt;
@@ -179,7 +185,7 @@ const crypt=(()=>{
      return
    }
    if(!front){
-     if(d.skill>=0)cryptFx.announceArt(d,q,skills[id][d.skill]);
+     if(d.skill>=0)cryptFx.announceArt(d,q,skills[id][d.skill],id<2?deep.skills(id,run.op):0);
      cryptFx.decor(d);cryptFx.gather(d,q)
    }
    for(const f of d.fx){

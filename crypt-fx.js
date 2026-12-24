@@ -183,11 +183,17 @@ const cryptFx=(()=>{
   const once=(f,key)=>f[key]?false:f[key]=true;
 
   // ---- Wardens ----------------------------------------------------------------
-  const front=new Set(["fork","rock","head","slice"]);
+  const front=new Set(["fork","rock","head","slice","quill","ember"]);
+  const leads={fork:.7,tide:1,rift:.75};
   const elements=["water","fire","violet","fire","gold"];
   function paint(f,d,q,above,thrown){
-    const id=q.idCrypt,{kind:k,x,y,a,r,t}=f,warn=t<0,u=warn?clamp(1+t/(f.delay||1),0,1):clamp(t/f.life,0,1),now=run.t;
+    const {kind:k,x,y,a,r,t}=f,warn=t<0,now=run.t;
+    let u=warn?clamp(1+t/(f.delay||1),0,1):clamp(t/f.life,0,1);
     if(!warn&&front.has(k)!==above||warn&&above)return true;
+    // The second set of a double art stays faint until its own turn comes.
+    const lead=leads[k];
+    if(warn&&lead&&-t>lead&&f.delay>lead+.2){ctx.save();ctx.globalAlpha*=.24;lane(x,y,a,f.len||f.speed*f.life,r+4,k==="rift"?"#ff8a3a":"#46e4ff",0,now);ctx.restore();return true}
+    if(warn&&lead&&f.delay>lead+.2)u=clamp(1+t/lead,0,1);
     ctx.imageSmoothingEnabled=false;
     if(k==="fork"){
       if(warn){lane(x,y,a,f.speed*f.life,20,"#46e4ff",u,now);if(u>.35)lights(x,y,34,8,"#8ff4ff",now);return true}
@@ -240,6 +246,57 @@ const cryptFx=(()=>{
       // Bow wave at the front edge of the hit.
       for(let j=-4;j<=4;j++){const b=a+j*.27;plot(x+cos(b)*(r+7),y+sin(b)*(r+7),11-abs(j),11-abs(j),j%2?"#fff3c4":color)}
       return true
+    }
+    // Arts the wardens learn on the lower floors.
+    if(k==="geyser"){
+      if(warn){swirl("water",x,y,r*(1.2-.2*u),now+x);circle(x,y,r,"#46e4ff",u,now,5);return true}
+      if(once(f,"shown")){impact(d,x,y,r,"sound","#6fe0f5",3);leave(d,{kind:"puddle",x,y,r:r*1.3,art:"#6fe0f5",life:.9});leave(d,{kind:"column",x,y:y+12,art:"water",z:2.7,life:.75})}
+      ringOf(x,y,r,4,"#c9fbff");return true
+    }
+    if(k==="whirl"){
+      if(warn){circle(x,y,r,"#46e4ff",u,now,6);return true}
+      const z=u>.9?(1-u)*10:1;
+      ctx.fillStyle="#04101e90";ctx.beginPath();ctx.arc(x,y,r*z,0,tau);ctx.fill();
+      swirl("water",x,y,r*1.06*z,now*1.7,.1);ringOf(x,y,r*z,3,"#c9fbff");lights(x,y,r,6,"#8ff4ff",-now*1.3,6);return true
+    }
+    if(k==="tide"){
+      if(warn){lane(x,y,a,f.len,r+5,"#46e4ff",u,now);return true}
+      if(once(f,"shown")){hitstop(4);for(let j=2;j<9;j++)leave(d,{kind:"column",x:x+cos(a)*f.len*j/10,y:y+sin(a)*f.len*j/10+14,art:"water",z:1.9,life:.5+j%3*.07})}
+      ctx.save();ctx.translate(round(x),round(y));ctx.rotate(a);beam("water",f.len,(r+5)*(u>.8?(1-u)*5:1),now);ctx.restore();return true
+    }
+    if(k==="meteor"||k==="hammer"){
+      const big=k==="hammer";
+      if(warn){
+        circle(x,y,r,big?"#ff4a5c":"#ff8a3a",u,now,big?12:6);
+        const fall=big?.7:.42;
+        if(t>-fall){
+          const h=-t/fall*620,z=big?8:4;
+          for(let j=1;j<7;j++)plot(x+sin(j*3+now*40)*4,y-h-z*5-j*z*3.4,z*(7-j)*.9,z*3.4,j<3?"#ffdd66":j<5?"#ff7a2a":"#b3241f");
+          if(big)blastArt.draw("red",x,y-h,74,.12);
+          ctx.save();ctx.translate(round(x),round(y-h));ctx.rotate(floor(now*12)*.5);stamp(boulder(),0,0,z);ctx.restore()
+        }
+        return true
+      }
+      if(once(f,"shown")){
+        impact(d,x,y,r,big?"red":"fire",big?"#ff4a5e":"#ff8f35",big?9:3);
+        leave(d,{kind:"column",x,y:y+14,art:"fire",z:big?6.5:2.6,life:big?1:.6});
+        if(big)for(let j=0;j<12;j++)leave(d,{kind:"column",x:x+cos(j*tau/12)*r*.8,y:y+sin(j*tau/12)*r*.7+10,art:"lava",z:2.3,life:.6+j%4*.07})
+      }
+      ringOf(x,y,r,4,"#fff3c4");return true
+    }
+    if(k==="rift"){
+      if(warn){lane(x,y,a,f.len,r+5,"#ff8a3a",u,now);return true}
+      if(once(f,"shown")){hitstop(3);for(let j=1;j<8;j++){const X=x+cos(a)*f.len*j/8,Y=y+sin(a)*f.len*j/8;leave(d,{kind:"crack",x:X,y:Y,r:44,art:"#ff9a2a",seed:j+a*7,life:1.1});leave(d,{kind:"column",x:X,y:Y+10,art:"lava",z:1.5,life:.42+j*.04})}}
+      ctx.save();ctx.translate(round(x),round(y));ctx.rotate(a);beam("lava",f.len,(r+5)*(1-u*.6),now);ctx.restore();return true
+    }
+    if(k==="quill"){
+      if(warn){if(t>-.5)lane(x,y,a,150,11,"#ff6a7a",u,now);return true}
+      for(let j=1;j<4;j++)plot(x-cos(a)*(14+j*11),y-sin(a)*(14+j*11),9-j*2,9-j*2,j%2?"#ffd9a0":"#e8343f");
+      ctx.save();ctx.translate(round(x),round(y));ctx.rotate(a);plot(0,0,40,17,dark);stamp(feather(f.face%2?"#fff0d8":"#e8343f"),0,0,2.2);ctx.restore();return true
+    }
+    if(k==="ember"){
+      if(warn){if(t>-.6){pixelLine(x+cos(a)*34,y+sin(a)*34,x+cos(a)*(50+70*u),y+sin(a)*(50+70*u),"#ff9a2a",4)}return true}
+      comet("fire",x,y,a,1.45,now+a);pixelRing(x,y,r+2,"#fff3c4",2);return true
     }
     if(k==="fire"){
       const v=f.t/f.life,big=min(1,v*8)*(v>.75?(1-v)*4:1);
@@ -351,8 +408,8 @@ const cryptFx=(()=>{
   // ---- Name plate for the last art of a cycle -----------------------------------
   let plate,shownFor;
   const finales={0:1,1:2,2:6,3:4,4:5};
-  function announceArt(d,q,name){
-    const key=d.next,big=finales[q.idCrypt]===d.skill||q.idCrypt===4&&d.skill===8;
+  function announceArt(d,q,name,known=0){
+    const key=d.next,big=(known>3?known-1:finales[q.idCrypt])===d.skill||q.idCrypt===4&&d.skill===8;
     if(shownFor===d&&plate?.key===key)return;
     if(!plate){plate={node:document.createElement("div"),key:0};plate.node.id="crypt-art";plate.node.setAttribute("aria-hidden","true");plate.node.append(document.createElement("canvas"),document.createElement("b"));ui.game.append(plate.node)}
     shownFor=d;plate.key=key;
@@ -445,6 +502,16 @@ const cryptFx=(()=>{
   function room(d){
     decor(d);
     ctx.imageSmoothingEnabled=false;
+    for(const f of d.traps||[]){
+      const u=clamp(1+f.t/f.delay,0,1),{x,y,r,a}=f;
+      if(f.t<0){if(f.k==="disc")circle(x,y,r,"#ff6a48",u,run.t,5);else lane(x,y,a,f.len,r+5,"#ff5967",u,run.t);continue}
+      if(once(f,"shown")){
+        if(f.k==="disc"){impact(d,x,y,r,"fire","#ff9a2a",3);leave(d,{kind:"column",x,y:y+10,art:"fire",z:r/24,life:.55})}
+        else hitstop(3)
+      }
+      if(f.k==="disc")ringOf(x,y,r,3,"#fff3c4");
+      else{ctx.save();ctx.translate(round(x),round(y));ctx.rotate(a);beam("fire",f.len,(r+5)*(1-.7*f.t/f.life),run.t);ctx.restore()}
+    }
     for(const e of run.enemies)if(e.charge>0&&e.unit!=null)comet("fire",e.x,e.y,Math.atan2(e.dy,e.dx),2.8,run.t);
     let n=0;
     for(const s of run.threats)if(s.life>0&&!(s.delay>0)&&n++<60)comet(s.piercing?"#ff5967":s.kind==="poison"?"poison":"violet",s.x,s.y,Math.atan2(s.vy,s.vx),.95,run.t)
