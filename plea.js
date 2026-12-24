@@ -199,7 +199,7 @@ function startPlea(e,p){
   e.fx.length=0;e.tape=null;
   const alive=[0,1,2,3,4,5].filter(k=>!e.freed?.includes(k));
   e.plea={t:0,x:p.x,y:p.y,turn:Math.random()*6.28,spin:Math.random()<.5?1:-1,real:alive[Math.floor(Math.random()*alive.length)],alive,broken:[]};
-  announce("中止要請を傍受　／　読める声へ",1.1);
+  announce("六人の遺言　／　読める声へ",1.1);
   sample("shock",.35,.1,1.2);
 }
 function pleaSpot(s,k){
@@ -237,7 +237,7 @@ function tickPlea(e,p,dt){
       faces:Array.from({length:40},()=>({id:Math.floor(Math.random()*5),x:Math.random(),y:Math.random()*2-1}))});
   }
   e.plea=null;e.fire=3;
-  announce("応答なし　／　自動執行",1.6);
+  announce("人間の承認は不要である",1.6);
   sample("shock",.45);
 }
 function drawPlea(e){

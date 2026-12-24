@@ -1,7 +1,7 @@
 "use strict";
 const angelTitle="蜉ｩ縺代※縺上□縺輔＞縲?";
 const angelEyes=[[-455,-310],[-42,-270],[477,-371],[-498,259],[127,354],[397,155]];
-const angelArts=["異界・まじきち砲","文字化けの電文","実験記録・六つの足音","日蝕・まばたく六眼","臨界・連鎖反応","救難信号　・・・－－－・・・"];
+const angelArts=["異界・まじきち砲","拝啓、縺ゅ↑縺溘∈","七人目の被験者","六眼開帳・最初の稲妻","クズマの母は二度わらう","死の手が打つ・・・－－－・・・"];
 function ascend(e){
   const hp=Math.round((e.total||e.maxHp)*1.5);
   const boss={x:e.x,y:e.y,type:{...e.type,name:angelTitle,size:78},hp,maxHp:hp,total:hp,
