@@ -880,7 +880,7 @@ let sampleLoad,fxBus,activeSamples=0,voiceTurn=0;
 const fxLevel=.5;
 const fxHeat=new Map(),tuned=new Set(["click","gem","level","loot","research","win","fail","ring","chain","evade"]);
 // Cues worth hearing over the music: how far it dips, and for how long.
-const spotlights={win:[.35,1.1],hit:[.5,.3],level:[.5,.5],loot:[.5,.55],chain:[.6,.4],evade:[.5,.4],
+const spotlights={cry:[.3,1.1],win:[.35,1.1],hit:[.5,.3],level:[.5,.5],loot:[.5,.55],chain:[.6,.4],evade:[.5,.4],
   nova:[.7,.3],raid:[.65,.45],rail:[.7,.35],fail:[.4,1.1]};
 // Evens out how loud callers ask to be, and softens a cue the more it repeats.
 function fxVolume(id,volume,now){
@@ -900,6 +900,7 @@ function enableSamples(){
     fxBus.connect(press).connect(out).connect(audio.destination);
   }
   fxBus.gain.setTargetAtTime(sound&&!silenced?1:0,audio.currentTime,.008);
+  decodeFuseCry();
   if(!sound||sampleLoad)return;
   const script=document.createElement("script");
   sampleLoad=script;
@@ -1110,33 +1111,63 @@ function clearMusic() {
   musicUrl = undefined;
 }
 
-// The angel track is sealed with material that only an unlocked edition holds.
+// Recordings are sealed with material that only an unlocked edition holds.
+async function loadLocal(src) {
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+}
+async function openSealed(sealed, secrets) {
+  const open = async (secret, text) => {
+    const bytes = fromBase64(text), digest = await crypto.subtle.digest("SHA-256", secret);
+    const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt"]);
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+  };
+  for (const [i, secret] of secrets.entries()) {
+    const seed = await open(secret, sealed.wraps[i]).catch(() => null);
+    if (seed) return open(seed, sealed.data);
+  }
+}
+
 // If it cannot be opened, the previous fusion track keeps playing.
 async function prepareAngelTrack(secrets) {
   if(angelUrl)return;
   try {
-    if (typeof sealedAngelTrack === "undefined") {
-      await new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "angel-track.js?v=1";
-        script.onload = resolve;
-        script.onerror = reject;
-        document.head.append(script);
-      });
-    }
-    const open = async (secret, text) => {
-      const bytes = fromBase64(text), digest = await crypto.subtle.digest("SHA-256", secret);
-      const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt"]);
-      return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
-    };
-    for (const [i, secret] of secrets.entries()) {
-      const seed = await open(secret, sealedAngelTrack.wraps[i]).catch(() => null);
-      if (!seed) continue;
-      angelUrl = URL.createObjectURL(new Blob([await open(seed, sealedAngelTrack.data)], { type: "audio/mpeg" }));
-      syncMusic();
-      return;
-    }
+    if (typeof sealedAngelTrack === "undefined") await loadLocal("angel-track.js?v=1");
+    const track = await openSealed(sealedAngelTrack, secrets);
+    if (!track) return;
+    angelUrl = URL.createObjectURL(new Blob([track], { type: "audio/mpeg" }));
+    syncMusic();
   } catch {}
+}
+
+// The eight-headed god's last cry. Without it the fight simply ends as before.
+let fuseCry,fuseCryBuffer;
+async function prepareFuseCry(secrets) {
+  if(fuseCry)return;
+  try {
+    if (typeof sealedFuseCry === "undefined") await loadLocal("fuse-cry.js?v=1");
+    fuseCry = await openSealed(sealedFuseCry, secrets);
+    decodeFuseCry();
+  } catch {}
+}
+// Decoding needs the audio context, which only exists after the first tap.
+function decodeFuseCry() {
+  if(!fuseCry||fuseCryBuffer||!audio)return;
+  audio.decodeAudioData(fuseCry.slice(0)).then(buffer=>{fuseCryBuffer=buffer}).catch(()=>{});
+}
+function playFuseCry() {
+  if(!sound||!fxBus||!fuseCryBuffer||audio.state!=="running")return;
+  const voice=audio.createBufferSource(),gain=audio.createGain();
+  voice.buffer=fuseCryBuffer;gain.gain.value=.5;
+  voice.connect(gain).connect(fxBus);
+  voice.onended=()=>{voice.disconnect();gain.disconnect()};
+  voice.start();
+  makeRoom("cry",1);
 }
 
 async function prepareMusic(key) {
@@ -4320,6 +4351,7 @@ async function readEnemyArt(key, pack) {
   enemyArt.player.toxic = flashSprite(enemyArt.player.image, "#b7ff688c");
   prepareMusic(key);
   prepareAngelTrack(angelSecrets);
+  prepareFuseCry(angelSecrets);
 }
 
 async function entryStorage(mode, operation) {
