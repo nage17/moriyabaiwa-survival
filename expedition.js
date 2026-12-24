@@ -273,6 +273,19 @@ function openKit(forge=false,slot=null){
   }
   render();panel.showModal();panel.scrollTop=0;
 }
+// Continuing costs ground: every living boss body recovers a quarter of its own HP.
+function rallyMarchBoss(){
+  let rallied=false;
+  for(const e of run.enemies){
+    if(!(e.hp>0)||!(e.type.boss||e.warden)||e.expire)continue;
+    e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.25);rallied=true;
+    // A self-destructing master returns to its normal pattern above the 20% threshold.
+    if(e.type.skill==="master"&&!e.split&&!e.detonated&&e.cast?.kind==="doom"&&e.hp>e.maxHp*.2){
+      e.cast=null;e.leaps=0;e.fire=2.1;
+    }
+  }
+  return rallied;
+}
 function marchLoot(){
   const o=run.op,b=o.bag,p=run.player;
   const extra=Math.floor(Math.random()*caches.length);
@@ -285,7 +298,7 @@ function marchLoot(){
   function take(id){
     if(mode!=="loot")return;
     if(id==="supply"){
-      if(o.lives<2)o.lives++;else researchData(p).points+=1600;
+      if(o.lives<2&&b.relief!==o.rank){o.lives++;b.relief=o.rank}else researchData(p).points+=1600;
       p.hp=p.maxHp;
     }else if(id==="forge")researchData(p).points+=2700;
     else{
@@ -300,7 +313,7 @@ function marchLoot(){
   }
   for(const id of [arm,relic,alternative])if(id!=null)ui.actions.append(marchItem(id,marchDetail(id),()=>take(id)));
   if(arm==null||relic==null)ui.actions.append(button("星鉄の精錬　＋2,700 RP","tool",()=>take("forge")));
-  ui.actions.append(button("全回復 ＋ "+(o.lives<2?"残機1":"1,600 RP"),"primary",()=>take("supply")));
+  ui.actions.append(button("全回復 ＋ "+(o.lives>=2?"1,600 RP":b.relief===o.rank?"1,600 RP（残機回復はこの章で使用済み）":"残機1（各章1回）"),"primary",()=>take("supply")));
 }
 
 // Seal progress advances on kills. Its sentry can be hunted before the quota is met.
@@ -579,7 +592,7 @@ function marchHit(e,p,amount,critical,s,weapon){
     scale+=s.regiments[4]>=2&&!boss?.30:0;
   }
   if(e.ward>run.t&&s.armed!=="axe")amount*=institute.has(s,5)?.7:.4;
-  return amount*marchPower(scale);
+  return amount*marchPower(scale,s.hex);
 }
 function marchKill(enemy){
   const o=run.op;

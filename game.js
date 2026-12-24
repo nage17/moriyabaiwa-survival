@@ -1159,7 +1159,7 @@ function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,tri
 function requestContinue(){
   const left=run.op?.lives??(2-(run.retries||0));
   if(left<=0)return finish(false);
-  modal("retry","CONTINUE　× "+left,"戦線に復帰しますか？","装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。"+(run.partner?" 2人で回数を共有。":""));
+  modal("retry","CONTINUE　× "+left,"戦線に復帰しますか？",(run.op?"装備・研究を維持。HP全回復と3秒の無敵。戦闘中のボスは最大HPの25%を回復。":"装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。")+(run.partner?" 2人で回数を共有。":""));
   ui.actions.append(button("コンティニュー（残り"+left+"回）","primary",()=>{
     if(mode!=="retry")return;
     if(run.op){
@@ -1169,7 +1169,8 @@ function requestContinue(){
     for(const p of [run.player,run.partner])if(p){
       Object.assign(p,{hp:p.maxHp,hurt:3,flash:0,evadeCD:0,suppressedUntil:0,poison:0,frost:0,paralyzed:0,frozen:0,bound:0,infected:0,fusionBleed:0});
     }
-    setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回");
+    const rallied=run.op&&rallyMarchBoss();
+    setMode("playing");updateHud();announce("戦線復帰　残り"+(left-1)+"回"+(rallied?"　ボスHP＋25%":""));
   }),button(run.op&&!run.op.practice?"遠征を放棄":"終了","tool",()=>{if(!run.op||run.op.practice||confirm("遠征のセーブを消去して終了しますか？"))finish(false)}));
 }
 function startGame(endless = false, weapon = resolveStarter(), lab = null, limit = 180, op=null, state=null) {

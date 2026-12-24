@@ -59,10 +59,11 @@ function attackInterval(p,haste,base=false){
 }
 function gearFactor(s,boss,p){return 1+s.power+(p?.furnaceEnd>run.t&&s.regiments[1]===4?.25:0)+(boss?s.boss:s.mob)}
 // Keep the first +75% intact. Every further bonus still increases damage.
-function marchPower(scale){
-  if(scale<=1.75)return Math.max(.1,scale);
+// Cursed gear adds its hex after the curve, so it never diminishes.
+function marchPower(scale,hex=0){
+  if(scale<=1.75)return Math.max(.1,scale)+hex;
   const extra=scale-1.75;
-  return 1.75+extra/(1+extra/1.6);
+  return 1.75+extra/(1+extra/1.6)+hex;
 }
 function marchBaseScale(o,s,boss,p){
   return gearFactor(s,boss,p)+((o.sortiePower||1)-1)+(boss?institute.stars(s,o.stars)-1:0);
@@ -73,10 +74,10 @@ function journalStats(p,o){
   const add=x=>(x>=0?"+":"")+pct(x);
   const w=p.weapon,haste=heroHaste(p);
   const cd=attackInterval(p,haste),base=attackInterval(p,1,true);
-  const damage=b=>marchPower(marchBaseScale(o,s,b,p))*(1+.02*g.steel.support)*orderDamage(p,b);
+  const damage=b=>marchPower(marchBaseScale(o,s,b,p),s.hex)*(1+.02*g.steel.support)*orderDamage(p,b);
   function damageNote(boss){
     const scale=marchBaseScale(o,s,boss,p);
-    return "装備・研究・地下支援"+(boss?"・赤星":"")+" 合計"+add(scale-1)+"（＋75%を超えた分は伸びが緩やかに）。実効 "+pct(marchPower(scale))+" × 圧延機 "+pct(1+.02*g.steel.support)+" × 国家方針 "+pct(orderDamage(p,boss))+"。技ごとの条件・敵の耐性を除く。";
+    return "装備・研究・地下支援"+(boss?"・赤星":"")+" 合計"+add(scale-1)+"（＋75%を超えた分は伸びが緩やかに）"+(s.hex?" ＋ 呪力 "+pct(s.hex)+"（緩やかにならない）":"")+"。実効 "+pct(marchPower(scale,s.hex))+" × 圧延機 "+pct(1+.02*g.steel.support)+" × 国家方針 "+pct(orderDamage(p,boss))+"。技ごとの条件・敵の耐性を除く。";
   }
   const defense=1-(1-.08*g.field.support)*(1-s.guard)*(policy===3?.7:1);
   const crit=p.focusEnd>run.t||just&&s.armed==="spear"?1:Math.min(1,heroCrit(p,s));

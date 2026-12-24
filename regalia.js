@@ -43,6 +43,7 @@ const regalia=(()=>{
     ["禁忌の研究核","power",24,4,"rp",20,"exposed",25]
   ];
   const costs={exposed:"被ダメージ増加",slow:"移動速度低下",lag:"回避待ち増加",frail:"回復効果低下",weak:"対雑魚低下",close:"距離100以内で威力低下"};
+  const hex=25; // attack points per cursed piece, outside the soft cap
   const siteIds=[20,21,22,23,24,25,26,27,32,33,34,35,36,37,38,39];
   const group=id=>typeof id==="number"&&id>=12?Math.floor((id-12)/4):-1;
   const amount=(k,v)=>labels[k]+" ＋"+v+(['crit','aim','strike'].includes(k)?"pt":"%");
@@ -52,7 +53,7 @@ const regalia=(()=>{
   });
   function curse(id){
     const item=pieces[id-12];
-    return item?.[6]?"呪い　"+costs[item[6]]+" "+item[7]+"%":"";
+    return item?.[6]?"呪い　"+costs[item[6]]+" "+item[7]+"%・呪力 攻撃力 ＋"+hex+"%（頭打ちなし）":"";
   }
   function source(id){const i=siteIds.indexOf(id);return i<0?"星鉄補給庫":(i+1)+"面「"+operations[i][0]+"」探索3/3"}
   function size(slots,g){return slots.filter(id=>group(id)===g).length}
@@ -74,11 +75,12 @@ const regalia=(()=>{
   }
   function apply(b,s){
     s.regiments=sets.map((_,i)=>size(b.slots,i));
-    s.exposed=s.close=0;
+    s.exposed=s.close=s.hex=0;
     for(const id of b.slots){
       if(id==null||id<12)continue;
       const [,,,,awake,v,c,penalty]=pieces[id-12];
       if(b.mods[id]?.every(n=>n===3))s[awake]=(s[awake]||0)+v/100;
+      if(c)s.hex+=hex/100;
       if(c==="slow")s.stride-=penalty/100;
       if(c==="lag")s.dash-=penalty/100;
       if(c==="frail")s.heal=(s.heal||0)-penalty/100;

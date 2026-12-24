@@ -73,11 +73,13 @@ const dispatch=(()=>{
    $("header button").disabled=true
  }
  function resume(){
-   g.play=true;paper.hidden=true;$("header button").disabled=false;canvas.focus()
+   g.play=true;g.halted=false;paper.hidden=true;$("header button").disabled=false;canvas.focus()
  }
  function pause(){
    if(!g?.play)return;
-   overlay("作戦中断",g.name,g.help);button("再開",resume).focus();button("最初から",()=>start(g.fallback));button(g.lab?"任務選択":"地上へ帰還",exit)
+   g.halted=true;
+   const risk=!g.lab&&g.t>0,cost=risk?"（失敗扱い）":"";
+   overlay("作戦中断",g.name,g.help+(risk?"　途中で離れるとHPを20%失います。":""));button("再開",resume).focus();button("最初から"+cost,()=>abandon(()=>start(g.fallback)));button((g.lab?"任務選択":"地上へ帰還")+cost,()=>abandon(exit))
  }
  function exit(){
    const old=g;g=null;box.close();held.clear();finger=null;keys.clear();pointer=undefined;
@@ -85,24 +87,32 @@ const dispatch=(()=>{
    if(old.lab){ui.lab.showModal();document.querySelector("#mission-index").focus()}
    else old.end(old.m.won)
  }
+ // Flawless pay grows by chapter. Failure hurts, but never kills outside combat.
+ function bounty(i){return 1000+500*(1+Math.floor(i/3))}
+ function wound(){const p=run.player;p.hp=Math.max(Math.min(p.hp,1),p.hp-p.maxHp*.2);updateHud()}
+ function abandon(next){
+   if(!g.lab&&g.t>0){g.m.fails++;wound()}
+   next()
+ }
  function finish(win,reason=""){
    if(!g.play)return;
-   const {m,i,lab}=g;
+   const {m,i,lab}=g;g.over=true;
    if(win){
      const perfect=!g.errors&&!g.fallback&&!m.fails&&g.left>0;
      if(!lab&&!m.won){
        if(!g.fallback)remember(run.op,i,m);
        if(g.cache)researchData(run.player).points+=350;
-       if(perfect){const p=run.player;p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.15);researchData(p).points+=750}
+       if(perfect){const p=run.player;p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.3);researchData(p).points+=bounty(i)}
        m.won=true
      }
      sample("loot");
-     overlay("極秘電文　／　"+String(i+1).padStart(2,"0"),perfect?"完全成功":"任務成功",book[i][3]+(g.cache&&!lab?"　臨時宝箱＋350 RP":"")+(perfect&&!lab?"　＋750 RP・HP15%回復":""));
+     overlay("極秘電文　／　"+String(i+1).padStart(2,"0"),perfect?"完全成功":"任務成功",book[i][3]+(g.cache&&!lab?"　臨時宝箱＋350 RP":"")+(perfect&&!lab?"　無傷報酬 ＋"+bounty(i).toLocaleString("ja-JP")+" RP・HP30%回復":""));
      button(lab?"もう一度":"報酬の扉へ",lab?()=>start(false,true):exit).focus();
      if(lab)button("任務選択",exit)
    }else{
      m.fails++;sample("boom");
-     overlay("再出撃可能　／　残機消費なし",reason||"時間切れ",m.fails>=2?"支援解禁　制限時間と耐久を拡張。"+g.hint:"同じ配置で再挑戦できます。"+g.hint);
+     if(!lab)wound();
+     overlay(lab?"訓練　／　体力の損失なし":"HP −20%　／　残機消費なし",reason||"時間切れ",m.fails>=2?"支援解禁　制限時間と耐久を拡張。"+g.hint:"同じ配置で再挑戦できます。"+g.hint);
      button("再挑戦",()=>start(false)).focus();
      if(m.fails>=3)button("戦闘で強行突破",()=>start(true));
      button(lab?"任務選択":"地上へ帰還",exit)
@@ -191,7 +201,7 @@ const dispatch=(()=>{
  window.addEventListener("keydown",e=>{
    if(!g)return;
    e.stopImmediatePropagation();
-   if(!g.play){if(e.code==="Escape"){e.preventDefault();exit()}return}
+   if(!g.play){if(e.code==="Escape"){e.preventDefault();if(g.over||g.lab||!g.t)exit();else if(g.halted)resume()}return}
    e.preventDefault();held.add(e.code);if(!e.repeat)press(e.code)
  },true);
  window.addEventListener("keyup",e=>held.delete(e.code),true);
