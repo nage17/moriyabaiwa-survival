@@ -94,6 +94,20 @@ const institute=(()=>{
     applyRelics();syncLedger();run.refreshPauseInventory?.();sample("loot");
     return true;
   }
+  // Rehearsal only: buy the cheapest open patents until the budget runs out.
+  function fund(bag,slot,budget){
+    const lv=(bag.institute??=gearSlots.map(()=>[]))[slot]??=[];
+    let spent=0;
+    for(;;){
+      let best=-1,price=Infinity;
+      trees[slot].forEach((n,i)=>{
+        const cost=n.costs[lv[i]||0];
+        if(cost<price&&available(n,lv)){price=cost;best=i}
+      });
+      if(best<0||spent+price>budget)return spent;
+      spent+=price;lv[best]=(lv[best]||0)+1;
+    }
+  }
   function progress(bag,s){
     const levels=ranks(bag,s);
     let spent=0,count=0;
@@ -380,5 +394,5 @@ const institute=(()=>{
     }
     chosen=next(slot);render();el.showModal();el.scrollTop=0;
   }
-  return {open,apply,damage,progress,has,perfect,guardKill,defense,stars,summary};
+  return {open,fund,apply,damage,progress,has,perfect,guardKill,defense,stars,summary};
 })();

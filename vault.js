@@ -417,5 +417,5 @@ const vault=(()=>{
     return d.kind===-1?(o.site.k===1?"報酬選択":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
   function practice(o,p){crypt.load();enter(o,p);begin(o,p,4)}
-  return {report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
+  return {guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}
 })();

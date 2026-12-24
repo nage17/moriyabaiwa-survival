@@ -1226,14 +1226,14 @@ let clearedOps=0;
 try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations.length)}catch{}
 const opDialog=document.getElementById("operations");
 ui.campaign.onclick=()=>marchMenu();
-document.getElementById("lab-operations").onclick=()=>marchMenu(true,ui["lab-weapon"].value);
-function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,trial=null){
+function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,trial=null,drill=null){
   if(!operations[i]||(!practice&&i>0&&state?.i!==i))return;
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
-  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice,trial},state);
+  startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice,trial,drill},state);
   announce(run.op.saveError?"保存できません。端末の空き容量を確認してください":name+"　"+marchLore[i],4);
 }
 function requestContinue(){
+  if(run.op?.drill)return finish(false);
   const left=run.op?.lives??(2-(run.retries||0));
   if(left<=0)return finish(false);
   modal("retry","残機 "+left,"戦線に復帰しますか？",(run.op?"装備・研究を維持。HP全回復と3秒の無敵。戦闘中のボスは最大HPの25%を回復。":"装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。")+(run.partner?" 2人で回数を共有。":""));
@@ -1820,7 +1820,7 @@ function drawCombatBonus(p){
   ctx.restore();
 }
 function hurt(damage, duel, p=leadHero(), boss=duel!==undefined, fixed=false) {
-  if(run.op?.trial?.god||run.release||p.hurt>0||p.hp<=0)return false;
+  if(run.op?.trial?.god||run.op?.drill?.god||run.release||p.hurt>0||p.hp<=0)return false;
   if(p.evadeSafe>0){
     if(damage>0&&p.evadeSafe>=.16&&p.evadeCD>2.8*(1-(run.op?.stats.dash||0)))perfectEvade(p);
     return false;
@@ -2715,7 +2715,7 @@ function update(dt) {
     p.hurt = 2;
     announce("守りの聖像で復活");
   }
-  if (run.lab && p.hp <= 0) p.hp = p.maxHp;
+  if (run.lab && p.hp <= 0 || run.op?.drill?.god) p.hp = p.maxHp;
   if(q)checkRescue(dt);
   if (p.hp <= 0 && !(q?.hp>0)) {
     requestContinue();
@@ -3176,7 +3176,7 @@ const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキ�
   refresh();return control;
 });
 const labEffects=effectsSwitch();
-ui.lab.querySelector(".lab-body").prepend(labEffects);
+ui["lab-tools"].append(labEffects);
 function pauseInventory(){
   return "\n国家方針　"+doctrines[run.player.orders?.policy||0].join(" ／ ")+"\n" + run.player.skills.map((_, i) => {
     const pair = skillPair(i);
@@ -3213,7 +3213,8 @@ function pauseGame() {
   run.refreshPauseInventory();
   ui.actions.append(button("再開する", "primary", pauseGame));
   if(run.op)ui.actions.append(button("遠征手帳","journal-entry",openJournal),button("装備庫・研究","journal-entry",openKit));
-  if(run.op?.trial)cryptButtons(run.op.trial);
+  if(run.op?.drill)ui.actions.append(...drill.actions(run.op));
+  else if(run.op?.trial)cryptButtons(run.op.trial);
   ui.actions.append(button("特殊共鳴",canSuspend()?"tool":"tool wide",event=>{
     guide=!guide;
     run.refreshPauseInventory();
@@ -3328,6 +3329,7 @@ function showResonances(host){
 
 function finish(cleared) {
   if(cleared&&impactState().until>performance.now()&&impactState().rank>=250){impactState().finish=true;return}
+  if(run.op?.drill)return drill.result(cleared);
   if(run.op?.trial)return cryptResult(cleared);
   if(run.op)return operationResult(cleared);
   if (run.saveId) clearFinishedRun(run.saveId,run.endless?0:run.limit);

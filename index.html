@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#24212c">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=52">
+<link rel="stylesheet" href="style.css?v=53">
 <script src="enemy-art.js?v=25" defer></script>
 <script src="workshop.js?v=54" defer></script>
 <script src="arsenal.js?v=33" defer></script>
@@ -37,12 +37,12 @@
 <script src="research.js?v=18" defer></script>
 <script src="sectors.js?v=9" defer></script>
 <script src="march-art.js?v=5" defer></script>
-<script src="expedition.js?v=27" defer></script>
+<script src="expedition.js?v=28" defer></script>
 <script src="garlic.js?v=1" defer></script>
 <link rel="stylesheet" href="journal.css?v=4">
 <script src="journal.js?v=14" defer></script>
 <link rel="stylesheet" href="institute.css?v=3">
-<script src="institute.js?v=2" defer></script>
+<script src="institute.js?v=3" defer></script>
 <script src="regalia.js?v=6" defer></script>
 <link rel="stylesheet" href="collection.css?v=3">
 <script src="shiba-frames.js" defer></script>
@@ -51,19 +51,21 @@
 <script src="eight-art.js?v=3" defer></script>
 <script src="eight.js?v=3" defer></script>
 <script src="crypt.js?v=9" defer></script>
-<script src="vault.js?v=9" defer></script>
+<script src="vault.js?v=10" defer></script>
 <link rel="stylesheet" href="dispatch.css?v=1">
 <script src="station-art.js?v=1" defer></script>
 <script src="sortie-battle.js?v=2" defer></script>
 <script src="sortie-logic.js?v=1" defer></script>
 <script src="sortie-escape.js?v=1" defer></script>
 <script src="dispatch.js?v=2" defer></script>
-<script src="game.js?v=194" defer></script>
-<script src="lab.js?v=36" defer></script>
+<script src="game.js?v=195" defer></script>
+<script src="drill.js?v=1" defer></script>
+<script src="lab.js?v=37" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <link rel="stylesheet" href="ui.css?v=5">
+<link rel="stylesheet" href="lab.css?v=1">
 <style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
 <body>
@@ -189,43 +191,68 @@
 <dialog id="research" aria-label="武器研究"><header>兵器研究局<label class="branch-opacity">追加攻撃の不透明度<input type="range" id="branch-opacity" min="0" max="100" step="1" value="100"><output id="branch-percent" for="branch-opacity">100%</output></label><b id="research-amount"></b><button class="tool" id="research-close">戻る R</button></header><section id="research-body"></section></dialog>
 <dialog id="orders" aria-labelledby="order-title"><header><strong id="order-title"></strong><button class="tool" id="orders-close">閉じる</button></header><section id="order-content"></section></dialog>
 <dialog id="lab" aria-labelledby="lab-title">
-  <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-reset">初期化</button></header>
+  <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-exit">閉じる</button></header>
+  <nav id="lab-tabs" hidden role="group" aria-label="デバッグの種類">
+    <button type="button" value="drill">ボス練習</button><button type="button" value="free">自由設定</button><button type="button" value="misc">その他</button>
+  </nav>
   <div class="lab-body">
-    <section id="lab-seal" hidden style="border:1px solid #a27abc;padding:9px;margin-bottom:12px;background:#231932">
-      <button class="primary" id="lab-operations" style="width:100%;margin-bottom:8px">★ 全16ステージから練習出撃</button>
-      <fieldset id="mission-picker"><legend>★ 地下任務訓練 ／ 全48種</legend>
-        <select aria-label="地下任務" id="mission-index"></select> <button id="mission-go" type="button">訓練開始</button>
+    <div data-tab="drill" hidden>
+      <div id="drill-stages" role="group" aria-label="面"></div>
+      <div class="drill-cols">
+        <section>
+          <h3 id="drill-stage"></h3>
+          <div id="drill-foes" class="drill-list" role="group" aria-label="相手"></div>
+          <div id="drill-phases" class="drill-row" role="group" aria-label="開始する形態"></div>
+          <div id="drill-options" class="drill-row"></div>
+        </section>
+        <section>
+          <h3>この面に着く頃の装備</h3>
+          <div id="drill-styles" class="drill-row" role="group" aria-label="育ち方"></div>
+          <div id="drill-arms" role="group" aria-label="主武器"></div>
+          <div id="drill-build" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+    <div data-tab="free">
+      <div class="lab-grid">
+        <label>主武器（初期Lv.0）<select id="lab-weapon"></select></label>
+        <label>プレイヤーLv<input type="number" min="1" max="999" value="1" id="lab-level"></label>
+        <label hidden>練習モード<select id="practice-mode"><option value="">全敵・自由設定</option><option value="180">3分</option><option value="300">5分</option><option value="420">7分</option><option value="900">15分</option><option value="0">エンドレス</option><option value="1200">EX・20分</option><option value="-1">BOSS RUSH</option></select></label><label hidden>難易度<select id="practice-tier"><option value="easy">イージー</option><option value="normal">ノーマル</option><option value="hard">ハード</option></select></label>
+        <label class="lab-wide">出現する敵<select id="lab-enemy"></select></label>
+        <label>同時出現上限<input type="number" min="1" max="100" value="10" id="lab-count"></label>
+        <label>補充間隔（秒）<input type="number" min="0.1" max="10" step="0.1" value="1" id="lab-delay"></label>
+      </div>
+      <p id="lab-help"></p>
+      <section id="lab-research" hidden><button type="button" class="tool" id="lab-tree">★ 研究ツリーで強化</button><label>研究ポイント<input id="lab-rp" type="number" min="0" max="999999" value="1000"></label><label><input type="checkbox" id="lab-free" checked> 消費なし</label><label><input type="checkbox" id="lab-full"> 全武器を最終研究まで強化</label></section>
+      <label>初期武器の分岐<select id="lab-route"></select></label>
+      <h3>スキル</h3>
+      <p class="lab-note">共鳴の名前を押すと、必要なスキルをまとめて進化／解除</p><div id="lab-presets"></div>
+      <div class="lab-head"><span>攻撃</span><span>サポート</span><span>両方最大</span></div>
+      <div id="lab-skills"></div>
+    </div>
+    <div data-tab="misc" hidden>
+      <fieldset id="mission-picker"><legend>地下任務の訓練　全48種</legend>
+        <select aria-label="地下任務" id="mission-index"></select> <button id="mission-go" class="tool" type="button">訓練開始</button>
       </fieldset>
-      <fieldset id="crypt-lab" style="border:1px solid #a87846;margin:6px 0 14px;padding:10px">
-        <legend>★ 地下ボス直行</legend>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div>
+      <fieldset id="crypt-lab">
+        <legend>地下ボス直行</legend>
+        <div></div>
         <label>面 <select id="crypt-stage"></select></label>
         <label><input type="checkbox" id="crypt-hot"> HP50%開始</label>
         <label><input type="checkbox" id="crypt-chain"> 続けて連戦</label>
         <label><input type="checkbox" id="crypt-god"> 無敵</label>
-        <p style="font-size:13px">下の武器・Lv・スキル設定を使用。未選択なら練習用の主武器と光の輪を支給。遠征記録は変更しません。</p>
+        <p class="lab-note">「自由設定」の武器・Lv・スキルで戦います。未選択なら練習用の主武器と光の輪を持ちます。</p>
       </fieldset>
-      <strong style="color:#e7beff">EXモード・BOSSラッシュ</strong>
-      <div id="seal-state" aria-live="polite" style="font-size:13px;margin:5px 0"></div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <fieldset id="lab-seal">
+        <legend>EXモード・BOSSラッシュ</legend>
+        <div id="seal-state" aria-live="polite"></div>
         <button class="tool" id="seal-switch"></button>
         <button class="tool" id="seal-test">封印解除演出をテスト</button>
-      </div>
-    </section>
-    <div class="lab-grid">
-      <label>先頭の武器枠（初期Lv.0）<select id="lab-weapon"></select></label>
-      <label>プレイヤーLv<input type="number" min="1" max="999" value="1" id="lab-level"></label>
-      <label hidden>練習モード<select id="practice-mode"><option value="">全敵・自由設定</option><option value="180">3分</option><option value="300">5分</option><option value="420">7分</option><option value="900">15分</option><option value="0">エンドレス</option><option value="1200">EX・20分</option><option value="-1">BOSS RUSH</option></select></label><label hidden>難易度<select id="practice-tier"><option value="easy">イージー</option><option value="normal">ノーマル</option><option value="hard">ハード</option></select></label>
-      <label class="lab-wide">出現する敵<select id="lab-enemy"></select></label>
-      <label>同時出現上限<input type="number" min="1" max="100" value="10" id="lab-count"></label>
-      <label>補充間隔（秒）<input type="number" min="0.1" max="10" step="0.1" value="1" id="lab-delay"></label>
+      </fieldset>
+      <div id="lab-tools"></div>
     </div>
-    <p id="lab-help"></p>
-    <section id="lab-research" hidden><button type="button" class="tool" id="lab-tree">★ 研究ツリーで強化</button><label>研究ポイント<input id="lab-rp" type="number" min="0" max="999999" value="1000"></label><label><input type="checkbox" id="lab-free" checked> 消費なし</label><label><input type="checkbox" id="lab-full"> 全武器を最終研究まで強化</label></section><label>初期武器の分岐<select id="lab-route"></select></label><p>特殊共鳴 ・ タップで必要なスキルを一括進化／解除</p><div id="lab-presets"></div>
-    <div class="lab-head"><span>攻撃</span><span>サポート</span><span>両方最大</span></div>
-    <div id="lab-skills"></div>
   </div>
-  <footer><button class="tool" id="lab-exit">タイトルへ</button><button class="tool" id="lab-back">再開</button><button class="primary" id="lab-start">テスト開始</button></footer>
+  <footer><button class="tool" id="lab-reset">初期化</button><button class="tool" id="lab-back">再開</button><button class="primary" id="lab-start">テスト開始</button><button class="primary" id="drill-start" hidden></button></footer>
 </dialog>
   <dialog id="lobby">
     <h2>オンライン協力</h2>

@@ -19,7 +19,7 @@ function secretLab(){
   if(!labAccess){addLabEnemies(true);labAccess=true}
   labDigits="";
   openLab(true);
-  labEnemy.value="22";labFields();labEnemy.focus();
+  labEnemy.value="22";labFields();
 }
 function labCode(text){
   if(mode!=="intro"||document.querySelector("dialog[open]")||protocolPlaying){labDigits="";return}
@@ -206,7 +206,6 @@ function labFields(){
   }
   ui["lab-help"].textContent=labEnemy.value==="22"?"EX 18分の剣士。HP40%で覚醒、25%で秘奥義解禁。":labEnemy.value==="21"?"部員18体を召喚。HP・移動速度・攻撃力が通常の3倍。":labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
-const sealPanel=document.getElementById("lab-seal");
 const sealSwitch=document.getElementById("seal-switch");
 function showSealState(saved=true){
   document.getElementById("seal-state").textContent=(protocolOpen?"解放済み":"ロック中")+
@@ -225,12 +224,22 @@ document.getElementById("seal-test").onclick=()=>{
   intro();
   playProtocol(false);
 };
-let labAllWeapons=false;
+let labAllWeapons=false,labUnlocked=false;
+const labTabs=ui["lab-tabs"],labFoot=["lab-reset","lab-start"];
+function labTab(name){
+  for(const b of labTabs.children)b.setAttribute("aria-pressed",String(b.value===name));
+  for(const page of ui.lab.querySelectorAll("[data-tab]"))page.hidden=page.dataset.tab!==name;
+  for(const id of labFoot)ui[id].hidden=name!=="free";
+  ui["drill-start"].hidden=name!=="drill";
+  ui["drill-start"].parentElement.hidden=name==="misc"&&ui["lab-back"].hidden;
+  ui.lab.dataset.page=name;ui.lab.querySelector(".lab-body").scrollTop=0;
+  if(name==="drill")showDrill();
+}
+for(const b of labTabs.children)b.onclick=()=>labTab(b.value);
 function openLab(secret=false){
   labAllWeapons=secret=secret||!!run?.lab?.allWeapons;
-  ui["lab-title"].textContent=secret?"デバッグモード・全ボス":"デバッグモード";
-  sealPanel.hidden=!secret;
-  if(secret)showSealState();
+  labTabs.hidden=!secret;
+  if(secret){showSealState();labUnlocked=true}
   const current=run?.lab;
   ui["lab-research"].hidden=!secret;
   ui["lab-rp"].value=current?.rp??1000;
@@ -253,11 +262,11 @@ function openLab(secret=false){
   if(current?.phase)labPhase.value=current.phase;
   labRows(current?.levels);
   ui.lab.showModal();
-  ui.lab.querySelector(".lab-body").scrollTop=0;
+  labTab(secret&&!current?"drill":"free");
 }
 labWeapon.onchange=()=>labRows(labLevels());
 labEnemy.onchange=labFields;
-ui["debug-mode"].onclick=()=>{if(mode==="intro"&&!ui.lab.open)openLab()};
+ui["debug-mode"].onclick=()=>{if(mode==="intro"&&!ui.lab.open)openLab(labUnlocked)};
 ui["lab-reset"].onclick=()=>{
   ui["lab-rp"].value=1000;ui["lab-free"].checked=true;ui["lab-full"].checked=false;
   practiceMode.value="";practiceRoster();
@@ -268,7 +277,7 @@ ui["lab-reset"].onclick=()=>{
 };
 ui["lab-exit"].onclick=()=>{ui.lab.close();intro()};
 ui["lab-back"].onclick=()=>{ui.lab.close();setMode("playing")};
-ui.lab.oncancel=()=>{if(run?.lab)setMode("playing");else if(!sealPanel.hidden)intro()};
+ui.lab.oncancel=()=>{if(run?.lab)setMode("playing");else if(labAllWeapons)intro()};
 ui["lab-start"].onclick=()=>startLabTest(false);
 ui["lab-tree"].onclick=()=>startLabTest(true);
 function startLabTest(tree){
@@ -349,16 +358,7 @@ function labSpawn(angle,radius){
   }
   if(run.lab.phase){
     const phase=run.lab.phase;
-    if((phase==="angel"||phase==="end")&&type==="23"){
-      ascend(run.guard||e);
-      if(phase==="end")run.enemies[0].hp=Math.floor(run.enemies[0].maxHp*.3);
-      return;
-    }
-    if(phase==="merge"||phase==="rage"){
-      run.enemies=[];run.wyrms.merge=3.6;mergeWyrms(0);
-    }
-    const fraction=phase==="merge"?1:phase==="rage"?.4:Number(phase)/100;
-    for(const unit of run.enemies.slice(first))unit.hp=unit.maxHp*fraction;
+    drill.applyPhase(phase,first);
   }else if(run.lab.awaken)e.hp=e.maxHp*(["17","23"].includes(type)?.4:.5);
 }
 function tickLab(dt){
@@ -388,9 +388,10 @@ function drawDummy(e){
 const cryptStage=document.getElementById("crypt-stage");
 operations.forEach(([name],i)=>cryptStage.add(new Option((i+1)+" "+name,i)));
 function cryptButtons(config){
-  ui.actions.append(button("地下ボス再戦","tool",()=>quickCrypt(config)),button("地下ボス選択","tool",()=>{intro();secretLab();sealPanel.scrollIntoView()}))
+  ui.actions.append(button("地下ボス再戦","tool",()=>quickCrypt(config)),button("地下ボス選択","tool",()=>{intro();secretLab();labTab("misc")}))
 }
 function cryptResult(win){
+  if(run.op.drill)return drill.result(win);
   const o=run.op;
   modal("result","地下訓練",win?"討伐完了":"訓練終了",o.depth.boss.type.name+"　"+run.t.toFixed(2)+" 秒");
   cryptButtons(o.trial);ui.actions.append(button("タイトルへ","tool",intro))
@@ -423,3 +424,107 @@ crypt.names.forEach((name,id)=>{
   });
   el.title=name;document.querySelector("#crypt-lab div").append(el)
 })
+
+
+// Boss rehearsal page. One tap picks the boss, one more starts the fight.
+const drillPick={stage:0,foe:"boss",phase:"",style:1,weapon:"",variant:0,god:false,scene:true};
+function drillPortrait(foe,stage){
+  const c=document.createElement("canvas");c.width=c.height=96;
+  const g=c.getContext("2d");
+  if(foe.id==="stage"){g.imageSmoothingEnabled=false;g.drawImage(marchArt.badge(stage),0,0,96,96);return c}
+  if(foe.crypt!=null){drillCrypt(g,foe.crypt);return c}
+  const type=enemyTypes[foe.id==="mid"?24:operations[stage][1]],art=enemyArt[type.sprite];
+  if(!art)return c;
+  const [x,y,w,h]=type.skill==="polar"?[0,0,591,1086]:art.crop||[0,0,art.image.width,art.image.height];
+  // Trim empty margins so every face fills its tile.
+  const probe=document.createElement("canvas"),n=128;probe.width=probe.height=n;
+  const pen=probe.getContext("2d",{willReadFrequently:true});
+  pen.drawImage(art.image,x,y,w,h,0,0,n,n);
+  const data=pen.getImageData(0,0,n,n).data;
+  let left=n,top=n,right=0,bottom=0;
+  for(let v=0;v<n;v++)for(let u=0;u<n;u++)if(data[4*(v*n+u)+3]>60){left=Math.min(left,u);right=Math.max(right,u+1);top=Math.min(top,v);bottom=Math.max(bottom,v+1)}
+  if(right<=left)return c;
+  const sx=x+left*w/n,sy=y+top*h/n,sw=(right-left)*w/n,sh=(bottom-top)*h/n,k=92/Math.max(sw,sh);
+  g.imageSmoothingQuality="high";
+  g.drawImage(art.image,sx,sy,sw,sh,48-sw*k/2,94-sh*k,sw*k,sh*k);
+  return c;
+}
+// Underground bosses draw themselves, so borrow their battle painter once.
+function drillCrypt(g,id){
+  crypt.load();
+  const old=ctx,size=[30,34,24,36,34][id];
+  const paint=()=>{
+    g.clearRect(0,0,96,96);ctx=g;g.save();
+    try{g.translate(48,56);g.scale(1.15,1.15);crypt.body({idCrypt:id,x:0,y:0,hp:1,maxHp:1,hit:0,air:false,facing:1,type:{size,name:""},fx:[]})}catch{}finally{g.restore();ctx=old}
+  };
+  paint();setTimeout(paint,350);
+}
+function drillChoice(host,list,current,pick){
+  host.replaceChildren(...list.map(([value,text,title])=>{
+    const b=button(text,"tool",()=>pick(value));
+    if(title)b.title=title;
+    b.setAttribute("aria-pressed",String(value===current));return b;
+  }));
+  host.hidden=list.length<2;
+}
+function showDrill(){
+  const pick=drillPick;
+  if(!researchWeapons.includes(pick.weapon))pick.weapon=researchWeapons.includes(labWeapon.value)?labWeapon.value:"sword";
+  const set=change=>{Object.assign(pick,change);showDrill()};
+  const stages=ui["drill-stages"];
+  if(!stages.children.length||stages.dataset.art!==String(!!enemyArt.sovereign)){
+    stages.dataset.art=String(!!enemyArt.sovereign);
+    stages.replaceChildren(...operations.map(([name,id],i)=>{
+      const b=button("","",()=>set({stage:i,foe:"boss",phase:""})),n=document.createElement("b"),label=document.createElement("span");
+      n.textContent=i+1;label.textContent=name;b.title="第"+(i+1)+"面　"+name+"　"+enemyTypes[id].name;
+      b.append(n,drillPortrait({id:"boss"},i),label);return b;
+    }));
+  }
+  [...stages.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===pick.stage)));
+  const foes=drill.foes(pick.stage),foe=foes.find(f=>f.id===pick.foe)||foes[0];
+  pick.foe=foe.id;
+  ui["drill-stage"].textContent="第"+(pick.stage+1)+"面　"+operations[pick.stage][0];
+  ui["drill-foes"].replaceChildren(...foes.map(f=>{
+    const b=button("","tool",()=>set({foe:f.id,phase:""})),tag=document.createElement("small"),name=document.createElement("span");
+    tag.textContent=f.tag;name.textContent=f.name;b.append(tag,name);
+    b.setAttribute("aria-pressed",String(f===foe));return b;
+  }));
+  const phases=[["","最初から"],...drill.phases(pick.stage,foe)];
+  if(!phases.some(([v])=>v===pick.phase))pick.phase="";
+  drillChoice(ui["drill-phases"],phases,pick.phase,phase=>set({phase}));
+  ui["drill-options"].replaceChildren(...[["god","無敵"],["scene","登場演出"]].map(([key,text])=>{
+    const b=button(text+" "+(pick[key]?"ON":"OFF"),"tool switch",()=>set({[key]:!pick[key]}));
+    b.setAttribute("aria-pressed",String(pick[key]));return b;
+  }));
+  drillChoice(ui["drill-styles"],drill.styles.map((s,i)=>[i,s.name,s.note]),pick.style,style=>set({style}));
+  ui["drill-arms"].replaceChildren(...researchWeapons.map(id=>{
+    const b=button("","",()=>set({weapon:id}));
+    b.title=starterLabels[id];b.setAttribute("aria-label",starterLabels[id]);b.setAttribute("aria-pressed",String(id===pick.weapon));
+    b.append(skillIcon(0,"attack",id));return b;
+  }));
+  drillSummary(foe);
+  ui["drill-start"].textContent=foe.id==="stage"?"この面に出撃":"このボスと戦う";
+}
+function drillSummary(foe){
+  const host=ui["drill-build"],{stage,weapon,style,variant}=drillPick;
+  const state=drill.build(foe.id==="stage"?stage-1:stage,weapon,style,variant);
+  const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a};
+  if(!state){host.replaceChildren(el("p","最初の面なので、"+starterLabels[weapon]+"だけを持って始めます。"));return}
+  const {hero,bag}=state,skills=el("div",null,"drill-skills"),gear=el("div",null,"drill-gear");
+  hero.skills.map((s,i)=>({s,i})).filter(({s})=>s.attack||s.support).sort((a,b)=>b.s.attack+b.s.support-a.s.attack-a.s.support).forEach(({s,i})=>{
+    const forged=i===0&&bag.forged.includes(weapon),done=s.evolved||forged;
+    const pair=i?skillPairs[i]:starterPairs[weapon]||(weapon==="sword"?swordPair:skillPairs[0]);
+    const cell=el("span",null,done?"done":"");
+    cell.title=done?(i?pair.evolution:blueprints[weapon][0]):pair.attack+" "+s.attack+"/5　"+pair.support+" "+s.support+"/5";
+    cell.append(skillIcon(i,done?"evolution":s.attack?"attack":"support",weapon),done?"進化":s.attack+"・"+s.support);
+    skills.append(cell);
+  });
+  bag.slots.forEach(id=>{
+    if(id==null)return;
+    const cell=el("span");cell.title=relics[id][1]+"　"+relics[id][2];
+    cell.append(marchArt.relic(id),relics[id][0]);gear.append(cell);
+  });
+  host.replaceChildren(el("p","Lv."+hero.level+"　HP "+hero.maxHp+"　"+drill.styles[style].note),skills,gear,
+    button("別のスキルと装備にする","tool",()=>{drillPick.variant++;showDrill()}));
+}
+ui["drill-start"].onclick=()=>drill.start({...drillPick});

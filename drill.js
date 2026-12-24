@@ -1,0 +1,196 @@
+"use strict";
+// Boss rehearsal (0517). Builds the hero a player would bring to each stage,
+// then opens the boss at once. Everything here is practice: nothing is saved.
+const drill=(()=>{
+  // On arrival at each boss, averaged over automated runs of the whole expedition.
+  const levels=[13,21,27,33,39,44,48,53,58,62,67,72,75,79,83,88];
+  const income=[5200,16000,28000,43800,63000,84000,116000,151000,194000,228000,266000,310000,378000,444000,518000,626000];
+  const kills=[135,314,534,803,1126,1465,1861,2299,2826,3324,3880,4503,5277,6036,6866,7941];
+  // How thoroughly the expedition was played. "dig": every n-th vault was cleared.
+  const styles=[
+    {name:"控えめ",note:"寄り道なし。経験値とRPも少なめ",level:.92,rp:.75,dig:0,stars:1},
+    {name:"標準",note:"地下を2面に1回攻略。平均的な育ち方",level:1,rp:1,dig:2,stars:2},
+    {name:"強め",note:"地下をすべて攻略。経験値もRPも多め",level:1.12,rp:1.15,dig:1,stars:3}
+  ];
+  const studyOrder=[0,4,8,1,5,9,2,6,10,3,7,11,12,13,14,15,16,17,18,19,20,21];
+  function dice(seed){
+    let s=seed%2147483646+1;
+    return n=>{s=s*16807%2147483647;return n?s%n:s/2147483647};
+  }
+  // Same offers as a level-up: finish the current pair, one new attack, one at random.
+  function train(level,roll){
+    const skills=skillPairs.map((_,i)=>({attack:i?0:1,support:0,evolved:false}));
+    let last=0;
+    for(let n=1;n<level;n++){
+      const pool=[];
+      skills.forEach((s,index)=>{for(const kind of ["attack","support"])if(s[kind]<5)pool.push({index,kind})});
+      if(!pool.length)break;
+      const finishing=pool.find(o=>o.index&&skills[o.index][o.kind]===4&&skills[o.index][o.kind==="attack"?"support":"attack"]===5);
+      const pair=skills[last],next=pair.attack>pair.support?"support":"attack";
+      const follow=finishing||pool.find(o=>o.index===last&&o.kind===next)||pool.find(o=>o.index===last);
+      const started=pool.filter(o=>skills[o.index].attack),fresh=pool.filter(o=>o.kind==="attack"&&!skills[o.index].attack);
+      const owned=skills.filter(s=>s.attack).length;
+      let pick=follow;
+      if(!pick||!finishing&&roll()<.3){
+        const pickNew=fresh.length&&owned<4+n/7&&roll()<.7;
+        const list=pickNew?fresh:started.length?started:pool;
+        pick=list[roll(list.length)];
+      }
+      const s=skills[pick.index];
+      s[pick.kind]++;last=pick.index;
+      s.evolved=pick.index>0&&s.attack===5&&s.support===5;
+    }
+    return {skills,last};
+  }
+  function makeHero(weapon,level,roll){
+    const {skills,last}=train(level,roll),at=id=>skills[skillPairs.findIndex(a=>a.id===id)];
+    const maxHp=100+20*skills[3].support+100*at("beam").support;
+    return {weapon,skills,orders:structuredClone(validOrders(orders)),research:{points:0,trees:{}},maxHp,hp:maxHp,level,goal:xpGoal(level),xp:0,
+      power:20+7*(skills[0].attack-1),rate:.71*(["bow","sword","crystal"].includes(weapon)?.85**skills[0].support:1),
+      speed:182*1.15**skills[2].support+12*at("coal").support,magnet:79+45*skills[1].support,aura:skills[1].attack,lastPair:last};
+  }
+  const worth={boss:5,power:5,crit:4,strike:3,near:3,far:3,shield:3,elite:2,guard:2,dash:2,stride:2,opener:2,finish:2,riposte:2,crisis:2};
+  function pack(stage,weapon,style,roll){
+    const plain=relics.map((_,id)=>id).filter(id=>!regalia.siteIds.includes(id)&&!regalia.curse(id));
+    const others=researchWeapons.filter(id=>id!==weapon);
+    const bag={arms:[weapon],owned:[],slots:gearSlots.map(()=>null),mods:{},sites:Array(16).fill(0),stock:[0,0,0,0],forged:[],extras:caches.map(()=>0)};
+    const draw=list=>list.splice(roll(list.length),1)[0];
+    for(let n=0;n<2*(stage+1);n++){
+      bag.stock[0]++;bag.extras[roll(caches.length)]++;
+      const open=plain.filter(id=>!bag.owned.some(k=>gearSlot(k)===gearSlot(id)));
+      if(open.length){const id=open[roll(open.length)];plain.splice(plain.indexOf(id),1);bag.owned.push(id)}
+      else{
+        const k=roll(4);
+        if(k<2&&plain.length)bag.owned.push(draw(plain));
+        else if(k===2&&others.length)bag.arms.push(draw(others));
+      }
+    }
+    let digs=0;
+    if(style.dig)for(let i=0;i<=stage;i+=style.dig){
+      digs++;bag.sites[i]=3;for(let k=1;k<4;k++)bag.stock[k]++;
+      if(!bag.owned.includes(regalia.siteIds[i]))bag.owned.push(regalia.siteIds[i]);
+    }
+    for(const id of bag.owned){
+      const s=gearSlot(id),old=bag.slots[s],value=k=>k==null?-1:regalia.curse(k)?0:worth[relics[k][3]]||1;
+      if(value(id)>value(old))bag.slots[s]=id;
+    }
+    const recipe=[4,...blueprints[weapon][1]];
+    if(recipe.every((n,j)=>n<=bag.stock[j])){recipe.forEach((n,j)=>bag.stock[j]-=n);bag.forged.push(weapon)}
+    return {bag,digs};
+  }
+  // Spend like a player does: the weapon first, then the worn gear and its laboratories.
+  function invest(hero,bag,total){
+    const data=hero.research;
+    let purse=total*.25;
+    for(const id of [hero.weapon,...bag.slots])if(id!=null)bag.mods[id]=[0,0];
+    for(let step=0;step<3;step++)for(let j=0;j<2;j++)for(const id of Object.keys(bag.mods)){
+      const cost=[400,900,1800][step];
+      if(purse>=cost){purse-=cost;bag.mods[id][j]++}
+    }
+    data.points=Math.round(total*.45+purse);
+    for(let busy=true;busy;)busy=studyOrder.some(n=>study(hero,hero.weapon,n));
+    let left=data.points+Math.round(total*.3);
+    const worn=bag.slots.map((id,s)=>id==null?-1:s).filter(s=>s>=0);
+    worn.forEach((s,k)=>{left-=institute.fund(bag,s,left/(worn.length-k))});
+    data.points=Math.max(0,Math.round(left));
+  }
+  function build(stage,weapon,kind=1,variant=0){
+    if(stage<0)return null;
+    const style=styles[kind],rank=1+Math.floor(stage/3);
+    const roll=dice(7919*(variant+1)+97*researchWeapons.indexOf(weapon));
+    roll();
+    const {bag,digs}=pack(stage,weapon,style,dice(104729*(variant+1)+31*researchWeapons.indexOf(weapon)));
+    const hero=makeHero(weapon,Math.round(levels[stage]*style.level),roll);
+    // One vault pays 1,000 RP plus 250 per chapter, three times, and the full-lives bonus.
+    invest(hero,bag,Math.round(income[stage]*style.rp+digs*(3*(750+250*rank)+1500)));
+    return {i:stage,leg:2,hero,bag,stars:style.stars,spawned:0,lives:2,total:kills[stage]};
+  }
+
+  // Opponents available on a stage, in the order they are met.
+  function foes(stage){
+    const list=[{id:"boss",tag:"面のボス",name:enemyTypes[operations[stage][1]].name}];
+    if(stage===8)list.unshift({id:"mid",tag:"中ボス",name:enemyTypes[24].name});
+    list.push({id:"stage",tag:"道中から",name:"面の最初からボスまで通す"});
+    list.push({id:"crypt",crypt:vault.guardian(stage),tag:"地下の守護者",name:crypt.names[vault.guardian(stage)]});
+    if(stage>=7)list.push({id:"crypt4",crypt:4,tag:"隠しボス",name:crypt.names[4]});
+    if(stage===15)for(const n of [2,3])list.push({id:"crypt"+n,crypt:n,tag:"隠しボス",name:crypt.names[n]});
+    return list;
+  }
+  function phases(stage,foe){
+    if(foe.id==="stage")return [];
+    if(foe.crypt!=null)return [["half","残りHP50%"]];
+    const type=enemyTypes[foe.id==="mid"?24:operations[stage][1]];
+    return phaseChoices(type).map(([value,name])=>[String(value),name+"（HP"+(value==="merge"?100:value==="rage"?40:value==="angel"?100:value==="end"?30:value)+"%）"]);
+  }
+  let latest=null;
+  function start(config){
+    latest=config;
+    if(ui.lab.open)ui.lab.close();
+    const {stage,weapon,phase}=config,foe=foes(stage).find(f=>f.id===config.foe)||foes(stage)[0];
+    const whole=foe.id==="stage";
+    const state=build(whole?stage-1:stage,weapon,config.style,config.variant);
+    if(whole&&state)Object.assign(state,{i:stage,leg:0,stars:0});
+    if(foe.crypt!=null)state.bag.sites[stage]=2;
+    if(foe.id==="mid"){state.leg=1;state.stars=Math.min(1,state.stars)}
+    const trial=foe.crypt==null?null:{id:foe.crypt,hot:phase==="half",chain:false};
+    launchOperation(stage,weapon,true,state,trial,{...config,foe:foe.id,name:foe.name,since:0});
+    const o=run.op,p=run.player;
+    if(!whole)run.kills=kills[stage]-(kills[stage-1]||0);
+    // The last seal's star is already counted in the build.
+    if(!whole&&foe.id!=="mid")o.starred=true;
+    if(trial)vault.practice(o,p);
+    else if(whole)announce(operations[stage][0]+"　ボスまで進め",3);
+    else if(foe.id==="mid"){
+      Object.assign(o.sentry,{x:p.x,y:p.y-190});
+      applyPhase(phase,0);
+    }else{
+      const site=o.site;
+      o.site=null;o.sentry.hp=0;o.open=true;run.enemies=[];Object.assign(p,{x:o.beacon.x,y:o.beacon.y});
+      spawnWave(p,.01);
+      o.site=site;
+      applyPhase(phase,0);
+    }
+    if(!config.scene)for(const key of ["morph","labIntro","duelIntro"])if(run[key]>0)run[key]=.001;
+    o.drill.since=run.t;o.drill.hurt=o.bag.log.hurt;
+    updateSkillBar();updateHud();
+  }
+  // Shared with the free practice screen: jump to a later form of whatever has just appeared.
+  function applyPhase(phase,first){
+    if(!phase)return;
+    const e=run.guard||run.enemies.at(-1);
+    if(phase==="angel"||phase==="end"){
+      ascend(e);
+      if(phase==="end")run.enemies[0].hp=Math.floor(run.enemies[0].maxHp*.3);
+      return;
+    }
+    if(run.guard){
+      run.morph=0;run.labIntro=0;
+      for(const w of run.enemies)w.hp=0;
+      resolveFusionGuard();first=0;
+    }
+    if(phase==="merge"||phase==="rage"){run.enemies=[];run.wyrms.merge=3.6;mergeWyrms(0)}
+    const fraction=phase==="merge"?1:phase==="rage"?.4:Number(phase)/100;
+    for(const unit of run.enemies.slice(first))unit.hp=unit.maxHp*fraction;
+  }
+  function choose(){intro();secretLab()}
+  function actions(o){
+    const list=[button("やり直す","tool",()=>start(latest)),button("ボス選択","tool",choose)];
+    const god=button("","tool",()=>{o.drill.god=latest.god=!o.drill.god;label()});
+    const label=()=>{god.textContent="無敵 "+(o.drill.god?"ON":"OFF");god.setAttribute("aria-pressed",String(!!o.drill.god))};
+    label();
+    return [...list,god];
+  }
+  function result(win){
+    const o=run.op,d=o.drill,p=run.player,time=run.t-d.since;
+    const boss=o.depth?.boss||run.enemies.find(e=>e.type.boss&&e.hp>0);
+    const left=win||!boss?"":"　ボスの残りHP "+Math.ceil(100*Math.max(0,boss.hp)/boss.maxHp)+"%";
+    modal("result","第"+(o.i+1)+"面　練習",win?"討伐完了":"戦闘不能",d.name+left+"\n時間 "+time.toFixed(1)+"秒　受けたダメージ "+Math.round(o.bag.log.hurt-(d.hurt||0)).toLocaleString("ja-JP")+
+      "\n"+starterLabels[p.weapon]+"　Lv."+p.level+"　装備「"+styles[d.style].name+"」"+(d.god?"　無敵":""));
+    const again=button("もう一度","primary",()=>start(latest));
+    ui.actions.append(again);
+    if(o.i<15)ui.actions.append(button("次の面のボスへ","tool",()=>start({...latest,stage:o.i+1,foe:"boss",phase:""})));
+    ui.actions.append(button("ボスを選び直す","tool",choose),button("タイトルへ","tool",intro));
+    sample(win?"win":"fail",.2);focusFirst(again);
+  }
+  return {styles,build,foes,phases,start,applyPhase,actions,result,get latest(){return latest}};
+})();

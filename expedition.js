@@ -362,6 +362,7 @@ function marchLimit(o){
 function marchWave(dt){
   const o=run.op,p=run.player;
   if(run.finalBattle)return false;
+  if(o.drill?.foe==="mid"&&o.sentry.hp<=0){finish(true);return false}
   const below=o.depth;
   vault.tick(o,p,dt);
   if(below||o.depth)return false;
