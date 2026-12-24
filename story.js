@@ -4,111 +4,112 @@
 const saga=(()=>{
   const key="soviet-story-1",buildKey="soviet-final-build-1";
   const cast={
-    a:["通信手　笹見もも","face-momo.png"],
-    v:["技術顧問（映像なし）","face-voice.png"],
+    a:["通信手　笹見もも","live"],
+    v:["技術顧問（映像なし）","live"],
     d:["研究者",""]
   };
-  // id: [title, picture, lines]. Lines without a speaker are narration.
+  // id: [title, picture, lines, note for the stage hands]. Lines without a speaker are narration.
+  // A line may end with stage directions: a mood (sad, shock, glad), p<picture>, x<where the camera looks>, or a cue.
   const scenes={
     s1:["灯の消えた広場",1,[
-      ["","冬の夜。赤の広場の灯が、ひとつ残らず消えた。"],
-      ["a","聞こえますか、同志。こちら通信手、笹見もも。動ける人は、もうあなただけです。"],
-      ["v","私は技術顧問だ。映像は切れているが、声は届くだろう。星鉄を集めたまえ。灯を取り戻せる。"],
-      ["v","ところで、腹は減っていないかね。戦う者は、まず食べることだ。"]]],
-    s2:["荷札",2,[
-      ["a","倒した敵に、荷札が付いています。「試料　二号」……試料？"],
-      ["v","古い倉庫の札だろう。気にしなくていい。"],
-      ["a","青い矢印の先に、地下への入口もあります。誰かの日誌が落ちているそうです。見つけたら、読ませてください。"]]],
+      ["","冬の夜。赤の広場の灯が、ひとつ残らず消えた。","lights"],
+      ["a","聞こえますか、同志。こちら通信手、笹見もも。動ける人は、もうあなただけです。","sad"],
+      ["v","私は技術顧問だ。映像は切れているが、声は届くだろう。星鉄を集めたまえ。灯を取り戻せる。","x239"],
+      ["v","ところで、腹は減っていないかね。戦う者は、まず食べることだ。","x239"]]],
+    s2:["荷札",10,[
+      ["a","倒した敵に、荷札が付いています。「試料　二号」……試料？","shock x230"],
+      ["v","古い倉庫の札だろう。気にしなくていい。","x110"],
+      ["a","青い矢印の先に、地下への入口もあります。誰かの日誌が落ちているそうです。見つけたら、読ませてください。"]],"2"],
     s3:["先月の設計図",1,[
-      ["a","記念塔の下から、巨像の設計図が出てきました。日付は……先月です。"],
-      ["a","昔の怪物じゃありません。誰かが、いま作っています。"],
-      ["v","設計図では、腹はふくれないよ。先へ進みたまえ。"]]],
+      ["a","記念塔の下から、巨像の設計図が出てきました。日付は……先月です。","shock x239"],
+      ["a","昔の怪物じゃありません。誰かが、いま作っています。","sad x239"],
+      ["v","設計図では、腹はふくれないよ。先へ進みたまえ。","x120"]]],
     s4:["氷の下の声",2,[
       ["a","氷の下から声がします。地下の研究室と、つながっているみたい。"],
       ["v","地下は勧めないね。寒いし、何もない。"],
-      ["a","顧問。どうして「何もない」と知っているんですか？"],
+      ["a","顧問。どうして「何もない」と知っているんですか？","shock"],
       ["v","……寒い所には、たいてい何もないものだ。"]]],
-    s5:["空の食料庫",2,[
-      ["a","弾薬庫の隣は食料庫です。でも、棚が全部からっぽで。"],
-      ["a","床に、米俵を引きずった跡だけ残っています。"],
-      ["v","米は無事だよ。……いや、無事だといいね。"]]],
-    s6:["十七番目の宛先",2,[
-      ["a","星鉄の送り状を見つけました。宛先は「第十七炉」。"],
-      ["a","変ですね。この国の炉は、十六までしかないのに。"],
-      ["v","書き間違いだろう。急ごう、同志。"]]],
+    s5:["空の食料庫",11,[
+      ["a","弾薬庫の隣は食料庫です。でも、棚が全部からっぽで。","sad x70"],
+      ["a","床に、米俵を引きずった跡だけ残っています。","x160"],
+      ["v","米は無事だよ。……いや、無事だといいね。","x240"]]],
+    s6:["十七番目の宛先",10,[
+      ["a","星鉄の送り状を見つけました。宛先は「第十七炉」。","x230"],
+      ["a","変ですね。この国の炉は、十六までしかないのに。","sad x230"],
+      ["v","書き間違いだろう。急ごう、同志。","x110"]],"17"],
     s7:["六つの心音",3,[
-      ["a","観測所の計器に、心音が六つ。海の底から聞こえます。"],
-      ["","受信　「縺溘☆縺代※縺上□縺輔＞」"],
-      ["v","雑音だ。消していい。"],
-      ["a","……消しません。誰かが、しゃべっています。"]]],
+      ["a","観測所の計器に、心音が六つ。海の底から聞こえます。","shock x150 heart"],
+      ["","受信　「縺溘☆縺代※縺上□縺輔＞」","x150 heart garble"],
+      ["v","雑音だ。消していい。","x240"],
+      ["a","……消しません。誰かが、しゃべっています。","sad x150 heart"]]],
     s8:["言い間違い",3,[
       ["a","「おにぎり」と呼ばれる怪物がいましたよね。ちっとも似ていないのに。"],
       ["v","あれは失敗作だ。完成品は、別にある。"],
-      ["a","……顧問。いま、なんて？"],
-      ["v","言い間違いだ。列車に気をつけたまえ。"]]],
-    s9:["沼の底の看板",3,[
-      ["a","巣の奥に、古い看板があります。「誰も腹を空かせない国へ」。"],
-      ["a","いい言葉なのに。どうして、毒の沼の底にあるんでしょう。"],
-      ["v","……いい言葉だったからだよ。"]]],
-    s10:["責任者の名前",4,[
-      ["a","暗号が解けました。全部の実験に、同じ責任者がいます。"],
-      ["a","肩書きは……「技術顧問」。"],
-      ["v","君たちは、よく食べているようだね。頭がよく回る。"],
-      ["","通信は、向こうから切れた。"]]],
+      ["a","……顧問。いま、なんて？","shock"],
+      ["v","言い間違いだ。列車に気をつけたまえ。","x250"]]],
+    s9:["沼の底の看板",12,[
+      ["a","巣の奥に、古い看板があります。「誰も腹を空かせない国へ」。","x165"],
+      ["a","いい言葉なのに。どうして、毒の沼の底にあるんでしょう。","sad x165"],
+      ["v","……いい言葉だったからだよ。","x60"]]],
+    s10:["責任者の名前",13,[
+      ["a","暗号が解けました。全部の実験に、同じ責任者がいます。","x120"],
+      ["a","肩書きは……「技術顧問」。","shock x220"],
+      ["v","君たちは、よく食べているようだね。頭がよく回る。","x220"],
+      ["","通信は、向こうから切れた。","cut x160"]]],
     s11:["答え",4,[
-      ["d","やあ。顔を見せるのは初めてだね。"],
-      ["a","どうして、怪物なんか作ったんですか！"],
+      ["d","やあ。顔を見せるのは初めてだね。","sign"],
+      ["a","どうして、怪物なんか作ったんですか！","shock"],
       ["d","怪物ではない。答えだよ。玉座に座る者は、蓄えるばかりで配らないからね。"]]],
     s12:["三つの名札",4,[
-      ["a","竜の首輪に、名札が三つ。……人の名前です。"],
+      ["a","竜の首輪に、名札が三つ。……人の名前です。","shock"],
       ["d","全員、覚えている。好きな食べ物もだ。"],
       ["d","それでも、まだ足りない。"]]],
-    s13:["温かい供え物",5,[
-      ["a","墓標のひとつに、炊きたてのご飯が供えてあります。まだ温かい。"],
-      ["a","眠っているのは、小さな女の子。名字が……あの研究者と同じです。"],
-      ["","雪の上に、足跡がひとつ。研究所のほうへ続いている。"]]],
+    s13:["温かい供え物",14,[
+      ["a","墓標のひとつに、炊きたてのご飯が供えてあります。まだ温かい。","shock x154"],
+      ["a","眠っているのは、小さな女の子。名字が……あの研究者と同じです。","sad x154"],
+      ["","雪の上に、足跡がひとつ。研究所のほうへ続いている。","x262"]]],
     s14:["閉じた門",5,[
       ["d","門は閉めておいた。できれば、帰ってほしくてね。"],
       ["a","帰りません。灯は、あと三つです。"],
       ["d","そうか。もうすぐだ。もうすぐ、すべての空腹が終わる。"]]],
-    s15:["献立表",5,[
-      ["a","この壁、実験の記録じゃありません。……献立です。"],
-      ["a","一番から十五番まで。私たちが倒した相手が、全部。"],
-      ["d","仕込みは終わった。星鉄も、君が集めてくれた。あとは炊くだけだよ。"]]],
+    s15:["献立表",15,[
+      ["a","この壁、実験の記録じゃありません。……献立です。","shock x80"],
+      ["a","一番から十五番まで。私たちが倒した相手が、全部。","sad x240"],
+      ["d","仕込みは終わった。星鉄も、君が集めてくれた。あとは炊くだけだよ。","x160"]]],
     s16:["最後から二番目の答え",6,[
-      ["","受信　「縺溘☆縺代※縺上□縺輔＞」"],
-      ["a","海で聞いた、六つの声です。声は助けを呼んでいるのに、体は何もかも壊そうとしています。"],
+      ["","受信　「縺溘☆縺代※縺上□縺輔＞」","garble"],
+      ["a","海で聞いた、六つの声です。声は助けを呼んでいるのに、体は何もかも壊そうとしています。","sad"],
       ["d","十六番目。最後から二番目の答えだ。"],
-      ["a","同志。あの人たちを、もう眠らせてあげてください。"]]],
+      ["a","同志。あの人たちを、もう眠らせてあげてください。","sad"]]],
     after:["足りない一冊",1,[
       ["","実験場は静かに冷えて、広場に朝が来た。"],
-      ["a","でも、第十七炉が見つかっていません。あの研究者も。"],
-      ["a","地下の日誌を集めてください。本当の行き先が、書いてあるはずです。"]]],
+      ["a","でも、第十七炉が見つかっていません。あの研究者も。","sad"],
+      ["a","地下の日誌を集めてください。本当の行き先が、書いてあるはずです。"]],"dawn"],
     black:["大家",6,[
       ["","地下の奥で、黒い太陽が消えた。"],
       ["a","魔術師も破壊神も、ここを借りていただけみたいです。"],
-      ["a","じゃあ……この地下の大家さんは、誰なんでしょう。"]]],
+      ["a","じゃあ……この地下の大家さんは、誰なんでしょう。","sad"]]],
     gate:["十六冊の地図",9,[
-      ["a","日誌が十六冊、そろいました。破れた端をつなぐと……地図になります。"],
-      ["a","第十七炉は、赤の広場の真下。ずっと、私たちの足の下にあったんです。"],
-      ["a","行きましょう、同志。朝ごはんの前に。"]]],
+      ["a","日誌が十六冊、そろいました。破れた端をつなぐと……地図になります。","x161"],
+      ["a","第十七炉は、赤の広場の真下。ずっと、私たちの足の下にあったんです。","shock x161"],
+      ["a","行きましょう、同志。朝ごはんの前に。","x161"]],"map"],
     final:["第十七炉",7,[
       ["","広場の真下に、田んぼが広がっていた。冷たい金色の稲が、風もないのに揺れている。"],
       ["d","来たね。ここが第十七炉。いちばん大きな、釜だ。"],
       ["d","十七番目は違う。世界中が満腹になるまで止まらない。止め方は、私も知らない。"],
-      ["a","やめてください！　そんなの、誰も頼んでいません！"],
-      ["d","おにぎりには、具が要る。……妹はいつも、大きいほうを私にくれた。"],
-      ["d","今度は、私の番だ。"],
-      ["","研究者は白衣をたたみ、湯気の向こうへ歩いていった。釜の蓋が、静かに閉まる。"],
-      ["","最終兵器「The onigiri」　起動。"]]],
-    end:["大きいほうを、君に",8,[
+      ["a","やめてください！　そんなの、誰も頼んでいません！","shock"],
+      ["d","おにぎりには、具が要る。……妹はいつも、大きいほうを私にくれた。","lull"],
+      ["d","今度は、私の番だ。","lull"],
+      ["","研究者は白衣をたたみ、湯気の向こうへ歩いていった。釜の蓋が、静かに閉まる。","lull walk"],
+      ["","最終兵器「The onigiri」　起動。","p17 ignite"]]],
+    end:["大きいほうを、君に",7,[
       ["","大きなおにぎりは、湯気になってほどけた。"],
-      ["","残ったのは、小さな握り飯がひとつ。包み紙に、震えた字で「大きいほうを、君に」。"],
-      ["a","……半分こじゃ、足りませんね。みんなで分けましょう。"],
-      ["","広場に、炊きたての湯気が上がる。受信機が鳴った。今度は、文字化けしていない。"],
-      ["","「ありがとう」　六つの声が、そろっていた。"],
-      ["a","同志。おかわり、ありますよ。"],
-      ["","赤星遠征　おしまい"]]]
+      ["","残ったのは、小さな握り飯がひとつ。包み紙に、震えた字で「大きいほうを、君に」。","p16 x165 lull"],
+      ["a","……半分こじゃ、足りませんね。みんなで分けましょう。","sad p16 x165 lull"],
+      ["","広場に、炊きたての湯気が上がる。受信機が鳴った。今度は、文字化けしていない。","p8 x170 song"],
+      ["","「ありがとう」　六つの声が、そろっていた。","p8 x170 song thanks decode"],
+      ["a","同志。おかわり、ありますよ。","glad p8 x170 song"],
+      ["","赤星遠征　おしまい","p8 x170 song curtain"]],"burst"]
   };
   // Pages turn up in this order, whichever vault is opened first.
   const diary=[
@@ -138,7 +139,7 @@ const saga=(()=>{
     }catch{}
   }
   const digits=["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六"];
-  const scene=id=>id[0]==="d"&&diary[id.slice(1)-1]?["日誌　其の"+digits[id.slice(1)-1],9,diary[id.slice(1)-1].map(t=>["",t])]:scenes[id];
+  const scene=id=>id[0]==="d"&&diary[id.slice(1)-1]?["日誌　其の"+digits[id.slice(1)-1],9,diary[id.slice(1)-1].map(t=>["",t,"x190 lull page"]),id]:scenes[id];
 
   let book;
   function save(){try{localStorage.setItem(key,JSON.stringify(book))}catch{}}
@@ -171,66 +172,108 @@ const saga=(()=>{
   }
 
   const box=document.createElement("dialog");box.id="saga";box.setAttribute("aria-labelledby","saga-title");
-  box.innerHTML=`<div class="saga-view"><img alt=""><strong id="saga-title"></strong></div>
-  <div class="saga-talk"><img alt="" width="80" height="88"><div><b></b><p></p></div></div>
-  <footer><button class="tool" type="button">スキップ</button><span></span><button class="primary" type="button">次へ ▶</button></footer>`;
+  box.innerHTML=`<div class="saga-view"><canvas aria-hidden="true"></canvas><strong id="saga-title"></strong><div class="saga-shout" aria-hidden="true"><i></i><em></em></div></div>
+  <div class="saga-plate"><div class="saga-talk"><div class="saga-face"><img alt=""><canvas width="80" height="88" aria-hidden="true"></canvas></div><div><b></b><p></p></div></div>
+  <footer><button class="tool" type="button">スキップ</button><span></span><button class="primary" type="button">次へ ▶</button></footer></div>`;
   document.body.append(box);
-  const view=box.querySelector(".saga-view img"),title=box.querySelector("#saga-title"),face=box.querySelector(".saga-talk img"),
+  const veil=document.createElement("div");veil.className="saga-veil";veil.hidden=true;veil.onanimationend=()=>{veil.hidden=true};document.body.append(veil);
+  const view=box.querySelector(".saga-view"),title=box.querySelector("#saga-title"),face=box.querySelector(".saga-face"),
+    photo=face.querySelector("img"),mask=face.querySelector("canvas"),shout=box.querySelector(".saga-shout"),
     talk=box.querySelector(".saga-talk"),who=box.querySelector("b"),words=box.querySelector("p"),count=box.querySelector("span"),
     [skipButton,nextButton]=box.querySelectorAll("button");
-  const calm=matchMedia("(prefers-reduced-motion: reduce)");
-  let lines=[],at=0,typed=0,timer=0,opened=0,done=null,waiting=null;
+  const shouts={ignite:["最終兵器","The onigiri"],curtain:["赤星遠征","おしまい"]};
+  let lines=[],at=0,typed=0,timer=0,opened=0,done=null,waiting=null,hush=1,hushTimer=0;
+  // The battle march steps back while people talk, and leaves the room to the lullaby.
+  function soften(goal){
+    clearInterval(hushTimer);
+    hushTimer=setInterval(()=>{
+      hush+=(goal-hush)*.12;
+      if(Math.abs(goal-hush)<.01){hush=goal;clearInterval(hushTimer)}
+      applyMusicVolume();
+    },40);
+  }
+  // Speech keeps its own pace: it breathes at commas and hesitates at dots.
+  const pause=c=>"。？！".includes(c)?300:c==="、"?150:c==="…"?130:c==="　"?120:34;
   function type(){
-    clearInterval(timer);
-    const text=lines[at].text;
-    if(calm.matches){typed=text.length;words.textContent=text;return}
+    clearTimeout(timer);
+    const {text,speaker,has}=lines[at];
     typed=0;words.textContent="";
-    timer=setInterval(()=>{
+    if(theatre.calm){typed=text.length;words.textContent=text;return}
+    const step=()=>{
       words.textContent=text.slice(0,++typed);
-      if(typed>=text.length)clearInterval(timer);
-    },30);
+      const c=text[typed-1];
+      if(typed%2&&!"。、…　「」？！".includes(c))theatre.blip(speaker);
+      if(typed<text.length)timer=setTimeout(step,has.has("page")?pause(c)*1.5:pause(c));
+    };
+    if(!has.has("decode")){timer=setTimeout(step,at&&lines[at-1].id===lines[at].id?60:450);return}
+    // The six voices come through as noise, then clear up one letter at a time.
+    const noise="縺ゅｊ縺後→縺",clear="ありがとう";let k=0;
+    const turn=()=>{
+      words.textContent="「"+clear.slice(0,k)+noise.slice(k)+"」";
+      if(k++<clear.length)timer=setTimeout(turn,k===1?1100:300);
+      else{typed=clear.length+2;words.textContent=text.slice(0,typed);timer=setTimeout(step,900)}
+    };
+    turn();
   }
   function show(){
-    const {speaker,title:name,picture,n,total,id}=lines[at],person=cast[speaker];
+    const {speaker,title:name,picture,note,n,total,id,has}=lines[at],person=cast[speaker];
     if(!n&&id!=="recap"&&!seen(id)&&!lines.reading){book.seen.push(id);save()}
-    title.textContent=name;
-    const src="story-"+picture+".png";if(view.getAttribute("src")!==src)view.src=src;
-    talk.classList.toggle("alone",!person);who.hidden=!person;face.hidden=!person?.[1];
-    if(person)who.textContent=person[0];
-    if(person?.[1]){if(face.getAttribute("src")!==person[1])face.src=person[1]}
+    if(title.textContent!==name){title.textContent=name;title.style.animation="none";title.offsetWidth;title.style.animation=""}
+    let look=160,mood="calm",cue="",scenery=picture;
+    for(const d of has){
+      if(/^x\d+$/.test(d))look=+d.slice(1);
+      else if(/^p\d+$/.test(d))scenery=+d.slice(1);
+      else if(["sad","shock","glad"].includes(d))mood=d;
+      else if(["lights","heart","cut","sign","walk","ignite","thanks"].includes(d))cue=d;
+    }
+    theatre.look(look);theatre.show(scenery,scenery===picture?note:"");theatre.cue(cue);
+    const song=has.has("song")?"dawn":has.has("lull")?"box":"";
+    theatre.tune(song);soften(song?0:.3);
+    talk.classList.toggle("alone",!person);talk.classList.toggle("page",has.has("page"));words.classList.toggle("garble",has.has("garble"));
+    who.hidden=!person;who.textContent=person?.[0]||"";
+    const photographed=speaker==="d",portrait=person&&(!photographed||person[1]);
+    face.hidden=!portrait;photo.hidden=!photographed;
+    if(photographed&&person[1]&&photo.getAttribute("src")!==person[1])photo.src=person[1];
+    theatre.speak(portrait?mask:null,speaker,mood,()=>typed<lines[at]?.text.length);
+    const loud=shouts[has.has("ignite")?"ignite":has.has("curtain")?"curtain":""];
+    shout.hidden=!loud;talk.classList.toggle("silent",!!loud);shout.dataset.kind=has.has("curtain")?"curtain":"ignite";
+    if(loud){shout.children[0].textContent=loud[0];shout.children[1].textContent=loud[1]}
     count.textContent=(n+1)+" / "+total;
-    nextButton.textContent=at===lines.length-1?"閉じる":"次へ ▶";
+    nextButton.textContent=has.has("ignite")&&!lines.reading?"出撃 ▶":at===lines.length-1?"閉じる":"次へ ▶";
     type();
   }
   function next(){
     if(performance.now()-opened<350)return;
     const text=lines[at].text;
-    if(typed<text.length){clearInterval(timer);typed=text.length;words.textContent=text;return}
+    if(typed<text.length){clearTimeout(timer);typed=text.length;words.textContent=text;return}
     sample("click",.1);
     if(++at<lines.length)show();else close();
   }
   function close(){
-    clearInterval(timer);
+    clearTimeout(timer);theatre.close();soften(1);
     // Skipped scenes count as seen: they stay readable from the map.
     if(!lines.reading){for(const l of lines)if(l.id!=="recap"&&!seen(l.id))book.seen.push(l.id);save()}
     if(box.open)box.close();
+    if(!theatre.calm&&!lines.reading){veil.hidden=true;veil.offsetWidth;veil.hidden=false}
     if(run&&mode==="playing")run.player.hurt=Math.max(run.player.hurt,1.5)
     const then=done;done=null;then?.();
   }
   function play(ids,then,reading=false){
     lines=[];lines.reading=reading;
     for(const id of ids){
-      const [name,picture,text]=id==="recap"?recap():scene(id);
-      text.forEach(([speaker,words],n)=>lines.push({speaker,text:words,title:name,picture,n,total:text.length,id}));
+      const [name,picture,text,note=""]=id==="recap"?recap():scene(id);
+      text.forEach(([speaker,words,stage=""],n)=>lines.push({speaker,text:words,has:new Set(stage.split(" ").filter(Boolean)),title:name,picture,note,n,total:text.length,id}));
     }
     if(!lines.length)return then?.();
     done=then;at=0;opened=performance.now();
-    keys.clear();pointer=null;
+    keys.clear();pointer=null;title.textContent="";
     if(!box.open)box.showModal();
+    theatre.open(view.querySelector("canvas"));
+    theatre.warm(new Set(lines.flatMap(l=>["story-"+l.picture,...[...l.has].filter(d=>/^p\d+$/.test(d)).map(d=>"story-"+d.slice(1)),"face-momo",...(l.has.has("page")?["story-notes"]:[])])));
     show();nextButton.focus({preventScroll:true});
   }
   nextButton.onclick=next;skipButton.onclick=()=>{if(performance.now()-opened>=350)close()};
-  talk.onclick=box.querySelector(".saga-view").onclick=next;
+  talk.onclick=view.onclick=next;
   box.addEventListener("cancel",e=>e.preventDefault());
   window.addEventListener("keydown",e=>{
     if(!box.open)return;
@@ -338,10 +381,18 @@ const saga=(()=>{
       line("op-shots","日誌は、地下の宝物庫を開けると手に入ります"));
     card.append(line("op-number","17"),open?onigiri.portrait(56):marchArt.badge(15),body,line("op-status",card.dataset.state));
     list.append(head,card);
+    if(open&&!seen("card")){
+      book.seen.push("card");save();card.classList.add("emerge");
+      setTimeout(()=>{
+        if(!card.isConnected)return;
+        head.scrollIntoView({block:"center",behavior:theatre.calm?"auto":"smooth"});theatre.hit("lid");
+        setTimeout(()=>theatre.hit("stamp"),1250);
+      },350);
+    }
     if(open&&savedBuild()){
       const spare=button("支給装備で挑む　初期武器「"+starterLabels[resolveStarter()]+"」","tool wide",()=>startFinal(true));
       list.append(spare);
     }
   }
-  return {unlock,get active(){return box.open},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,finalResult,shelf,mapCard,load};
+  return {unlock,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,finalResult,shelf,mapCard,load};
 })();

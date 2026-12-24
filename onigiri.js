@@ -138,12 +138,12 @@ const onigiri=(()=>{
   function start(e){
     // Fixed strength: the furnace does not care how the hero got here.
     e.hp=e.maxHp=9e6;
-    e.x=0;e.y=-150;
-    e.on={phase:0,rest:2.2,rice:[],lanes:[],presses:[],sheets:[],slams:[],deck:[],act:null,lull:1.2,t:0,budget:0,opened:false,clap:0};
-    const p=run.player;Object.assign(p,{x:0,y:150,hurt:Math.max(p.hurt,2)});
+    e.x=0;e.y=-120;
+    e.on={phase:0,rest:.8,rice:[],lanes:[],presses:[],sheets:[],slams:[],deck:[],act:null,lull:2.8,rise:2.4,t:0,budget:0,opened:false,clap:0};
+    const p=run.player;Object.assign(p,{x:0,y:100,hurt:Math.max(p.hurt,2)});
   }
   function shift(e,g,phase){
-    g.phase=phase;g.act=null;g.rice.length=g.lanes.length=g.presses.length=g.sheets.length=g.slams.length=0;
+    g.phase=phase;g.act=null;g.rise=0;g.rice.length=g.lanes.length=g.presses.length=g.sheets.length=g.slams.length=0;
     g.deck=[];g.opened=false;g.lull=1.7;g.rest=1.7;
     e.enraged=phase>=2;
     // Healing is sealed here. Each broken phase drops one warm mouthful instead.
@@ -171,6 +171,13 @@ const onigiri=(()=>{
     const g=e.on;
     g.t+=dt;g.lull=Math.max(0,g.lull-dt);g.budget=Math.max(0,g.budget-e.maxHp/115*dt);
     g.clap=Math.max(0,g.clap-dt);
+    if(g.rise>0){
+      // It climbs out of the furnace and lands on its own weight.
+      if(g.rise===2.4)theatre.hit("lid");
+      g.rise=Math.max(0,g.rise-dt);
+      if(!g.rise){g.clap=.5;run.kickAt=run.t;sample("shock",.2,.2,.7);for(let i=0;i<30;i++)run.particles.push({x:e.x,y:e.y+66,vx:Math.cos(i*2.4)*rnd(70,240),vy:Math.sin(i*2.4)*rnd(20,90),life:rnd(.35,.8),color:i%3?"#fffdf0":"#ffb85a"})}
+      return;
+    }
     const next=gates[g.phase];
     if(next&&e.hp<=e.maxHp*next+1){shift(e,g,g.phase+1);if(g.phase===3)g.feast=17}
     // The arena is a round paddy.
@@ -339,12 +346,29 @@ const onigiri=(()=>{
     brush.drawImage(art.face,-84,-84+bob);
     for(const id of ["lh","rh"])brush.drawImage(art[id],Math.round(limbs[id][0]-84+sway[id][0]),Math.round(limbs[id][1]-84+sway[id][1]));
   }
+  // The hatch opens, light pours out, and the body rises behind its near edge.
+  function climb(e,g){
+    const past=2.4-g.rise,open=clamp(past/.5,0,1),up=clamp((past-.6)/1.5,0,1),k=1-(1-up)**2;
+    const x=Math.round(e.x),y=Math.round(e.y+70),rx=Math.round(96*open),ry=Math.round(30*open);
+    const oval=(w,h,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(1,w),Math.max(1,h),0,0,tau);ctx.fill()};
+    oval(rx+8,ry+6,"#3b2413");oval(rx+4,ry+3,"#e6ac65");oval(rx,ry,"#ff8a3a");oval(rx*.8,ry*.74,"#ffd98a");
+    ctx.save();ctx.beginPath();ctx.rect(x-130,y-330,260,330);ctx.ellipse(x,y,Math.max(1,rx),Math.max(1,ry),0,0,Math.PI);ctx.clip();
+    ctx.globalAlpha=.16*open;ctx.fillStyle="#ffd98a";for(let i=0;i<3;i++)ctx.fillRect(x-rx+i*18,y-230,2*rx-i*36,230);
+    ctx.globalAlpha=1;ctx.translate(x,y-70+Math.round(180*(1-k)));if(up)figure(ctx,g,g.t);
+    ctx.restore();
+    for(let j=0;j<16;j++){
+      const u=(past*.8+j*.37)%1,w=8+Math.round(u*18);
+      ctx.globalAlpha=.5*(1-u)*open;ctx.fillStyle="#fffdf4";ctx.fillRect(Math.round(x+(j%7-3)*30*(.6+u*.6)-w/2),Math.round(y-u*120),w,w-3);
+    }
+    ctx.globalAlpha=1;ctx.restore();
+  }
   function draw(e){
     if(!art.rice.complete||!art.body.complete)return;
     if(!turned)bake();
     const g=e.on;
     ctx.save();ctx.imageSmoothingEnabled=false;
     drawFloorMarks(g);
+    if(g.rise>0)return climb(e,g);
     ctx.fillStyle="#0a0f1e";ctx.globalAlpha=.4;ctx.beginPath();ctx.ellipse(e.x,e.y+74,66,15,0,0,tau);ctx.fill();ctx.globalAlpha=1;
     ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));
     if(g.feast>0){

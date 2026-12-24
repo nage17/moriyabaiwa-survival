@@ -1089,7 +1089,7 @@ function easeMusic(){
   if(goal>.99&&musicDip>.985){musicDip=1;clearInterval(dipTimer);dipTimer=undefined}
   applyMusicVolume();
 }
-function applyMusicVolume(){music.volume=Math.min(1,musicBase*musicDip*loudness("bgm"))}
+function applyMusicVolume(){music.volume=Math.min(1,musicBase*musicDip*saga.hush*loudness("bgm"))}
 
 function shouldPlayMusic() {
   return !run?.ascent && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
@@ -4310,7 +4310,7 @@ function frame(now) {
     else update((run.slowEnd>run.t?.38:1)*(feedback?.until?Math.min(dt,-remaining/1000):dt));
   }
   if(coop.watching)drawRemote(now);
-  else draw(now/1000);
+  else if(!saga.active)draw(now/1000);
   if(coop.hosting){sendTeamHud(now);sendWorld(now)}
   requestAnimationFrame(frame);
 }

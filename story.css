@@ -1,19 +1,42 @@
 /* Radio scenes and the shelf that keeps them */
-#saga, #saga-shelf { width: min(700px, 96vw); max-width: 100vw; max-height: 96dvh; padding: 0; overflow: auto; border: 24px solid; border-image: url("ui-frame.png") 12/24px; image-rendering: pixelated; background: linear-gradient(#2c2836 0 0) padding-box, #2c2836; background-clip: border-box; color: var(--cream); font-family: var(--mono); }
-#saga::backdrop { background: #0b0914b8; }
+#saga { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; overflow: hidden; border: 0; background: #07050c; color: var(--cream); font-family: var(--mono); image-rendering: pixelated; }
+#saga[open] { display: flex; flex-direction: column; animation: saga-in .3s steps(6); }
+#saga::backdrop { background: #07050c; }
+@keyframes saga-in { from { opacity: 0; } }
+.saga-view { position: relative; flex: 1 1 0; min-height: 0; margin: auto 0; width: 100%; max-height: max(42.5vw, min(100vw, 460px)); cursor: pointer; overflow: hidden; }
+.saga-view > canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.saga-view strong { position: absolute; left: max(0px, calc(50vw - 460px)); bottom: 0; padding: 5px 18px 4px 14px; font-weight: 400; font-size: 18px; background: var(--red); color: #fff0cc; box-shadow: 0 -2px #07050c, 2px 0 #07050c; animation: saga-title .6s .25s steps(10) both; }
+@keyframes saga-title { from { clip-path: inset(-2px 100% 0 0); } to { clip-path: inset(-2px -2px 0 0); } }
+.saga-shout { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; pointer-events: none; text-align: center; }
+.saga-shout[hidden], .saga-face[hidden], .saga-face img[hidden], .saga-veil[hidden] { display: none; }
+.saga-shout i { padding: 2px 18px 1px; font-style: normal; font-size: clamp(16px, 2.4vw, 28px); background: var(--red); color: #fff0cc; box-shadow: 0 0 0 3px #07050c; animation: saga-in .2s .5s steps(3) both; }
+.saga-shout em { font-style: normal; font-size: clamp(44px, 9vw, 116px); line-height: 1.15; color: #ffe08a; text-shadow: 4px 4px #6d1420, 8px 8px #07050c, -3px 0 #07050c, 0 -3px #07050c; animation: saga-slam .45s 1s steps(5) both; }
+.saga-shout[data-kind="curtain"] em { color: #fffdf2; text-shadow: 3px 3px #a83a35, -3px 0 #6d1f35, 0 -3px #6d1f35, 3px -3px #6d1f35, 6px 6px #2c1730; animation: saga-in 1.2s .8s steps(8) both; }
+@keyframes saga-slam { from { opacity: 0; transform: scale(2.4); } 70% { opacity: 1; transform: scale(.94); } to { transform: none; } }
+.saga-plate { flex: none; width: min(920px, 100vw); margin: 0 auto; border: 20px solid; border-image: url("ui-frame.png") 12/20px; background: linear-gradient(#2c2836 0 0) padding-box, #2c2836; }
+.saga-veil { position: fixed; inset: 0; z-index: 200; pointer-events: none; background: #07050c; animation: saga-out .5s steps(8) forwards; }
+@keyframes saga-out { to { opacity: 0; } }
+#saga-shelf { width: min(700px, 96vw); max-width: 100vw; max-height: 96dvh; padding: 0; overflow: auto; border: 24px solid; border-image: url("ui-frame.png") 12/24px; image-rendering: pixelated; background: linear-gradient(#2c2836 0 0) padding-box, #2c2836; background-clip: border-box; color: var(--cream); font-family: var(--mono); }
 #saga-shelf::backdrop { background: #0b0914d0; }
-.saga-view { position: relative; cursor: pointer; border-bottom: 4px solid var(--night); }
-.saga-view img { display: block; width: 100%; aspect-ratio: 320/136; image-rendering: pixelated; background: #120d1c; }
-.saga-view strong { position: absolute; left: 0; bottom: 0; padding: 4px 14px 3px 12px; font-weight: 400; font-size: 16px; background: var(--red); color: #fff0cc; box-shadow: 0 -2px var(--night), 2px 0 var(--night); }
-.saga-talk { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: start; height: 164px; padding: 14px 14px 0; cursor: pointer; }
-.saga-talk > img { object-fit: cover; width: 120px; height: 132px; image-rendering: pixelated; background: #2a2336; border: 2px solid #a48354; box-shadow: 0 0 0 2px var(--night); }
+.saga-talk { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: start; height: 140px; padding: 4px 10px 0; cursor: pointer; }
+.saga-face { position: relative; width: 120px; height: 132px; background: #2a2336; border: 2px solid #a48354; box-shadow: 0 0 0 2px var(--night); }
+.saga-face > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .saga-talk.alone { grid-template-columns: 1fr; }
-.saga-talk.alone p { padding: 8px 10px 0; color: #ffe5a9; }
+.saga-talk.alone p { padding: 14px 14px 0; color: #ffe5a9; }
+.saga-talk.page { margin: 0 4px; background: repeating-linear-gradient(transparent 0 32px, #c9b283 32px 34px) 0 14px, #efe1bd; box-shadow: inset 0 0 0 2px #a48a68; }
+.saga-talk.page p { padding: 12px 22px 0; line-height: 34px; color: #3a2c3c; }
+.saga-talk.silent > * { visibility: hidden; }
 .saga-talk b { display: block; margin-bottom: 5px; font-weight: 400; font-size: 15px; color: var(--gold); }
-.saga-talk p { margin: 0; font-size: 19px; line-height: 1.6; text-wrap: wrap; }
-#saga footer { display: flex; align-items: center; gap: 12px; padding: 8px 14px 12px; }
+.saga-talk p { margin: 0; font-size: 22px; line-height: 1.6; text-wrap: wrap; }
+.saga-talk p.garble { color: #7dffee; animation: saga-garble 1.3s steps(1) infinite; }
+@keyframes saga-garble { 0%, 100% { text-shadow: 2px 0 #b6332b; } 20% { text-shadow: -3px 0 #b6332b, 3px 1px #2f6f8a; transform: translateX(2px); } 26% { text-shadow: 1px 0 #b6332b; transform: none; } 70% { text-shadow: -2px 1px #b6332b; } 76% { text-shadow: 4px 0 #2f6f8a; transform: translateX(-2px); } 80% { transform: none; } }
+#saga footer { display: flex; align-items: center; gap: 12px; padding: 6px 10px 4px; }
 #saga footer span { margin-left: auto; font-size: 14px; color: #cdbfa6; }
 #saga footer .primary { min-width: 118px; }
+#operations .op-card.final.emerge { animation: final-rise 1.2s .3s steps(12) both; }
+#operations .op-card.final.emerge .op-status { animation: saga-slam .35s 1.55s steps(4) both; }
+@keyframes final-rise { from { clip-path: inset(100% 0 0 0); transform: translateY(40px); } 60% { transform: translate(3px, 12px); } 75% { transform: translate(-3px, 6px); } 90% { transform: translate(2px, 2px); } to { clip-path: inset(-4px); transform: none; } }
+@media (prefers-reduced-motion: reduce) { #saga, #saga *, .saga-veil, #operations .op-card.final.emerge, #operations .op-card.final.emerge .op-status { animation: none !important; } }
 #saga-shelf header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; font-size: 20px; color: #ffe5a9; background: var(--red); border-bottom: 4px solid var(--night); }
 #saga-shelf section { padding: 4px 14px 14px; }
 #saga-shelf h3 { margin: 14px 0 8px; font-weight: 400; font-size: 17px; color: #f5ce8b; }
@@ -24,16 +47,22 @@
 #operations .op-card.final:enabled { background: #6d4a1c; box-shadow: inset 3px 3px #e6ac65, inset -3px -3px #3b2413, 0 4px var(--night); }
 #operations .op-card.final:enabled:hover { background: #855c25; }
 @media (max-width: 600px) {
-  #saga, #saga-shelf { border-width: 16px; }
-  .saga-talk { grid-template-columns: 76px 1fr; gap: 10px; height: 186px; padding: 10px 10px 0; }
-  .saga-talk > img { width: 76px; height: 84px; }
-  .saga-talk p { font-size: 16px; }
+  #saga-shelf { border-width: 16px; }
+  .saga-plate { border-width: 14px; border-image-width: 14px; }
+  .saga-talk { grid-template-columns: 76px 1fr; gap: 10px; height: 186px; padding: 4px 4px 0; }
+  .saga-face { width: 76px; height: 84px; }
+  .saga-talk p { font-size: 17px; }
+  .saga-talk.alone p { padding: 12px 8px 0; }
+  .saga-talk.page p { padding: 12px 12px 0; }
   #saga-shelf section div { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) {
-  .saga-view img { aspect-ratio: auto; height: 34dvh; object-fit: cover; }
-  .saga-talk { height: 120px; }
-  .saga-talk > img { width: 84px; height: 92px; }
+  .saga-plate { border-width: 10px; border-image-width: 10px; }
+  .saga-talk { height: 96px; grid-template-columns: 80px 1fr; }
+  .saga-face { width: 80px; height: 88px; }
+  .saga-talk p { font-size: 17px; line-height: 1.45; }
+  .saga-talk.page p { line-height: 34px; padding-top: 10px; }
+  #saga footer { padding: 2px 6px 0; }
 }
 /* The last boss stands above the hero, so its gauge moves out of the way. */
 #hud.final .boss-hud { position: fixed; left: 50%; bottom: 18px; width: min(480px, calc(100vw - 230px)); transform: translateX(-50%); }
