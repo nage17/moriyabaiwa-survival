@@ -482,7 +482,7 @@ function applySkill(p, choice) {
     if(run.lab) return;
     const pair = skillPair(choice.index,p);
     announce(pair.evolution + " に進化！　" + pair.effect, 3);
-    playTone(990, .4);
+    sample("win",.2,.4,1.12);
   }
 }
 
@@ -878,13 +878,16 @@ function writeFlag(key,on){
 
 // Lazy, local sample bank. Keep synthesised cues as a fallback.
 let sampleLoad,fxBus,activeSamples=0,voiceTurn=0;
-const fxLevel=.36;
-const fxHeat=new Map(),tuned=new Set(["click","gem","level","loot","research","win","fail","ring"]);
+const fxLevel=.5;
+const fxHeat=new Map(),tuned=new Set(["click","gem","level","loot","research","win","fail","ring","chain","evade"]);
+// Cues worth hearing over the music: how far it dips, and for how long.
+const spotlights={win:[.35,1.1],hit:[.5,.3],level:[.5,.5],loot:[.5,.55],chain:[.6,.4],evade:[.5,.4],
+  nova:[.7,.3],raid:[.65,.45],rail:[.7,.35],fail:[.4,1.1]};
 // Evens out how loud callers ask to be, and softens a cue the more it repeats.
 function fxVolume(id,volume,now){
   const last=fxHeat.get(id),heat=last?last.heat*Math.exp((last.at-now)/.7):0;
   fxHeat.set(id,{heat:heat+1,at:now});
-  return .13*(volume/.13)**.6*Math.max(.4,1/Math.sqrt(1+heat*.6));
+  return .13*(volume/.13)**.6*Math.max(.5,1/Math.sqrt(1+heat*.4));
 }
 const fxBuffers=new Map(),fxNext=new Map();
 function enableSamples(){
@@ -892,8 +895,8 @@ function enableSamples(){
     fxBus=audio.createGain();
     // Crowded moments are pressed down instead of piling up over the music.
     const press=audio.createDynamicsCompressor(),out=audio.createGain();
-    press.threshold.value=-30;press.knee.value=12;press.ratio.value=5;
-    press.attack.value=.004;press.release.value=.18;
+    press.threshold.value=-20;press.knee.value=10;press.ratio.value=4;
+    press.attack.value=.012;press.release.value=.14;
     out.gain.value=fxLevel;
     fxBus.connect(press).connect(out).connect(audio.destination);
   }
@@ -901,7 +904,7 @@ function enableSamples(){
   if(!sound||sampleLoad)return;
   const script=document.createElement("script");
   sampleLoad=script;
-  script.src="sound-bank.js?v=3";
+  script.src="sound-bank.js?v=4";
   script.onerror=()=>{sampleLoad=null;script.remove()};
   script.onload=()=>{
     for(const [id,data] of Object.entries(combatSamples)){
@@ -979,13 +982,14 @@ function bossImpact(e){
 function sample(id,volume=.13,interval=.12,rate=1){
   if(!sound||!audio||audio.state!=="running"||!fxBuffers.has(id))return false;
   const now=audio.currentTime;
-  if((sampleCounts.get(id)||0)>=3||now<(fxNext.get(id)||0)||activeSamples>=10||activeSamples>=7&&volume<.14)return true;
+  if((sampleCounts.get(id)||0)>=4||now<(fxNext.get(id)||0)||activeSamples>=16||activeSamples>=12&&volume<.14)return true;
   fxNext.set(id,now+interval);
   const voice=audio.createBufferSource(),gain=audio.createGain();
   voice.buffer=fxBuffers.get(id);
   // A slight pitch drift keeps repeated blows from sounding like a machine.
   voice.playbackRate.value=tuned.has(id)?rate:rate*(.95+.1*(++voiceTurn*.618%1));
   gain.gain.value=fxVolume(id,volume,now);
+  makeRoom(id,volume);
   voice.connect(gain).connect(fxBus);
   activeSamples++;sampleCounts.set(id,(sampleCounts.get(id)||0)+1);
   voice.onended=()=>{activeSamples--;sampleCounts.set(id,sampleCounts.get(id)-1);voice.disconnect();gain.disconnect()};
@@ -1047,7 +1051,27 @@ let musicSession = 0;
 const music = new Audio();
 music.loop = true;
 // The usual march is mastered about 7 dB louder than every other track.
-const trackVolume=src=>src===musicUrl?.14:.33;
+const trackVolume=src=>src===musicUrl?.125:.29;
+let musicBase=trackVolume(),musicDip=1,dipDepth=1,dipUntil=0,dipNext=0,fxCrowd=0,dipTimer;
+// The music steps back a little in a crowded fight and further for a key moment.
+function makeRoom(id,volume){
+  const now=performance.now(),spot=spotlights[id];
+  fxCrowd=Math.min(12,fxCrowd+1);
+  // Repeated blasts share one dip, so the music never pumps with every hit.
+  if(spot&&volume>=.1&&(now>=dipNext||spot[0]<=.4||now<dipUntil&&spot[0]<dipDepth)){
+    dipDepth=spot[0];dipUntil=now+spot[1]*1000;dipNext=dipUntil+2000;
+  }
+  dipTimer??=setInterval(easeMusic,40);
+}
+function easeMusic(){
+  const now=performance.now();
+  fxCrowd*=.96;
+  if(now>=dipUntil)dipDepth=1;
+  const goal=Math.min(dipDepth,1-.15*Math.min(1,fxCrowd/8));
+  musicDip+=(goal-musicDip)*(goal<musicDip?.45:.09);
+  if(goal>.99&&musicDip>.985){musicDip=1;clearInterval(dipTimer);dipTimer=undefined}
+  music.volume=musicBase*musicDip;
+}
 
 function shouldPlayMusic() {
   return !run?.ascent && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
@@ -1061,7 +1085,7 @@ function syncMusic() {
     run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
     (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
-  if(desired && music.src!==desired){music.volume=trackVolume(desired);music.src=desired}
+  if(desired && music.src!==desired){musicBase=trackVolume(desired);music.volume=musicBase*musicDip;music.src=desired}
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
   ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
@@ -1741,8 +1765,7 @@ function perfectEvade(p){
   p.perfectUntil=run.t+3+(run.op?.stats.pursuit||0);
   p.evadeCD*=run.op?.stats.armor===2?0:.5;
   run.slowEnd=run.t+.075;
-  playTone(1175,.085,"triangle");playTone(1760,.14,"sine");
-  sample("gem",.12,.1,1.45);
+  sample("evade",.24,.1);
 }
 const incidents=[
   ["大粛清","増援襲来・雑魚RP×2"],
@@ -2014,7 +2037,7 @@ function hitEnemy(enemy, amount, source="", weapon="その他") {
   amount = incomingDamage(enemy, amount*orderDamage(p,enemy.type.boss));
   if(performance.now()>=nextHitSound){
     nextHitSound=performance.now()+90;
-    playTone(amount>=50?180:280,.065,"triangle");
+    sample(critical?"crit":"strike",critical?.12:.085,.08);
   }
   if (g.drain.support) drainHeal(p, Math.min(enemy.hp, amount) * (g.drain.support + 1) / 100);
   const shatter=enemy.chillUntil>run.t&&amount>0;
@@ -2062,7 +2085,8 @@ function releaseGems() {
     run.chain=run.t<(run.chainUntil||0)?run.chain+1:1;
     run.chainUntil=run.t+1.4;
     killAccent();
-    if(run.chain%25===0)sample("gem",.115,.55,1.16);
+    // Every 25 kills in a row the fanfare climbs one step.
+    if(run.chain%25===0)sample("chain",.2,.5,2**([0,2,4,5,7,9,11,12][Math.min(7,run.chain/25-1)]/12));
     const p = enemy.lastHit || leadHero();
     if (p.gear.drain.attack && p.hp < p.maxHp) workshopMark("drain",enemy.x,enemy.y,p);
     if (p.gear.drain.attack) drainHeal(p, p.maxHp * p.gear.drain.attack * (p.gear.drain.evolved ? .02 : .01));
