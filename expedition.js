@@ -492,14 +492,34 @@ function marchGoal(o){
   return o.count+"/"+o.goal;
 }
 
+// One plain sentence for the HUD, plus progress from 0 to 1.
+function marchOrder(o){
+  if(o.depth)return ["地下の任務を進めろ",1];
+  if(run.finalBattle)return ["ボスを倒せ",1];
+  if(o.open)return [o.leg===2?"金の矢印の門へ進め":"金の矢印の宝箱へ進め",1];
+  const left=o.goal-o.count,done=o.count/o.goal,guard=o.sentry.hp>0;
+  if(left<=0)return ["赤い矢印の"+(o.sentry.type.boss?"中ボス":"守衛")+"を倒せ",1];
+  return [guard?"敵と、赤い矢印の守衛を倒せ":"守衛撃破　あと"+left+"体倒せ",done];
+}
+// The title card doubles as the save summary.
+function showCampaign(){
+  const state=readMarch();
+  ui["campaign-state"].textContent=state?"続きから　第"+(state.i+1)+"面 "+operations[state.i][0]:"全16ステージ　最初の作戦は赤の広場";
+  ui["campaign-detail"].textContent=state?"区間 "+(state.leg+1)+"/3　Lv."+state.hero.level+"　残機 "+state.lives:clearedOps?"踏破 "+clearedOps+" / 16":"ボスを倒して次の面へ。進み具合は自動で保存";
+  ui["campaign-track"].replaceChildren(...operations.map((_,i)=>{
+    const stop=document.createElement("i");
+    stop.className=state&&i===state.i?"here":i<clearedOps?"done":"";
+    return stop;
+  }));
+}
 function marchMenu(practice=false,weapon){
   const state=practice?null:readMarch();
   const list=opDialog.querySelector("section"),route=opDialog.querySelector("nav");
   const focus=state?.i??0;
   route.replaceChildren();list.replaceChildren();
   opDialog.querySelector("output").textContent=practice?"練習出撃":"踏破 "+clearedOps+" / 16";
-  opDialog.querySelector("p").textContent=practice?"全作戦を選択可能。後半の面には練習用の強化を付与。遠征記録には影響しません。":
-    "赤い矢印の守衛と必要数の敵を倒せ。青い矢印は寄り道。輸送車か暗号盤で鍵を取り地下へ。探索3段階で素材と回復、全制覇で残機＋1（満タン時は1,500 RP）。主武器の進化は装備庫の鍛造限定。半数を倒す前に守衛を討つと追加RPと磁石。金の矢印を追って宝箱を二つ開き、門の先のボスへ。各区間の☆を達成すると、その面のボスへの威力＋20％。全16面で残機2。使い切って敗北すると遠征終了。宝箱と各面の開始時に自動保存。";
+  opDialog.classList.toggle("practice",practice);
+  opDialog.querySelector(".op-note").textContent=practice?"全作戦を選択可能。後半の面には練習用の強化を付与。遠征記録には影響しません。":"";
   function start(i,s){
     if(!practice&&state&&!s&&!confirm("進行中の遠征を破棄して赤の広場から出発しますか？ 踏破記録は残ります。"))return;
     opDialog.close();
@@ -514,17 +534,22 @@ function marchMenu(practice=false,weapon){
     const rank=1+Math.floor(i/3);
     if(i%3===0){
       const heading=document.createElement("h3");
-      heading.textContent="第"+rank+"章　"+chapterNames[rank-1];list.append(heading);
+      heading.textContent=chapterNames[rank-1];heading.dataset.rank="第"+rank+"章";list.append(heading);
     }
     const b=button("","op-card",()=>start(i,practice?null:state));
     b.disabled=!practice&&i!==focus;
     b.classList.toggle("next",!practice&&i===focus);
     const status=practice?"練習":i===focus?"現在地":i<clearedOps?"踏破":"未踏";
-    for(const text of ["★"+rank+"  /  "+String(i+1).padStart(2,"0")+"　"+status,name,
-      districts[i][0],...(i===8?["中ボス　"+enemyTypes[24].name]:[]),...(i>=6?["弾道　"+districts[i][4]]:[]),enemyTypes[id].name]){
-      const line=document.createElement("span");line.textContent=text;b.append(line);
-    }
-    const badge=marchArt.badge(i);badge.setAttribute("aria-hidden","true");b.append(badge);
+    b.dataset.state=status;
+    const badge=marchArt.badge(i);badge.setAttribute("aria-hidden","true");
+    const body=document.createElement("span");body.className="op-body";
+    const line=(className,text)=>{
+      const el=document.createElement("span");el.className=className;el.textContent=text;return el;
+    };
+    body.append(line("op-name",name),line("op-gimmick",districts[i][0]),
+      line("op-boss",(i===8?"中ボス "+enemyTypes[24].name+" → ":"")+"ボス "+enemyTypes[id].name),
+      ...(i>=6?[line("op-shots","弾道 "+districts[i][4])]:[]));
+    b.append(line("op-number",String(i+1)),badge,body,line("op-status",status));
     list.append(b);
   });
   opDialog.showModal();opDialog.scrollTop=0;

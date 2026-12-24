@@ -398,6 +398,9 @@ function updateSkillBar(player=run.player) {
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
+      const rank=document.createElement("b");
+      rank.textContent=skill[kind];
+      slot.className=skill[kind]===5?"full":"";
       const pair = skillPair(index,player);
       const maximum = 5;
       const title = fusion?"◆ "+fusion.name:pair[iconKind] + "  " + level + "/" + maximum;
@@ -411,7 +414,7 @@ function updateSkillBar(player=run.player) {
         ui["tip-effect"].textContent = effect+(kind==="attack"&&(index===0?player.weapon:extraId(index,player.weapon))==="fist"&&run?"　現在 "+fistMultiplier(run.kills).toFixed(5)+"倍":"");
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
-        const panel = bar.parentElement.getBoundingClientRect();
+        const panel = bar.getBoundingClientRect();
         const left = panel.right + 10;
         const beside = left + tip.offsetWidth <= innerWidth - 8;
         tip.style.left = (beside ? left : 8) + "px";
@@ -428,7 +431,7 @@ function updateSkillBar(player=run.player) {
         if(rk===5)shibaPack.icon(seal);
         else seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
         slot.style.color=fusion.color;slot.append(seal,"◆");
-      }else slot.append(skillIcon(index, iconKind,player.weapon), level);
+      }else slot.append(skillIcon(index, iconKind,player.weapon), rank);
       bar.append(slot);
     });
   }
@@ -871,6 +874,14 @@ const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885da
 let width, height, scale, run, pointer, audio;
 let mode = "gate";
 let sound = false;
+// Effects start with the first tap or key press, because browsers block audio before one.
+let soundWanted = readFlag("ussr-sound");
+function readFlag(key){
+  try{return localStorage.getItem(key)!=="off"}catch{return true}
+}
+function writeFlag(key,on){
+  try{localStorage.setItem(key,on?"on":"off")}catch{}
+}
 
 // Lazy, local sample bank. Keep synthesised cues as a fallback.
 let sampleLoad,fxBus,activeSamples=0;
@@ -1023,7 +1034,7 @@ function playTone(freq, length = .1, type = "triangle") {
   sample(freq<100?"boom":freq<220?"hit":freq<450?"click":freq<800?"gem":"level",length<.1?.048:.14,.09,clamp(freq/260,.65,1.65));
 }
 
-let musicEnabled = true;
+let musicEnabled = readFlag("ussr-bgm");
 let musicUrl,polarUrl,minceUrl,cryptTrackUrl;
 let musicSession = 0;
 const music = new Audio();
@@ -1054,7 +1065,7 @@ function syncMusic() {
     if (error.name === "AbortError" || !shouldPlayMusic()) return;
     musicEnabled = false;
     syncMusic();
-    if(!coop.watching)announce("BGMを再生するには「BGM OFF」を押してください");
+    if(!coop.watching)announce("BGMは一時停止の画面からONにできます");
   });
 }
 
@@ -1094,11 +1105,13 @@ async function prepareMusic(key) {
 
 ui.bgm.addEventListener("click", () => {
   musicEnabled = !musicEnabled;
+  writeFlag("ussr-bgm",musicEnabled);
   syncMusic();
 });
 
 function setMode(next) {
   mode = next;
+  ui.game.dataset.mode = next;
   hideSkillTip();
   if (mode !== "playing") ui["boss-hud"].hidden = true;
   syncMusic();
@@ -1148,7 +1161,7 @@ const campaignKey="soviet-cleared-v1";
 let clearedOps=0;
 try{clearedOps=clamp(parseInt(localStorage.getItem(campaignKey))||0,0,operations.length)}catch{}
 const opDialog=document.getElementById("operations");
-document.getElementById("campaign").onclick=()=>marchMenu();
+ui.campaign.onclick=()=>marchMenu();
 document.getElementById("lab-operations").onclick=()=>marchMenu(true,ui["lab-weapon"].value);
 function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,trial=null){
   if(!operations[i]||(!practice&&i>0&&state?.i!==i))return;
@@ -1159,7 +1172,7 @@ function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,tri
 function requestContinue(){
   const left=run.op?.lives??(2-(run.retries||0));
   if(left<=0)return finish(false);
-  modal("retry","CONTINUE　× "+left,"戦線に復帰しますか？",(run.op?"装備・研究を維持。HP全回復と3秒の無敵。戦闘中のボスは最大HPの25%を回復。":"装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。")+(run.partner?" 2人で回数を共有。":""));
+  modal("retry","残機 "+left,"戦線に復帰しますか？",(run.op?"装備・研究を維持。HP全回復と3秒の無敵。戦闘中のボスは最大HPの25%を回復。":"装備・研究・敵の残りHPを維持。HP全回復と3秒の無敵。")+(run.partner?" 2人で回数を共有。":""));
   ui.actions.append(button("コンティニュー（残り"+left+"回）","primary",()=>{
     if(mode!=="retry")return;
     if(run.op){
@@ -1650,11 +1663,26 @@ function fireEnemy(e, angle) {
   }
 }
 
+const stickReach=52;
+function showStick(){
+  const active=!!pointer&&(mode==="playing"||coop.watching);
+  if(ui.stick.hidden===active)ui.stick.hidden=!active;
+  if(!active)return;
+  const x=pointer.x-pointer.startX,y=pointer.y-pointer.startY,k=Math.min(1,stickReach/Math.max(1,Math.hypot(x,y)));
+  ui.stick.style.transform="translate("+pointer.startX+"px,"+pointer.startY+"px)";
+  ui.stick.firstElementChild.style.transform="translate("+x*k+"px,"+y*k+"px)";
+}
 function movement() {
   const pressed = (...names) => Number(names.some(name => keys.has(name)));
   let x = pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft");
   let y = pressed("KeyS", "ArrowDown") - pressed("KeyW", "ArrowUp");
   if (pointer) {
+    // Let the origin trail a long drag, so turning back answers at once.
+    const dx=pointer.x-pointer.startX,dy=pointer.y-pointer.startY,far=Math.hypot(dx,dy);
+    if(far>stickReach){
+      pointer.startX+=dx*(1-stickReach/far);
+      pointer.startY+=dy*(1-stickReach/far);
+    }
     x += (pointer.x - pointer.startX) / 33;
     y += (pointer.y - pointer.startY) / 33;
   }
@@ -1810,7 +1838,10 @@ function damageSprite(value,tier,kind="normal"){
   if(damageCache.size>=256)damageCache.delete(damageCache.keys().next().value);
   damageCache.set(key,label);return label;
 }
+// In a crush, thin out the small readouts. Damage itself is already applied.
+let quietHits=0;
 function placeDamage(enemy,value,tier,label,kind){
+  if(run.numbers.length>=24&&!enemy.type.boss&&tier<4&&kind!=="critical"&&++quietHits%4)return;
   const lane = (enemy.damageLane || 0) % 3;
   enemy.damageLane = lane+1;
   const x = enemy.x + [0,-16,16][lane];
@@ -1821,7 +1852,7 @@ function placeDamage(enemy,value,tier,label,kind){
     y -= label.height+3;
   }
   run.numbers.push({x,y,value,label,tier,kind,start:run.t,life:.58+tier*.07});
-  if (run.numbers.length>90) run.numbers.shift();
+  if (run.numbers.length>48) run.numbers.shift();
 }
 
 function drawDamage(camera,wView,hView) {
@@ -2188,6 +2219,9 @@ function spawnWave(p,dt) {
 
 const evadeButton=document.getElementById("evade");
 const evadeQueue=new WeakMap();
+const touchPlay=matchMedia("(pointer:coarse)");
+// Focus helps keyboard play. On touch screens it only draws a stray outline.
+function focusFirst(node){if(!touchPlay.matches)node?.focus({preventScroll:true})}
 function requestEvade(p,m){
   if(mode!=="playing"||!p||p.hp<=0||p.evadeCD>0||p.bound||p.paralyzed>0||p.frozen>0)return;
   evadeQueue.set(p,{x:m.x,y:m.y,at:performance.now()});
@@ -2205,8 +2239,10 @@ function showEvade(p,active){
   evadeButton.hidden=!active||!p||p.hp<=0;
   if(evadeButton.hidden)return;
   const cd=p.evadeCD||0;
-  const text=cd>0?"回避\n"+(Math.ceil(cd*10)/10).toFixed(1)+"秒":"回避\nSPACE";
+  const text=cd>0?(Math.ceil(cd*10)/10).toFixed(1):touchPlay.matches?"回避":"回避\nSPACE";
   if(evadeButton.textContent!==text)evadeButton.textContent=text;
+  const wait=Math.round(100*Math.min(1,cd/3))+"%";
+  if(evadeButton.style.getPropertyValue("--wait")!==wait)evadeButton.style.setProperty("--wait",wait);
   const locked=cd>0||!!p.bound||p.paralyzed>0||p.frozen>0;
   if(evadeButton.disabled!==locked)evadeButton.disabled=locked;
 }
@@ -2696,6 +2732,8 @@ function hudValue(node, key, value) {
 function renderStats(p,kills,magnet,dogs,evolved,shiba=false){
   hudValue(ui.hp, "max", p.maxHp);
   hudValue(ui.hp, "value", p.hp);
+  const low=String(p.hp>0&&p.hp<=p.maxHp*.3);
+  if(ui.hud.dataset.low!==low)ui.hud.dataset.low=low;
   hudValue(ui["hp-label"], "textContent", Math.ceil(p.hp) + " / " + p.maxHp);
   hudValue(ui.xp, "max", p.goal);
   hudValue(ui.xp, "value", p.xp);
@@ -2732,8 +2770,13 @@ function updateHud() {
   ui.allyLife.hidden=!run.partner;
   if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
   if(run.op)hudValue(ui["star-task"],"textContent",starStatus(run.op));
+  const [order,done]=run.op?marchOrder(run.op):["",run.endless||run.rush||run.lab?0:stageClock()/run.limit];
+  hudValue(ui.objective,"textContent",order);
+  hudValue(ui.objective,"hidden",!order);
+  hudValue(ui.advance,"hidden",!done&&!run.op);
+  hudValue(ui.advance,"value",Math.min(1,done));
   hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
-  hudValue(ui["clock-label"], "textContent", run.op?(run.op.i+1)+"面・"+(run.op.leg+1)+"/3　残"+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  hudValue(ui["clock-label"], "textContent", run.op?"第"+(run.op.i+1)+"面　区間 "+(run.op.leg+1)+"/3　残機 "+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved,resonating(p,5));
   const depth=run.op?.depth;
   const warden=depth?.kind===4&&depth.boss?.hp>0?depth.boss:null;
@@ -2773,9 +2816,12 @@ function button(label, className, action) {
 
 function modal(next, tag, title, copy) {
   setMode(next);
-  ui["modal-tag"].textContent = tag;
+  ui["modal-tag"].textContent = tag.replace(/^★\s*(?!\d)/,"");
   ui["modal-title"].textContent = title;
   ui["modal-copy"].textContent = copy;
+  ui["modal-note"].hidden = true;
+  ui.modal.dataset.kind = next;
+  ui.modal.scrollTop = ui.overlay.scrollTop = 0;
   ui.choices.hidden = next !== "upgrade";
   ui.choices.replaceChildren();
   ui.actions.replaceChildren();
@@ -2815,7 +2861,7 @@ function offerUpgrade() {
   p.level++;
   p.goal = xpGoal(p.level);
   if(!sample("level",.17,.32))playTone(790,.23);
-  modal("upgrade", "LEVEL " + p.level, "強化を選ぶ", "組み合わせた2つの技を上限まで育てると進化");
+  modal("upgrade", "レベル " + p.level, "強化を選ぶ", "攻撃と補助の組をどちらも5まで育てると進化");
   const pool = skillOptions(p);
   run.offer = [];
   const priority = pool.find(option => option.evolves) || pool.find(option => option.index === p.lastPair &&
@@ -2840,12 +2886,22 @@ function offerUpgrade() {
     const text = document.createElement("span");
     const name = document.createElement("strong");
     const desc = document.createElement("small");
+    text.className = "choice-body";
     name.textContent = upgrade.name;
+    if(!upgrade.recovery){
+      const level=p.skills[upgrade.index][upgrade.kind],pair=skillPair(upgrade.index,p);
+      const tag=document.createElement("span");
+      tag.className="choice-tag";
+      tag.textContent=(upgrade.kind==="attack"?"攻撃":"補助")+(upgrade.evolves?"　進化":level?"":"　新規");
+      control.dataset.kind=upgrade.evolves?"evolution":upgrade.kind;
+      name.textContent=pair[upgrade.kind];
+      text.append(tag,name,levelPips(level,level+1));
+    }else text.append(name);
     desc.textContent = upgrade.desc;
     const link = document.createElement("small");
     link.className = "skill-link";
     link.textContent = upgrade.link + resonanceHint(upgrade.index,p,upgrade.evolves);
-    text.append(name, desc, link);
+    text.append(desc, link);
     control.append(number);
     if (!upgrade.recovery) {
       control.classList.add("has-icon");
@@ -2854,7 +2910,20 @@ function offerUpgrade() {
     control.append(text);
     ui.choices.append(control);
   });
-  ui.choices.firstElementChild.focus();
+  focusFirst(ui.choices.firstElementChild);
+}
+// Five marks: earned levels are solid, the one on offer is highlighted.
+function levelPips(level,next=level){
+  const row=document.createElement("span");
+  row.className="pips";
+  row.setAttribute("role","img");
+  row.setAttribute("aria-label",next>level?"Lv."+level+"から"+next+"へ":"Lv."+level);
+  for(let i=1;i<=5;i++){
+    const pip=document.createElement("i");
+    pip.className=i<=level?"on":i<=next?"next":"";
+    row.append(pip);
+  }
+  return row;
 }
 
 function chooseUpgrade(index) {
@@ -2909,7 +2978,8 @@ async function suspendRun(event, stay=false) {
     announceSave("中断しました。同じブラウザで「続きから」を選べます。");
   } catch (error) {
     console.error("Save failed",error);
-    ui["modal-copy"].textContent = "保存できませんでした。ブラウザの空き容量や保存設定をご確認ください。";
+    ui["modal-note"].textContent = "保存できませんでした。ブラウザの空き容量や保存設定をご確認ください。";
+    ui["modal-note"].hidden = false;
   } finally {
     control.disabled = false;
     savingRun = false;
@@ -3005,6 +3075,7 @@ function effectsSwitch(){
     try{localStorage.setItem(effectsKey,showEffects?"on":"off")}catch{}
     refresh();
     if(control!==labEffects)labEffects.textContent=control.textContent;
+    ui.game.classList.toggle("calm",!showEffects);
     labEffects.setAttribute("aria-pressed",String(showEffects));
   });
   function refresh(){
@@ -3038,31 +3109,118 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+starBonus(run.op)+"％"+(run.finalBattle?"":"\n敵の増援　残り "+marchBudget(run.op).toLocaleString("ja-JP")+"体")+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
-  const pauseHeader=ui["modal-copy"].textContent;
-  const inventory=()=>pauseHeader+pauseInventory();
-  run.refreshPauseInventory=()=>{ui["modal-copy"].textContent=inventory();ui["modal-copy"].scrollTop=0;};
+  modal("pause", run.op?operations[run.op.i][0]:"作戦中", "一時停止", "");
+  const status=document.createElement("dl"),kit=document.createElement("section");
+  status.className="pause-status";kit.className="pause-kit";
+  for(const [name,value,wide] of pauseStatus()){
+    const cell=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=name;dd.textContent=value;cell.className=wide?"wide":"";
+    cell.append(dt,dd);status.append(cell);
+  }
+  ui["modal-copy"].append(status,kit);
+  let guide=false;
+  run.refreshPauseInventory=()=>{guide?showResonances(kit):showInventory(kit)};
   run.refreshPauseInventory();
-  ui.actions.append(button("再開する", "primary", pauseGame),effectsSwitch());
+  ui.actions.append(button("再開する", "primary", pauseGame));
+  if(run.op)ui.actions.append(button("遠征手帳","journal-entry",openJournal),button("装備庫・研究","journal-entry",openKit));
   if(run.op?.trial)cryptButtons(run.op.trial);
-  if(run.op)ui.actions.append(button("★ 遠征手帳  J","journal-entry",openJournal),button("装備庫・研究","primary",openKit));
-  ui.actions.append(button("特殊共鳴","tool",event=>{
-    const copy=ui["modal-copy"],show=copy.textContent===inventory();
-    copy.textContent=show?resonanceGuide(run.player):inventory();
-    copy.scrollTop=0;
-    event.currentTarget.textContent=show?"装備に戻る":"特殊共鳴";
+  ui.actions.append(button("特殊共鳴",canSuspend()?"tool":"tool wide",event=>{
+    guide=!guide;
+    run.refreshPauseInventory();
+    event.currentTarget.textContent=guide?"スキル一覧":"特殊共鳴";
+    kit.scrollIntoView({block:"nearest",behavior:"smooth"});
   }));
-  if (run.partner) ui.actions.append(button("協力を終了", "tool", ()=>closeCoop()));
   if (canSuspend()){
     ui.actions.append(button("セーブ", "tool", event=>suspendRun(event,true)));
     ui.actions.append(button("保存して中断", "tool", event=>suspendRun(event,false)));
   }
-  if(!run.partner)ui.actions.append(button("終了", "tool", async()=>{
+  ui.actions.append(effectsSwitch(),mirrorSwitch(ui.bgm),mirrorSwitch(ui.sound));
+  if (run.partner) ui.actions.append(button("協力を終了", "tool quit", ()=>closeCoop()));
+  else ui.actions.append(button("終了", "tool quit", async()=>{
     if(savingRun || !window.confirm("このプレイを終了してホームへ戻りますか？"))return;
     savingRun=true;
     try{await clearFinishedRun(run.saveId,run.endless?0:run.limit);intro()}finally{savingRun=false}
   }));
-  ui.actions.firstElementChild.focus();
+  focusFirst(ui.actions.firstElementChild);
+}
+function mirrorSwitch(source){
+  const copy=button("","tool",()=>source.click());
+  const sync=()=>{copy.textContent=source.textContent;copy.setAttribute("aria-pressed",source.getAttribute("aria-pressed"))};
+  sync();
+  const watch=new MutationObserver(()=>copy.isConnected?sync():watch.disconnect());
+  watch.observe(source,{childList:true,attributes:true,attributeFilter:["aria-pressed"]});
+  return copy;
+}
+function pauseStatus(){
+  const o=run.op,policy=["国家方針",doctrines[run.player.orders?.policy||0].join("　"),true];
+  if(o)return [
+    ["現在地","第"+(o.i+1)+"面　区間 "+(o.leg+1)+"/3"],
+    ["残機",String(o.lives)],
+    ["次にすること",marchOrder(o)[0],true],
+    ["通算撃破",o.total.toLocaleString("ja-JP")],
+    ["敵の増援",run.finalBattle?"―":"残り "+marchBudget(o).toLocaleString("ja-JP")],
+    ["☆の条件",starTasks[o.rank-1]+"　"+o.stars+"/3（ボス威力＋"+starBonus(o)+"％）",true],
+    ["この面の仕掛け",districts[o.i][0],true],
+    ...(o.practice?[]:[["記録",o.saveError?"保存に失敗しています":"終了しても直近の星灯から再開できます",true]]),
+    policy
+  ];
+  return [
+    ["モード",run.rush?"BOSS RUSH":run.endless?"エンドレス":modeLabel(run.limit)],
+    run.rush?["進行",(run.round+1)+"/"+rushList.length]:run.endless?["経過",clock(Math.floor(run.t))]:
+      run.finalBattle?["残り","最終決戦"]:["残り",clock(Math.max(0,run.limit-stageClock()))],
+    ["撃破",run.kills.toLocaleString("ja-JP")],["レベル",String(run.player.level)],
+    policy
+  ];
+}
+function kitHeading(host,text){
+  const head=document.createElement("h3");head.textContent=text;host.replaceChildren(head);
+}
+function showInventory(host){
+  kitHeading(host,"持っているスキル");
+  const p=run.player,list=document.createElement("ul");
+  p.skills.forEach((skill,i)=>{
+    if(!skill.attack&&!skill.support)return;
+    const pair=skillPair(i),fusion=resonances.find((r,k)=>r.ids.includes(i)&&resonating(p,k));
+    if(fusion&&fusion.ids[0]!==i)return;
+    const row=document.createElement("li"),icons=document.createElement("span"),body=document.createElement("div");
+    const name=document.createElement("strong"),note=document.createElement("small");
+    const forged=run.op&&i===0&&!skill.evolved;
+    icons.className="pair-icons";
+    if(skill.attack)icons.append(skillIcon(i,skill.evolved?"evolution":"attack"));
+    if(skill.support)icons.append(skillIcon(i,"support"));
+    if(fusion){
+      row.className="fusion";name.textContent="◆ "+fusion.name;note.textContent=fusion.desc+"（"+fusion.cd+"秒ごと）";
+      body.append(name,note);
+    }else if(skill.evolved){
+      row.className="evolved";name.textContent="★ "+pair.evolution;note.textContent=pair.effect;
+      body.append(name,note);
+    }else{
+      name.textContent=pair.attack;note.textContent=pair.support;
+      const upper=document.createElement("span"),lower=document.createElement("span"),goal=document.createElement("em");
+      upper.className=lower.className="pair-line";
+      upper.append(name,levelPips(skill.attack));lower.append(note,levelPips(skill.support));
+      goal.textContent=forged?"鍛造すると "+blueprints[p.weapon][0]:"どちらも5で "+pair.evolution;
+      body.append(upper,lower,goal);
+    }
+    row.append(icons,body);list.append(row);
+  });
+  host.append(list);
+}
+function showResonances(host){
+  kitHeading(host,"特殊共鳴　進化した2つの攻撃が合体");
+  const p=run.player,list=document.createElement("ul");
+  for(const r of resonances){
+    const row=document.createElement("li"),icons=document.createElement("span"),body=document.createElement("div");
+    const name=document.createElement("strong"),need=document.createElement("em"),note=document.createElement("small");
+    const ready=r.ids.every(i=>p.skills[i].evolved);
+    row.className=ready?"fusion":"";icons.className="pair-icons";
+    icons.append(...r.ids.map(i=>skillIcon(i,"evolution")));
+    name.textContent=(ready?"発動中　":"")+r.name;
+    need.textContent=r.ids.map(i=>(p.skills[i].evolved?"★":"☆")+skillPairs[i].evolution+"（"+skillPairs[i].attack+"）").join(" ＋ ");
+    note.textContent=r.desc+"（"+r.cd+"秒ごと）";
+    body.append(name,need,note);row.append(icons,body);list.append(row);
+  }
+  host.append(list);
 }
 
 function finish(cleared) {
@@ -3081,10 +3239,10 @@ function finish(cleared) {
   if(run.sealVictory&&!protocolOpen)playProtocol(true);
   const finalBoss = run.finalBattle && enemyTypes[run.finale ? 17 : timedFinalBoss.get(run.limit)];
   const result = cleared ? (finalBoss ? finalBoss.name + "撃破" : "生存成功") : "生存失敗";
-  modal("result", run.rush?"BOSS RUSH":run.ex?"EX MODE":run.endless ? "ENDLESS" : cleared ? "COMPLETE" : "FAILED", result,
+  modal("result", (run.endless?"エンドレス":modeLabel(run.limit))+(cleared?"　任務完了":"　任務失敗"), result,
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
-  ui.actions.firstElementChild.focus();
+  focusFirst(ui.actions.firstElementChild);
 }
 
 function intro() {
@@ -3101,7 +3259,9 @@ function intro() {
   }).filter(Boolean);
   ui.record.hidden = !records.length;
   ui.record.textContent = records.join("\n");
-  ui.start.focus();
+  showCampaign();
+  ui.intro.scrollTop = ui.overlay.scrollTop = 0;
+  focusFirst(ui.campaign);
 }
 
 function diamond(x, y, size, color) {
@@ -3625,6 +3785,44 @@ function drawPlayer(p) {
   }
   drawCombatBonus(p);
   drawAfflictions(p);
+  drawHeroBody(p);
+  if (p.flash > 0) {
+    const t = 1 - p.flash / (p.toxicHit ? .15 : .19);
+    ctx.save();
+    ctx.globalAlpha = 1-t;
+    for (let i=0; i<6; i++) {
+      const a = (i+.5)*Math.PI/3, x = Math.cos(a), y = Math.sin(a);
+      const r = 17+t*10;
+      pixelLine(p.x+x*r,p.y+y*r,p.x+x*(r+6),p.y+y*(r+6),p.toxicHit?"#c4ff65":"#ff795d",3);
+    }
+    ctx.restore();
+  }
+}
+// A dark keyline inside a pale one keeps the hero readable on any effect colour.
+const heroStage=document.createElement("canvas"),heroShade=document.createElement("canvas");
+heroStage.width=heroShade.width=144;heroStage.height=heroShade.height=144;
+const heroBrush=heroStage.getContext("2d"),shadeBrush=heroShade.getContext("2d");
+function drawHeroBody(p){
+  const main=ctx,k=2,half=36;
+  heroBrush.setTransform(1,0,0,1,0,0);
+  heroBrush.clearRect(0,0,144,144);
+  heroBrush.setTransform(k,0,0,k,(half-p.x)*k,(half-p.y)*k);
+  ctx=heroBrush;
+  try{drawHeroSprite(p)}finally{ctx=main}
+  const x=Math.round(p.x)-half,y=Math.round(p.y)-half;
+  main.save();main.imageSmoothingEnabled=false;
+  for(const [ink,gap] of [["#fff3cf",3],["#1a0d10",1.5]]){
+    shadeBrush.globalCompositeOperation="copy";shadeBrush.drawImage(heroStage,0,0);
+    shadeBrush.globalCompositeOperation="source-in";shadeBrush.fillStyle=ink;shadeBrush.fillRect(0,0,144,144);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      main.drawImage(heroShade,x+gap*Math.cos(a),y+gap*Math.sin(a),half*2,half*2);
+    }
+  }
+  main.drawImage(heroStage,x,y,half*2,half*2);
+  main.restore();
+}
+function drawHeroSprite(p){
   const [left, frameWidth] = playerFrames[p.face];
   const art = enemyArt.player;
   const image = p.flash > .045 ? (p.toxicHit ? art.toxic : art.hit) || art.image : art.image;
@@ -3659,17 +3857,6 @@ function drawPlayer(p) {
     ctx.drawImage(image, left, 0, frameWidth, legTop, 0, -bob, width, hip);
   }
   ctx.restore();
-  if (p.flash > 0) {
-    const t = 1 - p.flash / (p.toxicHit ? .15 : .19);
-    ctx.save();
-    ctx.globalAlpha = 1-t;
-    for (let i=0; i<6; i++) {
-      const a = (i+.5)*Math.PI/3, x = Math.cos(a), y = Math.sin(a);
-      const r = 17+t*10;
-      pixelLine(p.x+x*r,p.y+y*r,p.x+x*(r+6),p.y+y*(r+6),p.toxicHit?"#c4ff65":"#ff795d",3);
-    }
-    ctx.restore();
-  }
 }
 
 function drawHeroSkills(camera,viewWidth,viewHeight){
@@ -3703,7 +3890,7 @@ function draw(time) {
 // Composite combat effects on a shared pixel grid, keeping the HUD and damage text sharp.
 const combatSurface=document.createElement("canvas");
 const combatBrush=combatSurface.getContext("2d");
-function pixelPass(camera,w,h,paint){
+function pixelPass(camera,w,h,paint,alpha=1){
   const main=ctx,unit=2,cols=Math.ceil(w/unit),rows=Math.ceil(h/unit);
   if(combatSurface.width!==cols||combatSurface.height!==rows){
     combatSurface.width=cols;combatSurface.height=rows;
@@ -3715,7 +3902,7 @@ function pixelPass(camera,w,h,paint){
   combatBrush.translate(w/2-camera.x,h/2-camera.y);
   ctx=combatBrush;
   try{paint()}finally{ctx=main;combatBrush.restore()}
-  main.save();main.imageSmoothingEnabled=false;
+  main.save();main.imageSmoothingEnabled=false;main.globalAlpha*=alpha;
   main.drawImage(combatSurface,camera.x-w/2,camera.y-h/2,cols*unit,rows*unit);
   main.restore();
 }
@@ -3744,7 +3931,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
   if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
   if(run&&!run.ex&&!run.polarMusic){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
-    const effectsPass=paint=>pixelPass(camera,viewWidth,viewHeight,paint);
+    const effectsPass=(paint,alpha)=>pixelPass(camera,viewWidth,viewHeight,paint,alpha);
     if(run.enemies.some(e=>e.action?.kind==="aura")){
       ctx.fillStyle="#91ed482b";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight);
     }
@@ -3802,7 +3989,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(run.player.hp>0)drawHeroSkills(camera,viewWidth,viewHeight);
     else if(showEffects)for(const spell of run.spells)if(spell.radius)drawExplosion(spell);
     if(run.partner?.hp>0)asPartner(()=>drawHeroSkills(camera,viewWidth,viewHeight));
-    });
+    },1-.34*clamp((run.enemies.length-25)/50,0,1));
     // Keep silhouettes and attack warnings above friendly effects, below hostile shots.
     drawDamage(camera,viewWidth,viewHeight);
     ctx.save();
@@ -3829,6 +4016,13 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     }
     for (const enemy of run.enemies) if (enemy.claw) drawClaw(enemy);
     for(const e of run.enemies) if(e.cast?.kind==="laser") drawIndicaBeams(e.cast,leadHero());
+    // One dark halo pass lifts every hostile shot off the friendly glow.
+    ctx.fillStyle="#17060ad0";
+    for(const shot of run.threats){
+      if(shot.delay>0||shot.kind==="district"||Math.abs(shot.x-camera.x)>viewWidth/2+60||Math.abs(shot.y-camera.y)>viewHeight/2+60)continue;
+      const r=clamp(Math.round(shot.radius||6),5,24)+4,x=Math.round(shot.x),y=Math.round(shot.y);
+      ctx.fillRect(x-r,y-r/2,r*2,r);ctx.fillRect(x-r/2,y-r,r,r*2);ctx.fillRect(x-r*.8,y-r*.8,r*1.6,r*1.6);
+    }
     for (const shot of run.threats) {
       if (shot.delay > 0 || Math.abs(shot.x-camera.x)>viewWidth/2+60 || Math.abs(shot.y-camera.y)>viewHeight/2+60) continue;
       if(shot.kind==="district"){districtPixel(shot);continue;}
@@ -3909,6 +4103,7 @@ function frame(now) {
   if(dispatch.active){dispatch.frame(Math.min(.05,(now-lastTime)/1000));lastTime=now;requestAnimationFrame(frame);return}
   if(!coop.watching)showIncident(mode==="playing"?run?.incident:null);
   if(!coop.watching)showEvade(run?.player,mode==="playing");
+  showStick();
   const dt = Math.min(.034, (now - lastTime) / 1000);
   lastTime = now;
   const feedback=run&&impactStates.get(run);
@@ -4126,18 +4321,36 @@ ui.pause.addEventListener("click", pauseGame);
 ui.sound.addEventListener("click", async () => {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
-  if (!sound) {
+  soundWanted = !soundWanted;
+  if (soundWanted) {
     audio ??= new Audio();
     try { await audio.resume(); }
-    catch { return; }
+    catch { soundWanted = false; return; }
   }
-  sound = !sound;
-  enableSamples();
-  ui.sound.textContent = sound ? "音 ON" : "音 OFF";
-  ui.sound.setAttribute("aria-pressed", String(sound));
-  ui.sound.setAttribute("aria-label", sound ? "効果音をオフにする" : "効果音をオンにする");
+  sound = soundWanted;
+  writeFlag("ussr-sound",sound);
+  if(audio)enableSamples();
+  showSound();
   playTone(540);
 });
+function showSound(){
+  ui.sound.textContent = "効果音 "+(soundWanted?"ON":"OFF");
+  ui.sound.setAttribute("aria-pressed", String(soundWanted));
+}
+showSound();
+for(const source of [ui.bgm,ui.sound]){
+  const copy=mirrorSwitch(source);copy.classList.add("switch");ui.policy.parentElement.append(copy);
+}
+async function wakeSound(){
+  if(sound||!soundWanted)return;
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if(!Audio)return;
+  audio ??= new Audio();
+  try{await audio.resume()}catch{return}
+  if(sound||!soundWanted||audio.state!=="running")return;
+  sound=true;enableSamples();
+}
+for(const kind of ["pointerup","keydown"])window.addEventListener(kind,wakeSound,true);
 
 window.addEventListener("keydown", event => {
   if(["Space","ShiftLeft","ShiftRight"].includes(event.code)&&(mode==="playing"||coop.watching)&&!ui.research.open){

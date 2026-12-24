@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#10191b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8f1710">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=52">
 <script src="enemy-art.js?v=25" defer></script>
 <script src="workshop.js?v=53" defer></script>
 <script src="arsenal.js?v=32" defer></script>
@@ -28,13 +28,14 @@
 <script src="finale.js?v=22" defer></script>
 <script src="dragons.js?v=11" defer></script>
 <script src="victory.js?v=3" defer></script>
-<script src="protocol.js?v=9" defer></script>
+<script src="protocol.js?v=10" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=42" defer></script>
-<script src="research.js?v=16" defer></script>
+<script src="news.js?v=1" defer></script>
+<script src="orders.js?v=43" defer></script>
+<script src="research.js?v=17" defer></script>
 <script src="sectors.js?v=8" defer></script>
 <script src="march-art.js?v=5" defer></script>
-<script src="expedition.js?v=25" defer></script>
+<script src="expedition.js?v=26" defer></script>
 <script src="garlic.js?v=1" defer></script>
 <link rel="stylesheet" href="journal.css?v=2">
 <script src="journal.js?v=11" defer></script>
@@ -55,25 +56,24 @@
 <script src="sortie-logic.js?v=1" defer></script>
 <script src="sortie-escape.js?v=1" defer></script>
 <script src="dispatch.js?v=2" defer></script>
-<script src="game.js?v=184" defer></script>
+<script src="game.js?v=185" defer></script>
 <script src="lab.js?v=36" defer></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
-<style>body.atomic .hud-player>progress~*{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Russo+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
 <body>
 <main id="game">
-  <div id="incident" hidden></div>
   <button id="evade" hidden type="button" title="Space / Shift">回避</button>
   <canvas id="field" aria-label="戦闘フィールド"></canvas>
+  <div id="stick" hidden aria-hidden="true"><i></i></div>
   <header class="topline">
     <div class="brand"><span class="mark" aria-hidden="true">★</span><span>ソヴィエトサバイバー</span></div>
-    <div class="boss-hud" id="boss-hud" hidden>
-      <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
-      <div id="crypt-status" hidden><span id="crypt-action"></span><progress id="crypt-seal" aria-label="結界・反撃の残り"></progress></div>
-    </div>
     <div class="tools">
       <button id="bgm" class="tool" type="button" aria-pressed="true" title="Soviet March" hidden>BGM ON</button>
-      <button id="sound" class="tool" type="button" aria-pressed="false" aria-label="効果音をオンにする">音 OFF</button>
+      <button id="sound" class="tool" type="button" aria-pressed="true">効果音 ON</button>
       <button id="rp" class="tool" hidden title="武器研究 (R)">研究 0</button>
       <button id="pause" class="tool" type="button" hidden>一時停止</button>
     </div>
@@ -96,17 +96,27 @@
         <span id="status-recovery" hidden title="被弾後3秒、吸収・撃破回復の上限と配給・鐘の自動回復が低下。ジャスト回避で解除"><i></i>自動回復 <b id="recovery-time"></b></span>
         <span id="status-buff" title="与ダメージ1.5倍"><i></i>強化 <b id="buff-time"></b></span>
       </p>
-      <ul id="skill-bar" aria-label="取得スキル"></ul>
     </div>
-    <div class="hud-clock"><time id="clock">03:00</time><span id="clock-label">残り時間</span><small id="star-task" hidden></small></div>
+    <div class="hud-clock">
+      <span id="clock-label">残り時間</span>
+      <strong id="objective" hidden></strong>
+      <time id="clock">03:00</time>
+      <progress id="advance" max="1" value="0" aria-label="達成状況"></progress>
+      <small id="star-task" hidden></small>
+    </div>
     <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>
+    <div class="boss-hud" id="boss-hud" hidden>
+      <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
+      <div id="crypt-status" hidden><span id="crypt-action"></span><progress id="crypt-seal" aria-label="結界・反撃の残り"></progress></div>
+    </div>
+    <div id="incident" hidden></div>
+    <ul id="skill-bar" aria-label="取得スキル"></ul>
     <aside id="skill-tip" hidden><strong id="tip-name"></strong><span id="tip-effect"></span></aside>
   </section>
   <p id="notice" hidden role="status"></p>
   <section id="overlay">
     <div class="panel" id="gate">
-      <div class="sigil" aria-hidden="true"><span>★</span></div>
-      <p class="eyebrow">ソヴィエトサバイバー</p>
+      <div class="band"><span class="star" aria-hidden="true"></span><p class="eyebrow">ソヴィエトサバイバー</p></div>
       <h2>工業地区 検問所</h2>
       <p class="intro-copy">入場パスワードを入力してください。</p>
       <form id="gate-form">
@@ -119,40 +129,74 @@
         <p id="gate-error" role="alert" hidden></p>
       </form>
     </div>
-    <div class="panel" id="intro" hidden>
-      <div class="sigil" aria-hidden="true"><span>★</span></div>
-      <p class="eyebrow">1922年12月　モスクワ</p>
-      <h1><span>ソヴィエト</span><span>サバイバー</span></h1>
-      <div id="starters" role="group" aria-label="初期武器"></div>
-      <p id="starter-info" aria-live="polite"></p>
-      <div class="order-bar"><button class="tool" id="policy"></button><button class="tool" id="routes">研究案内</button><button class="tool" id="news">更新履歴</button></div>
-      <div id="continue-run"></div>
-      <p id="save-message" role="status" hidden></p>
-      <div id="difficulty" role="group" aria-label="難易度">
-        <button type="button" value="easy">イージー</button>
-        <button type="button" value="normal">ノーマル</button>
-        <button type="button" value="hard">ハード</button>
+    <div id="intro" hidden>
+      <div class="poster">
+        <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect width="600" height="560" fill="#e9d6ae"/>
+          <g fill="#d9bf8c"><path d="M430 210 700-60 760 20zM430 210 790 90 800 190zM430 210 800 260 780 350zM430 210 230-80 330-90zM430 210 700 480 600 560z"/></g>
+          <circle cx="430" cy="210" r="142" fill="#17120f"/>
+          <circle cx="430" cy="210" r="118" fill="#e9d6ae"/>
+          <path d="M-20 40 470 212-20 470z" fill="#c9281b"/>
+          <path d="M-20 40 470 212-20 250z" fill="#de3a26"/>
+          <g stroke="#17120f"><path stroke-width="13" d="M250 560 640 330"/><path stroke-width="5" d="M225 545 640 300"/></g>
+          <g fill="#17120f">
+            <path d="M0 560V470h40v-90h22v90h34V350h20v120h54v-36l44 36v-36l44 36v-36l44 36v-36l44 36v-40h26V330h20v100h40v-60h24v60h60v-34l42 34v130z"/>
+            <path d="M52 372q-26-30 6-46t-4-52q44 18 24 50t-2 48zM470 322q-20-26 8-40t-2-44q38 16 20 44t-6 40z" opacity=".55"/>
+          </g>
+          <g fill="#e9a13b"><path d="M16 492h12v16H16zM128 492h12v16h-12zM168 492h12v16h-12zM264 492h12v16h-12zM304 492h12v16h-12zM402 470h12v16h-12zM442 470h12v16h-12zM530 470h12v16h-12z"/></g>
+          <path fill="#c9281b" d="m430 118 21 65h68l-55 40 21 65-55-40-55 40 21-65-55-40h68z"/>
+        </svg>
+        <p class="eyebrow">1922年12月　モスクワ</p>
+        <h1><span>ソヴィエト</span><span>サバイバー</span></h1>
       </div>
-      <button class="primary" id="campaign" type="button">★ 赤星遠征　全16ステージ</button>
-      <div class="game-modes">
-        <button class="primary" id="start" type="button">クイック<small>3分間生存</small></button>
-        <button class="primary" id="five" type="button">5分モード<small>三面の巨像を撃破</small></button>
-        <button class="primary" id="seven" type="button">7分モード<small>石ころ兄弟を撃破</small></button>
-        <button class="primary" id="fifteen" type="button">15分モード<small>15分後に最終決戦</small></button>
-        <button class="primary" id="endless" type="button">エンドレス<small>時間・移動無制限</small></button>
+      <div class="front-desk">
+        <section aria-labelledby="arms-title">
+          <h2 id="arms-title">初期武器</h2>
+          <div id="starters" role="group" aria-labelledby="arms-title"></div>
+          <p id="starter-info" aria-live="polite"></p>
+        </section>
+        <button id="campaign" type="button">
+          <span class="star" aria-hidden="true"></span>
+          <span class="campaign-name">赤星遠征</span>
+          <span id="campaign-state"></span>
+          <span id="campaign-detail"></span>
+          <span id="campaign-track" aria-hidden="true"></span>
+        </button>
+        <p id="save-message" role="status" hidden></p>
+        <section class="timed" aria-labelledby="timed-title">
+          <h2 id="timed-title">時間制モード</h2>
+          <div id="difficulty" role="group" aria-label="難易度">
+            <button type="button" value="easy">イージー</button>
+            <button type="button" value="normal">ノーマル</button>
+            <button type="button" value="hard">ハード</button>
+          </div>
+          <p class="hint-line">難易度は時間制モードだけに効きます。赤星遠征は面ごとに決まっています。</p>
+          <div id="continue-run"></div>
+          <div class="game-modes">
+            <button id="start" type="button">3分<small>クイック・生存</small></button>
+            <button id="five" type="button">5分<small>三面の巨像を撃破</small></button>
+            <button id="seven" type="button">7分<small>石ころ兄弟を撃破</small></button>
+            <button id="fifteen" type="button">15分<small>15分後に最終決戦</small></button>
+            <button id="endless" type="button">エンドレス<small>時間・移動無制限</small></button>
+          </div>
+          <div id="protocols"></div><div id="warning-line" hidden></div>
+          <button id="online" type="button">オンライン協力（2人）</button>
+        </section>
+        <nav class="order-bar" aria-label="設定と資料"><button class="tool" id="policy"></button><button class="tool" id="routes">研究案内</button><button class="tool" id="news">更新履歴</button></nav>
+        <footer>
+          <p class="controls keys"><kbd>WASD</kbd> / <kbd>矢印</kbd> 移動　<kbd>Space</kbd> 回避　<kbd>Esc</kbd> 一時停止</p>
+          <p class="controls touch">画面のどこでもドラッグで移動　右下のボタンで回避</p>
+          <p class="record" id="record" hidden></p>
+          <button class="tool" id="debug-mode" type="button">デバッグモード</button>
+          <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>
+          <p id="entry-status" role="status" hidden></p>
+        </footer>
       </div>
-      <div id="protocols"></div><div id="warning-line" hidden></div>
-      <button class="primary" id="online" type="button">オンライン協力 ・ 2人</button>
-      <button class="tool" id="debug-mode" type="button">デバッグモード</button>
-      <p class="controls"><kbd>WASD</kbd> <kbd>矢印キー</kbd> で移動　<kbd>Space / Shift</kbd> 緊急回避<br>タッチ操作は画面上をドラッグ</p>
-      <p class="record" id="record" hidden></p>
-      <button id="forget-entry" class="tool" type="button" hidden>パスワードの記憶を解除</button>
-      <p id="entry-status" role="status" hidden></p>
     </div>
     <div class="panel secondary" id="modal" hidden aria-labelledby="modal-title">
-      <p class="eyebrow" id="modal-tag"></p>
-      <h2 id="modal-title"></h2>
-      <p id="modal-copy"></p>
+      <div class="band"><span class="star" aria-hidden="true"></span><p class="eyebrow" id="modal-tag"></p><h2 id="modal-title"></h2></div>
+      <div id="modal-copy"></div>
+      <p id="modal-note" role="alert" hidden></p>
       <div id="choices" hidden></div>
       <div id="actions"></div>
     </div>
@@ -216,7 +260,24 @@
 </main>
 <dialog id="operations" aria-label="赤星遠征"><header>★ 赤星遠征　<output></output><form method="dialog"><button class="tool">閉じる</button></form></header>
 <canvas class="flag" width="640" height="128" aria-hidden="true"></canvas>
-<p></p><nav></nav><section></section></dialog>
+<p class="op-note"></p>
+<nav></nav>
+<ol class="op-brief" aria-label="1つの面の進め方">
+  <li><i class="way red" aria-hidden="true"></i><b>敵と守衛を倒す</b><span>赤い矢印が守衛の方向</span></li>
+  <li><i class="way gold" aria-hidden="true"></i><b>宝箱を2回開ける</b><span>金の矢印へ。装備が増える</span></li>
+  <li><i class="way boss" aria-hidden="true"></i><b>門の先のボスを倒す</b><span>勝つと全回復して次の面へ</span></li>
+</ol>
+<details class="op-rules"><summary>寄り道・残機・☆のくわしい決まり</summary>
+  <dl>
+    <div><dt>残機</dt><dd>全16面で2つ。使い切って倒れると遠征は終わります。</dd></div>
+    <div><dt>自動保存</dt><dd>宝箱を開けた時と、各面の始まりに保存します。</dd></div>
+    <div><dt>☆の条件</dt><dd>区間ごとに1つ。達成すると、その面のボスへの威力が20%上がります。</dd></div>
+    <div><dt>守衛の早期討伐</dt><dd>目標の半数を倒す前に守衛を討つと、追加の研究費(RP)と磁石が手に入ります。</dd></div>
+    <div><dt>青い矢印</dt><dd>寄り道です。輸送車か暗号盤で鍵を取り地下へ。3段階の探索で素材と回復、全制覇で残機＋1（満タンなら1,500 RP）。行かなくても進めます。</dd></div>
+    <div><dt>主武器の進化</dt><dd>遠征では、装備庫の鍛造でだけ進化します。</dd></div>
+  </dl>
+</details>
+<section></section></dialog>
 <dialog id="journal" aria-label="遠征手帳"></dialog>
 <dialog id="institute" aria-label="国家研究機関"></dialog>
 <dialog id="kit" aria-label="赤軍装備庫"><header>★ 赤軍装備庫　<output></output><form method="dialog"><button class="tool">戻る</button></form></header>

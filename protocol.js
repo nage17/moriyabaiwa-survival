@@ -70,7 +70,7 @@ function rushReward(){
     label.append(desc);b.append(skillIcon(index,"evolution"),label);
     ui.choices.append(b);
   }
-  ui.choices.firstElementChild.focus();
+  focusFirst(ui.choices.firstElementChild);
 }
 const sealKey="soviet-seal-v1";
 let protocolOpen=false,protocolPlaying=false,protocolMusic=false;
@@ -99,7 +99,7 @@ function refreshProtocol(){
   protocolNames.forEach((name,i)=>{
     const b=button(protocolOpen?name:"???","protocol",()=>startGame(false,resolveStarter(),null,i?-1:1200));
     const sub=document.createElement("small");
-    sub.textContent=protocolOpen?(i?"全"+rushList.length+"戦・進化装備":"20分・全武器解禁"):"[ LOCKED ]";
+    sub.textContent=protocolOpen?(i?"全"+rushList.length+"戦・進化装備":"20分・全武器解禁"):"未解放";
     b.append(sub);b.disabled=!protocolOpen;
     b.title=protocolOpen?protocolInfo[i]:"ハード15分をクリアして解放";
     b.onmouseenter=b.onfocus=()=>{if(protocolOpen)warnProtocol(i)};
