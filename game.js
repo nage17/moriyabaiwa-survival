@@ -2898,14 +2898,16 @@ async function suspendRun(event, stay=false) {
         !window.confirm("前の保存データ（" + clock(Math.floor(stageClock(previous))) + "）を上書きしますか？")) return;
     // IndexedDB preserves enemy references, hit sets and shared skill objects.
     // Exclude transient canvas labels and rebuild visible districts on resume.
-    const snapshot = {...run, saveId:crypto.randomUUID(), checkpoint:stay, numbers:[], chests:[], district:null, offer:[]};
+    // Functions cannot be cloned. pauseGame installs a fresh inventory callback.
+    const snapshot = {...run, saveId:crypto.randomUUID(), checkpoint:stay, numbers:[], chests:[], district:null, offer:[], refreshPauseInventory:undefined};
     await entryStorage("readwrite", store => store.put(snapshot, saveSlot));
     run.saveId=snapshot.saveId;
     run.checkpoint=stay;
     if(stay){control.textContent="保存済み "+clock(Math.floor(stageClock()));return}
     intro();
     announceSave("中断しました。同じブラウザで「続きから」を選べます。");
-  } catch {
+  } catch (error) {
+    console.error("Save failed",error);
     ui["modal-copy"].textContent = "保存できませんでした。ブラウザの空き容量や保存設定をご確認ください。";
   } finally {
     control.disabled = false;
