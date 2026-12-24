@@ -34,7 +34,7 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=11" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="news.js?v=31" defer></script>
+<script src="news.js?v=32" defer></script>
 <script src="orders.js?v=44" defer></script>
 <script src="research.js?v=20" defer></script>
 <script src="sectors.js?v=11" defer></script>
@@ -77,7 +77,7 @@
 <script src="siege-ai.js?v=1" defer></script>
 <script src="siege-art.js?v=1" defer></script>
 <script src="siege-net.js?v=1" defer></script>
-<script src="game.js?v=211" defer></script>
+<script src="game.js?v=212" defer></script>
 <script src="siege-ui.js?v=1" defer></script>
 <script src="drill.js?v=7" defer></script>
 <script src="lab.js?v=43" defer></script>
@@ -85,7 +85,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
-<link rel="stylesheet" href="ui.css?v=10">
+<link rel="stylesheet" href="ui.css?v=11">
 <link rel="stylesheet" href="lab.css?v=5">
 <link rel="stylesheet" href="gamepad.css?v=1">
 <link rel="stylesheet" href="siege.css?v=1">
@@ -107,7 +107,7 @@
   </header>
   <section id="hud" hidden aria-label="戦闘状況">
     <div class="hud-player">
-      <div><span>HP</span><strong id="hp-label">100 / 100</strong></div>
+      <div><span>HP</span><strong id="hp-label">100 / 100</strong><button class="fold" type="button" tabindex="-1" data-fold="player"></button></div>
       <progress id="hp" value="100" max="100" aria-label="体力"></progress>
       <div><span id="level">Lv. 1</span><strong id="xp-label">0 / 5</strong></div>
       <progress id="xp" value="0" max="5" aria-label="経験値"></progress>
@@ -131,10 +131,11 @@
       <time id="clock">03:00</time>
       <progress id="advance" max="1" value="0" aria-label="達成状況"></progress>
       <small id="star-task" hidden></small>
+      <button class="fold" type="button" tabindex="-1" data-fold="clock"></button>
     </div>
     <div class="hud-score"><strong id="kills">0</strong><span>撃破</span></div>
     <div class="boss-hud" id="boss-hud" hidden>
-      <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
+      <button class="fold" type="button" tabindex="-1" data-fold="boss"></button><span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
       <div id="crypt-status" hidden><span id="crypt-action"></span><progress id="crypt-seal" aria-label="結界・反撃の残り"></progress></div>
     </div>
     <div id="incident" hidden></div>

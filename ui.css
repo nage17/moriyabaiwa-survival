@@ -477,7 +477,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   .band h2 { font-size: 22px; letter-spacing: .02em; }
   #hud {
     inset: calc(8px + env(safe-area-inset-top)) 8px auto; gap: 5px 8px;
-    grid-template: "player ." auto "mission mission" auto "boss boss" auto "incident incident" auto ". score" auto / minmax(0, 1fr) 136px;
+    grid-template: "player ." auto "mission mission" auto "boss boss" auto "incident incident" auto ". score" auto / minmax(0, 1fr) calc(136px * var(--ui-tools) / var(--ui));
   }
   .topline { padding: calc(8px + env(safe-area-inset-top)) 8px 0; }
   .tools { gap: 6px; }
@@ -525,7 +525,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 }
 /* Landscape phones */
 @media (max-height: 539px) and (min-width: 560px) {
-  #hud { grid-template: "player mission ." auto "player boss ." auto "player incident score" auto "player . ." 1fr / 210px minmax(0, 1fr) 146px; }
+  #hud { grid-template: "player mission ." auto "player boss ." auto "player incident score" auto "player . ." 1fr / 210px minmax(0, 1fr) calc(146px * var(--ui-tools) / var(--ui)); }
   #skill-bar { max-height: 32px; }
   #evade { bottom: 14px; }
   .poster { height: 104px; }
@@ -567,7 +567,10 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 /* ---------- Settings window ---------- */
 #orders.settings { width: min(560px, 96vw); }
 #orders.settings .j-controls { margin-top: 12px; }
-#orders.settings p { font-size: 14px; line-height: 1.6; color: var(--muted); }
+#orders.settings p { font-size: 14px; line-height: 1.6; color: var(--muted); white-space: pre-line; }
+.size-row { grid-column: 1/-1; display: grid; grid-template-columns: 7em repeat(3, 1fr); gap: 8px; align-items: center; }
+.size-row .tool { min-height: 44px !important; padding: 6px 3px; }
+.size-row .tool[aria-pressed=true] { background: #692d29; color: #ffde87; border-color: #ffca70; box-shadow: inset 0 -4px #48202a; }
 
 /* Volume sliders, shared by the settings window and the notebook. */
 .volume, #journal section .volume { grid-column: 1/-1; display: grid; grid-template-columns: 7em 1fr 3.2em; gap: 10px; align-items: center; min-height: 44px; margin: 0; padding: 0; }
@@ -577,3 +580,79 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 .volume input::-moz-range-track { height: 8px; border: 2px solid var(--line); background: linear-gradient(90deg, var(--amber) var(--fill), var(--well) 0); }
 .volume input::-webkit-slider-thumb { appearance: none; width: 18px; height: 28px; margin-top: -10px; border: 2px solid var(--night); border-radius: 0; background: var(--red-hi); box-shadow: inset 2px 2px var(--gold); }
 .volume input::-moz-range-thumb { width: 14px; height: 24px; border: 2px solid var(--night); border-radius: 0; background: var(--red-hi); box-shadow: inset 2px 2px var(--gold); }
+
+/* ---------- Folding battle plates ---------- */
+.fold {
+  position: relative; flex: none; align-self: center; width: 24px; height: 18px; padding: 0; pointer-events: auto;
+  border: 2px solid var(--bronze); background: var(--steel); color: var(--gold); font-size: 11px; line-height: 14px;
+}
+.fold::before { content: "▲"; }
+.fold[aria-expanded=false]::before { content: "▼"; }
+.fold::after { content: ""; position: absolute; inset: -11px -10px; }
+.fold:hover { background: #64412b; }
+.hud-player > div:first-child { gap: 8px; }
+.hud-player > div:first-child strong { margin-left: auto; }
+.hud-clock { grid-template-columns: 1fr auto auto; }
+.hud-clock .fold { grid-column: 3; grid-row: 1 / span 2; }
+@media (max-width: 849px) {
+  .hud-clock .fold { grid-row: 2; }
+  #star-task { grid-column: 2 / -1; }
+}
+@media (max-width: 849px) and (min-height: 540px) { .fold-clock .hud-clock { justify-self: start; } }
+@media (pointer: coarse) { #game[data-size="50"] .fold::after { inset: -20px; } }
+.fold-player .hud-player > :not(:first-child, #hp, #allyLife), .fold-clock .hud-clock > :not(.fold), .fold-clock .hud-score, .fold-boss #boss-name { display: none !important; }
+.fold-player #hp { margin-bottom: 1px; }
+#game.fold-clock #hud .hud-clock { display: block; width: max-content; min-height: 0; padding: 0 2px; }
+#game.fold-clock #hud .hud-clock::before, #game.fold-clock #hud .hud-clock::after { content: none; }
+.fold-clock .hud-clock .fold { width: auto; padding: 0 6px; display: block; }
+.fold-clock .hud-clock .fold::before { content: "▼ 時間"; }
+.fold-clock .marching .hud-clock .fold::before { content: "▼ 目標"; }
+.boss-hud { position: relative; }
+.boss-hud .fold { position: absolute; right: 4px; top: 1px; }
+#boss-name { padding-right: 32px; }
+.fold-boss #boss-hp { width: calc(100% - 34px); margin: 4px 0; }
+
+/* ---------- Battle display size: 50, 75 or 100% ---------- */
+#game { --ui: 1; --ui-window: 1; --ui-tools: 1; }
+#game[data-size="75"] { --ui: .75; --ui-window: .75; --ui-tools: .75; }
+#game[data-size="50"] { --ui: .5; --ui-window: .75; --ui-tools: .5; }
+/* Buttons keep a size a thumb can hit. */
+@media (pointer: coarse) { #game[data-size="50"] { --ui-tools: .75; } }
+#hud, #stick::before, #stick i { zoom: var(--ui); }
+#notice, #modal { zoom: var(--ui-window); }
+.topline, #evade { zoom: var(--ui-tools); }
+/* Notches do not shrink with the display. */
+#game:not([data-size="100"]) #hud { top: calc(10px + env(safe-area-inset-top) / var(--ui)); }
+#game:not([data-size="100"]) .topline { padding-top: calc(10px + env(safe-area-inset-top) / var(--ui-tools)); }
+/* Plates keep their own width instead of stretching back to the full screen. */
+@media (max-width: 849px) and (min-height: 540px) {
+  #game:not([data-size="100"]) .hud-player { width: 230px; }
+  #game:not([data-size="100"]) :is(.hud-clock, .boss-hud) { justify-self: start; max-width: 374px; }
+}
+
+/* ---------- Upgrade window on phones: a one-line sign and a thin frame ---------- */
+@media (max-width: 849px), (max-height: 539px) {
+  #modal[data-kind=upgrade] { border-width: 12px; border-image-width: 14px; }
+  #modal[data-kind=upgrade] .band { margin: 0; padding: 0 2px; border-width: 5px 8px; border-image-width: 10px; column-gap: 8px; grid-template-columns: auto auto 1fr; align-items: baseline; }
+  #modal[data-kind=upgrade] .band .star { grid-row: 1; align-self: center; width: 24px; height: 24px; }
+  #modal[data-kind=upgrade] .band .eyebrow { grid-column: 3; grid-row: 1; justify-self: end; font-size: 13px; }
+  #modal[data-kind=upgrade] .band h2 { grid-column: 2; grid-row: 1; font-size: 17px; }
+  #modal[data-kind=upgrade] #modal-copy { padding: 5px 2px 0; font-size: 12px; line-height: 1.4; }
+}
+/* ---------- Upgrade cards on an upright phone: low rows, field in view above ---------- */
+@media (max-width: 849px) and (orientation: portrait) {
+  #game[data-mode=upgrade] #overlay { place-items: safe end center; }
+  #choices { gap: 6px; padding: 7px 0 1px; }
+  .choice { grid-template-columns: 46px 1fr; gap: 0 9px; min-height: 64px; padding-right: 8px; }
+  .choice .skill-icon { width: 36px; height: 36px; }
+  .choice::before { background: var(--deep); }
+  .choice > span:last-child { padding: 5px 0 6px; font-size: 15px; }
+  .choice-number { width: 17px; font-size: 12px; line-height: 16px; }
+  .choice-body { grid-template-columns: auto 1fr auto; column-gap: 9px; align-items: baseline; }
+  .choice strong { grid-column: 1; grid-row: 1; font-size: 16px; line-height: 1.25; }
+  .choice .choice-tag { grid-column: 2; grid-row: 1; font-size: 12px; }
+  .choice .pips { grid-column: 3; grid-row: 1; align-self: center; }
+  .pips i { width: 8px; height: 12px; }
+  .choice small { margin-top: 2px; font-size: 13px; line-height: 1.35; }
+  .choice .skill-link { margin-top: 1px; font-size: 12px; line-height: 1.3; }
+}

@@ -388,10 +388,10 @@ function updateSkillBar(player=run.player) {
         tip.hidden = false;
         const box = slot.getBoundingClientRect();
         const panel = bar.parentElement.getBoundingClientRect();
-        const left = panel.right + 10;
-        const beside = left + tip.offsetWidth <= innerWidth - 8;
-        tip.style.left = (beside ? left : 8) + "px";
-        tip.style.top = clamp(beside ? box.top : panel.bottom + 8, 6, innerHeight - tip.offsetHeight - 6) + "px";
+        const left = panel.right + 10, card = tip.getBoundingClientRect(), zoom = uiSize / 100;
+        const beside = left + card.width <= innerWidth - 8;
+        tip.style.left = (beside ? left : 8) / zoom + "px";
+        tip.style.top = clamp(beside ? box.top : panel.bottom + 8, 6, innerHeight - card.height - 6) / zoom + "px";
       }
       slot.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") showTip(); });
       slot.addEventListener("pointerleave", e => { if (e.pointerType !== "touch" && inspectedSkill === slot) hideSkillTip(); });
@@ -3207,16 +3207,43 @@ function effectsSwitch(){
   return control;
 }
 // Optional overlays. Hiding the stick leaves drag steering untouched.
-const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-icons","show-skills",true],["くわしい表示","ussr-full-hud","full-hud",false]].map(([label,key,look,initial])=>{
+const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-icons","show-skills",true],["くわしい表示","ussr-full-hud","full-hud",false],
+  ["体力欄をたたむ","ussr-fold-player","fold-player",false],["目標・時間をたたむ","ussr-fold-clock","fold-clock",false],["ボス欄をたたむ","ussr-fold-boss","fold-boss",false]].map(([label,key,look,initial])=>{
   let on=initial;
   try{on=(localStorage.getItem(key)??(initial?"on":"off"))==="on"}catch{}
   const control=button("","tool",()=>{on=!on;writeFlag(key,on);refresh()});
   function refresh(){
     control.textContent=label+" "+(on?"ON":"OFF");control.setAttribute("aria-pressed",String(on));
     ui.game.classList.toggle(look,on);
+    // The same switch sits on the battle plate itself.
+    const tab=ui.hud.querySelector('[data-fold="'+look.slice(5)+'"]');
+    if(!tab)return;
+    tab.setAttribute("aria-expanded",String(!on));tab.setAttribute("aria-label",label);
+    hideSkillTip();
   }
+  const tab=ui.hud.querySelector('[data-fold="'+look.slice(5)+'"]');
+  // Give the keyboard straight back: Space must stay the evade key.
+  tab?.addEventListener("click",()=>{control.click();tab.blur()});
   refresh();return control;
 });
+// Size of the battle display. Windows and messages stop at 75% so they stay readable.
+const uiSizes=[50,75,100];
+let uiSize=100;
+function setUiSize(size){
+  uiSize=uiSizes.includes(size)?size:100;
+  ui.game.dataset.size=uiSize;
+  try{localStorage.setItem("ussr-ui-size",uiSize)}catch{}
+  hideSkillTip();
+}
+try{setUiSize(Number(localStorage.getItem("ussr-ui-size")??100))}catch{setUiSize(100)}
+function sizeSwitch(){
+  const row=document.createElement("div"),title=document.createElement("span");
+  row.className="size-row";row.setAttribute("role","group");row.setAttribute("aria-label","UIサイズ");
+  title.textContent="UIサイズ";row.append(title);
+  const show=()=>[...row.querySelectorAll("button")].forEach((b,i)=>b.setAttribute("aria-pressed",String(uiSizes[i]===uiSize)));
+  for(const size of uiSizes)row.append(button(size+"%","tool",()=>{setUiSize(size);show()}));
+  show();return row;
+}
 const labEffects=effectsSwitch();
 ui["lab-tools"].append(labEffects);
 function pauseInventory(){
@@ -3298,7 +3325,7 @@ function volumeSlider(id,name,source){
 // Every sound and display switch, for the settings window and the notebook.
 function settingSwitches(){
   const controls=document.createElement("div");controls.className="j-controls";
-  controls.append(volumeSlider("bgm","BGMの音量",ui.bgm),volumeSlider("fx","効果音の音量",ui.sound));
+  controls.append(volumeSlider("bgm","BGMの音量",ui.bgm),volumeSlider("fx","効果音の音量",ui.sound),sizeSwitch());
   for(const source of [ui.bgm,ui.sound,labEffects,...viewSwitches]){
     const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
   }
@@ -3307,7 +3334,7 @@ function settingSwitches(){
 }
 function openSettings(){
   const note=document.createElement("p");
-  note.textContent="音量は100%が標準です。BGMは、戦闘中に一時停止して開くと、聞きながら調整できます。「くわしい表示」をONにすると、戦闘中に経験値の数字、ペットの体力、連続撃破、すべてのダメージ数字なども出ます。";
+  note.textContent="UIサイズは、戦闘中の表示と、強化の選択・一時停止の画面に効きます（文字が読めるよう、選択画面とお知らせは75%まで）。戦闘中の欄は、▲を押してもたためます。\n音量は100%が標準です。BGMは、戦闘中に一時停止して開くと、聞きながら調整できます。「くわしい表示」をONにすると、戦闘中に経験値の数字、ペットの体力、連続撃破、すべてのダメージ数字なども出ます。";
   ui["order-title"].textContent="設定";ui.orders.className="settings";
   ui["order-content"].replaceChildren(settingSwitches(),note);
   if(!ui.orders.open)ui.orders.showModal();
