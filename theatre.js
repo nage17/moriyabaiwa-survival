@@ -366,6 +366,7 @@ const theatre=(()=>{
     card:()=>puff(1500,.07,.16,"bandpass"),
     lid:()=>{pluck(74,1.6,.5,"sine",fxBus,32);puff(300,.9,.6);pluck(311,1.4,.05);pluck(466,1.1,.03)},
     alarm:()=>{for(let i=0;i<3;i++)setTimeout(()=>{if(audible()&&screen?.isConnected&&timer)pluck(392,1.2,.06,"sawtooth",fxBus,233)},i*1960);pluck(46,4,.4,"sine",fxBus,58)},
+    beat:()=>{pluck(58,.3,.6,"sine",fxBus,38);puff(120,.2,.3)},
     melt:()=>{puff(2400,2.6,.16,"highpass");pluck(523,2.4,.05);pluck(784,2.8,.04)},
     cut:()=>{puff(2600,.5,.3,"highpass");pluck(1000,.5,.05,"square",fxBus,60)},
     sign:()=>puff(1800,.7,.16,"bandpass"),
@@ -391,9 +392,11 @@ const theatre=(()=>{
   let songKind="",songOut;
   function tune(kind){
     if(kind===songKind)return;
-    clearInterval(song);songKind=kind;
+    clearInterval(song);if(songKind==="furnace")onigiri.quietHum(.6);songKind=kind;
     if(songOut){const g=songOut;g.gain.setTargetAtTime(0,audio.currentTime,.3);setTimeout(()=>g.disconnect(),2500);songOut=null}
     if(!kind||!audio||audio.state!=="running"||!musicEnabled)return;
+    // Before the last furnace the song's own opening plays. Without it, the lullaby stands in.
+    if(kind==="furnace"&&onigiri.hum())return;
     const full=kind==="dawn",beat=full?.44:.62,out=songOut=audio.createGain();
     out.gain.value=Math.min(1,.5*loudness("bgm"));out.connect(audio.destination);
     let i=0,at=audio.currentTime+.9,count=0;

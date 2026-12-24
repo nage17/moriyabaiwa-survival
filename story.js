@@ -99,10 +99,10 @@ const saga=(()=>{
       ["d","来たね。ここが第十七炉。いちばん大きな、釜だ。"],
       ["d","十七番目は違う。世界中が満腹になるまで止まらない。止め方は、私も知らない。"],
       ["a","やめてください！　そんなの、誰も頼んでいません！","shock"],
-      ["d","おにぎりには、具が要る。……妹はいつも、大きいほうを私にくれた。","lull"],
-      ["d","今度は、私の番だ。","lull"],
-      ["","研究者は白衣をたたみ、湯気の向こうへ歩いていった。釜の蓋が、静かに閉まる。","lull walk"],
-      ["","最終兵器「The onigiri」　起動。","p17 ignite"]]],
+      ["d","おにぎりには、具が要る。……妹はいつも、大きいほうを私にくれた。","hum"],
+      ["d","今度は、私の番だ。","hum"],
+      ["","研究者は白衣をたたみ、湯気の向こうへ歩いていった。釜の蓋が、静かに閉まる。","hum walk"],
+      ["","最終兵器「The onigiri」　起動。","p17 ignite hum"]]],
     end:["大きいほうを、君に",7,[
       ["","大きなおにぎりは、湯気になってほどけた。"],
       ["","残ったのは、小さな握り飯がひとつ。包み紙に、震えた字で「大きいほうを、君に」。","p16 x165 lull"],
@@ -133,6 +133,7 @@ const saga=(()=>{
   ];
   // The researcher's photograph is sealed like the other faces and opens only after entry.
   async function unlock(secrets){
+    onigiri.unlock(secrets);
     if(cast.d[1])return;
     try{
       const image=await openSealed(sealedStoryFace,secrets);
@@ -219,7 +220,7 @@ const saga=(()=>{
       else if(["lights","heart","cut","sign","walk","ignite","thanks"].includes(d))cue=d;
     }
     theatre.look(look);theatre.show(scenery,scenery===picture?note:"");theatre.cue(cue);
-    const song=has.has("song")?"dawn":has.has("lull")?"box":"";
+    const song=has.has("song")?"dawn":has.has("lull")?"box":has.has("hum")?"furnace":"";
     theatre.tune(song);soften(song?0:.3);
     talk.classList.toggle("alone",!person);talk.classList.toggle("page",has.has("page"));words.classList.toggle("garble",has.has("garble"));
     who.hidden=!person;who.textContent=person?.[0]||"";
@@ -251,7 +252,7 @@ const saga=(()=>{
     const then=done;done=null;then?.();
   }
   function play(ids,then,reading=false){
-    lines=[];lines.reading=reading;
+    lines=[];lines.reading=reading;if(ids.includes("final"))onigiri.loadTrack();
     for(const id of ids){
       const [name,picture,text,note=""]=id==="recap"?recap():scene(id);
       text.forEach(([speaker,words,stage=""],n)=>lines.push({speaker,text:words,has:new Set(stage.split(" ").filter(Boolean)),title:name,picture,note,n,total:text.length,id}));
@@ -366,7 +367,8 @@ const saga=(()=>{
     const card=button("","op-card wide final",()=>startFinal()),body=document.createElement("span");
     card.disabled=!open;card.dataset.state=open?book.won?"踏破":"出現":"未踏";body.className="op-body";
     const line=(className,text)=>{const s=document.createElement("span");s.className=className;s.textContent=text;return s};
-    if(open)body.append(line("op-name","最終兵器"),line("op-boss","ボス The onigiri"),
+    const onigiriName=el=>{const b=document.createElement("b");b.className="oni-name";b.textContent="The onigiri";el.append(b);return el};
+    if(open)body.append(line("op-name","最終兵器"),onigiriName(line("op-boss","ボス ")),
       line("op-shots",savedBuild()?"第16面を制覇した時の装備で挑戦。失敗しても遠征の記録は減りません":"支給装備で挑戦。失敗しても遠征の記録は減りません"));
     else body.append(line("op-name","？？？"),line("op-gimmick","地上の踏破 "+clearedOps+" / 16　地下の日誌 "+n+" / 16"),
       line("op-shots","日誌は、地下の宝物庫を開けると手に入ります"));

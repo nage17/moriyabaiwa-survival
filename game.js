@@ -1092,7 +1092,7 @@ function easeMusic(){
 function applyMusicVolume(){music.volume=Math.min(1,musicBase*musicDip*saga.hush*loudness("bgm"))}
 
 function shouldPlayMusic() {
-  return !run?.ascent && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
+  return !run?.ascent && !onigiri.waiting && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
 }
 
 function syncMusic() {
@@ -1102,6 +1102,7 @@ function syncMusic() {
     run?.polarMusic==="battle" && polarUrl ||
     run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
+    run?.op?.final && onigiri.track ||
     (coop.watching?coop.finale:run?.finale||run?.op?.final||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired){musicBase=trackVolume(desired);applyMusicVolume();music.src=desired}
   ui.bgm.hidden = mode === "gate";
@@ -4065,6 +4066,8 @@ function draw(time) {
   drawWorld(time,camera,width,height);
   drawFrameEdges(camera);
   if(run?.partner)drawAllyDirection(camera);
+  if(document.body.classList.contains("oni-stage")!==onigiri.busy)document.body.classList.toggle("oni-stage",onigiri.busy);
+  if(onigiri.busy)onigiri.front(width,height);
 }
 // Composite combat effects on a shared pixel grid, keeping the HUD and damage text sharp.
 const combatSurface=document.createElement("canvas");
@@ -4307,7 +4310,7 @@ function frame(now) {
   const feedback=run&&impactStates.get(run);
   const remaining=feedback?feedback.until-now:0;
   if(silenced&&(mode!=="playing"||!feedback||now>=feedback.quiet))quietMix(false);
-  if(mode==="playing"&&!saga.hold()&&(!ui.research.open||run.partner)&&remaining<=0){
+  if(mode==="playing"&&!saga.hold()&&!onigiri.stage(dt)&&(!ui.research.open||run.partner)&&remaining<=0){
     if(feedback?.finish){feedback.finish=false;finish(true)}
     else update((run.slowEnd>run.t?.38:1)*(feedback?.until?Math.min(dt,-remaining/1000):dt));
   }
