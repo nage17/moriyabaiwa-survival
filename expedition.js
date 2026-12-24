@@ -48,15 +48,19 @@ function gearPath(id){
   return id===6?["bleedGuard",.05,"出血軽減"]:id===8?["toxin",.05,"毒軽減"]:
     gearSlot(id)===2?["stride",.02,"移動"]:["guard",.015,"雑魚軽減"];
 }
+function validMarch(s){
+  return !!s&&!!operations[s.i]&&s.hero?.skills?.length===extraStart&&!!s.bag?.arms?.includes(s.hero.weapon)&&[0,1,2].includes(s.leg);
+}
 function readMarch(){
   try{
     const s=JSON.parse(localStorage.getItem(marchKey));
-    if(s&&operations[s.i]&&s.hero?.skills?.length===extraStart&&s.bag?.arms?.includes(s.hero.weapon)&&[0,1,2].includes(s.leg))return s;
+    if(validMarch(s))return s;
   }catch{}
   return null;
 }
 function writeMarch(o,state){
-  if(o.practice)return;
+  // The seventeenth stage never touches the travelling save.
+  if(o.practice||o.final)return;
   try{
     if(state)localStorage.setItem(marchKey,JSON.stringify(state));
     else localStorage.removeItem(marchKey);
@@ -506,8 +510,10 @@ function marchOrder(o){
 // The title card doubles as the save summary.
 function showCampaign(){
   const state=readMarch();
-  ui["campaign-state"].textContent=state?"続きから　第"+(state.i+1)+"面 "+operations[state.i][0]:"全16ステージ";
-  ui["campaign-detail"].textContent=state?"区間 "+(state.leg+1)+"/3　Lv."+state.hero.level+"　残機 "+state.lives:clearedOps?"踏破 "+clearedOps+" / 16":"進み具合は自動で保存";
+  saga.load();
+  const last=saga.ready();
+  ui["campaign-state"].textContent=state?"続きから　第"+(state.i+1)+"面 "+operations[state.i][0]:last?saga.won?"全17ステージ制覇":"第17面が出現":"全16ステージ";
+  ui["campaign-detail"].textContent=state?"区間 "+(state.leg+1)+"/3　Lv."+state.hero.level+"　残機 "+state.lives+(last&&!saga.won?"　★第17面が出現":""):clearedOps?"踏破 "+clearedOps+" / 16":"進み具合は自動で保存";
   ui["campaign-track"].replaceChildren(...operations.map((_,i)=>{
     const stop=document.createElement("i");
     stop.className=state&&i===state.i?"here":i<clearedOps?"done":"";
@@ -519,7 +525,7 @@ function marchMenu(practice=false,weapon){
   const list=opDialog.querySelector("section"),route=opDialog.querySelector("nav");
   const focus=state?.i??0;
   route.replaceChildren();list.replaceChildren();
-  opDialog.querySelector("output").textContent=practice?"練習出撃":"踏破 "+clearedOps+" / 16";
+  opDialog.querySelector("output").textContent=practice?"練習出撃":saga.won?"踏破 17 / 17":"踏破 "+clearedOps+" / 16";
   opDialog.classList.toggle("practice",practice);
   opDialog.querySelector(".op-note").textContent=practice?"全作戦を選択可能。後半の面には練習用の強化を付与。遠征記録には影響しません。":"";
   function start(i,s){
@@ -530,7 +536,7 @@ function marchMenu(practice=false,weapon){
   }
   if(!practice){
     if(state)route.append(button("続きから　"+operations[focus][0]+"　封印 "+(state.leg+1)+"/3　Lv."+state.hero.level+"　残機 "+state.lives,"primary",()=>start(focus,state)));
-    route.append(button(state?"新たな遠征":"赤の広場から出発",state?"tool":"primary",()=>start(0)));
+    route.append(button(state?"新たな遠征":"赤の広場から出発",state?"tool":"primary",()=>start(0)),button("物語の記録","tool",saga.shelf));
   }
   operations.forEach(([name,id],i)=>{
     const rank=1+Math.floor(i/3);
@@ -538,7 +544,7 @@ function marchMenu(practice=false,weapon){
       const heading=document.createElement("h3");
       heading.textContent=chapterNames[rank-1];heading.dataset.rank="第"+rank+"章";list.append(heading);
     }
-    const b=button("","op-card",()=>start(i,practice?null:state));
+    const b=button("",i===15?"op-card wide":"op-card",()=>start(i,practice?null:state));
     b.disabled=!practice&&i!==focus;
     b.classList.toggle("next",!practice&&i===focus);
     const status=practice?"練習":i===focus?"現在地":i<clearedOps?"踏破":"未踏";
@@ -554,10 +560,12 @@ function marchMenu(practice=false,weapon){
     b.append(line("op-number",String(i+1)),badge,body,line("op-status",status));
     list.append(b);
   });
+  if(!practice)saga.mapCard(list);
   opDialog.showModal();opDialog.scrollTop=0;
   if(!opDialog.querySelector("canvas.flag").dataset.ready)marchArt.sky(opDialog.querySelector("canvas.flag"));
 }
 function operationResult(win){
+  if(run.op.final)return saga.finalResult(win);
   const {i,name,rank,practice,total,lives}=run.op,p=run.player;
   let next;
   if(win&&!practice&&i<15){
@@ -582,6 +590,11 @@ function operationResult(win){
   if(practice)ui.actions.append(button("再挑戦","tool",()=>launchOperation(i,p.weapon,true)));
   ui.actions.append(button("作戦地図","tool",()=>{intro();marchMenu(practice,practice?p.weapon:undefined)}),button("タイトルへ","tool",intro));
   sample(win?"win":"fail",.2);
+  if(win&&!practice){
+    if(saga.ready())ui.actions.prepend(button("第17面へ　第十七炉","primary",()=>saga.startFinal()));
+    else ui["modal-copy"].textContent+="\n地下の日誌 "+saga.pages()+" / 16　すべて集めると、続きが読めます";
+    saga.mainCleared();
+  }
 }
 
 

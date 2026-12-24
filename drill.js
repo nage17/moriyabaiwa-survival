@@ -111,6 +111,7 @@ const drill=(()=>{
     const list=[{id:"boss",tag:"面のボス",name:enemyTypes[operations[stage][1]].name}];
     if(stage===8)list.unshift({id:"mid",tag:"中ボス",name:enemyTypes[24].name});
     list.push({id:"stage",tag:"道中から",name:"面の最初からボスまで通す"});
+    if(stage===15)list.push({id:"oni",tag:"第17面",name:enemyTypes[onigiri.index].name});
     return list;
   }
   // Underground bosses in the order a run meets them, with the stages where each really appears.
@@ -122,6 +123,7 @@ const drill=(()=>{
   function phases(stage,foe){
     if(foe.id==="stage")return [];
     if(foe.crypt!=null)return [["half","残りHP50%"]];
+    if(foe.id==="oni")return [["70","湯気"],["35","具"],["12","最後のひと口"]].map(([v,name])=>[v,name+"（HP"+v+"%）"]);
     const type=enemyTypes[foe.id==="mid"?24:operations[stage][1]];
     return phaseChoices(type).map(([value,name])=>[String(value),name+"（HP"+(value==="merge"?100:value==="rage"?40:value==="angel"?100:value==="end"?30:value)+"%）"]);
   }
@@ -142,6 +144,7 @@ const drill=(()=>{
     // The last seal's star is already counted in the build.
     if(!whole&&foe.id!=="mid")o.starred=true;
     if(trial)vault.practice(o,p);
+    else if(foe.id==="oni"){onigiri.enter(o,p);applyPhase(phase,0)}
     else if(whole)announce(operations[stage][0]+"　ボスまで進め",3);
     else if(foe.id==="mid"){
       Object.assign(o.sentry,{x:p.x,y:p.y-190});

@@ -30,7 +30,8 @@ const enemyTypes = [
   {name:"おにぎり部長",sprite:"captain",hp:580,speed:54,size:32,ink:"#ca78ff",skill:"captain"},
   {name:"伝説の剣士 ヨシフ・スターリン",sprite:"polar",hp:640000,speed:168,size:32,ink:"#ff3530",skill:"polar",boss:true},
   {name:"科学部の合挽肉",sprite:"fusion0",hp:1170000,speed:98,size:162,ink:"#d688ff",skill:"mince",boss:true},
-  {name:"にんにく革命家",sprite:"garlic",hp:5200,speed:88,size:54,ink:"#c8fb72",skill:"garlic",boss:true}
+  {name:"にんにく革命家",sprite:"garlic",hp:5200,speed:88,size:54,ink:"#c8fb72",skill:"garlic",boss:true},
+  {name:"The onigiri",sprite:"oni",hp:1000000,speed:46,size:66,ink:"#fff6dc",skill:"onigiri",boss:true}
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
@@ -1084,7 +1085,7 @@ function syncMusic() {
     run?.polarMusic==="battle" && polarUrl ||
     run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
-    (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
+    (coop.watching?coop.finale:run?.finale||run?.op?.final||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired){musicBase=trackVolume(desired);music.volume=musicBase*musicDip;music.src=desired}
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
@@ -1217,6 +1218,7 @@ function setMode(next) {
   ui.modal.hidden = ["gate", "intro", "playing"].includes(mode);
   ui.hud.hidden = mode !== "playing";
   ui.hud.classList.toggle("marching",!!run?.op);
+  ui.hud.classList.toggle("final",!!run?.op?.final);
   ui["star-task"].hidden=!run?.op;
   ui.notice.hidden = mode !== "playing" || run.noticeTime <= 0;
   ui.pause.hidden = mode !== "playing";
@@ -1259,6 +1261,7 @@ function launchOperation(i,weapon=resolveStarter(),practice=false,state=null,tri
   const [name,boss]=operations[i],rank=1+Math.floor(i/3);
   startGame(false,weapon,null,operationSeconds,{i,name,boss,rank,practice,trial,drill},state);
   announce(run.op.saveError?"保存できません。端末の空き容量を確認してください":name+"　"+marchLore[i],4);
+  saga.enterStage(run.op,run.op.leg);
 }
 function requestContinue(){
   if(run.op?.drill)return finish(false);
@@ -1484,6 +1487,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   const hp=type.boss?Math.round(scaledHp*(run.op?2:1)*bossFactor):run.op?marchMobHp(run.op,index,rawHp):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
   if(index===23)fusionStart(run.enemies.at(-1));
+  if(index===onigiri.index)onigiri.start(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
   if(index===18){run.exam=null;startWyrms(run.enemies.at(-1))}
   if(index===19)startIntelli(run.enemies.at(-1));
@@ -1997,7 +2001,7 @@ function percentBase(enemy) {
 function percentShare(enemy) {
   if(run.ex && ["trinity","master","rocks","tank","hydra"].includes(enemy.type.skill))return enemy.maxHp*.095;
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
-  if(["naito","guardArm","mince"].includes(enemy.type.skill))return enemy.maxHp*.035;
+  if(["naito","guardArm","mince","onigiri"].includes(enemy.type.skill))return enemy.maxHp*.035;
   if(enemy.type.skill==="polar")return enemy.maxHp*.045;
   if(enemy.type.skill==="legend")return enemy.maxHp*.06;
   if(enemy.type.skill==="sovereign")return enemy.maxHp*.12;
@@ -2027,6 +2031,7 @@ function incomingDamage(enemy, amount) {
   if(enemy.idCrypt===2||enemy.idCrypt===3)return crypt.sealedHit(enemy,amount);
   if(enemy.warden)return enemy.air?0:enemy.armored?amount/1.5:amount;
   if(enemy.reveal>0||enemy.endSignal)return 0;
+  if(enemy.on)return onigiri.damage(enemy,amount);
   // The six guards share incoming area attacks, so give them stronger armor.
   if(enemy.type.skill==="guardArm")return amount*.45;
   if(enemy.type.skill==="mince"){
@@ -2578,6 +2583,7 @@ function update(dt) {
     if(enemy.role!=null){tickWyrm(enemy,target,dt);continue}
     if(enemy.type.skill==="intelli"){tickIntelli(enemy,target,dt);continue}
     if(enemy.type.skill==="naito"){tickNaito(enemy,closestHero(enemy),dt);continue;}
+    if(enemy.on){onigiri.tick(enemy,closestHero(enemy),dt);continue}
     if(enemy.type.skill==="garlic"){checkBossPhase(enemy);tickGarlic(enemy,closestHero(enemy),dt);continue}
     if(enemy.group){checkBossPhase(enemy);tickRock(enemy,p,dt);continue;}
     if(enemy.type.skill==="mince"){if(enemy.angel)tickAngel(enemy,p,dt);else tickFusion(enemy,p,dt);continue}
@@ -2883,7 +2889,7 @@ function updateHud() {
   const gauge=Math.min(1,done||0).toFixed(2);
   if(ui.hud.style.getPropertyValue("--done")!==gauge)ui.hud.style.setProperty("--done",gauge);
   hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
-  hudValue(ui["clock-label"], "textContent", run.op?"第"+(run.op.i+1)+"面　区間 "+(run.op.leg+1)+"/3　残機 "+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
+  hudValue(ui["clock-label"], "textContent", run.op?.final?"第17面　最終兵器":run.op?"第"+(run.op.i+1)+"面　区間 "+(run.op.leg+1)+"/3　残機 "+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved,resonating(p,5));
   const depth=run.op?.depth;
   const warden=depth?.kind===4&&depth.boss?.hp>0?depth.boss:null;
@@ -2906,7 +2912,7 @@ function updateHud() {
       hudValue(ui["boss-hp"],"max",run.wyrms.total);
       hudValue(ui["boss-hp"],"value",living.reduce((n,e)=>n+Math.max(0,e.hp),0));return;
     }
-    hudValue(ui["boss-name"], "textContent", boss.type.skill==="naito"&&boss.enraged?naitoPhase:boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : boss.type.skill==="naito" ? "【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
+    hudValue(ui["boss-name"], "textContent", boss.type.skill==="naito"&&boss.enraged?naitoPhase:boss.type.name + (boss.type.skill==="legend" ? (boss.enraged?"【覚醒】":"【仮面】")+" 【再生阻害】" : ["naito","onigiri"].includes(boss.type.skill) ? "【再生阻害】" : boss.enraged || giantFury(boss) ? "【激昂】" : ""));
     hudValue(ui["boss-hp"], "max", boss.group?.max || boss.split?.max || boss.maxHp);
     hudValue(ui["boss-hp"], "value", boss.group ? run.enemies.reduce((n,e)=>n+(e.group===boss.group?e.hp:0),0) : boss.split ? run.enemies.reduce((n,e)=>n+(e.split===boss.split?e.hp:0),0) : boss.hp);
   }
@@ -3218,7 +3224,7 @@ function pauseInventory(){
   }).filter(Boolean).join("\n");
 }
 function pauseGame() {
-  if(dispatch.active)return;
+  if(dispatch.active||saga.active)return;
   if (ui.orders.open||ui.institute.open||journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
@@ -3227,7 +3233,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", run.op?operations[run.op.i][0]:"作戦中", "一時停止", "");
+  modal("pause", run.op?run.op.name:"作戦中", "一時停止", "");
   const status=document.createElement("dl"),kit=document.createElement("section");
   status.className="pause-status";kit.className="pause-kit";
   for(const [name,value,wide] of pauseStatus()){
@@ -3289,10 +3295,10 @@ function mirrorSwitch(source){
 function pauseStatus(){
   const o=run.op,chosen=run.player.orders?.policy||0,policy=chosen?[["国家方針",doctrines[chosen].join("　"),true]]:[];
   if(o)return [
-    ["現在地","第"+(o.i+1)+"面　区間 "+(o.leg+1)+"/3"],
-    ["残機",String(o.lives)],
+    ["現在地",o.final?"第17面　"+o.name:"第"+(o.i+1)+"面　区間 "+(o.leg+1)+"/3"],
+    o.final?["再挑戦","何度でも"]:["残機",String(o.lives)],
     ["次にすること",marchOrder(o)[0],true],
-    ["☆の条件",starTasks[o.rank-1]+"　"+o.stars+"/3（ボス威力＋"+starBonus(o)+"％）",true],
+    ...(o.final?[]:[["☆の条件",starTasks[o.rank-1]+"　"+o.stars+"/3（ボス威力＋"+starBonus(o)+"％）",true]]),
     ...(o.saveError?[["記録","保存に失敗しています",true]]:[]),
     ...policy
   ];
@@ -3669,7 +3675,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
     }
     ctx.drawImage(yard, -arena.x, -arena.y, arena.x * 2, arena.y * 2);
   }
-  if(run?.difficulty==="hard" && (!run.op||run.op.i>=13) && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro && !run.morph){
+  if(run?.difficulty==="hard" && (!run.op||run.op.i>=13&&!run.op.final) && Math.abs(x)<width/2+285 && Math.abs(y)<height/2+405 && !run.labIntro && !run.morph){
     if(run.labRuins)drawLabRuins();
     else if(run.severed)severedLab(time,run.intercept?run.intercept.t-2.28:9);
     else drawLaboratory(time);
@@ -3726,6 +3732,7 @@ function drawEnemy(enemy, time, useSprite = true) {
   if(enemy.type.skill==="polar")return drawPolar(enemy);
   if(enemy.type.skill==="legend")return drawLegend(enemy);
   if(["hydra","tank"].includes(enemy.type.skill))return drawFront(enemy);
+  if(enemy.on)return onigiri.draw(enemy);
   if(enemy.type.skill==="garlic")return drawGarlic(enemy);
   if(enemy.group)return drawRock(enemy);
   if(enemy.type.skill==="sovereign")return drawSovereign(enemy);
@@ -4262,7 +4269,7 @@ function frame(now) {
   const feedback=run&&impactStates.get(run);
   const remaining=feedback?feedback.until-now:0;
   if(silenced&&(mode!=="playing"||!feedback||now>=feedback.quiet))quietMix(false);
-  if(mode==="playing"&&(!ui.research.open||run.partner)&&remaining<=0){
+  if(mode==="playing"&&!saga.hold()&&(!ui.research.open||run.partner)&&remaining<=0){
     if(feedback?.finish){feedback.finish=false;finish(true)}
     else update((run.slowEnd>run.t?.38:1)*(feedback?.until?Math.min(dt,-remaining/1000):dt));
   }
@@ -4352,6 +4359,7 @@ async function readEnemyArt(key, pack) {
   prepareMusic(key);
   prepareAngelTrack(angelSecrets);
   prepareFuseCry(angelSecrets);
+  saga.unlock(angelSecrets);
 }
 
 async function entryStorage(mode, operation) {

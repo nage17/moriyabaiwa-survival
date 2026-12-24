@@ -9,6 +9,7 @@ const reservedLab=["legend","naito","polar","mince"];
 let labAccess=localLab,labDigits="";
 function addLabEnemies(hidden){
   enemyTypes.forEach((type,i)=>{
+    if(type.skill==="onigiri")return;
     if(reservedLab.includes(type.skill)===hidden)labEnemy.add(new Option(type.name,String(i)));
   });
 }
@@ -437,6 +438,7 @@ function drillPortrait(foe,stage){
     if(image?.naturalWidth)paint();else image?.addEventListener("load",paint,{once:true});
     return c;
   }
+  if(foe.id==="oni")return onigiri.portrait();
   const type=enemyTypes[foe.id==="mid"?24:operations[stage][1]],art=enemyArt[type.sprite];
   if(!art)return c;
   const [x,y,w,h]=type.skill==="polar"?[0,0,591,1086]:art.crop||[0,0,art.image.width,art.image.height];

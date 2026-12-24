@@ -154,6 +154,7 @@ const vault=(()=>{
     researchData(p).points+=rp;p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.25);
     let msg=ores[k+1]+" ＋1　HP＋25%　＋"+rp+" RP";
     if(k===2){
+      saga.vaultOpened(o,area(o));
       if(o.lives<2){o.lives++;msg+="　残機＋1"}else{researchData(p).points+=1500;msg+="　＋1500 RP"}
       const n=complete(b);msg=(n<=8?"布施の生首 "+n+"/8　":"")+regalia.grant({i:area(o),bag:b})+msg
     }
@@ -201,6 +202,7 @@ const vault=(()=>{
       if(d.ritual){
         const isGod=d.ritual===4;
         o.bag[isGod?"eightWon":"blackSun"]=true;
+        if(!isGod)saga.blackSun(o);
         researchData(p).points+=isGod?8000:16000;
         leave(o,p);site(o);if(o.site)o.site.block=true;
         announce(isGod?"布施神撃破　＋8000 RP　遠征手帳に解読電文":"黒陽計画終結　＋16000 RP　遠征手帳に最終記録",4);return

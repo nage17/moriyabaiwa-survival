@@ -441,7 +441,6 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 .op-card[data-state=踏破] .op-status { color: #8dffb0; }
 .op-card[data-state=現在地] { background: #8e271e; box-shadow: inset 3px 3px var(--red-hi), inset -3px -3px #571a22, 0 4px var(--night); }
 .op-card:enabled:hover { background: #a93226; }
-#operations .op-card:last-child { grid-column: 1 / -1; }
 
 /* ---------- Lobby, armory, journal, institute: house buttons only ---------- */
 #lobby { padding: 0; width: min(500px, 97vw); }

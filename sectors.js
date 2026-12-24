@@ -24,6 +24,7 @@ function districtEnemy(medium,onigiri){
 }
 const railOffsets=[-288,288];
 function districtFloor(left,top,w,h){
+  if(run.op.final)return onigiri.floor(left,top,w,h);
   const o=run.op,tile=o.tile??=marchArt.floor(o.i);
   for(let x=Math.floor((left+384)/768)*768-384;x<left+w;x+=768)
     for(let y=Math.floor((top+288)/576)*576-288;y<top+h;y+=576)
@@ -171,7 +172,7 @@ function drawSector(z){
 }
 
 function tickDistrictVolley(o,p,dt){
-  if(o.i<6)return;
+  if(o.i<6||o.final)return;
   const boss=run.guard||run.enemies.find(e=>e.hp>0&&e.type.boss);
   if(!boss||boss.endSignal||run.morph||run.intercept||run.labIntro>0||run.duelIntro>0||run.release||run.fall||run.exam?.question||run.wyrms?.merge!=null){
     o.volley=null;o.cooldown=3;return;

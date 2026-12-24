@@ -1,0 +1,41 @@
+/* Radio scenes and the shelf that keeps them */
+#saga, #saga-shelf { width: min(700px, 96vw); max-width: 100vw; max-height: 96dvh; padding: 0; overflow: auto; border: 24px solid; border-image: url("ui-frame.png") 12/24px; image-rendering: pixelated; background: linear-gradient(#2c2836 0 0) padding-box, #2c2836; background-clip: border-box; color: var(--cream); font-family: var(--mono); }
+#saga::backdrop { background: #0b0914b8; }
+#saga-shelf::backdrop { background: #0b0914d0; }
+.saga-view { position: relative; cursor: pointer; border-bottom: 4px solid var(--night); }
+.saga-view img { display: block; width: 100%; aspect-ratio: 320/136; image-rendering: pixelated; background: #120d1c; }
+.saga-view strong { position: absolute; left: 0; bottom: 0; padding: 4px 14px 3px 12px; font-weight: 400; font-size: 16px; background: var(--red); color: #fff0cc; box-shadow: 0 -2px var(--night), 2px 0 var(--night); }
+.saga-talk { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: start; height: 164px; padding: 14px 14px 0; cursor: pointer; }
+.saga-talk > img { object-fit: cover; width: 120px; height: 132px; image-rendering: pixelated; background: #2a2336; border: 2px solid #a48354; box-shadow: 0 0 0 2px var(--night); }
+.saga-talk.alone { grid-template-columns: 1fr; }
+.saga-talk.alone p { padding: 8px 10px 0; color: #ffe5a9; }
+.saga-talk b { display: block; margin-bottom: 5px; font-weight: 400; font-size: 15px; color: var(--gold); }
+.saga-talk p { margin: 0; font-size: 19px; line-height: 1.6; text-wrap: wrap; }
+#saga footer { display: flex; align-items: center; gap: 12px; padding: 8px 14px 12px; }
+#saga footer span { margin-left: auto; font-size: 14px; color: #cdbfa6; }
+#saga footer .primary { min-width: 118px; }
+#saga-shelf header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; font-size: 20px; color: #ffe5a9; background: var(--red); border-bottom: 4px solid var(--night); }
+#saga-shelf section { padding: 4px 14px 14px; }
+#saga-shelf h3 { margin: 14px 0 8px; font-weight: 400; font-size: 17px; color: #f5ce8b; }
+#saga-shelf section div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#saga-shelf section .tool { text-align: left; font-size: 15px; }
+#saga-shelf section .tool:disabled { background: #1f1e29; color: #a59a88; box-shadow: inset 2px 2px #453b44; }
+#operations section .wide { grid-column: 1 / -1; }
+#operations .op-card.final:enabled { background: #6d4a1c; box-shadow: inset 3px 3px #e6ac65, inset -3px -3px #3b2413, 0 4px var(--night); }
+#operations .op-card.final:enabled:hover { background: #855c25; }
+@media (max-width: 600px) {
+  #saga, #saga-shelf { border-width: 16px; }
+  .saga-talk { grid-template-columns: 76px 1fr; gap: 10px; height: 186px; padding: 10px 10px 0; }
+  .saga-talk > img { width: 76px; height: 84px; }
+  .saga-talk p { font-size: 16px; }
+  #saga-shelf section div { grid-template-columns: 1fr; }
+}
+@media (max-height: 520px) {
+  .saga-view img { aspect-ratio: auto; height: 34dvh; object-fit: cover; }
+  .saga-talk { height: 120px; }
+  .saga-talk > img { width: 84px; height: 92px; }
+}
+/* The last boss stands above the hero, so its gauge moves out of the way. */
+#hud.final .boss-hud { position: fixed; left: 50%; bottom: 18px; width: min(480px, calc(100vw - 230px)); transform: translateX(-50%); }
+#hud.final ~ #notice { bottom: 96px; }
+@media (max-width: 600px) { #hud.final .boss-hud { left: 12px; width: calc(100vw - 136px); transform: none; } }
