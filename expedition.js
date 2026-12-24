@@ -76,11 +76,11 @@ function checkpoint(){
   writeMarch(o,o.saved);
 }
 // Compensate for weak encounters at the start of chapters 2 and 3.
-const marchBossScale=[1,1,1.12, 2.1,1.18,1.12, 2.05,1.28,1.65, 1.32,1.18,1.08, 1,1,1, 1];
+const marchBossScale=[1,1,1.12, 2.6,2.4,2, 2.05,1.28,1.65, 1.32,1.18,1.08, 1,1,1, 1];
 // Per-star baseline before difficulty, within-chapter and seal modifiers.
 const marchFronts=[
   {hp:1,   cap:26,pack:5, gap:.92,rp:30},
-  {hp:2.55,cap:43,pack:7, gap:.83,rp:36},
+  {hp:2.55,grow:[2,2.1,2.15],cap:43,pack:7, gap:.83,rp:36},
   {hp:20,step:300,base:[290,1200,4200],cap:62,pack:9, gap:.74,rp:42},
   {hp:43.2,step:2000,base:[12000,32000,78000],cap:82,pack:11,gap:.65,rp:48},
   {hp:82,step:4000,base:[192000,200000,210000],cap:105,pack:13,gap:.56,rp:54},
@@ -88,7 +88,10 @@ const marchFronts=[
 ];
 // Fixed HP keeps weapon upgrades meaningful. Ease the transition to additive research in the later chapters.
 function marchMobHp(o,index,rawHp){
-  if(!o.front.base||run.finalBattle||![0,1,2,3,4,8,20].includes(index))return rawHp;
+  if(run.finalBattle||![0,1,2,3,4,8,20].includes(index))return rawHp;
+  // Chapter two climbs toward the opening of chapter three.
+  if(o.front.grow)return Math.round(rawHp*o.front.grow[o.i%3]);
+  if(!o.front.base)return rawHp;
   const base=o.front.base[o.i%3]+o.front.step*o.leg;
   const factor=[1,1,1,.72,.56,.56][o.rank-1];
   return Math.round(Math.max(rawHp,base*(index===20?5:index>=3?1.1:1))*factor/2);
@@ -302,7 +305,7 @@ function marchLoot(){
 
 // Seal progress advances on kills. Its sentry can be hunted before the quota is met.
 // Keep seal guardians alive long enough to signal their opening move.
-const marchSentryFloor=[0,0,0,900,1500,2700,4300,6700,9600,15500,22000,32000,46000,54000,64000,78000];
+const marchSentryFloor=[0,0,0,1700,2600,3700,4300,6700,9600,15500,22000,32000,46000,54000,64000,78000];
 const marchRoles=["突撃兵","呪弓兵","結界兵"];
 function chooseBeacon(){
   const o=run.op,p=run.player;
@@ -348,7 +351,7 @@ function marchWave(dt){
   if(o.spawnIn<=0){
     const {pack,gap}=o.front,step=o.i%3;
     const size=pack+Math.floor(o.leg/2)+step;
-    const limit=marchLimit(o),spacing=[12,11,9,8,7,6][o.rank-1];
+    const limit=marchLimit(o),spacing=[12,9,9,8,7,6][o.rank-1];
     o.spawnIn=o.open?1.4:gap-step*.025;
     const angle=Math.random()*Math.PI*2;
     for(let k=0;k<size&&run.enemies.length<limit;k++){
