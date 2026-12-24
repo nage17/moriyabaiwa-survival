@@ -382,9 +382,9 @@ const vault=(()=>{
       if(s.k){put("gate",s);label(s,title(o)+"　▼ 進入");if(s.k===1&&record(o).mission)label(s,record(o).mission.won?"報酬選択":dispatch.name(area(o),record(o).mission),42);return}
       if(s.truck){
         ctx.strokeStyle="#ffe09566";ctx.setLineDash([6,7]);ctx.beginPath();ctx.ellipse(s.x,s.y,157,100,0,0,7);ctx.stroke();ctx.setLineDash([]);
-        put("car",s.car||s,88);label(s,"輸送車に接触して鍵を奪え",-135)
+        put("car",s.car||s,88);if(distance(p,s)<300)label(s,"輸送車に接触して鍵を奪え",-135)
       }else{
-        put("tower",s);label(s,"弾幕を抜けて暗号盤を踏む　"+s.pads.filter(Boolean).length+"/3",-161);
+        put("tower",s);if(distance(p,s)<300)label(s,"弾幕を抜けて暗号盤を踏む　"+s.pads.filter(Boolean).length+"/3",-161);
         for(let i=0;i<3;i++){const a=i*2.094-1.57,x=s.x+122*Math.cos(a),y=s.y+122*Math.sin(a);
           pixelRing(x,y,32,s.pads[i]?"#7eff99":cyan,3);label({x,y},s.pads[i]?"済":String(i+1),5)}
       }

@@ -64,6 +64,8 @@ function resonanceHint(index,p,finishing){
   const r=resonances.find(r=>r.ids.includes(index));
   if(!r)return "";
   const other=r.ids.find(i=>i!==index);
+  // Name a resonance only once its other half is in hand.
+  if(!p.skills[other].attack&&!p.skills[other].support)return "";
   return "　◆ "+(p.skills[other].evolved?(finishing?"共鳴発動！":"進化で共鳴！"):skillPairs[other].evolution+" と共鳴 → ")+r.name;
 }
 function resonating(p,k){
@@ -1899,8 +1901,14 @@ function damageSprite(value,tier,kind="normal"){
   damageCache.set(key,label);return label;
 }
 // In a crush, thin out the small readouts. Damage itself is already applied.
-let quietHits=0;
+let quietHits=0,lastReadout=0;
+const fullHud=()=>ui.game.classList.contains("full-hud");
 function placeDamage(enemy,value,tier,label,kind){
+  if(!fullHud()){
+    // Calm readout: a few numbers at a time are enough to judge power.
+    if(run.numbers.length>=(enemy.type.boss?10:6)||Math.abs(run.t-lastReadout)<(enemy.type.boss?.07:.15))return;
+    lastReadout=run.t;
+  }
   if(run.numbers.length>=24&&!enemy.type.boss&&tier<4&&kind!=="critical"&&++quietHits%4)return;
   const lane = (enemy.damageLane || 0) % 3;
   enemy.damageLane = lane+1;
@@ -2826,11 +2834,19 @@ function renderStats(p,kills,magnet,dogs,evolved,shiba=false){
   }
 }
 
+let hudNews={};
 function updateHud() {
   const p = run.player;
   ui.allyLife.hidden=!run.partner;
   if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
-  if(run.op)hudValue(ui["star-task"],"textContent",starStatus(run.op));
+  if(run.op){
+    const task=starStatus(run.op),key=run.op.i+"/"+run.op.leg+"/"+task;
+    hudValue(ui["star-task"],"textContent",task);
+    // Show place and star task for a moment whenever they change.
+    if(hudNews.run!==run||hudNews.key!==key)hudNews={run,key,until:run.t+6};
+    const fresh=String(run.t<hudNews.until);
+    if(ui.hud.dataset.fresh!==fresh)ui.hud.dataset.fresh=fresh;
+  }
   const [order,done]=run.op?marchOrder(run.op):["",run.endless||run.rush||run.lab?0:stageClock()/run.limit];
   hudValue(ui.objective,"textContent",order);
   hudValue(ui.objective,"hidden",!order);
@@ -2924,7 +2940,7 @@ function offerUpgrade() {
   p.level++;
   p.goal = xpGoal(p.level);
   if(!sample("level",.17,.32))playTone(790,.23);
-  modal("upgrade", "レベル " + p.level, "強化を選ぶ", "攻撃と補助の組をどちらも5まで育てると進化");
+  modal("upgrade", "レベル " + p.level, "強化を選ぶ", p.level<6?"攻撃と補助の組をどちらも5まで育てると進化":"");
   const pool = skillOptions(p);
   run.offer = [];
   const priority = pool.find(option => option.evolves) || pool.find(option => option.index === p.lastPair &&
@@ -3149,7 +3165,7 @@ function effectsSwitch(){
   return control;
 }
 // Optional overlays. Hiding the stick leaves drag steering untouched.
-const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-bar","show-skills",false]].map(([label,key,look,initial])=>{
+const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-bar","show-skills",false],["くわしい表示","ussr-full-hud","full-hud",false]].map(([label,key,look,initial])=>{
   let on=initial;
   try{on=(localStorage.getItem(key)??(initial?"on":"off"))==="on"}catch{}
   const control=button("","tool",()=>{on=!on;writeFlag(key,on);refresh()});
@@ -3175,7 +3191,7 @@ function pauseInventory(){
 }
 function pauseGame() {
   if(dispatch.active)return;
-  if (ui.institute.open||journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
+  if (ui.orders.open||ui.institute.open||journalOpen()||ui.lab.open||ui.research.open||ui.kit.open) return;
   if (run?.lab && mode==="playing") return openLab();
   if (savingRun) return;
   if (mode === "pause") {
@@ -3208,7 +3224,7 @@ function pauseGame() {
     ui.actions.append(button("セーブ", "tool", event=>suspendRun(event,true)));
     ui.actions.append(button("保存して中断", "tool", event=>suspendRun(event,false)));
   }
-  ui.actions.append(effectsSwitch(),mirrorSwitch(ui.bgm),mirrorSwitch(ui.sound),...viewSwitches.map(mirrorSwitch));
+  ui.actions.append(button("設定","tool wide",openSettings));
   if (run.partner) ui.actions.append(button("協力を終了", "tool quit", ()=>closeCoop()));
   else ui.actions.append(button("終了", "tool quit", async()=>{
     if(savingRun || !window.confirm("このプレイを終了してホームへ戻りますか？"))return;
@@ -3216,6 +3232,21 @@ function pauseGame() {
     try{await clearFinishedRun(run.saveId,run.endless?0:run.limit);intro()}finally{savingRun=false}
   }));
   focusFirst(ui.actions.firstElementChild);
+}
+// Every sound and display switch, for the settings window and the notebook.
+function settingSwitches(){
+  const controls=document.createElement("div");controls.className="j-controls";
+  for(const source of [ui.bgm,ui.sound,labEffects,...viewSwitches]){
+    const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
+  }
+  return controls;
+}
+function openSettings(){
+  const note=document.createElement("p");
+  note.textContent="「くわしい表示」をONにすると、戦闘中に経験値の数字、ペットの体力、連続撃破、すべてのダメージ数字なども出ます。";
+  ui["order-title"].textContent="設定";ui.orders.className="settings";
+  ui["order-content"].replaceChildren(settingSwitches(),note);
+  if(!ui.orders.open)ui.orders.showModal();
 }
 function mirrorSwitch(source){
   const copy=button("","tool",()=>source.click());
@@ -3227,24 +3258,21 @@ function mirrorSwitch(source){
   return copy;
 }
 function pauseStatus(){
-  const o=run.op,policy=["国家方針",doctrines[run.player.orders?.policy||0].join("　"),true];
+  const o=run.op,chosen=run.player.orders?.policy||0,policy=chosen?[["国家方針",doctrines[chosen].join("　"),true]]:[];
   if(o)return [
     ["現在地","第"+(o.i+1)+"面　区間 "+(o.leg+1)+"/3"],
     ["残機",String(o.lives)],
     ["次にすること",marchOrder(o)[0],true],
-    ["通算撃破",o.total.toLocaleString("ja-JP")],
-    ["敵の増援",run.finalBattle?"―":"残り "+marchBudget(o).toLocaleString("ja-JP")],
     ["☆の条件",starTasks[o.rank-1]+"　"+o.stars+"/3（ボス威力＋"+starBonus(o)+"％）",true],
-    ["この面の仕掛け",districts[o.i][0],true],
-    ...(o.practice?[]:[["記録",o.saveError?"保存に失敗しています":"終了しても直近の星灯から再開できます",true]]),
-    policy
+    ...(o.saveError?[["記録","保存に失敗しています",true]]:[]),
+    ...policy
   ];
   return [
     ["モード",run.rush?"BOSS RUSH":run.endless?"エンドレス":modeLabel(run.limit)],
     run.rush?["進行",(run.round+1)+"/"+rushList.length]:run.endless?["経過",clock(Math.floor(run.t))]:
       run.finalBattle?["残り","最終決戦"]:["残り",clock(Math.max(0,run.limit-stageClock()))],
     ["撃破",run.kills.toLocaleString("ja-JP")],["レベル",String(run.player.level)],
-    policy
+    ...policy
   ];
 }
 function kitHeading(host,text){
@@ -4025,6 +4053,8 @@ function drawWorld(time,camera,viewWidth,viewHeight){
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
   if(run?.op?.depth)vault.floor(run.op.depth);else drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
+  // Quiet the floor so people and shots stand out from it.
+  if(run&&!run.op?.depth){ctx.fillStyle="#17122052";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if(run&&!run.ex&&!run.polarMusic){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
     const effectsPass=(paint,alpha)=>pixelPass(camera,viewWidth,viewHeight,paint,alpha);
@@ -4163,7 +4193,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#351940",6);
       pixelLine(run.player.x-16,run.player.y+j*8-4,run.player.x+16,run.player.y+j*8+3,"#cb77fb",2);
     }
-    if(!run.partner){
+    if(!run.partner&&(fullHud()||run.player.hp<run.player.maxHp*.7)){
     const barX = run.player.x - 15;
     const barY = run.player.y - 32;
     ctx.fillStyle = "#10191bd9";
@@ -4433,9 +4463,14 @@ function showSound(){
   ui.sound.setAttribute("aria-pressed", String(soundWanted));
 }
 showSound();
-for(const source of [ui.bgm,ui.sound,...viewSwitches]){
+for(const source of [ui.bgm,ui.sound]){
   const copy=mirrorSwitch(source);copy.classList.add("switch");ui.policy.parentElement.append(copy);
 }
+ui.policy.parentElement.append(button("表示設定","tool",openSettings));
+ui["timed-fold"].onclick=()=>{
+  const open=ui["timed-fold"].closest(".timed").classList.toggle("open");
+  ui["timed-fold"].setAttribute("aria-expanded",String(open));
+};
 async function wakeSound(){
   if(sound||!soundWanted)return;
   const Audio = window.AudioContext || window.webkitAudioContext;

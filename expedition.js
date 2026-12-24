@@ -482,7 +482,8 @@ function marchCompass(o,p){
   const s=o.site;
   if(!s)return;
   const d=distance(p,s);
-  if(d>130)marchArt.arrow(ctx,p,s,2,130);
+  // The optional site stays a faint hint beside the main arrow.
+  if(d>130){ctx.save();ctx.globalAlpha*=.5;marchArt.arrow(ctx,p,s,2,130);ctx.restore()}
 }
 function marchGoal(o){
   if(o.depth)return vault.goal(o);
@@ -499,13 +500,13 @@ function marchOrder(o){
   if(o.open)return [o.leg===2?"金の矢印の門へ進め":"金の矢印の宝箱へ進め",1];
   const left=o.goal-o.count,done=o.count/o.goal,guard=o.sentry.hp>0;
   if(left<=0)return ["赤い矢印の"+(o.sentry.type.boss?"中ボス":"守衛")+"を倒せ",1];
-  return [guard?"敵と、赤い矢印の守衛を倒せ":"守衛撃破　あと"+left+"体倒せ",done];
+  return [guard?"敵と赤い矢印の守衛を倒せ":"守衛撃破　あと"+left+"体倒せ",done];
 }
 // The title card doubles as the save summary.
 function showCampaign(){
   const state=readMarch();
-  ui["campaign-state"].textContent=state?"続きから　第"+(state.i+1)+"面 "+operations[state.i][0]:"全16ステージ　最初の作戦は赤の広場";
-  ui["campaign-detail"].textContent=state?"区間 "+(state.leg+1)+"/3　Lv."+state.hero.level+"　残機 "+state.lives:clearedOps?"踏破 "+clearedOps+" / 16":"ボスを倒して次の面へ。進み具合は自動で保存";
+  ui["campaign-state"].textContent=state?"続きから　第"+(state.i+1)+"面 "+operations[state.i][0]:"全16ステージ";
+  ui["campaign-detail"].textContent=state?"区間 "+(state.leg+1)+"/3　Lv."+state.hero.level+"　残機 "+state.lives:clearedOps?"踏破 "+clearedOps+" / 16":"進み具合は自動で保存";
   ui["campaign-track"].replaceChildren(...operations.map((_,i)=>{
     const stop=document.createElement("i");
     stop.className=state&&i===state.i?"here":i<clearedOps?"done":"";

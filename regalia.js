@@ -269,11 +269,7 @@ function collectionPage(right,o,p,render,selected,remember){
 }
 function journalSettings(right,panel){
   right.innerHTML="<h3>音と表示</h3>";
-  const controls=document.createElement("div");controls.className="j-controls";right.append(controls);
-  for(const source of [ui.bgm,ui.sound,ui.actions.querySelector("[aria-pressed]"),...viewSwitches]){
-    if(!source)continue;
-    const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
-  }
+  right.append(settingSwitches());
   const original=document.getElementById("branch-opacity"),copy=original.cloneNode(),label=document.createElement("label"),value=document.createElement("output");
   copy.removeAttribute("id");copy.value=original.value;value.value=copy.value+"%";
   copy.oninput=()=>{original.value=copy.value;original.oninput();value.value=copy.value+"%"};

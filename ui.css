@@ -138,6 +138,15 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #boss-hp { --bar: #ffb03a; height: 12px; margin-top: 3px; box-shadow: 0 0 0 2px var(--night); }
 #crypt-status:not([hidden]) { justify-content: flex-start; font-size: 12px; margin-top: 5px; color: var(--cream); }
 #incident { grid-area: incident; justify-self: center; padding: 3px 12px; font-size: 13px; line-height: 1.5; color: #ffe797; background: #301921e8; border-left: 4px solid #f44; }
+/* Calm HUD: only what decides the next few seconds. "full-hud" brings the rest back. */
+#game:not(.full-hud) :is(#xp-label, #pet-status, #status-recovery, #hud.marching .hud-score),
+#game:not(.full-hud) #hud.marching:not([data-fresh=true]) :is(#clock-label, #star-task) { display: none; }
+#game:not(.full-hud) #hud.marching:not([data-fresh=true]) .hud-clock:has(#advance:not([hidden])) { min-height: 38px; padding-left: 46px; align-items: center; width: auto; }
+#game:not(.full-hud) #hud.marching:not([data-fresh=true]) .hud-clock::before { width: 40px; height: 40px; margin-top: -20px; left: -2px; }
+#game:not(.full-hud) #hud.marching:not([data-fresh=true]) .hud-clock::after { left: 16px; height: 15px; margin-top: -14px; transform-origin: 50% 14px; }
+#game:not(.full-hud) #hud.marching:not([data-fresh=true]) #clock { grid-row: 1; font-size: 20px; }
+#game:not(.full-hud) #effects > :is(#status-poison, #status-frost, #status-buff) { font-size: 0; gap: 0; }
+#game:not(.full-hud) #effects b { font-size: 13px; margin-left: 5px; }
 /* Off unless the player asks for it; the pause screen always lists skills. */
 #game:not(.show-skills) #skill-bar, #game:not(.show-stick) #stick { display: none; }
 #skill-bar { grid-area: skills; display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; pointer-events: auto; }
@@ -238,7 +247,8 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #difficulty { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 #difficulty button { min-height: 40px; padding: 4px 2px; background: #171b26; color: #ded2b9; border-color: #766251; box-shadow: none; font-size: 14px; }
 #difficulty button[aria-pressed=true] { color: #ffdc84; border-color: #ffc351; background: #572529; box-shadow: inset 0 -3px #321a24; }
-.hint-line { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+#timed-fold { padding: 0; border: 0; background: none; color: inherit; font: inherit; pointer-events: none; }
+#protocols:not(.released) { display: none; }
 .game-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .game-modes button { padding: 8px 2px 7px; min-height: 58px; font-size: 19px; line-height: 1.2; }
 .game-modes small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; color: #ffe1ad; text-shadow: none; }
@@ -256,11 +266,10 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #online:hover { background: #22615a; }
 .order-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin: 0; align-self: start; }
 .order-bar .tool { position: relative; grid-column: span 2; padding: 6px 4px; font-size: 14px; }
-.order-bar .switch { grid-column: span 3; }
+.order-bar .switch { grid-column: span 2; }
 /* The stick only matters where there is a finger to steer with. */
 @media not all and (any-pointer: coarse) {
   [data-view="0"] { display: none; }
-  .order-bar .switch { grid-column: span 2; }
 }
 #news[data-fresh=true]::after { content: "新着"; position: absolute; top: -9px; right: -4px; padding: 0 6px; background: var(--gold); color: #331816; border: 2px solid var(--night); font-size: 12px; line-height: 16px; }
 #intro footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--muted); }
@@ -327,11 +336,7 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #modal[data-kind=pause] #actions .primary { grid-column: 1 / -1; }
 #modal[data-kind=pause] #actions :is(.wide, .quit) { grid-column: span 6; order: 1; }
 #modal[data-kind=pause] #actions:not(:has(.wide)) .quit { grid-column: 1 / -1; }
-#modal[data-kind=pause] #actions [aria-pressed] { font-size: 13px; }
-#modal[data-kind=pause] #actions :is([data-view="0"], [data-view="1"]) { grid-column: span 6; }
-@media not all and (any-pointer: coarse) {
-  #modal[data-kind=pause] #actions [aria-pressed][aria-pressed] { grid-column: span 3; padding-inline: 2px; }
-}
+#modal[data-kind=pause] #actions .wide ~ .wide ~ .quit { grid-column: 1 / -1; }
 #actions .journal-entry { min-height: 52px; padding: 8px; font-weight: 400; font-size: 16px; }
 #actions .tool { font-size: 14px; }
 .pause-kit { order: 4; grid-column: 2; grid-row: 2 / span 3; min-width: 0; margin-top: 14px; padding: 12px; background: var(--well); border: 2px solid var(--bronze); box-shadow: 0 0 0 2px var(--night); max-height: calc(100dvh - 180px); overflow: auto; }
@@ -454,7 +459,13 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   .poster h1 { font-size: clamp(21px, 7.1vw, 42px); padding: 2px 4px; margin-top: 4px; border-width: 14px; }
   .front-desk { display: flex; flex-direction: column; gap: 14px; }
   .order-bar { align-self: stretch; }
-  .timed { margin: 2px; padding: 11px 10px 14px; }
+  .timed { margin: 2px; padding: 11px 10px 14px; align-self: stretch; }
+  /* Folded until wanted; a suspended run and co-op stay in reach. */
+  #timed-title { grid-column: 1 / -1; }
+  #timed-fold { width: 100%; min-height: 40px; text-align: left; pointer-events: auto; }
+  #timed-fold::after { content: "▼ ひらく"; float: right; font-size: 14px; color: var(--muted); }
+  .timed.open #timed-fold::after { content: "▲ とじる"; }
+  .timed:not(.open) > :is(#difficulty, .game-modes, #protocols, #warning-line) { display: none; }
   .band { margin: -6px -6px 0; padding: 0 4px; }
   .band h2 { font-size: 22px; letter-spacing: .02em; }
   #hud {
@@ -546,3 +557,8 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 @media (prefers-reduced-motion: reduce) {
   .pips i.next, #campaign-track i.here, #hud[data-low=true] .hud-player { animation: none; }
 }
+
+/* ---------- Settings window ---------- */
+#orders.settings { width: min(560px, 96vw); }
+#orders.settings .j-controls { margin-top: 12px; }
+#orders.settings p { font-size: 14px; line-height: 1.6; color: var(--muted); }

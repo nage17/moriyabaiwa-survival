@@ -94,7 +94,7 @@ function refreshProtocol(){
   document.getElementById("overlay").classList.toggle("charged",protocolOpen);
   warnProtocol(-1);
   warningLine.hidden=false;
-  if(!protocolOpen)warningLine.textContent="ハード15分で最終古代兵器を撃破すると解放";
+  if(!protocolOpen)warningLine.textContent="ハード15分をクリアすると、新しいモードを解放";
   protocols.replaceChildren();
   protocolNames.forEach((name,i)=>{
     const b=button(protocolOpen?name:"???","protocol",()=>startGame(false,resolveStarter(),null,i?-1:1200));

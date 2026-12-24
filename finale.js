@@ -563,7 +563,7 @@ function drawImitation(c,floor){
 
 function drawChain(){
   const left=run.chainUntil-run.t;
-  if(!run.chain || run.chain<8 || left<=0 || run.finalBattle)return;
+  if(!fullHud() || !run.chain || run.chain<8 || left<=0 || run.finalBattle)return;
   ctx.save();
   ctx.translate(width-16,height*.34);
   ctx.globalAlpha=Math.min(1,left*3);

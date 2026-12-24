@@ -419,7 +419,7 @@ function initResearch(){
     if(!active&&!inResearchMenu()){if(panel.open)panel.close();return}
     const free=!coop.watching&&run.lab?.allWeapons&&run.lab.free;
     const count=Object.keys(schools).reduce((v,k)=>v+researchCount(p,k,free),0);
-    hudValue(ui.rp,"textContent",(run?.op&&!coop.watching?"遠征手帳 ":"武器研究 ")+(free?"∞":(p.research?.points||0).toLocaleString())+"\u00a0RP");
+    hudValue(ui.rp,"textContent",(run?.op&&!coop.watching?"遠征手帳":"武器研究")+(fullHud()?" "+(free?"∞":(p.research?.points||0).toLocaleString())+"\u00a0RP":""));
     if(ui.rp.dataset.ready!==String(count>0))ui.rp.dataset.ready=String(count>0);
     if(ui.rp.dataset.count!==String(count))ui.rp.dataset.count=String(count);
     hudValue(ui.rp,"title",(run?.op?"遠征手帳　":"")+"武器研究候補 "+count+"件 （R）");
