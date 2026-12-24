@@ -639,9 +639,8 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   #modal[data-kind=upgrade] .band h2 { grid-column: 2; grid-row: 1; font-size: 17px; }
   #modal[data-kind=upgrade] #modal-copy { padding: 5px 2px 0; font-size: 12px; line-height: 1.4; }
 }
-/* ---------- Upgrade cards on an upright phone: low rows, field in view above ---------- */
+/* ---------- Upgrade cards on an upright phone: low rows in the middle, field in view around them ---------- */
 @media (max-width: 849px) and (orientation: portrait) {
-  #game[data-mode=upgrade] #overlay { place-items: safe end center; }
   #choices { gap: 6px; padding: 7px 0 1px; }
   .choice { grid-template-columns: 46px 1fr; gap: 0 9px; min-height: 64px; padding-right: 8px; }
   .choice .skill-icon { width: 36px; height: 36px; }
