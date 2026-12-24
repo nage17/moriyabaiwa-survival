@@ -111,11 +111,14 @@ const drill=(()=>{
     const list=[{id:"boss",tag:"面のボス",name:enemyTypes[operations[stage][1]].name}];
     if(stage===8)list.unshift({id:"mid",tag:"中ボス",name:enemyTypes[24].name});
     list.push({id:"stage",tag:"道中から",name:"面の最初からボスまで通す"});
-    list.push({id:"crypt",crypt:vault.guardian(stage),tag:"地下の守護者",name:crypt.names[vault.guardian(stage)]});
-    if(stage>=7)list.push({id:"crypt4",crypt:4,tag:"隠しボス",name:crypt.names[4]});
-    if(stage===15)for(const n of [2,3])list.push({id:"crypt"+n,crypt:n,tag:"隠しボス",name:crypt.names[n]});
     return list;
   }
+  // Underground bosses in the order a run meets them, with the stages where each really appears.
+  const wardens=[[0,"モズクイズミ"],[1,"共産色の巨人"],[4,"布施神"],[2,"暗黒魔術師"],[3,"破壊神"]].map(([id,short])=>({
+    id:"crypt"+id,crypt:id,short,name:crypt.names[id],
+    stages:operations.map((_,i)=>i).filter(i=>id<2?vault.guardian(i)===id:id===4?i>=7:i===15)
+  }));
+  const nearest=(warden,stage)=>warden.stages.reduce((a,b)=>Math.abs(b-stage)<Math.abs(a-stage)?b:a);
   function phases(stage,foe){
     if(foe.id==="stage")return [];
     if(foe.crypt!=null)return [["half","残りHP50%"]];
@@ -126,13 +129,13 @@ const drill=(()=>{
   function start(config){
     latest=config;
     if(ui.lab.open)ui.lab.close();
-    const {stage,weapon,phase}=config,foe=foes(stage).find(f=>f.id===config.foe)||foes(stage)[0];
+    const {stage,weapon,phase}=config,foe=[...foes(stage),...wardens].find(f=>f.id===config.foe)||foes(stage)[0];
     const whole=foe.id==="stage";
     const state=build(whole?stage-1:stage,weapon,config.style,config.variant);
     if(whole&&state)Object.assign(state,{i:stage,leg:0,stars:0});
     if(foe.crypt!=null)state.bag.sites[stage]=2;
     if(foe.id==="mid"){state.leg=1;state.stars=Math.min(1,state.stars)}
-    const trial=foe.crypt==null?null:{id:foe.crypt,hot:phase==="half",chain:false};
+    const trial=foe.crypt==null?null:{id:foe.crypt,hot:phase==="half",chain:!!config.chain&&foe.crypt<3};
     launchOperation(stage,weapon,true,state,trial,{...config,foe:foe.id,name:foe.name,since:0});
     const o=run.op,p=run.player;
     if(!whole)run.kills=kills[stage]-(kills[stage-1]||0);
@@ -172,7 +175,7 @@ const drill=(()=>{
     const fraction=phase==="merge"?1:phase==="rage"?.4:Number(phase)/100;
     for(const unit of run.enemies.slice(first))unit.hp=unit.maxHp*fraction;
   }
-  function choose(){intro();secretLab()}
+  function choose(){Object.assign(drillPick,latest);intro();secretLab()}
   function actions(o){
     const list=[button("やり直す","tool",()=>start(latest)),button("ボス選択","tool",choose)];
     const god=button("","tool",()=>{o.drill.god=latest.god=!o.drill.god;label()});
@@ -184,13 +187,15 @@ const drill=(()=>{
     const o=run.op,d=o.drill,p=run.player,time=run.t-d.since;
     const boss=o.depth?.boss||run.enemies.find(e=>e.type.boss&&e.hp>0);
     const left=win||!boss?"":"　ボスの残りHP "+Math.ceil(100*Math.max(0,boss.hp)/boss.maxHp)+"%";
-    modal("result","第"+(o.i+1)+"面　練習",win?"討伐完了":"戦闘不能",d.name+left+"\n時間 "+time.toFixed(1)+"秒　受けたダメージ "+Math.round(o.bag.log.hurt-(d.hurt||0)).toLocaleString("ja-JP")+
+    modal("result","第"+(o.i+1)+"面　"+(o.trial?"地下ボス練習":"練習"),win?"討伐完了":"戦闘不能",(o.trial?.chain?boss.type.name:d.name)+left+"\n時間 "+time.toFixed(1)+"秒　受けたダメージ "+Math.round(o.bag.log.hurt-(d.hurt||0)).toLocaleString("ja-JP")+
       "\n"+starterLabels[p.weapon]+"　Lv."+p.level+"　装備「"+styles[d.style].name+"」"+(d.god?"　無敵":""));
     const again=button("もう一度","primary",()=>start(latest));
     ui.actions.append(again);
-    if(o.i<15)ui.actions.append(button("次の面のボスへ","tool",()=>start({...latest,stage:o.i+1,foe:"boss",phase:""})));
+    const next=o.trial&&wardens[wardens.findIndex(w=>w.crypt===o.trial.id)+1];
+    if(next)ui.actions.append(button("次の地下ボスへ","tool",()=>start({...latest,stage:nearest(next,o.i),foe:next.id,phase:""})));
+    if(!o.trial&&o.i<15)ui.actions.append(button("次の面のボスへ","tool",()=>start({...latest,stage:o.i+1,foe:"boss",phase:""})));
     ui.actions.append(button("ボスを選び直す","tool",choose),button("タイトルへ","tool",intro));
     sample(win?"win":"fail",.2);focusFirst(again);
   }
-  return {styles,build,foes,phases,start,applyPhase,actions,result,get latest(){return latest}};
+  return {styles,build,foes,wardens,nearest,phases,start,applyPhase,actions,result,get latest(){return latest}};
 })();

@@ -427,37 +427,34 @@ crypt.names.forEach((name,id)=>{
 
 
 // Boss rehearsal page. One tap picks the boss, one more starts the fight.
-const drillPick={stage:0,foe:"boss",phase:"",style:1,weapon:"",variant:0,god:false,scene:true};
+const drillPick={stage:0,foe:"boss",phase:"",style:1,weapon:"",variant:0,god:false,scene:true,chain:false};
 function drillPortrait(foe,stage){
   const c=document.createElement("canvas");c.width=c.height=96;
   const g=c.getContext("2d");
   if(foe.id==="stage"){g.imageSmoothingEnabled=false;g.drawImage(marchArt.badge(stage),0,0,96,96);return c}
-  if(foe.crypt!=null){drillCrypt(g,foe.crypt);return c}
+  if(foe.crypt!=null){
+    const image=crypt.portrait(foe.crypt),paint=()=>drillFace(g,image,0,0,image.naturalWidth,image.naturalHeight);
+    if(image?.naturalWidth)paint();else image?.addEventListener("load",paint,{once:true});
+    return c;
+  }
   const type=enemyTypes[foe.id==="mid"?24:operations[stage][1]],art=enemyArt[type.sprite];
   if(!art)return c;
   const [x,y,w,h]=type.skill==="polar"?[0,0,591,1086]:art.crop||[0,0,art.image.width,art.image.height];
-  // Trim empty margins so every face fills its tile.
+  drillFace(g,art.image,x,y,w,h);
+  return c;
+}
+// Trim empty margins so every face fills its tile.
+function drillFace(g,image,x,y,w,h){
   const probe=document.createElement("canvas"),n=128;probe.width=probe.height=n;
   const pen=probe.getContext("2d",{willReadFrequently:true});
-  pen.drawImage(art.image,x,y,w,h,0,0,n,n);
+  pen.drawImage(image,x,y,w,h,0,0,n,n);
   const data=pen.getImageData(0,0,n,n).data;
   let left=n,top=n,right=0,bottom=0;
   for(let v=0;v<n;v++)for(let u=0;u<n;u++)if(data[4*(v*n+u)+3]>60){left=Math.min(left,u);right=Math.max(right,u+1);top=Math.min(top,v);bottom=Math.max(bottom,v+1)}
-  if(right<=left)return c;
+  if(right<=left)return;
   const sx=x+left*w/n,sy=y+top*h/n,sw=(right-left)*w/n,sh=(bottom-top)*h/n,k=92/Math.max(sw,sh);
   g.imageSmoothingQuality="high";
-  g.drawImage(art.image,sx,sy,sw,sh,48-sw*k/2,94-sh*k,sw*k,sh*k);
-  return c;
-}
-// Underground bosses draw themselves, so borrow their battle painter once.
-function drillCrypt(g,id){
-  crypt.load();
-  const old=ctx,size=[30,34,24,36,34][id];
-  const paint=()=>{
-    g.clearRect(0,0,96,96);ctx=g;g.save();
-    try{g.translate(48,56);g.scale(1.15,1.15);crypt.body({idCrypt:id,x:0,y:0,hp:1,maxHp:1,hit:0,air:false,facing:1,type:{size,name:""},fx:[]})}catch{}finally{g.restore();ctx=old}
-  };
-  paint();setTimeout(paint,350);
+  g.drawImage(image,sx,sy,sw,sh,48-sw*k/2,94-sh*k,sw*k,sh*k);
 }
 function drillChoice(host,list,current,pick){
   host.replaceChildren(...list.map(([value,text,title])=>{
@@ -481,9 +478,25 @@ function showDrill(){
     }));
   }
   [...stages.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===pick.stage)));
-  const foes=drill.foes(pick.stage),foe=foes.find(f=>f.id===pick.foe)||foes[0];
+  const foes=drill.foes(pick.stage),foe=[...foes,...drill.wardens].find(f=>f.id===pick.foe)||foes[0],under=foe.crypt!=null;
   pick.foe=foe.id;
-  ui["drill-stage"].textContent="第"+(pick.stage+1)+"面　"+operations[pick.stage][0];
+  drillChoice(ui["drill-sides"],[["boss","面のボス"],["crypt","地下ボス"]],under?"crypt":"boss",side=>set({foe:side==="crypt"?"crypt"+vault.guardian(pick.stage):"boss",phase:""}));
+  const wardens=ui["drill-wardens"];
+  if(under&&!wardens.children.length)wardens.replaceChildren(...drill.wardens.map(w=>{
+    const b=button("","",()=>set({foe:w.id,stage:drill.nearest(w,drillPick.stage),phase:""})),label=document.createElement("span");
+    label.textContent=w.short;b.title=w.name;b.append(drillPortrait(w),label);return b;
+  }));
+  [...wardens.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(drill.wardens[i]===foe)));
+  stages.hidden=ui["drill-foes"].hidden=under;
+  wardens.hidden=ui["drill-depth"].hidden=!under;
+  if(under){
+    ui["drill-floors"].replaceChildren(...operations.map(([name],i)=>{
+      const b=button(String(i+1),foe.stages.includes(i)?"found":"",()=>set({stage:i}));
+      b.title=name;b.setAttribute("aria-label","第"+(i+1)+"面　"+name);b.setAttribute("aria-pressed",String(i===pick.stage));return b;
+    }));
+  }
+  ui["drill-kit"].textContent="第"+(pick.stage+1)+"面に着く頃の装備";
+  ui["drill-stage"].textContent=under?foe.name:"第"+(pick.stage+1)+"面　"+operations[pick.stage][0];
   ui["drill-foes"].replaceChildren(...foes.map(f=>{
     const b=button("","tool",()=>set({foe:f.id,phase:""})),tag=document.createElement("small"),name=document.createElement("span");
     tag.textContent=f.tag;name.textContent=f.name;b.append(tag,name);
@@ -492,7 +505,7 @@ function showDrill(){
   const phases=[["","最初から"],...drill.phases(pick.stage,foe)];
   if(!phases.some(([v])=>v===pick.phase))pick.phase="";
   drillChoice(ui["drill-phases"],phases,pick.phase,phase=>set({phase}));
-  ui["drill-options"].replaceChildren(...[["god","無敵"],["scene","登場演出"]].map(([key,text])=>{
+  ui["drill-options"].replaceChildren(...[["god","無敵"],...(under?foe.crypt<3?[["chain","続けて連戦"]]:[]:[["scene","登場演出"]])].map(([key,text])=>{
     const b=button(text+" "+(pick[key]?"ON":"OFF"),"tool switch",()=>set({[key]:!pick[key]}));
     b.setAttribute("aria-pressed",String(pick[key]));return b;
   }));

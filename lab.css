@@ -15,12 +15,12 @@
 
 /* Boss rehearsal */
 #drill-stages { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-#drill-stages button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 5px 2px 6px; min-width: 0; color: var(--muted); background: var(--well); border: 2px solid #4c4150; font-size: 12px; line-height: 1.3; }
-#drill-stages canvas { width: 100%; max-width: 70px; height: auto; }
+:is(#drill-stages, #drill-wardens) button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 5px 2px 6px; min-width: 0; color: var(--muted); background: var(--well); border: 2px solid #4c4150; font-size: 12px; line-height: 1.3; }
+:is(#drill-stages, #drill-wardens) canvas { width: 100%; max-width: 70px; height: auto; }
 #drill-stages b { position: absolute; left: 0; top: 0; min-width: 22px; padding: 0 4px; font-weight: 400; font-size: 14px; line-height: 20px; color: var(--gold); background: var(--night); }
-#drill-stages span { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
-#drill-stages button:hover { border-color: #ffe5a6; }
-#drill-stages [aria-pressed=true] { color: #ffde87; background: #692d29; border-color: #ffca70; }
+:is(#drill-stages, #drill-wardens) span { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
+:is(#drill-stages, #drill-wardens) button:hover { border-color: #ffe5a6; }
+:is(#drill-stages, #drill-wardens) [aria-pressed=true] { color: #ffde87; background: #692d29; border-color: #ffca70; }
 .drill-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
 .drill-cols section { min-width: 0; }
 .drill-list { display: grid; gap: 6px; }
@@ -28,6 +28,17 @@
 .drill-list small { font-size: 13px; color: var(--gold); }
 .drill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 #lab .drill-row .tool { flex: 1 1 auto; font-size: 14px; padding: 6px 10px; }
+#drill-sides { margin: 0 0 8px; }
+#lab #drill-sides .tool { font-size: 16px; min-height: 40px; }
+#drill-wardens:not([hidden]) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+#drill-wardens canvas { max-width: 96px; }
+#drill-stages[hidden], .drill-list[hidden] { display: none; }
+#drill-depth p { margin: 0 0 6px; font-size: 14px; }
+#drill-depth small { font-size: 13px; color: var(--gold); }
+#drill-floors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+#drill-floors button { min-height: 38px; padding: 0; font-size: 15px; color: #8e8791; background: var(--well); border: 2px solid #4c4150; }
+#drill-floors .found { color: var(--gold); border-color: #8a6a3c; }
+#drill-floors [aria-pressed=true] { color: #ffde87; background: #692d29; border-color: #ffca70; }
 #drill-styles { margin-top: 0; }
 #drill-arms { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
 #drill-arms button { display: grid; place-items: center; min-height: 44px; padding: 0; background: #151a25; border: 2px solid #6b5a4f; }
@@ -75,10 +86,13 @@
   #drill-stages button { padding: 3px 1px 1px; }
   #drill-stages b { position: static; order: 1; min-width: 0; padding: 0; font-size: 13px; line-height: 16px; background: none; }
   #drill-stages span { display: none; }
+  #drill-wardens:not([hidden]) { gap: 4px; }
+  #drill-wardens button { align-content: start; padding: 4px 1px; }
+  #drill-wardens span { white-space: normal; text-align: center; word-break: auto-phrase; }
   .drill-cols { grid-template-columns: 1fr; gap: 20px; margin-top: 14px; }
   .lab-grid { grid-template-columns: 1fr 1fr; }
   #lab-skills label, #lab-skills .tool { font-size: 12px; }
 }
-@media (max-height: 520px) { #lab { border-width: 14px; border-image-width: 14px; } #drill-stages canvas { max-width: 40px; }
+@media (max-height: 520px) { #lab { border-width: 14px; border-image-width: 14px; } #drill-stages canvas { max-width: 40px; } #drill-wardens canvas { max-width: 60px; }
   #lab > header { font-size: 17px; border-width: 4px 8px; } #lab > header .tool, #lab-tabs button { min-height: 34px; padding-block: 2px; }
   #lab-tabs { padding-top: 6px; } #lab > footer { padding-top: 6px; } #lab > footer .primary { min-height: 42px; } }

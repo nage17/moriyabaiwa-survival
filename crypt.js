@@ -299,7 +299,8 @@ const crypt=(()=>{
      hudValue(bar,"value",q.exposed?clamp(d.cd/1.25,0,1):q.opening/opening)
    }
  }
- return {start,tick,paint,body,hud,load,names,skills,trident,sealedHit}
+ const portrait=id=>{load();return id===4?eight.icons[0]:frames.get([0,100,200,400][id])};
+ return {start,tick,paint,body,hud,load,portrait,names,skills,trident,sealedHit}
 })();
 
  // Destruction arts. Poses follow the live attack clock, including early wall impacts.
