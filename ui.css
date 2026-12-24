@@ -149,11 +149,17 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #game:not(.full-hud) #effects b { font-size: 13px; margin-left: 5px; }
 /* Off unless the player asks for it; the pause screen always lists skills. */
 #game:not(.show-skills) #skill-bar, #game:not(.show-stick) #stick { display: none; }
-#skill-bar { grid-area: skills; display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; pointer-events: auto; }
-#skill-bar li { position: relative; padding: 4px; background: #191924d9; border: 2px solid var(--bronze); outline: 2px solid var(--night); outline-offset: -4px; cursor: help; }
-#skill-bar li b { position: absolute; right: -2px; bottom: -2px; padding: 0 2px; background: var(--night); color: var(--cream); font-size: 12px; font-weight: 400; line-height: 12px; }
-#skill-bar li.full b { background: var(--gold); color: var(--night); }
-#skill-bar li:is(:hover, :focus-visible) { background: #64412b; border-color: var(--gold); }
+/* Icons only, in one scrolling column at the left edge. The card opens beside it. */
+#skill-bar {
+  grid-area: skills; justify-self: start; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 12px; list-style: none;
+  max-height: min(46dvh, 420px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 18px), #0000);
+}
+#skill-bar::-webkit-scrollbar { display: none; }
+#skill-bar li { flex: none; display: grid; padding: 2px; background: #191924c4; border: 2px solid #5b4538; cursor: help; }
+#skill-bar .skill-icon { width: 26px; height: 26px; }
+#skill-bar li.full { border-color: var(--gold); }
+#skill-bar li:is(:hover, :focus-visible) { background: #64412b; border-color: #fff; outline: 0; }
 #skill-tip { position: fixed; z-index: 6; pointer-events: none; width: min(270px, 100vw - 16px); padding: 3px 7px; font-size: 14px; }
 #tip-name { display: block; font-weight: 400; font-size: 15px; color: #ffd67d; }
 #notice {
@@ -491,12 +497,10 @@ dialog::backdrop { background: #0b0a12d9 !important; }
   #star-task { font-size: 13px; margin: 0; grid-column: 2; grid-row: 1; justify-self: end; }
   .hud-clock:has(#star-task:not([hidden])) #clock { grid-row: 2; font-size: 20px; }
   .boss-hud { width: 100%; padding: 0 3px 2px; }
-  #skill-bar { opacity: .9; }
-  #skill-bar { gap: 2px; }
-  #skill-bar li { padding: 1px; outline: 0; }
-  #skill-bar .skill-icon { width: 20px; height: 20px; }
+  #skill-bar { max-height: 36dvh; }
+  #skill-bar li { padding: 1px; }
+  #skill-bar .skill-icon { width: 24px; height: 24px; }
   #hud.marching .hud-score { display: none; }
-  #hud.marching #skill-bar { grid-column: 1 / -1; }
   .hud-score strong { font-size: 18px; }
   #notice { font-size: 14px; max-width: 94%; }
   #modal[data-kind=pause] { grid-template-columns: 1fr; grid-template-rows: none; }
@@ -520,7 +524,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 }
 /* Landscape phones */
 @media (max-height: 539px) and (min-width: 560px) {
-  #hud { grid-template: "player mission ." auto "skills boss ." auto "skills incident score" auto / 210px minmax(0, 1fr) 146px; }
+  #hud { grid-template: "player mission ." auto "skills boss ." auto "skills incident score" auto "skills . ." 1fr / 210px minmax(0, 1fr) 146px; }
   #evade { bottom: 14px; }
   .poster { height: 104px; }
   .poster h1 { font-size: 28px; }

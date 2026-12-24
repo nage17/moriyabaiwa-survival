@@ -228,16 +228,18 @@ function openJournal(direct=false){
   const panel=ui.journal,o=run.op,p=run.player,b=o.bag,l=b.log;
   const fmt=n=>Math.round(n).toLocaleString("ja-JP");
   const make=(tag,className="",text="")=>{const el=document.createElement(tag);el.className=className;el.textContent=text;return el};
-  let tab=0,selected=4,scope=0,catalogId=b.owned.at(-1)??32;
+  const leafOf={},wide=matchMedia("(min-width:850px)");
+  let tab=0,selected=4,scope=0,pageAt=0,pageCount=1,turn=()=>{},refit=()=>{},catalogId=b.owned.at(-1)??32;
   function render(){
     syncLedger();
     panel.dataset.page=tab;
     panel.innerHTML='<header><strong>★ 遠征手帳</strong><b>'+fmt(p.research.points)+' RP</b><button type="button" class="tool" aria-label="手帳を閉じる">閉じる</button></header><nav aria-label="手帳のページ"></nav><div class="j-spread"><aside></aside><section></section></div>';
     panel.querySelector("header button").onclick=()=>panel.close();
-    const nav=panel.querySelector("nav"),left=panel.querySelector("aside"),right=panel.querySelector("section");
+    const nav=panel.querySelector("nav"),left=panel.querySelector("aside");
+    let right=panel.querySelector("section");
     const focusTab=i=>panel.querySelector('[data-tab="'+i+'"]').focus({preventScroll:true});
     for(const [i,label,icon] of journalPages){
-      const el=button(label,"",()=>{tab=i;render();panel.scrollTop=0;focusTab(i)});
+      const el=button(label,"",()=>{tab=i;pageAt=0;render();panel.scrollTop=0;focusTab(i)});
       el.dataset.tab=i;el.prepend(diaryIcon(icon));el.setAttribute("aria-pressed",String(tab===i));nav.append(el)
     }
     // These leave the notebook for a workshop and come back to the same page.
@@ -280,11 +282,62 @@ function openJournal(direct=false){
       inner.style.width=Math.min(100,n/all*100)+"%";track.append(inner);
       row.append(make("span","",name),track,make("b","",n+"/"+all));return row
     };
+    // On a wide screen each page is split into leaves that fit without scrolling.
+    // Phones show the leaves one after another.
+    const sheet=right,leaves=[];
+    const leaf=name=>{right=make("div","j-leaf");right.dataset.leaf=name;leaves.push(right);sheet.append(right)};
     ({0:statusPage,4:mapPage,5:battlePage,6:()=>collectionPage(right,o,p,render,catalogId,id=>catalogId=id),7:skillPage,8:()=>journalSettings(right,panel)})[tab]();
+    const tabs=make("div","j-leaves");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","このページの中身");
+    // Lists that outgrow a leaf continue on the next page instead of scrolling.
+    const pager=make("span","j-pager");
+    function paginate(el){
+      const items=el.items||[];
+      for(const item of items)item.hidden=false;
+      if(!items.length||!panel.open||!wide.matches||el.scrollHeight<=el.clientHeight+1)return [items];
+      const pages=[];
+      for(let from=0;from<items.length;){
+        items.forEach((item,k)=>item.hidden=k!==from);
+        let to=from+1;
+        for(;to<items.length;to++){
+          items[to].hidden=false;
+          if(el.scrollHeight>el.clientHeight+1){items[to].hidden=true;break}
+        }
+        pages.push(items.slice(from,to));from=to;
+      }
+      return pages;
+    }
+    function open(i,page=0){
+      leafOf[tab]=i;
+      leaves.forEach((el,j)=>{el.classList.toggle("open",i===j);tabs.children[j]?.setAttribute("aria-pressed",String(i===j))});
+      const el=leaves[i],pages=paginate(el);
+      pageAt=Math.max(0,Math.min(page,pages.length-1));pageCount=pages.length;
+      for(const item of el.items||[])item.hidden=!pages[pageAt].includes(item);
+      pager.hidden=pageCount<2;pager.querySelector("b").textContent=(pageAt+1)+" / "+pageCount;
+    }
+    pager.append(button("◀","",()=>turn(-1)),make("b"),button("▶","",()=>turn(1)));
+    if(leaves.length){
+      leaves.forEach((el,i)=>tabs.append(button(el.dataset.leaf,"",()=>open(i))));
+      tabs.append(pager,make("small","","← → でめくる"));sheet.prepend(tabs);
+    }
+    refit=()=>{if(leaves.length)open(Math.min(leafOf[tab]||0,leaves.length-1),pageAt)};
+    refit();
+    // Arrow keys walk through every page of the notebook in order.
+    turn=step=>{
+      const last=step<0?Infinity:0;
+      if(leaves.length){
+        const at=leafOf[tab]||0;
+        if(pageAt+step>=0&&pageAt+step<pageCount)return open(at,pageAt+step);
+        if(leaves[at+step])return open(at+step,last);
+      }
+      const next=journalPages.findIndex(([i])=>i===tab)+step;
+      if(!journalPages[next])return;
+      tab=journalPages[next][0];leafOf[tab]=step>0?0:99;pageAt=last;render();focusTab(tab);
+    };
 
     function statusPage(){
       const stats=journalStats(p,o),detail=make("div","j-detail");detail.setAttribute("aria-live","polite");
-      const cells=[];
+      const cells=[];leaf("能力値");
+      const groups=make("div","j-groups");
       function select(i){
         selected=i;cells.forEach((el,j)=>el.setAttribute("aria-pressed",String(i===j)));
         const [name,value,result,text]=stats[i],head=make("strong","",name+"　"+result);
@@ -293,7 +346,7 @@ function openJournal(direct=false){
       }
       for(const [name,list] of statGroups){
         title(name,name==="攻撃"?"▲ 初期値より高い　▼ 低い":"");
-        const grid=make("div","j-grid");right.append(grid);
+        const column=make("div","j-group"),grid=make("div","j-grid");column.append(right.lastChild,grid);groups.append(column);
         for(const i of list){
           const [label,value,result]=stats[i],change=Math.sign(value-statBase[i]);
           const el=button("","",()=>select(i)),body=make("span","j-stat");
@@ -302,8 +355,8 @@ function openJournal(direct=false){
           el.append(diaryIcon(i),body);cells[i]=el;grid.append(el)
         }
       }
-      select(selected);
-      title("いま効いている効果");
+      select(selected);right.append(groups,detail);
+      leaf("効いている効果");title("いま効いている効果");
       const list=make("ul","j-effects");
       const effect=(kind,text)=>{const row=make("li","",text);row.prepend(make("b","",kind));list.append(row)};
       effect("方針",doctrines[p.orders?.policy||0].join("　"));
@@ -313,10 +366,11 @@ function openJournal(direct=false){
       for(const k of [o.stats.armed,o.stats.armor,o.stats.head,o.stats.boots,o.stats.medal])if(k!=null)effect("覚醒",marchSpecial[k]);
       for(const text of activeRegalia(o,p))effect("装備",text);
       if(o.stats.patents)effect("研究",institute.summary(o.stats));
-      right.append(list,detail);
+      right.append(list);right.items=[...list.children];
     }
 
     function mapPage(){
+      leaf("今の面");
       const now=make("div","j-now"),body=make("div"),name=make("strong","","第"+(o.i+1)+"面　"+o.name);
       const rows=make("dl");
       const row=(key,value,extra)=>{const el=make("div"),dd=make("dd","",value);if(extra)dd.prepend(extra);el.append(make("dt","",key),dd);rows.append(el)};
@@ -330,29 +384,32 @@ function openJournal(direct=false){
       row("仕掛け",districts[o.i][0]);
       body.append(name,rows);now.append(marchArt.badge(o.i),body);right.append(now);
 
-      title("全16面の路線図","探索 "+fieldCount(b)+"/48");
-      const map=make("ol","j-map");right.append(map);
-      operations.forEach(([text],i)=>{
-        if(i%3===0)map.append(make("li","j-chapter","第"+(i/3+1)+"章　"+chapterNames[i/3]));
-        const stop=make("li",i===o.i?"here":i<o.i?"past":""),label=make("span","j-stop",text);
-        label.prepend(make("small","",i===o.i?"現在地":i<o.i?"通過":(i+1)+"面"));
-        stop.append(marchArt.badge(i),label,pips(b.sites[i],3,"探索"));map.append(stop)
-      });
-
       title("鍛造の素材");
       const stock=make("div","j-stock");right.append(stock);
       ores.forEach((text,i)=>{const cell=make("span","",text);cell.prepend(marchArt.ore(i));cell.append(make("b","","×"+b.stock[i]));stock.append(cell)});
 
-      title("地下の黒陽計画");
+      leaf("路線図");title("全16面の路線図","探索 "+fieldCount(b)+"/48");
+      const map=make("div","j-map");right.append(map);let line;
+      operations.forEach(([text],i)=>{
+        if(i%3===0){line=make("ol");const chapter=make("div");chapter.append(make("b","j-chapter","第"+(i/3+1)+"章　"+chapterNames[i/3]),line);map.append(chapter)}
+        const stop=make("li",i===o.i?"here":i<o.i?"past":""),label=make("span","j-stop",text);
+        label.prepend(make("small","",i===o.i?"現在地":i<o.i?"通過":(i+1)+"面"));
+        stop.append(marchArt.badge(i),label,pips(b.sites[i],3,"探索"));line.append(stop)
+      });
+      right.items=[...map.children];
+
+      leaf("地下の記録");title("地下の黒陽計画");
       const vaults=b.sites.filter(v=>v===3).length;
       right.append(bar("宝物庫",vaults,16),bar("生首",Math.min(vaults,8),8));
       note(vault.story(b)).className="j-wire";
       if(!b.blackSun)note("青い矢印は"+(o.site?.k===4?"八首融合の祭壇":o.site?.k===5?"黒陽の奥殿":"地下への入口")+"を指します。取り逃した地下には第16面から入れます。");
       note("いまの地下施設　"+vault.title(o)+(o.sortiePower>1?"　工廠・攻撃＋15%":"")+(o.sortieGuard<1?"　変電所・直撃−20%":""));
-      dispatch.archive(right,o);
+      leaf("地下作戦");dispatch.archive(right,o);
+      right.lastChild.open=wide.matches;right.items=[...right.lastChild.querySelectorAll("section")];
     }
 
     function battlePage(){
+      leaf("攻撃の戦績");
       const figures=make("dl","j-figures");right.append(figures);
       for(const [key,value] of [["通算撃破",fmt(o.total)],["最大の一撃",fmt(l.peak)],["受けたダメージ",fmt(l.hurt)],["ジャスト回避",fmt(l.perfect)+"回"]]){
         const cell=make("div");cell.append(make("dt","",key),make("dd","",value));figures.append(cell)
@@ -375,24 +432,32 @@ function openJournal(direct=false){
         const sub=make("small","","ダメージ "+fmt(v.damage)+"　毎秒 "+fmt(v.damage/Math.max(.01,group.time))+"　撃破 "+fmt(v.kills));
         row.append(icon,head,track,sub);chart.append(row)
       }
+      right.items=[...chart.children];
       if(!rows.length)note("敵に攻撃が当たると、ここに戦績が出ます。");
       else note("毎秒は区間全体の平均です。最大の一撃のほかは、敵の残りHPを超えた分を数えません。").className="j-small";
-      title("研究ポイントの収支");
+      leaf("研究ポイント");title("研究ポイントの収支");
       const book=make("table");right.append(book);
       book.innerHTML="<tr><th>章</th><th>獲得</th><th>支出</th><th>差引 RP</th></tr>";
       for(const [k,v] of Object.entries(l.chapters)){
         const row=book.insertRow();
         for(const text of ["第"+k+"章","＋"+fmt(v.earned),"−"+fmt(v.spent),fmt(v.earned-v.spent)])row.insertCell().textContent=text
       }
+      right.items=[...book.rows].slice(1);
     }
 
     function skillPage(){
       const owned=make("div","pause-kit"),fusions=make("div","pause-kit");
       showResonances(fusions);showInventory(owned);
-      const pair=make("div","j-skills");pair.append(fusions,owned);right.append(pair);
+      leaf("特殊共鳴");right.append(fusions);
+      leaf("持っているスキル");right.append(owned);right.items=[...owned.querySelectorAll("li")];
     }
   }
-  render();panel.showModal();panel.scrollTop=0;
-  panel.onclose=()=>{if(direct===true&&mode==="pause"&&run?.op===o)pauseGame()};
-  panel.onkeydown=e=>{e.stopPropagation();if((e.code==="KeyJ"||e.code==="KeyR")&&!e.repeat)panel.close()};
+  render();panel.showModal();panel.scrollTop=0;refit();
+  const resized=()=>refit();window.addEventListener("resize",resized);
+  panel.onclose=()=>{window.removeEventListener("resize",resized);if(direct===true&&mode==="pause"&&run?.op===o)pauseGame()};
+  panel.onkeydown=e=>{
+    e.stopPropagation();
+    const step={ArrowLeft:-1,ArrowRight:1}[e.code];
+    if(step&&!e.target.matches("input,select")){e.preventDefault();turn(step);return}
+    if((e.code==="KeyJ"||e.code==="KeyR")&&!e.repeat)panel.close()};
 }

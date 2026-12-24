@@ -393,8 +393,6 @@ function updateSkillBar(player=run.player) {
       const iconKind = kind === "attack" && skill.evolved ? "evolution" : kind;
       const slot = document.createElement("li");
       const level = "Lv." + skill[kind];
-      const rank=document.createElement("b");
-      rank.textContent=skill[kind];
       slot.className=skill[kind]===5?"full":"";
       const pair = skillPair(index,player);
       const maximum = 5;
@@ -425,8 +423,8 @@ function updateSkillBar(player=run.player) {
         seal.width=seal.height=24;seal.className="skill-icon evolution";
         if(rk===5)shibaPack.icon(seal);
         else seal.getContext("2d").drawImage(resonanceSprite(["ice","phoenix","crest","train","plane"][rk]),0,0,24,24);
-        slot.style.color=fusion.color;slot.append(seal,"◆");
-      }else slot.append(skillIcon(index, iconKind,player.weapon), rank);
+        slot.style.color=fusion.color;slot.append(seal);
+      }else slot.append(skillIcon(index, iconKind,player.weapon));
       bar.append(slot);
     });
   }
@@ -3165,7 +3163,7 @@ function effectsSwitch(){
   return control;
 }
 // Optional overlays. Hiding the stick leaves drag steering untouched.
-const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-bar","show-skills",false],["くわしい表示","ussr-full-hud","full-hud",false]].map(([label,key,look,initial])=>{
+const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-icons","show-skills",true],["くわしい表示","ussr-full-hud","full-hud",false]].map(([label,key,look,initial])=>{
   let on=initial;
   try{on=(localStorage.getItem(key)??(initial?"on":"off"))==="on"}catch{}
   const control=button("","tool",()=>{on=!on;writeFlag(key,on);refresh()});

@@ -51,6 +51,7 @@ const dispatch=(()=>{
    const total=book.reduce((s,_,i)=>s+categories.filter((_,k)=>seen[i]&(1<<k)).length,0);
    const page=document.createElement("details");page.className="mission-records";
    const header=document.createElement("summary");header.textContent="地下作戦記録　"+total+" / 48　▾";page.append(header);
+   const records=document.createElement("div");records.className="j-records";page.append(records);
    book.forEach((row,i)=>{
      const line=document.createElement("section"),caption=document.createElement("strong");
      caption.textContent=String(i+1).padStart(2,"0")+"　"+vault.title({i});line.append(caption);
@@ -61,7 +62,7 @@ const dispatch=(()=>{
        item.style.color=win?tones[k]:"#a59c89";line.append(item)
      }
      if(m?.won){const story=document.createElement("div");story.textContent=row[3];line.append(story)}
-     page.append(line)
+     records.append(line)
    });parent.append(page)
  }
  function button(text,fn){

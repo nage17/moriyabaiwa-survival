@@ -262,7 +262,7 @@ function collectionPage(right,o,p,render,selected,remember){
       const changes=regalia.preview(id,b).split(" ／ ").filter(t=>/^(発動|解除)/.test(t));
       const diff=equipmentDelta(id,p,o);
       if(changes.length||diff)text("装備すると","set-list");
-      for(const line of [...changes,...(diff?diff.split("　"):[])])text(line,"item-change")
+      for(const line of [...changes,...(diff?diff.split("　"):[])])text(line,"item-change"+(line.length>17?" wide":""))
     }
   }
   inspect(selected)

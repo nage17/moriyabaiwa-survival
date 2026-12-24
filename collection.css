@@ -38,6 +38,31 @@
 #journal section label{display:grid;grid-template-columns:auto 1fr 3.4em;align-items:center;gap:12px;margin:22px 0;font-size:15px}
 #journal section input{width:100%;min-height:32px;accent-color:#9d241b}
 
+/* The whole locker in four rows, details beside it */
+@media(min-width:850px){
+  .seals{flex:none}
+  .seals button{display:flex;align-items:center;justify-content:center;gap:5px;padding:2px}
+  .seals canvas{width:26px}
+  .j-catalog{flex:1;min-height:0;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:10px;margin-top:6px;align-items:stretch}
+  .inventory{align-content:start;overflow:auto;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;padding:6px 8px}
+  .inventory h4:not(:first-child){margin-top:2px}
+  .dossier{position:static;overflow:auto;padding:9px 12px;font-size:14px;line-height:1.4}
+  .dossier>canvas{width:64px;height:64px}
+  .dossier .set-list{margin-top:5px;padding-top:4px}
+  .dossier .item-change{float:left;width:50%;padding-left:6px;font-size:13px}
+  .dossier .item-change.wide{width:100%}
+  #journal .dossier .issue{margin-top:6px;padding:5px}
+  .j-controls,#journal section label{flex:none}
+}
+@media(min-width:850px) and (max-height:700px),(min-width:850px) and (max-width:1150px){
+  .dossier{padding:4px 9px;font-size:13px;line-height:1.25}
+  #journal .dossier .issue{margin-top:4px;padding:3px}
+  .dossier>canvas{width:50px;height:50px;margin-bottom:2px}
+  .item-title{font-size:16px}.item-effect{font-size:14px}
+  .dossier .penalty{padding:1px 7px}
+  .dossier .item-change{font-size:12px}
+}
+
 #kit .release-gear{background:#872b22;color:#ffe5ae;padding:7px 14px;border:2px outset #d7984f;margin-top:5px}
 #kit .perk.cursed{color:#ff9894}
 
