@@ -3038,7 +3038,7 @@ function pauseGame() {
     return;
   }
   if (mode !== "playing") return;
-  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+starBonus(run.op)+"％"+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
+  modal("pause", "PAUSED", "一時停止", run.op?run.op.name+"　残機 "+run.op.lives+"　通算 "+run.op.total+"撃破\n"+districts[run.op.i][0]+"\n☆ "+starTasks[run.op.rank-1]+"　獲得 "+run.op.stars+"/3　ボス威力＋"+starBonus(run.op)+"％"+(run.finalBattle?"":"\n敵の増援　残り "+marchBudget(run.op).toLocaleString("ja-JP")+"体")+(run.op.practice?"":run.op.saveError?"　保存失敗":"　終了後は直近の星灯から再開"):run.rush?"BOSS RUSH　"+(run.round+1)+"/"+rushList.length:run.endless ? "エンドレス　経過 " + clock(Math.floor(run.t)) : run.finalBattle ? modeLabel(run.limit)+"　最終決戦" : modeLabel(run.limit)+"　残り " + clock(Math.max(0,run.limit-stageClock())));
   const pauseHeader=ui["modal-copy"].textContent;
   const inventory=()=>pauseHeader+pauseInventory();
   run.refreshPauseInventory=()=>{ui["modal-copy"].textContent=inventory();ui["modal-copy"].scrollTop=0;};

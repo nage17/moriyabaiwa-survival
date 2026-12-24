@@ -134,9 +134,9 @@ function tickSector(dt){
       }
     }else if(i===11&&!z.fired){
       z.fired=true;
-      for(const [j,a] of z.parts.entries())if(reserveEnemySlots(1)){
+      for(const [j,a] of z.parts.entries())if(marchRoom(o)>0&&reserveEnemySlots(1)){
         const n=run.enemies.length;spawnEnemy([3,4,8][j],180);
-        if(run.enemies.length>n)Object.assign(run.enemies.at(-1),{x:a.x,y:a.y});
+        if(run.enemies.length>n){Object.assign(run.enemies.at(-1),{x:a.x,y:a.y});o.spawned++}
       }
     }else if(!persistent&&!z.fired&&i!==11){
       const active=i===4?z.parts.slice(0,1+Math.floor((z.t-1.25)/.33)):z.parts;

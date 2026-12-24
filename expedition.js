@@ -68,7 +68,7 @@ function marchSnapshot(i,leg){
   const p=run.player,hero={};
   for(const key of ["weapon","skills","orders","research","maxHp","hp","level","goal","xp","power","rate","speed","magnet","aura","lastPair"])hero[key]=p[key];
   hero.skills=p.skills.map(({attack,support,evolved})=>({attack,support,evolved}));
-  return structuredClone({i,leg,hero,stars:leg?run.op.stars:0,bag:run.op.bag,lives:run.op.lives,total:run.op.total,wingSpent:i===run.op.i&&!!run.op.wingSpent});
+  return structuredClone({i,leg,hero,stars:leg?run.op.stars:0,spawned:leg?run.op.spawned:0,bag:run.op.bag,lives:run.op.lives,total:run.op.total,wingSpent:i===run.op.i&&!!run.op.wingSpent});
 }
 function checkpoint(){
   const o=run.op;
@@ -99,7 +99,7 @@ function marchMobHp(o,index,rawHp){
 function setupMarch(state){
   const o=run.op,p=run.player;
   o.front=marchFronts[o.rank-1];o.wingSpent=!!state?.wingSpent;
-  o.stars=state?.stars??0;o.leg=state?.leg??0;o.count=0;o.total=state?.total??0;o.lives=state?.lives??2;
+  o.stars=state?.stars??0;o.leg=state?.leg??0;o.count=0;o.spawned=state?.spawned??0;o.total=state?.total??0;o.lives=state?.lives??2;
   o.bag=state?structuredClone(state.bag):{arms:[p.weapon],owned:[],slots:gearSlots.map(()=>null),mods:{}};
   const b=o.bag;
   if(b.slots.length===2){
@@ -325,7 +325,7 @@ function chooseBeacon(){
   const a=(o.i*1.9+o.leg*2.15)+Math.random()*.8;
   const dx=Math.cos(a)*415,dy=Math.sin(a)*415;
   o.beacon={x:p.x+(Math.abs(p.x+dx)>970?-dx:dx),y:p.y+(Math.abs(p.y+dy)>685?-dy:dy)};
-  o.goal=26+o.i*10+o.leg*12+8*(o.rank-1);
+  o.goal=marchQuota(o,o.leg);o.drained=false;
   o.streak=0;o.starred=false;o.open=false;o.spawnIn=0;o.seq=0;
   const role=(o.i+o.leg)%3;
   if(o.i===8&&o.leg===1){
@@ -339,6 +339,22 @@ function chooseBeacon(){
   const hp=Math.max(Math.round((92+o.i*47+o.leg*26)*(1+o.i*.24)*(1+.16*(o.rank-1))),Math.round(e.maxHp*1.32),Math.round(marchSentryFloor[o.i]*(1+.08*o.leg)));
   Object.assign(e,o.beacon,{type:{...e.type,size:22},hp,maxHp:hp,unit:role,sentry:true,fire:o.rank>=2?.55:1.4});
   o.sentry=e;
+}
+function marchQuota(o,leg){return 26+o.i*10+leg*12+8*(o.rank-1)}
+// Each battlefield fields three times its kill goals, released seal by seal.
+// Unused reserves carry over. Underground rooms and boss escorts are separate.
+const marchReserve=3;
+function marchBudget(o){
+  let total=0;
+  for(let leg=0;leg<=o.leg;leg++)total+=marchQuota(o,leg);
+  return Math.max(0,marchReserve*total-o.spawned);
+}
+// Even with the reserve spent, the current goal always stays within reach.
+function marchRoom(o){
+  const budget=marchBudget(o);
+  if(o.open||budget>=o.goal)return budget;
+  const alive=run.enemies.reduce((n,e)=>n+(e.hp>0&&!e.sentry?1:0),0);
+  return Math.max(budget,o.goal-o.count-alive);
 }
 function marchLimit(o){
   return Math.round(2.5*(o.open?13:o.front.cap+o.i%3*4+o.leg*2));
@@ -367,14 +383,19 @@ function marchWave(dt){
     const limit=marchLimit(o),spacing=[12,9,9,8,7,6][o.rank-1];
     o.spawnIn=o.open?1.4:gap-step*.025;
     const angle=Math.random()*Math.PI*2;
-    for(let k=0;k<size&&run.enemies.length<limit;k++){
+    if(!o.drained&&!marchBudget(o)){
+      o.drained=true;
+      if(!o.open)announce("敵の増援が途絶えた",2);
+    }
+    const wave=Math.min(size,marchRoom(o));
+    for(let k=0;k<wave&&run.enemies.length<limit;k++){
       const n=++o.seq,elite=n%spacing===0;
       const type=elite?(n+o.leg)%3:districtEnemy(n%7===0,o.i>=2&&n%17===0);
       const dir=angle+k*.23+(k%2?Math.PI:0);
       const d=235+Math.random()*130;
       const x=Math.abs(p.x+Math.cos(dir)*d)>arena.x-24?-Math.cos(dir):Math.cos(dir);
       const y=Math.abs(p.y+Math.sin(dir)*d)>arena.y-24?-Math.sin(dir):Math.sin(dir);
-      spawnEnemy(type,d,Math.atan2(y,x));
+      spawnEnemy(type,d,Math.atan2(y,x));o.spawned++;
       const e=run.enemies.at(-1);
       if(elite){
         e.unit=(n/spacing+o.i+o.leg)%3;
