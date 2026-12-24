@@ -109,7 +109,7 @@ const theatre=(()=>{
       embers(34);
     },
     7(){
-      const img=load("story-7"),shut=scene.note==="burst";
+      const img=load("story-7");
       for(let i=0;i<13;i++){
         const y=Math.round(70+i*i*.42),h=Math.max(2,Math.round(.84*i+1)),d=Math.round(Math.sin(t*1.3+i*.7)*(1+i*.16));
         if(d&&y+h<=H)b.drawImage(img,4,y,W-8,h,4+d,y,W-8,h);
@@ -117,7 +117,6 @@ const theatre=(()=>{
       halo(160,50,104,"#ffb85a",.4*flicker());halo(160,50,30,"#fff0b8",.7*flicker(2));
       steam(160,60,18,56,"#fff2d8",26);embers(18,60,260,"#ffd98a");
       if(cue==="walk")walk();
-      if(shut)burst();
     },
     8(){
       halo(214,72,80,"#fff6d8",.35+.15*wave(.7));steam(154,104,9,50);steam(170,104,9,56);steam(182,104,7,44);
@@ -210,24 +209,24 @@ const theatre=(()=>{
     px(98,122,22,4,"#c3c8dc");px(100,119,18,4,"#eef0f8");px(108,120,1,5,"#a9aecb");
     if(t-cueAt>4.1)once("lid",()=>{turn(17,"");jolt=.5;hit("lid")});
   }
-  // The last weapon comes apart grain by grain.
-  let crumbs;
-  function burst(){
-    if(!crumbs){
-      const c=onigiri.portrait(84);
-      const list=crumbs=[];
-      setTimeout(()=>{
-        const d=c.getContext("2d").getImageData(0,0,84,84).data;
-        for(let y=0;y<84;y+=2)for(let x=0;x<84;x+=2){const i=(y*84+x)*4;if(d[i+3]>90)list.push([x,y,"rgb("+d[i]+","+d[i+1]+","+d[i+2]+")",roll(x*31+y*7)])}
-      },260);
+  // The last weapon comes apart grain by grain. The author's drawing keeps its own fine lines,
+  // so it goes straight onto the sharper front canvas instead of the 320-pixel stage.
+  function burst(g,x,y,unit){
+    const img=onigiri.drawing,since=t-1.3,n=48,size=92,left=(114-x)*unit,top=(30-y)*unit,cell=size/n*unit,cut=1024/n;
+    if(!img.complete||!img.naturalWidth)return;
+    g.imageSmoothingEnabled=true;g.globalAlpha=Math.min(1,t*2);
+    const glow=g.createRadialGradient(left+size/2*unit,top+size/2*unit,0,left+size/2*unit,top+size/2*unit,62*unit);
+    glow.addColorStop(0,"rgba(255,222,150,.85)");glow.addColorStop(.6,"rgba(255,206,120,.5)");glow.addColorStop(1,"rgba(255,206,120,0)");
+    g.fillStyle=glow;g.fillRect(left-20*unit,top-20*unit,(size+40)*unit,(size+40)*unit);
+    if(since<=0||calm.matches){g.drawImage(img,left,top,size*unit,size*unit);g.globalAlpha=1;return}
+    once("melt",()=>hit("melt"));
+    for(let v=0;v<n;v++)for(let u=0;u<n;u++){
+      const r=roll(u*31+v*7),k=(since-v*.03-r*1.2)*.6;
+      if(k>=1)continue;
+      const f=Math.max(0,k);g.globalAlpha=1-f;
+      g.drawImage(img,u*cut,v*cut,cut,cut,left+u*cell+Math.sin(r*40+f*6)*f*26*unit,top+v*cell-f*(50+r*50)*unit,cell+.6,cell+.6);
     }
-    const since=t-.9;
-    for(const [x,y,color,r] of crumbs){
-      const u=calm.matches?0:Math.max(0,since-y*.018-r*1.4)*.55;
-      if(u>=1)continue;
-      px(118+x+Math.sin(r*40+u*6)*u*26,38+y-u*(50+r*50),2,2,u>.12?"#fffaf0":color,1-u);
-    }
-    if(since>0)once("melt",()=>hit("melt"));
+    g.globalAlpha=1;
   }
   // Sixteen loose pages find their places, then a line shows the way down.
   function map(){
@@ -251,7 +250,7 @@ const theatre=(()=>{
   function once(id,run){if(!cues.has(id)){cues.add(id);if(t>.1)run()}}
   function turn(picture,note){
     old.globalAlpha=1;old.drawImage(stage,0,0);
-    scene={picture,note};change=0;t=0;cueAt=0;cue="";cues=new Set();crumbs=null;thanked=-1;
+    scene={picture,note};change=0;t=0;cueAt=0;cue="";cues=new Set();thanked=-1;
     load("story-"+picture);room(picture,note);
   }
   function paint(){
@@ -277,13 +276,15 @@ const theatre=(()=>{
     if(paint()){t+=dt;change+=dt}
     jolt=Math.max(0,jolt-dt);
     const zoom=Math.max(vw/W,vh/H)*1.05,w=Math.min(W,Math.ceil(vw/zoom)),h=Math.min(H,Math.ceil(vh/zoom));
-    if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
+    const fine=scene.note==="burst"?Math.max(1,Math.min(6,Math.round(zoom*(devicePixelRatio||1)))):1;
+    if(screen.width!==w*fine||screen.height!==h*fine){screen.width=w*fine;screen.height=h*fine}
     // The camera leans toward whoever matters and never quite stops.
     cameraX+=(focus-cameraX)*Math.min(1,dt*1.1);
     const sway=calm.matches?0:Math.sin(now/5200)*Math.min(16,(W-w)/2),shake=jolt&&!calm.matches?Math.round(Math.sin(now/18)*jolt*7):0;
     const x=Math.round(Math.max(0,Math.min(W-w,cameraX-w/2+sway))),y=Math.round((H-h)*.6);
-    brush.imageSmoothingEnabled=false;brush.fillStyle="#07050c";brush.fillRect(0,0,w,h);
-    brush.drawImage(stage,x,y,w,h,0,shake,w,h);
+    brush.imageSmoothingEnabled=false;brush.fillStyle="#07050c";brush.fillRect(0,0,w*fine,h*fine);
+    brush.drawImage(stage,x,y,w,h,0,shake*fine,w*fine,h*fine);
+    if(scene.note==="burst")burst(brush,x,y,fine);
     if(portrait)face(now);
   }
 

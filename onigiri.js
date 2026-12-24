@@ -3,12 +3,13 @@
 // Every pattern leaves a way through at the hero's base speed.
 const onigiri=(()=>{
   const index=25,reach=480;
+  // "drawing" is the author's own picture, only made smaller. Its lines are never redrawn.
   const art={};
-  for(const name of ["body","face","lh","rh","lf","rf","rice"]){
+  for(const name of ["drawing","rice"]){
     const img=art[name]=new Image();img.src="oni-"+name+".png";
   }
-  // Top-left corner of each limb on the 168-pixel body grid.
-  const limbs={lh:[0,31],rh:[126,21],lf:[19,118],rf:[116,120]};
+  // The two hands on the 1024-pixel drawing, for the blows from above.
+  const hands={lh:[8,196,136,158],rh:[832,132,148,170]};
   const gates=[.7,.35,.12];
   const cries=["「まだ熱いぞ」","「残してくれても、いいんだ」","「いただきます」"];
   const tau=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a);
@@ -149,7 +150,7 @@ const onigiri=(()=>{
     // Healing is sealed here. Each broken phase drops one warm mouthful instead.
     const p=run.player;if(p.hp>0)p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.3);
     announce(cries[phase-1],2.4);
-    run.cue={stage:"rage",start:run.t,name:["","湯気が上がった","具が見えた","最後のひと口"][phase],ink:e.type.ink,x:e.x,y:e.y};
+    run.cue={stage:"rage",start:run.t,name:["","湯気が上がった","芯まで熱い","最後のひと口"][phase],ink:e.type.ink,x:e.x,y:e.y};
     sample("shock",.2,.2,.8);
     for(let i=0;i<36;i++)run.particles.push({x:e.x,y:e.y,vx:Math.cos(i*2.4)*rnd(60,250),vy:Math.sin(i*2.4)*rnd(60,250),life:rnd(.4,.9),color:i%3?"#fffdf0":"#ffd98a"});
   }
@@ -235,7 +236,7 @@ const onigiri=(()=>{
     }
     if(g.feast<=0){
       g.feast=0;g.rice.length=g.sheets.length=0;g.meal=null;
-      announce("具がむき出しだ　いまのうちに",2.4);sample("open",.2,.2,.8);
+      announce("湯気が晴れた　いまのうちに",2.4);sample("open",.2,.2,.8);
     }
   }
   function lastCrumbs(e,g,p,dt){
@@ -323,28 +324,19 @@ const onigiri=(()=>{
     }
     ctx.globalAlpha=1;
   }
-  function figure(brush,g,t){
-    // Drawn on the 168-pixel grid around the middle of the body.
-    const step=Math.sin(t*3.2),clap=g?.clap>0?Math.sin(g.clap*Math.PI/.5):0;
-    const sway={lh:[-3*clap,-12*clap+2*step],rh:[3*clap,-12*clap-2*step],lf:[0,Math.min(0,4*step)],rf:[0,Math.min(0,-4*step)]};
-    const bob=Math.round(Math.sin(t*3.2*2)*1.5);
-    for(const id of ["lf","rf"])brush.drawImage(art[id],Math.round(limbs[id][0]-84+sway[id][0]),Math.round(limbs[id][1]-84+sway[id][1]));
-    brush.drawImage(art.body,-84,-84+bob);
-    if(g?.phase>=2){
-      // The pickled plum: a red star showing through the rice.
-      const glow=.65+.35*Math.sin(t*7);
-      brush.save();brush.translate(0,30+bob);
-      brush.globalAlpha=glow*.5;brush.fillStyle="#ff5a3c";for(let r=26;r>8;r-=6){brush.globalAlpha=glow*.16;brush.beginPath();brush.arc(0,0,r,0,tau);brush.fill()}
-      brush.globalAlpha=1;
-      for(const [size,color] of [[15,"#3a0d18"],[12,"#c22a35"],[7,"#ff7a55"]]){
-        brush.fillStyle=color;brush.beginPath();
-        for(let k=0;k<10;k++){const r=k%2?size*.45:size,u=-Math.PI/2+k*Math.PI/5;brush.lineTo(Math.round(r*Math.cos(u)),Math.round(r*Math.sin(u)))}
-        brush.fill();
-      }
-      brush.restore();
+  // The picture as it was drawn, 168 units wide around its middle. It only hops, leans and lands.
+  function figure(brush,g,t,alpha=1){
+    const clap=g?.clap>0?Math.sin(g.clap*Math.PI/.5):0,hop=g?Math.abs(Math.sin(t*3.2)):0,heat=g?.phase||0;
+    if(g){
+      // Light from the furnace keeps the black lines readable on the dark water.
+      const light=brush.createRadialGradient(0,0,20,0,0,112),color=["255,217,138","255,196,110","255,140,90","255,96,70"][heat];
+      light.addColorStop(0,"rgba("+color+",.8)");light.addColorStop(.62,"rgba("+color+","+(.5+.12*Math.sin(t*(3+heat*2)))+")");light.addColorStop(1,"rgba("+color+",0)");
+      brush.fillStyle=light;brush.fillRect(-112,-112,224,224);
     }
-    brush.drawImage(art.face,-84,-84+bob);
-    for(const id of ["lh","rh"])brush.drawImage(art[id],Math.round(limbs[id][0]-84+sway[id][0]),Math.round(limbs[id][1]-84+sway[id][1]));
+    brush.save();brush.imageSmoothingEnabled=true;brush.imageSmoothingQuality="high";brush.globalAlpha=alpha;
+    brush.translate(0,60);brush.rotate(Math.sin(t*3.2)*.045);brush.scale(1+.05*clap,1-.07*clap+.02*hop);
+    brush.drawImage(art.drawing,-84,-148-4*hop-10*clap,168,168);
+    brush.restore();
   }
   // The hatch opens, light pours out, and the body rises behind its near edge.
   function climb(e,g){
@@ -363,7 +355,7 @@ const onigiri=(()=>{
     ctx.globalAlpha=1;ctx.restore();
   }
   function draw(e){
-    if(!art.rice.complete||!art.body.complete)return;
+    if(!art.rice.complete||!art.drawing.complete)return;
     if(!turned)bake();
     const g=e.on;
     ctx.save();ctx.imageSmoothingEnabled=false;
@@ -385,9 +377,9 @@ const onigiri=(()=>{
     for(const r of g.rice)stamp(r);
     ctx.globalAlpha=1;
     for(const s of g.slams)if(s.t>.5){
-      const k=clamp((s.t-.5)/.3,0,1),h=-330*(1-k*k),img=art[s.hand];
+      const k=clamp((s.t-.5)/.3,0,1),h=-330*(1-k*k),[hx,hy,hw,hh]=hands[s.hand],size=.62;
       ctx.globalAlpha=s.t>.95?clamp((1.15-s.t)/.2,0,1):1;
-      ctx.drawImage(img,Math.round(s.x-img.width*1.7),Math.round(s.y-img.height*1.7+h),Math.round(img.width*3.4),Math.round(img.height*3.4));
+      ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(art.drawing,hx,hy,hw,hh,s.x-hw*size/2,s.y-hh*size/2+h,hw*size,hh*size);ctx.restore();
     }
     ctx.restore();
   }
@@ -417,10 +409,14 @@ const onigiri=(()=>{
     ctx.restore();
   }
   function portrait(size=96){
-    const c=document.createElement("canvas");c.width=c.height=size;
+    const c=document.createElement("canvas");c.width=c.height=size*3;c.style.imageRendering="auto";
     const b=c.getContext("2d");
-    const paint=()=>{b.clearRect(0,0,size,size);b.save();b.imageSmoothingEnabled=false;b.translate(size/2,size/2);b.scale(size/172,size/172);figure(b,null,0);b.restore()};
-    Promise.all(Object.values(art).map(i=>i.decode().catch(()=>{}))).then(paint);
+    const paint=()=>{
+      // Warm paper behind it, or the thin arms and legs would vanish into the dark tile.
+      b.fillStyle="#e2a75c";b.fillRect(0,0,size*3,size*3);b.imageSmoothingEnabled=true;b.imageSmoothingQuality="high";
+      b.drawImage(art.drawing,size*.06,0,size*2.88,size*2.88);
+    };
+    art.drawing.decode().then(paint,()=>{});
     return c;
   }
 
@@ -439,5 +435,5 @@ const onigiri=(()=>{
     updateSkillBar();updateHud();
   }
   const left=()=>{const e=run.enemies.find(e=>e.on);return e?Math.max(0,e.hp)/e.maxHp:0};
-  return {index,reach,start,tick,draw,damage,floor,portrait,launch,enter,left};
+  return {index,reach,drawing:art.drawing,start,tick,draw,damage,floor,portrait,launch,enter,left};
 })();
