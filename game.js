@@ -2727,9 +2727,13 @@ function updateHud() {
   hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushList.length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
   hudValue(ui["clock-label"], "textContent", run.op?(run.op.i+1)+"面・"+(run.op.leg+1)+"/3　残"+run.op.lives:run.polarStop!=null?"時間停止":run.rush?"BOSS RUSH":run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved,resonating(p,5));
-  const boss = run.enemies.findLast(e => e.type.boss||run.rush);
+  const depth=run.op?.depth;
+  const warden=depth?.kind===4&&depth.boss?.hp>0?depth.boss:null;
+  hudValue(ui["crypt-status"],"hidden",!warden);
+  const boss = warden||run.enemies.findLast(e => e.type.boss||run.rush);
   hudValue(ui["boss-hud"], "hidden", !boss || !!run.ascent || !!run.morph || !!run.intercept || !!run.fall || run.labIntro>0 || mode !== "playing");
   if (boss) {
+    if(warden)return crypt.hud(depth);
     if(run.guard||boss.type.skill==="mince"){
       const core=run.guard||boss;
       const arms=run.guard?livingArms():[];

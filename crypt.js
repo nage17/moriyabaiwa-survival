@@ -80,8 +80,9 @@ const crypt=(()=>{
      if(k===5)add("split",q,.45,.68,17,15,{speed:Math.min(760,distance(p,q)/.68)});
      if(k===6){drop(p,1.95,177);d.cd=3.5}
    }else{
+     q.facing=Math.cos(a)<0?-1:1;
      if(k===0)dash(3,.68,1320);
-     if(k===1){for(let j=-3;j<=3;j++)add("flame",q,.94,1.15,25,16,{a:a+j*.146,len:540})}
+     if(k===1){for(let j=-3;j<=3;j++)add("flame",q,.94,1.15,25,16,{a:a+j*.146,len:540,lane:j})}
      if(k===2)for(let i=-3;i<=3;i++){
        const launch=.48+Math.abs(i)*.105;
        add("rain",{x:clamp(p.x+i*104,-920,920),y:clamp(p.y+Math.sin(i*4)*95,-620,620)},launch+1.32,.33,83,21,
@@ -108,7 +109,7 @@ const crypt=(()=>{
      q.opening=Math.min(opening,q.opening+dt*20000);
    }
    if(id===0&&!q.air&&d.skill!==2&&distance(q,p)>90){const v=pos(q,aim(q,p),dt*83);Object.assign(q,v)}
-   if(id!==4&&id>=2&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash"||f.kind==="flame")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if(id!==4&&id>=2&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
+   if(id===3&&d.fx.some(f=>f.kind==="flame"||f.kind==="dash"||f.kind==="crush")){ /* planted attack */ }else if(id!==4&&id>=2&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash"||f.kind==="flame")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if(id!==4&&id>=2&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
    for(const f of d.fx){
      const {kind:k,r,a}=f;
      f.t+=dt;
@@ -157,16 +158,12 @@ const crypt=(()=>{
 
  function body(q){
    const d=run.op.depth,id=q.idCrypt,k=d.skill,t=d.age;
+   if(id===3)return abyss.body(q,d,frames);
    if(id===4)return eight.body(q);if(q.air)return;
    let sheet=id,row=0,col=0;
    if(id>=2){
      sheet=id===2?2:4;col=Math.floor(run.t*6)%5;
      if(id===2&&k>=4&&t<1.85){sheet=3;row=k-4;col=Math.min(4,Math.floor(t*3))}
-     if(id===3&&k>=0){
-       sheet=k<3?5:6;row=k%3;col=Math.min(4,Math.floor(t*(k===4?1.75:3.5)));
-       if(k===2){sheet=4;row=0;col=Math.floor(t*5)%5}
-       if(t>2.2&&k!==4){sheet=4;row=0;col=0}
-     }
      if(q.hp<=0){sheet=id===2?3:6;row=id===2?3:2;col=clamp(4-Math.floor(d.transition*(id===2?2:4)),0,4)}
    }
    const image=frames.get(sheet*100+row*10+col),w=[92,114,117,155][id];
@@ -222,6 +219,7 @@ const crypt=(()=>{
    if(d.transition){body(q);sigil(q.x,q.y,67+9*Math.sin(run.t*6),"#ff315e");return}
    for(const f of d.fx){
      const {x,y,a,r,t,kind:k}=f,warn=t<0;
+     if(id===3){abyss.paint(f,q);if(f.origin&&warn)battery(f,"#ff6737");continue}
      if(id===4&&eight.fx(f,run.player))continue;
      const c=k==="dive"||k==="fork"||k==="stab"?"#46f4ff":id===2?"#df75ff":"#ff6436";
      if(k==="dash"&&!warn){for(let i=1;i<=6;i++){const v=pos(f,a+Math.PI,i*12);plot(v.x,v.y,31-i*3,31-i*3,f.style===2?"#c2a58099":"#ff632799")}}
@@ -285,15 +283,183 @@ const crypt=(()=>{
        }
      }
    }
-   ctx.fillStyle="#120c21";ctx.fillRect(q.x-93,q.y-91,186,25);
-   ctx.fillStyle="#ffcc74";ctx.fillRect(q.x-90,q.y-72,180*Math.max(0,q.hp/q.maxHp),4);
-   if(id===2||id===3){
-     ctx.fillStyle="#1c1430";ctx.fillRect(q.x-93,q.y-66,186,5);
-     ctx.fillStyle=q.exposed?"#ffe376":"#80dcff";
-     ctx.fillRect(q.x-90,q.y-65,180*(q.exposed?Math.min(1,d.cd/1.25):q.opening/opening),3);
-   }
-   ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.fillStyle=q.exposed?"#ffe376":"#fff3cb";
-   ctx.fillText((id===4&&q.last?q.linked.filter(e=>e.hp>0).length+"体残存　":"")+((id===1||id===4)&&q.hp<=q.maxHp*.5?"激昂　":"")+(q.exposed?"結界崩壊　攻撃好機！":skills[id][d.skill]||"出現"),q.x,q.y-76)
  }
- return {start,tick,paint,body,load,names,skills,trident,sealedHit}
+ function hud(d){
+   const q=d.boss,id=q.idCrypt,seal=id===2||id===3;
+   const rage=(id===1||id===4)&&q.hp<=q.maxHp*.5;
+   hudValue(ui["boss-name"],"textContent",q.type.name+(rage?"【激昂】":""));
+   hudValue(ui["boss-hp"],"max",q.maxHp);
+   hudValue(ui["boss-hp"],"value",q.hp);
+   const left=id===4&&q.last?q.linked.filter(e=>e.hp>0).length+"体残存　":"";
+   hudValue(ui["crypt-action"],"textContent",left+(q.exposed?"結界崩壊　攻撃好機！":skills[id][d.skill]||"出現"));
+   const bar=ui["crypt-seal"];
+   hudValue(bar,"hidden",!seal);
+   if(seal){
+     hudValue(bar,"className",q.exposed?"open":"");
+     hudValue(bar,"value",q.exposed?clamp(d.cd/1.25,0,1):q.opening/opening)
+   }
+ }
+ return {start,tick,paint,body,hud,load,names,skills,trident,sealedHit}
+})();
+
+ // Destruction arts. Poses follow the live attack clock, including early wall impacts.
+const abyss=(()=>{
+ const {sin,cos,PI,round}=Math, tau=PI*2;
+ const cache=new Map();
+ function tile(name,rows,palette){
+   if(!cache.has(name)){
+     const c=document.createElement("canvas");c.width=rows[0].length;c.height=rows.length;
+     const g=c.getContext("2d");
+     rows.forEach((row,y)=>[...row].forEach((v,x)=>{if(v!=="."){g.fillStyle=palette[+v];g.fillRect(x,y,1,1)}}));
+     cache.set(name,c)
+   }
+   return cache.get(name)
+ }
+ const heat=["#461730","#882039","#e4381a","#ff7321","#ffbc35","#fff69c","#fffef2"];
+ const fire=()=>tile("fire",[
+ "....2.....2...........",".....22....2222.......","..2....2332.23332.....",
+ "....22223333344332....","2233333344444555432...","...33444445555555432..",
+ ".....2334455566665432.","..2333445556666665432.","334445555556666655432.",
+ "...23333445555554432..","......2333344444332...","...23332..2333322.....",
+ "..22.....222.........."],heat);
+ const ghost=()=>tile("ghost",[
+ ".....33333.....","...33555543....","..3455555543...","..35545545543..",
+ ".345433334543..",".344011110443..",".343000300033..","..33001310032..",
+ "..23333233332..","...232101232...","..3223101322...","..32.21212.23..",
+ ".32..21.12..2..","..2..1...2..1.."],["#130d23","#54258b","#a33bec","#e08cff","#ffd5fc","#ffffff"]);
+ function stamp(im,x,y,w,h){
+   ctx.drawImage(im,round(x-w/2),round(y-h/2),round(w),round(h))
+ }
+ function body(q,d,frames){
+   const t=d.age,k=d.skill,crush=d.fx.find(f=>f.kind==="crush");
+   let key=400+Math.floor(run.t*6)%5,y=sin(run.t*5)*3,s=172,tilt=0;
+   if(q.hp<=0)key=620+clamp(4-Math.floor(d.transition*4.5),0,4);
+   else if(k===0){
+     key=crush?(crush.t<0?503:504):t<.42?500:t<.68?501:t<1.23?502:504;
+     if(key===502){s=194;tilt=clamp(Math.sin(d.fx.find(f=>f.kind==="dash")?.a||0)*q.facing,-.55,.55)}
+     if(crush)y=crush.t<0?-32*sin(-crush.t*PI/.33):10*(1-crush.t/.36)
+   }else if(k===1){
+     key=t<.31?510:t<.65?511:t<.94?512:t<2.09?513:514;
+     if(key===513){tilt=.035*sin(t*38);s+=4*sin(t*32)}
+   }else if(k===2){
+     key=t<.22?600:t<.48?601:t<.94?503:410+Math.floor(t*7)%5;
+     y+=t<.48?0:Math.max(0,1-(t-.48)*2)*6
+   }else if(k===3){
+     key=t<.46?600:t<.8?601:t<1.35?602:t<1.94?603:604;
+     y-=12*sin(Math.min(PI,t*1.4))
+   }else if(k===4){
+     key=t<.42?610:t<1.18?611:t<2.15?612:t<2.57?613:614;
+     y-=t<2.15?Math.min(1,t*2)*42:0;
+     if(q.exposed)s=159
+   }
+   const im=frames.get(key);
+   ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(round(q.x),round(q.y));
+   for(let j=-3;j<=3;j++)plot(0,56+j*3,96-j*j*8,3,"#10081788");
+   ctx.scale(q.facing||1,1);ctx.translate(0,round(y-8));ctx.rotate(tilt);
+   if(im?.naturalWidth)stamp(im,0,0,s,s);else pixelRing(0,0,35,"#ffbb54",4);
+   ctx.restore()
+ }
+ // Pixel clusters with a hot rim, then a broken crust as the plume cools.
+ function cloud(frame){
+   const name="ash"+frame;
+   if(cache.has(name))return cache.get(name);
+   const c=document.createElement("canvas");c.width=c.height=49;
+   const g=c.getContext("2d");
+   for(let y=-24;y<=24;y++)for(let x=-24;x<=24;x++){
+     const a=Math.atan2(y,x),r=Math.hypot(x,y);
+     const lobe=sin(a*7+frame*.34)+.68*cos(a*11-frame*.52)+.34*sin(x*2+y*3);
+     const v=20-r+lobe*2.5;
+     if(v<0||frame>4&&v>26-frame*3+lobe)continue;
+     const n=v*.35+1+sin(x*.55+frame)*cos(y*.5)*1.7-frame*.37;
+     g.fillStyle=heat[clamp(Math.floor(n),0,6)];g.fillRect(x+24,y+24,1,1)
+   }
+   cache.set(name,c);return c
+ }
+ function blast(r,u,stone){
+   const edge=r*Math.sqrt(u),frame=Math.floor(u*8);
+   ctx.globalAlpha=1-u*u;
+   for(let j=0;j<14;j++){
+     const a=j*tau/14,b=edge*(.69+.3*sin(j*72)**2),x=cos(a),y=sin(a);
+     if(stone){
+       pixelLine(0,0,x*b*.58,y*b*.58,"#321324",10);
+       pixelLine(x*b*.58,y*b*.58,x*b-y*8,y*b+x*8,"#ff8f35",4);
+       plot(x*b,y*b-29*sin(PI*u),10,11,"#382137");plot(x*b-2,y*b-3-29*sin(PI*u),7,4,"#ffbc68")
+     }else{
+       pixelLine(x*b*.68,y*b*.68,x*b,y*b,j%2?"#ff8a25":"#ffde79",4);
+       if(j%2)stamp(cloud(frame),x*b*.56,y*b*.56,edge*.86,edge*.86)
+     }
+   }
+   pixelRing(0,0,round(edge),u<.5?"#ffeb93":"#e54929",5);
+   const s=10+edge*(stone?.82:1.25);stamp(cloud(frame),0,0,s,s)
+ }
+
+
+ function paint(f,q){
+   const {x,y,a,r,t,kind:k}=f,u=t<0?1+t/f.delay:clamp(t/f.life,0,1);
+   ctx.save();ctx.translate(round(x),round(y));ctx.imageSmoothingEnabled=false;
+   if(k==="dash"||k==="flame"){
+     ctx.rotate(a);
+     const len=f.len||f.speed*f.life;
+     if(t<0){
+       ctx.fillStyle="#ff441c28";ctx.fillRect(0,-r,len,r*2);
+       if(!f.lane||Math.abs(f.lane)===3){
+         for(let i=0;i<6;i++){
+           const p=len*(i+u)/6;
+           for(const side of [-1,1])pixelLine(p-10,side*7,p,0,"#ffbf75",3)
+         }
+       }
+       for(const side of [-1,1])if(!f.len||f.lane===3*side)pixelLine(0,side*r,len,side*r,"#ff765a",3)
+     }else if(k==="dash"){
+       for(let j=-3;j<=3;j++){
+         const tail=60+65*(1+sin(39*t+j*6.8));
+         pixelLine(-tail,j*10,-38,j*8,"#a61632",7);
+         pixelLine(-tail*.85,j*10,-41,j*8,"#ffbf42",3)
+       }
+     }else{
+       const flame=fire();
+       for(let j=0;j<10;j++){
+         const v=(j+(t*8+Math.abs(f.lane)*.4)%1)/10,p=30+v*485;
+         const w=83+25*sin(j*75-t*20);
+         stamp(flame,p,sin(j*13+t*19)*5,w,32+v*25);
+         plot(p,cos(j*61+t*19)*27,7,3,"#ffb236")
+       }
+     }
+   }else if(k==="soul"){
+     const im=ghost();ctx.rotate(Math.atan2(q.y-y,q.x-x));
+     for(let j=14;j>0;j--){
+       const b=sin(j*.48+run.t*9)*j*.75;
+       plot(-j*4,b,7,18-j,"#6a229b");plot(-j*4,b-2,5,Math.max(1,10-j*.65),"#dc7bff")
+     }
+     ctx.rotate(-Math.atan2(q.y-y,q.x-x));stamp(im,0,0,32,30);
+     if(t<0)pixelRing(0,0,round(35-14*u),"#dd87ff",3)
+   }else if(t<0){
+     const sun=k==="sun";
+     plot(0,0,3,32,"#ffba61");plot(0,0,32,3,"#ffba61");
+     pixelRing(0,0,r,"#ff6748",4);
+     pixelRing(0,0,round(r*(1-u)),"#ffca75",3);
+     for(let j=0;j<(sun?24:8);j++){
+       const b=t*.65+j*tau/(sun?24:8),dx=cos(b),dy=sin(b);
+       pixelLine(dx*r,dy*r,dx*(r-14),dy*(r-14),"#fff3ac",4);
+       if(sun)for(let i=0;i<10;i++){
+         const g=b-i*.017,h=r-24-i*2;
+         plot(cos(g)*h,sin(g)*h,5,5,i<3?"#ffd283":"#c22c47")
+       }
+     }
+     if(sun){
+       const size=22+u*68;
+       stamp(cloud(Math.floor(run.t*10)%4),0,0,size*3,size*3);
+       for(let j=-round(size);j<=size;j+=2)plot(0,j,round(2*Math.sqrt(Math.max(0,size*size-j*j))),2,"#110919");
+       pixelRing(0,0,round(size),"#ff4434",4);
+       for(let j=0;j<5;j++){
+         const b=t*2+j*tau/5;
+         for(let i=0;i<30;i++){
+           const g=b-i*.035,h=size+8+i*3;
+           plot(cos(g)*h,sin(g)*h,6,6,i%5?"#ff5649":"#ffde82")
+         }
+       }
+     }
+   }else blast(r,u,k==="crush");
+   ctx.restore()
+ }
+ return {body,paint}
 })();

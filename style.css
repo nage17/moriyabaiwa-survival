@@ -665,3 +665,11 @@ progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, 
 #kit .need{color:#ff9386}
 
 #kit .kit-current{padding:7px 10px;margin:9px 0;background:#322b34;border:1px solid #ba9160;color:#ffe39b;font-weight:bold}
+#crypt-status:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:2px; font-size:11px; color:#ffd694 }
+#crypt-seal { --bar:#80dcff; height:4px; width:32%; margin:0 }
+#crypt-seal.open { --bar:#ffe376 }
+#crypt-action { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+@media(max-width:700px){
+  .topline .boss-hud:has(#crypt-status:not([hidden])) { position:fixed; top:45px; left:50%; transform:translateX(-50%); width:min(340px,96vw); height:fit-content }
+  #game:has(#boss-hud:not([hidden]) #crypt-status:not([hidden])) .hud-player { margin-top:88px }
+}

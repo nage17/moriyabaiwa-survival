@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10191b">
 <title>ソヴィエトサバイバー</title>
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=51">
 <script src="enemy-art.js?v=25" defer></script>
 <script src="workshop.js?v=53" defer></script>
 <script src="arsenal.js?v=32" defer></script>
@@ -30,7 +30,7 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=9" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="orders.js?v=36" defer></script>
+<script src="orders.js?v=37" defer></script>
 <script src="research.js?v=16" defer></script>
 <script src="sectors.js?v=7" defer></script>
 <script src="march-art.js?v=5" defer></script>
@@ -47,7 +47,7 @@
 <script src="crypt-art.js?v=1" defer></script>
 <script src="eight-art.js?v=3" defer></script>
 <script src="eight.js?v=3" defer></script>
-<script src="crypt.js?v=8" defer></script>
+<script src="crypt.js?v=9" defer></script>
 <script src="vault.js?v=8" defer></script>
 <link rel="stylesheet" href="dispatch.css?v=1">
 <script src="station-art.js?v=1" defer></script>
@@ -55,7 +55,7 @@
 <script src="sortie-logic.js?v=1" defer></script>
 <script src="sortie-escape.js?v=1" defer></script>
 <script src="dispatch.js?v=1" defer></script>
-<script src="game.js?v=179" defer></script>
+<script src="game.js?v=180" defer></script>
 <script src="lab.js?v=36" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <style>body.atomic .hud-player>progress~*{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
@@ -69,6 +69,7 @@
     <div class="brand"><span class="mark" aria-hidden="true">★</span><span>ソヴィエトサバイバー</span></div>
     <div class="boss-hud" id="boss-hud" hidden>
       <span id="boss-name"></span><progress id="boss-hp" aria-label="ボスの体力"></progress>
+      <div id="crypt-status" hidden><span id="crypt-action"></span><progress id="crypt-seal" aria-label="結界・反撃の残り"></progress></div>
     </div>
     <div class="tools">
       <button id="bgm" class="tool" type="button" aria-pressed="true" title="Soviet March" hidden>BGM ON</button>
