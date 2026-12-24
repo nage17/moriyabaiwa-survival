@@ -268,16 +268,11 @@ function collectionPage(right,o,p,render,selected,remember){
   inspect(selected)
 }
 function journalSettings(right,panel){
-  right.innerHTML="<h3>音と演出</h3>";
+  right.innerHTML="<h3>音と表示</h3>";
   const controls=document.createElement("div");controls.className="j-controls";right.append(controls);
-  for(const [i,el] of [ui.bgm,ui.sound,ui.actions.querySelector('[aria-pressed]')].entries()){
-    if(!el)continue;
-    const btn=button("","tool switch",()=>el.click());
-    function sync(){btn.textContent=el.textContent;btn.setAttribute("aria-pressed",String(/ON/.test(el.textContent)))}
-    sync();controls.append(btn);
-    const observer=new MutationObserver(sync);observer.observe(el,{childList:true});
-    btn.dispose=()=>{observer.disconnect();panel.removeEventListener("close",btn.dispose)};
-    panel.addEventListener("close",btn.dispose,{once:true})
+  for(const source of [ui.bgm,ui.sound,ui.actions.querySelector("[aria-pressed]"),...viewSwitches]){
+    if(!source)continue;
+    const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
   }
   const original=document.getElementById("branch-opacity"),copy=original.cloneNode(),label=document.createElement("label"),value=document.createElement("output");
   copy.removeAttribute("id");copy.value=original.value;value.value=copy.value+"%";

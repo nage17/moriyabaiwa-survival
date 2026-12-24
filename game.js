@@ -3080,6 +3080,17 @@ function effectsSwitch(){
   refresh();
   return control;
 }
+// Optional overlays. Hiding the stick leaves drag steering untouched.
+const viewSwitches=[["スティック","ussr-stick","show-stick",true],["スキル表示","ussr-skill-bar","show-skills",false]].map(([label,key,look,initial])=>{
+  let on=initial;
+  try{on=(localStorage.getItem(key)??(initial?"on":"off"))==="on"}catch{}
+  const control=button("","tool",()=>{on=!on;writeFlag(key,on);refresh()});
+  function refresh(){
+    control.textContent=label+" "+(on?"ON":"OFF");control.setAttribute("aria-pressed",String(on));
+    ui.game.classList.toggle(look,on);
+  }
+  refresh();return control;
+});
 const labEffects=effectsSwitch();
 ui.lab.querySelector(".lab-body").prepend(labEffects);
 function pauseInventory(){
@@ -3129,7 +3140,7 @@ function pauseGame() {
     ui.actions.append(button("セーブ", "tool", event=>suspendRun(event,true)));
     ui.actions.append(button("保存して中断", "tool", event=>suspendRun(event,false)));
   }
-  ui.actions.append(effectsSwitch(),mirrorSwitch(ui.bgm),mirrorSwitch(ui.sound));
+  ui.actions.append(effectsSwitch(),mirrorSwitch(ui.bgm),mirrorSwitch(ui.sound),...viewSwitches.map(mirrorSwitch));
   if (run.partner) ui.actions.append(button("協力を終了", "tool quit", ()=>closeCoop()));
   else ui.actions.append(button("終了", "tool quit", async()=>{
     if(savingRun || !window.confirm("このプレイを終了してホームへ戻りますか？"))return;
@@ -3140,6 +3151,7 @@ function pauseGame() {
 }
 function mirrorSwitch(source){
   const copy=button("","tool",()=>source.click());
+  copy.dataset.view=viewSwitches.indexOf(source);
   const sync=()=>{copy.textContent=source.textContent;copy.setAttribute("aria-pressed",source.getAttribute("aria-pressed"))};
   sync();
   const watch=new MutationObserver(()=>copy.isConnected?sync():watch.disconnect());
@@ -4334,7 +4346,7 @@ function showSound(){
   ui.sound.setAttribute("aria-pressed", String(soundWanted));
 }
 showSound();
-for(const source of [ui.bgm,ui.sound]){
+for(const source of [ui.bgm,ui.sound,...viewSwitches]){
   const copy=mirrorSwitch(source);copy.classList.add("switch");ui.policy.parentElement.append(copy);
 }
 async function wakeSound(){

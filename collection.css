@@ -33,7 +33,7 @@
 #journal .issue{width:100%;margin-top:11px}
 
 /* Sound and effects page */
-.j-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.j-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .j-controls .tool{min-height:56px}
 #journal section label{display:grid;grid-template-columns:auto 1fr 3.4em;align-items:center;gap:12px;margin:22px 0;font-size:15px}
 #journal section input{width:100%;min-height:32px;accent-color:#9d241b}
@@ -48,7 +48,7 @@
   .j-catalog{display:block}
   .inventory{grid-template-columns:repeat(6,minmax(0,1fr));padding:6px}
   /* The card stays in view while browsing the shelves. */
-  .dossier{top:auto;bottom:0;z-index:2;max-height:40dvh;overflow:auto;margin:8px -6px -8px;padding:10px;font-size:13px}
+  .dossier{top:auto;bottom:0;z-index:2;max-height:40dvh;overflow:auto;margin:8px -6px -4px;padding:10px;font-size:13px}
   .dossier>canvas{width:58px;height:58px}
   .item-title{font-size:16px}
   .item-effect{font-size:14px}

@@ -2,9 +2,9 @@
 
 /* Expedition notebook: red cover, riveted corners, ruled paper */
 #journal{
-  --page:#ecd3a0;--sheet:#fbebc4;--print:#35221b;--faded:#735340;--stamp:#8d231c;--rule:#c19c63;--good:#1c6150;
-  width:min(1020px,98vw);max-width:none;max-height:96dvh;padding:0;overflow:auto;color:var(--print);font-size:14px;line-height:1.5;
-  border:20px solid;border-image:url("ui-frame.png") 12/24px;background:#5a1a1c;image-rendering:pixelated;scrollbar-color:#ab7648 #482026;
+  --page:#e7d8b9;--sheet:#f5ecd6;--print:#2a1c17;--faded:#5f4636;--stamp:#8d1f1a;--rule:#b99f74;--good:#14584a;
+  --zoom:1;width:min(1060px,98vw);max-width:none;max-height:calc(96dvh / var(--zoom));zoom:var(--zoom);padding:0;overflow:auto;color:var(--print);font-size:15px;line-height:1.5;
+  border:20px solid;border-image:url("ui-frame.png") 12/24px;background:#54191b url("ui-leather.png") 0 0/64px;image-rendering:pixelated;scrollbar-color:#ab7648 #482026;
   background-clip:border-box;background-origin:border-box
 }
 #journal::backdrop{background:#0e131ad9}
@@ -15,14 +15,16 @@
 #journal header b{margin-left:auto;font-weight:400;font-size:18px}
 
 /* Index tabs along the top edge */
-#journal nav{position:sticky;top:-1px;z-index:4;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:8px 3px 0;background:#5a1a1c}
-#journal nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:46px;padding:4px 2px;border:2px solid #290f12;border-bottom:0;background:#8f6a45;color:#fff0cc;font-size:15px;box-shadow:inset 2px 2px #b98d5c}
+#journal nav{position:sticky;top:-1px;z-index:4;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:8px 3px 0;background:#54191b url("ui-leather.png") 0 0/64px}
+#journal nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:46px;padding:4px 2px;border:2px solid #290f12;border-bottom:0;background:#7d5c40;color:#fff0cc;font-size:16px;box-shadow:inset 2px 2px #a98256}
 #journal nav button:hover{background:#a67c50}
 #journal nav canvas{width:33px}
 #journal nav button[aria-pressed=true]{background:var(--page);color:var(--stamp);box-shadow:inset 0 5px #c8352a}
 
-.j-spread{display:grid;grid-template-columns:270px 1fr;margin-bottom:-6px;background:var(--page) repeating-linear-gradient(0deg,#a26e351c 0 2px,transparent 2px 8px)}
-#journal aside{padding:12px 14px 8px;border-right:4px double #8a5a33;background:#d9b87f66}
+.j-spread{display:grid;grid-template-columns:292px 1fr;gap:2px}
+/* Two loose sheets bound into the cover, each with its own worn edge */
+#journal :is(aside,section){border:18px solid;border-image:url("ui-sheet.png") 16/32px round;background:url("ui-paper.png") 0 0/256px;background-clip:padding-box;box-shadow:inset 0 0 0 16px transparent}
+#journal aside{padding:4px 2px 2px}
 #journal aside>canvas{display:block;width:100%;height:124px;object-fit:cover;object-position:50% 54%;border:4px solid #4a2b22;outline:2px solid #d59a4e;outline-offset:-4px}
 .j-id{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:15px;color:var(--stamp)}
 .j-id span{color:var(--print)}
@@ -41,10 +43,10 @@
 .j-works canvas{flex:none;width:28px}
 .j-works b{position:absolute;right:-3px;top:-6px;padding:0 5px;border:2px solid #100f19;background:#69ffbe;color:#100f19;font-weight:400;font-size:12px;line-height:16px}
 
-#journal section{min-width:0;padding:4px 18px 18px}
-#journal h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 8px;padding-bottom:4px;border-bottom:4px double var(--stamp);font-weight:400;font-size:18px;color:var(--stamp)}
+#journal section{min-width:0;padding:0 6px 6px}
+#journal h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 8px;padding-bottom:4px;border-bottom:4px double var(--stamp);font-weight:400;font-size:19px;color:var(--stamp)}
 #journal h3 span{font-size:13px;color:var(--faded)}
-#journal section>p{margin:9px 0;font-size:14px;line-height:1.65}
+#journal section>p{margin:9px 0;font-size:15px;line-height:1.65}
 #journal section>.j-small{font-size:13px;color:var(--faded)}
 
 /* Status */
@@ -53,15 +55,15 @@
 .j-grid button:hover{background:#fff6de}
 .j-grid canvas{flex:none;width:33px}
 .j-stat{min-width:0;line-height:1.25}
-.j-stat small{display:block;font-size:13px;color:var(--faded)}
-.j-stat b{font-weight:400;font-size:17px;white-space:nowrap}
+.j-stat small{display:block;font-size:14px;color:var(--faded)}
+.j-stat b{font-weight:400;font-size:18px;white-space:nowrap}
 .j-grid [data-change="1"] b{color:var(--good)}
 .j-grid [data-change="1"] b::after{content:"▲";margin-left:3px;font-size:11px}
 .j-grid [data-change="-1"] b{color:#b1271c}
 .j-grid [data-change="-1"] b::after{content:"▼";margin-left:3px;font-size:11px}
 .j-grid button[aria-pressed=true]{border-color:#5d1512;background:var(--stamp)}
 .j-grid button[aria-pressed=true] :is(b,small){color:#fff0cc}
-.j-detail{position:sticky;bottom:0;z-index:2;margin:14px -8px -8px;padding:9px 13px;border:2px solid #100f19;border-left:8px solid #c8352a;background:#2c2430;color:#f6e5c4;font-size:14px;line-height:1.55}
+.j-detail{position:sticky;bottom:0;z-index:2;margin:14px -8px -6px;padding:9px 13px;border:2px solid #100f19;border-left:8px solid #c8352a;background:#2c2430;color:#f6e5c4;font-size:15px;line-height:1.55}
 .j-detail strong{display:block;font-weight:400;font-size:16px;color:#ffd182}
 .j-detail small{margin-left:12px;font-size:13px;color:#cdb893}
 .j-effects{display:grid;gap:5px;margin:0;padding:0;list-style:none}
@@ -127,7 +129,11 @@
 #journal .pause-kit{grid-area:auto;margin:14px 0 0;max-height:none;color:#fff0d1}
 #journal .pause-kit h3{border-color:#956948;color:#ffd182;margin-top:0;font-size:16px}
 
+/* Large desktop windows: the whole notebook grows with the screen. */
+@media(min-width:1400px) and (min-height:760px){#journal{--zoom:1.25}}
+@media(min-width:1900px) and (min-height:1040px){#journal{--zoom:1.5}}
 @media(max-width:849px){
+  #journal :is(aside,section){border-width:12px;border-image-width:24px}
   #journal{width:100vw;max-height:100dvh;border-width:14px;border-image-width:18px}
   #journal header{margin:-4px 0 0;border-width:10px;padding-left:4px}
   #journal header strong{font-size:19px}
@@ -135,10 +141,10 @@
   #journal nav{padding:6px 2px 0;gap:2px}
   #journal nav button{flex-direction:column;gap:0;font-size:12px;letter-spacing:-.5px;padding:4px 0 3px}
   #journal nav canvas{width:28px}
-  .j-spread{display:block;margin-bottom:-4px}
+  .j-spread{display:block}
   /* The soldier's page belongs to the first tab; the others start at once. */
   #journal:not([data-page="0"]) aside{display:none}
-  #journal aside{display:grid;grid-template-columns:112px 1fr;gap:0 11px;align-content:start;padding:11px 10px 12px;border-right:0;border-bottom:4px double #8a5a33}
+  #journal aside{display:grid;grid-template-columns:112px 1fr;gap:0 11px;align-content:start;padding:0}
   #journal aside>canvas{grid-row:1/4;align-self:center;height:auto}
   .j-id{margin-top:0}
   .j-health{margin:4px 0 0}
@@ -147,9 +153,9 @@
   .j-gear:first-child{grid-column:1/-1}
   .j-works{grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:5px}
   .j-works .tool{flex-direction:column;gap:2px;padding:6px 1px;font-size:12px;letter-spacing:-.5px}
-  #journal section{padding:0 10px 12px}
+  #journal section{padding:0 2px 2px;margin-top:2px}
   .j-grid{grid-template-columns:1fr 1fr}
-  .j-detail{margin:12px -6px -8px}
+  .j-detail{margin:12px -6px -4px}
   .j-now{grid-template-columns:62px 1fr;gap:10px;padding:10px}
   .j-now>canvas{width:62px;height:62px}
   .j-now dl{grid-column:1/-1}

@@ -138,6 +138,8 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #boss-hp { --bar: #ffb03a; height: 12px; margin-top: 3px; box-shadow: 0 0 0 2px var(--night); }
 #crypt-status:not([hidden]) { justify-content: flex-start; font-size: 12px; margin-top: 5px; color: var(--cream); }
 #incident { grid-area: incident; justify-self: center; padding: 3px 12px; font-size: 13px; line-height: 1.5; color: #ffe797; background: #301921e8; border-left: 4px solid #f44; }
+/* Off unless the player asks for it; the pause screen always lists skills. */
+#game:not(.show-skills) #skill-bar, #game:not(.show-stick) #stick { display: none; }
 #skill-bar { grid-area: skills; display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; pointer-events: auto; }
 #skill-bar li { position: relative; padding: 4px; background: #191924d9; border: 2px solid var(--bronze); outline: 2px solid var(--night); outline-offset: -4px; cursor: help; }
 #skill-bar li b { position: absolute; right: -2px; bottom: -2px; padding: 0 2px; background: var(--night); color: var(--cream); font-size: 12px; font-weight: 400; line-height: 12px; }
@@ -255,6 +257,11 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 .order-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin: 0; align-self: start; }
 .order-bar .tool { position: relative; grid-column: span 2; padding: 6px 4px; font-size: 14px; }
 .order-bar .switch { grid-column: span 3; }
+/* The stick only matters where there is a finger to steer with. */
+@media not all and (any-pointer: coarse) {
+  [data-view="0"] { display: none; }
+  .order-bar .switch { grid-column: span 2; }
+}
 #news[data-fresh=true]::after { content: "新着"; position: absolute; top: -9px; right: -4px; padding: 0 6px; background: var(--gold); color: #331816; border: 2px solid var(--night); font-size: 12px; line-height: 16px; }
 #intro footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--muted); }
 #intro footer p { margin: 0; }
@@ -314,13 +321,17 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 .pause-status dt { font-size: 13px; color: var(--gold); }
 .pause-status dd { margin: 0; color: var(--cream); }
 .pause-status > div:not(.wide) dd { font-size: 17px; }
-#modal[data-kind=pause] #actions { order: 3; grid-column: 1; grid-template-columns: repeat(6, 1fr); align-content: start; }
-#modal[data-kind=pause] #actions > * { grid-column: span 2; padding-inline: 6px; }
-#modal[data-kind=pause] #actions .journal-entry { grid-column: span 3; }
+#modal[data-kind=pause] #actions { order: 3; grid-column: 1; grid-template-columns: repeat(12, 1fr); align-content: start; }
+#modal[data-kind=pause] #actions > * { grid-column: span 4; padding-inline: 6px; }
+#modal[data-kind=pause] #actions .journal-entry { grid-column: span 6; }
 #modal[data-kind=pause] #actions .primary { grid-column: 1 / -1; }
-#modal[data-kind=pause] #actions :is(.wide, .quit) { grid-column: span 3; order: 1; }
+#modal[data-kind=pause] #actions :is(.wide, .quit) { grid-column: span 6; order: 1; }
 #modal[data-kind=pause] #actions:not(:has(.wide)) .quit { grid-column: 1 / -1; }
 #modal[data-kind=pause] #actions [aria-pressed] { font-size: 13px; }
+#modal[data-kind=pause] #actions :is([data-view="0"], [data-view="1"]) { grid-column: span 6; }
+@media not all and (any-pointer: coarse) {
+  #modal[data-kind=pause] #actions [aria-pressed][aria-pressed] { grid-column: span 3; padding-inline: 2px; }
+}
 #actions .journal-entry { min-height: 52px; padding: 8px; font-weight: 400; font-size: 16px; }
 #actions .tool { font-size: 14px; }
 .pause-kit { order: 4; grid-column: 2; grid-row: 2 / span 3; min-width: 0; margin-top: 14px; padding: 12px; background: var(--well); border: 2px solid var(--bronze); box-shadow: 0 0 0 2px var(--night); max-height: calc(100dvh - 180px); overflow: auto; }

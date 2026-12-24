@@ -231,7 +231,6 @@ function openJournal(direct=false){
   let tab=0,selected=4,scope=0,catalogId=b.owned.at(-1)??32;
   function render(){
     syncLedger();
-    for(const el of panel.querySelectorAll(".j-controls button"))el.dispose();
     panel.dataset.page=tab;
     panel.innerHTML='<header><strong>★ 遠征手帳</strong><b>'+fmt(p.research.points)+' RP</b><button type="button" class="tool" aria-label="手帳を閉じる">閉じる</button></header><nav aria-label="手帳のページ"></nav><div class="j-spread"><aside></aside><section></section></div>';
     panel.querySelector("header button").onclick=()=>panel.close();
