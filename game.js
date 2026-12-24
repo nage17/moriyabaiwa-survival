@@ -2667,6 +2667,7 @@ function update(dt) {
     if (distance(victim, enemy) < enemy.type.size + 12) hurt((enemy.type.boss ? 18 : 10) * enemy.tuning.damage,undefined,victim,enemy.type.boss);
   }
 
+  bossArts.tick(dt);
   const captain=run.enemies.find(e=>e.rally&&e.hp>0);
   if(captain){captain.rally=false;callMembers(captain)}
   if(run.wyrms)tickWyrmField(dt);
@@ -4200,6 +4201,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     });
     drawOreField();
     });
+    if(bossArts.active())effectsPass(()=>bossArts.paint(false,camera,viewWidth,viewHeight));
     for(const enemy of run.enemies){
       if(enemy.type.boss)continue;
       if(!enemy.type.skill&&!enemy.jump&&!enemy.charge&&!enemy.expire){
@@ -4283,6 +4285,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     const veil=run.enemies.find(e=>e.cast?.kind==="veil");
     if(veil)drawVeil(veil.cast,leadHero());
     });
+    if(bossArts.active())effectsPass(()=>outlined(()=>bossArts.paint(true,camera,viewWidth,viewHeight)));
     // Shots from the hidden wardens stay above the hero's own auras.
     if(run.op?.depth?.kind===4)crypt.paint(run.op.depth,true);
     if(signal)drawSignal(signal,camera,viewWidth,viewHeight);
