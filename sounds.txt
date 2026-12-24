@@ -1,4 +1,2 @@
-Stable Audio Open Small / stabilityai/stable-audio-open-small
-Generated via https://huggingface.co/spaces/habib926653/stable-audio-open-small-demo
-Three source recordings: metallic sword slash, body punch, mechanical button.
-Trimmed, layered, pitch shifted, delayed, normalized. Mono 22050 Hz.
+Sound effects are original: synthesised from scratch in code, with no recordings.
+Mono 22050 Hz, 16 bit. Replaces the earlier Stable Audio Open Small bank.

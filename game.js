@@ -877,18 +877,31 @@ function writeFlag(key,on){
 }
 
 // Lazy, local sample bank. Keep synthesised cues as a fallback.
-let sampleLoad,fxBus,activeSamples=0;
+let sampleLoad,fxBus,activeSamples=0,voiceTurn=0;
+const fxLevel=.36;
+const fxHeat=new Map(),tuned=new Set(["click","gem","level","loot","research","win","fail","ring"]);
+// Evens out how loud callers ask to be, and softens a cue the more it repeats.
+function fxVolume(id,volume,now){
+  const last=fxHeat.get(id),heat=last?last.heat*Math.exp((last.at-now)/.7):0;
+  fxHeat.set(id,{heat:heat+1,at:now});
+  return .13*(volume/.13)**.6*Math.max(.4,1/Math.sqrt(1+heat*.6));
+}
 const fxBuffers=new Map(),fxNext=new Map();
 function enableSamples(){
   if(!fxBus){
     fxBus=audio.createGain();
-    fxBus.connect(audio.destination);
+    // Crowded moments are pressed down instead of piling up over the music.
+    const press=audio.createDynamicsCompressor(),out=audio.createGain();
+    press.threshold.value=-30;press.knee.value=12;press.ratio.value=5;
+    press.attack.value=.004;press.release.value=.18;
+    out.gain.value=fxLevel;
+    fxBus.connect(press).connect(out).connect(audio.destination);
   }
   fxBus.gain.setTargetAtTime(sound&&!silenced?1:0,audio.currentTime,.008);
   if(!sound||sampleLoad)return;
   const script=document.createElement("script");
   sampleLoad=script;
-  script.src="sound-bank.js?v=2";
+  script.src="sound-bank.js?v=3";
   script.onerror=()=>{sampleLoad=null;script.remove()};
   script.onload=()=>{
     for(const [id,data] of Object.entries(combatSamples)){
@@ -938,7 +951,7 @@ function killAccent(){
   s.bass=now+850;
   const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
   osc.frequency.setValueAtTime(118,t);osc.frequency.exponentialRampToValueAtTime(41,t+.19);
-  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.22,t+.008);
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.12,t+.015);
   gain.gain.exponentialRampToValueAtTime(.0001,t+.36);
   osc.connect(gain).connect(fxBus);osc.start();osc.stop(t+.38);
   osc.onended=()=>{osc.disconnect();gain.disconnect()};
@@ -970,8 +983,9 @@ function sample(id,volume=.13,interval=.12,rate=1){
   fxNext.set(id,now+interval);
   const voice=audio.createBufferSource(),gain=audio.createGain();
   voice.buffer=fxBuffers.get(id);
-  voice.playbackRate.value=rate;
-  gain.gain.value=volume;
+  // A slight pitch drift keeps repeated blows from sounding like a machine.
+  voice.playbackRate.value=tuned.has(id)?rate:rate*(.95+.1*(++voiceTurn*.618%1));
+  gain.gain.value=fxVolume(id,volume,now);
   voice.connect(gain).connect(fxBus);
   activeSamples++;sampleCounts.set(id,(sampleCounts.get(id)||0)+1);
   voice.onended=()=>{activeSamples--;sampleCounts.set(id,sampleCounts.get(id)-1);voice.disconnect();gain.disconnect()};
@@ -1032,7 +1046,8 @@ let musicUrl,polarUrl,minceUrl,cryptTrackUrl;
 let musicSession = 0;
 const music = new Audio();
 music.loop = true;
-music.volume = .35;
+// The usual march is mastered about 7 dB louder than every other track.
+const trackVolume=src=>src===musicUrl?.14:.33;
 
 function shouldPlayMusic() {
   return !run?.ascent && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
@@ -1045,7 +1060,7 @@ function syncMusic() {
     run?.polarMusic==="battle" && polarUrl ||
     science && !(run.morph>1.35) && minceUrl ||
     (coop.watching?coop.finale:run?.finale||science) && finaleUrl || musicUrl;
-  if(desired && music.src!==desired)music.src=desired;
+  if(desired && music.src!==desired){music.volume=trackVolume(desired);music.src=desired}
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
   ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
