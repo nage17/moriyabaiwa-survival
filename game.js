@@ -346,6 +346,7 @@ function skillPair(index,p=run.player) {
   if (index !== 0){
     const pair=skillPairs[index];
     if(run?.op&&pair.id==="ball")return {...pair,supportEffect:"主武器の攻撃速度＋25%ずつ（武器別の最短間隔あり）"};
+    if(run?.op&&pair.id==="gear")return {...pair,supportEffect:"0.5秒に1回、ボスの最大HPの0.1%×Lvまでを追加"};
     if(run?.op&&pair.id==="dice")return {...pair,effect:"会心威力をさらに＋50ポイント"};
     if(run?.op&&pair.id==="cloak")return {...pair,supportEffect:"雑魚への追加ダメージ（元の威力のLv×6%まで）"};
     if(run?.op&&pair.id==="union")return {...pair,attackEffect:"近くの敵に伝播（同じ敵へは0.15秒ごと）"};
@@ -1858,8 +1859,14 @@ function drawDamage(camera,wView,hView) {
 }
 
 // Keep percentage damage useful without letting rapid hits erase the giant.
+// Expedition bosses cap it so poison, burn and the soup kitchen cannot skip the fight.
+const marchPercentCap=.2;
 function percentBase(enemy) {
   if(run.op&&enemy.warden)return enemy.maxHp*.18;
+  const base=percentShare(enemy);
+  return run.op&&enemy.type.boss?Math.min(base,enemy.maxHp*marchPercentCap):base;
+}
+function percentShare(enemy) {
   if(run.ex && ["trinity","master","rocks","tank","hydra"].includes(enemy.type.skill))return enemy.maxHp*.095;
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(["naito","guardArm","mince"].includes(enemy.type.skill))return enemy.maxHp*.035;
