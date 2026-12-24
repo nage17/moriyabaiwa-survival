@@ -108,7 +108,7 @@ function rankEffect(n,l,id){
   if(n>=14)return researchRoutes[n-14][1];
   if(n>=8)return studies[n-8][1];
   if(n<4)return pathText(id,n)+"・威力 "+(100+15*(l-1))+"%";
-  return ["威力＋"+(15+l*10)+"%","減速 "+(1.5+.5*l)+"秒","連鎖 最大"+(3+l)+"回","間隔−"+(12+l*4)+"%",
+  return ["威力＋"+(15+l*10)+"%","敵を"+(1.5+.5*l)+"秒遅くする","近くの敵へ最大"+(3+l)+"回飛び移る","出る間隔−"+(12+l*4)+"%",
     ][n-4];
 }
 // Pixel art is rasterized once, with a fixed light source at the top left.

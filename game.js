@@ -35,28 +35,28 @@ const enemyTypes = [
 ];
 const skillPairs = [
   { attack: "結晶弾", support: "速射回路", evolution: "革命の流星群",
-    attackEffect: "氷青の結晶を放つ。威力＋7", supportEffect: "攻撃の間隔が15%短くなる",
-    effect: "金色の星が最大3体を同時に狙って貫通する" },
+    attackEffect: "いちばん近い敵に結晶を撃つ。強化すると威力が上がる", supportEffect: "武器の攻撃が速くなる。強化ごとに間隔が15%短くなる",
+    effect: "金色の星を敵3体へ同時に撃つ。星は敵を貫通する" },
   { attack: "光の輪", support: "結晶磁石", evolution: "星の結界",
-    attackEffect: "周囲に繰り返しダメージ", supportEffect: "結晶の回収範囲が45広がる",
-    effect: "光輪が広がり、範囲内の敵弾を消す" },
+    attackEffect: "自分を囲む光の輪が、触れた敵を攻撃し続ける。強化すると輪と威力が大きくなる", supportEffect: "経験値の結晶を遠くから拾える。強化ごとに範囲＋45",
+    effect: "光の輪が大きくなり、中に入った敵の弾を消す" },
   { attack: "落雷", support: "推進靴", evolution: "連鎖雷",
-    attackEffect: "近くの敵に雷を落とす", supportEffect: "移動速度が15%上がる",
-    effect: "雷が周囲の敵へ最大5回連鎖する" },
+    attackEffect: "近くの敵に雷を落とす。強化すると、当たる敵が増えて間隔も短くなる", supportEffect: "足が速くなる。強化ごとに移動速度＋15%",
+    effect: "雷が敵から敵へ飛び移り、最大6体に当たる" },
   { attack: "火球", support: "再生装甲", evolution: "不死鳥の炎",
-    attackEffect: "上空から火球が落ち、着弾時に爆発", supportEffect: "最大HP＋20、HPを40回復",
-    effect: "フェニックスが急降下し、広範囲を攻撃。命中時にHPを3回復" },
+    attackEffect: "敵の頭上に火の玉を落とし、まわりごと爆発させる。強化すると範囲が広がり、落ちる回数も増える", supportEffect: "強化ごとに最大HP＋20、さらにその場でHPを40回復",
+    effect: "不死鳥が敵に急降下して大爆発。当たるとHPを3回復" },
   ...workshop
 ];
 
 // Special resonance recipes use skill indices, including the three base spells.
 const resonances = [
-  [2,"cold","極北雷葬",1.6,"氷雷で減速し、周囲の最大6体へ追撃雷","#76eaff"],
-  [3,"coal","紅蓮の再臨",2.3,"不死鳥が降下し3連爆発。初撃でHP回復、最後に炎上","#ff843b"],
-  [1,"field","星環防衛線",.72,"常時展開の星環で敵弾を防ぎ、波動で雑魚を押し戻す","#92ffc6"],
-  ["rail","coil","シベリア超電導鉄道",1.65,"最寄りの敵に向けて十字に走る電撃列車。減速中の敵には2倍","#ffdb64"],
-  ["flare","siren","赤都大空襲",2.5,"最大5体を連続爆撃し減速。ボスへの直撃は3倍","#ff6788"],
-  ["dog","ball","赤星柴犬突撃隊",2,"柴犬3匹が時間差で突進。敵を貫通し、雑魚を左右に吹き飛ばす","#ffb241"]
+  [2,"cold","極北雷葬",1.6,"氷と雷の大爆発。まわりの敵を遅くし、最大6体に雷で追い打ち","#76eaff"],
+  [3,"coal","紅蓮の再臨",2.3,"不死鳥が3回続けて爆発。最初の爆発が当たるとHPを回復し、最後の爆発で敵を燃やす","#ff843b"],
+  [1,"field","星環防衛線",.72,"光の輪がいつも敵の弾を消す。波でまわりを攻撃し、ボス以外を押し返す","#92ffc6"],
+  ["rail","coil","シベリア超電導鉄道",1.65,"電撃の列車が十字に走る。動きが遅くなっている敵にはダメージ2倍","#ffdb64"],
+  ["flare","siren","赤都大空襲",2.5,"最大5体を順に爆撃し、動きを遅くする。ボスに直撃するとダメージ3倍","#ff6788"],
+  ["dog","ball","赤星柴犬突撃隊",2,"柴犬3匹が次々に突進。敵を突き抜け、ボス以外を左右に吹き飛ばす","#ffb241"]
 ].map(([a,b,name,cd,desc,color])=>({
   ids:[a,b].map(k=>typeof k==="number"?k:skillPairs.findIndex(pair=>pair.id===k)),
   name,cd,desc,color
@@ -331,8 +331,8 @@ function drawResonance(p){
 
 const swordPair = {
   attack: "鋼鉄の剣", support: "速射回路", evolution: "赤星の剣舞",
-  attackEffect: "斬撃の範囲と威力が上がる", supportEffect: "斬撃の間隔が15%短くなる",
-  effect: "周囲を赤と金の連続斬撃で薙ぎ払う"
+  attackEffect: "近くの敵を剣で斬る。強化すると威力と届く距離が上がる", supportEffect: "剣を振るのが速くなる。強化ごとに間隔が15%短くなる",
+  effect: "前も後ろも、まわりの敵をまとめて連続で斬る"
 };
 
 
@@ -341,11 +341,11 @@ function skillPair(index,p=run.player) {
   if(index>=extraStart){const id=extraId(index,p.weapon),pair=starterPairs[id]||(id==="sword"?swordPair:skillPairs[0]);return branchPair({...pair,support:starterLabels[id]+"・"+pair.support},p,id)}
   if (index !== 0){
     const pair=skillPairs[index];
-    if(run?.op&&pair.id==="ball")return {...pair,supportEffect:"主武器の攻撃速度＋25%ずつ（武器別の最短間隔あり）"};
-    if(run?.op&&pair.id==="gear")return {...pair,supportEffect:"0.5秒に1回、ボスの最大HPの0.1%×Lvまでを追加"};
-    if(run?.op&&pair.id==="dice")return {...pair,effect:"会心威力をさらに＋50ポイント"};
-    if(run?.op&&pair.id==="cloak")return {...pair,supportEffect:"雑魚への追加ダメージ（元の威力のLv×6%まで）"};
-    if(run?.op&&pair.id==="union")return {...pair,attackEffect:"近くの敵に伝播（同じ敵へは0.15秒ごと）"};
+    if(run?.op&&pair.id==="ball")return {...pair,supportEffect:"武器の攻撃が速くなる。強化ごとに攻撃速度＋25%（武器ごとに上限あり）"};
+    if(run?.op&&pair.id==="gear")return {...pair,supportEffect:"ボスに強くなる。0.5秒ごとに、ボスの最大HPの0.1%×Lvまでの追加ダメージ"};
+    if(run?.op&&pair.id==="dice")return {...pair,effect:"会心（たまに出る大ダメージ）の威力がさらに＋50%"};
+    if(run?.op&&pair.id==="cloak")return {...pair,supportEffect:"ボスと守衛以外に強くなる。強化ごとに追加ダメージが最大6%増える"};
+    if(run?.op&&pair.id==="union")return {...pair,attackEffect:"攻撃が当たると、近くの敵1体にもダメージ。強化すると遠くの敵まで届く"};
     return pair;
   }
   const pair=branchPair(starterPairs[p.weapon] || (p.weapon==="sword" ? swordPair : skillPairs[0]),p,p.weapon);
@@ -448,8 +448,8 @@ function skillOptions(p) {
         index, kind, evolves,
         name: label + "　" + pair[kind] + " Lv." + next + "/" + maximum,
         desc: pair[kind + "Effect"],
-        link: forgedOnly ? (skill.evolved?"★ "+pair.effect:"星鉄鍛造所で "+blueprints[p.weapon][0]+" を入手") : evolves ? "進化！ " + pair.evolution + "　" + pair.effect :
-          pair[other] + " " + skill[other] + "/" + otherMax + " と組み合わせて " + pair.evolution
+        link: forgedOnly ? (skill.evolved?"★ "+pair.effect:"装備庫の鍛造で「"+blueprints[p.weapon][0]+"」に進化") : evolves ? "進化！ " + pair.evolution + "　" + pair.effect :
+          "「" + pair[other] + "」（" + (skill[other] ? "いまLv." + skill[other] : "未入手") + "）と両方Lv." + otherMax + "で「" + pair.evolution + "」に進化"
       });
     }
   });
@@ -3385,7 +3385,7 @@ function showInventory(host){
   host.append(list);
 }
 function showResonances(host){
-  kitHeading(host,"特殊共鳴　進化した2つの攻撃が合体");
+  kitHeading(host,"特殊共鳴　2つとも進化で合体技");
   const p=run.player,list=document.createElement("ul");
   for(const r of resonances){
     const row=document.createElement("li"),icons=document.createElement("span"),body=document.createElement("div");

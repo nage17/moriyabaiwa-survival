@@ -315,32 +315,32 @@ function drawWeapon(id,up,size) {
 }
 
 const starterPairs = {
-  spear:{attack:"赤軍槍",support:"延長柄",evolution:"暁の槍衾",attackEffect:"前方を広く貫く連続刺突。Lvで威力と射程が上昇",supportEffect:"刺突の射程＋14ずつ",effect:"五連突きになり、左右にも槍を展開"},
-  fist:{attack:"メリケンサック",support:"拳帯",evolution:"鋼鉄の連拳",attackEffect:"命中時にHP消費。Lvで加速。1撃破ごとに威力＋0.001％（最大3倍）",supportEffect:"自傷を15%ずつ軽減",effect:"命中時に衝撃波。1撃破ごとに威力＋0.001％（最大3倍）"},
+  spear:{attack:"赤軍槍",support:"延長柄",evolution:"暁の槍衾",attackEffect:"離れた敵まで届く槍で、続けて3回突く。強化すると威力と届く距離が上がる",supportEffect:"槍が長くなる。強化ごとに届く距離＋14",effect:"5回続けて突き、攻撃の幅も広がる"},
+  fist:{attack:"メリケンサック",support:"拳帯",evolution:"鋼鉄の連拳",attackEffect:"すぐ近くの敵を素早く殴る。当てるたびHPが1減る。敵を倒すほど威力が上がり、最大3倍。強化すると速くなる",supportEffect:"殴った時に減るHPが少なくなる。強化ごとに15%",effect:"殴るたびに衝撃波が出て、まわりの敵にも当たる"},
   axe: {attack:"伐採斧",support:"研ぎ石",evolution:"赤鋼の断裂",
-    attackEffect:"正面の狭い範囲に高威力の斬撃。Lvで威力と射程が上昇",
-    supportEffect:"斧の威力が20%ずつ上がる",effect:"斧を振り下ろし、衝撃波が扇状に広がる"},
+    attackEffect:"目の前の狭い範囲を強く斬る。強化すると威力と届く距離が上がる",
+    supportEffect:"斧の威力が上がる。強化ごとに＋20%",effect:"斧を振り下ろし、遠くまで広がる衝撃波を出す"},
   bow: {attack:"狩人の弓",support:"弓弦",evolution:"白夜の斉射",
-    attackEffect:"敵を貫通する矢を放つ。威力が上がるが連射は遅め",
-    supportEffect:"矢を放つ間隔が15%ずつ短くなる",effect:"貫通矢を扇状に5本放つ"},
+    attackEffect:"遠くの敵まで貫通する矢を放つ。連射は遅め。強化すると威力が上がる",
+    supportEffect:"矢を放つのが速くなる。強化ごとに間隔が15%短くなる",effect:"貫通する矢を、扇の形に5本まとめて放つ"},
   scythe: {attack:"収穫の鎌",support:"赤い穂束",evolution:"紅月の大鎌",
-    attackEffect:"広く薙ぎ払い、命中した敵を2秒間出血させる",
-    supportEffect:"出血の威力が30%ずつ上がる",effect:"全方向を刈り取り、出血が4秒続く"},
+    attackEffect:"前を広く斬り、当たった敵は2秒間出血してダメージを受け続ける。強化すると威力と届く距離が上がる",
+    supportEffect:"出血のダメージが上がる。強化ごとに＋30%",effect:"前も後ろもまとめて斬り、出血が4秒に延びる"},
   hammer: {attack:"鍛造槌",support:"鋳鉄の柄",evolution:"大地の鼓動",
-    attackEffect:"敵のいる地点に槌を落とし、着弾時に地面を砕く。Lvで範囲と威力が上昇",
-    supportEffect:"槌の打撃半径が12ずつ広がる",effect:"広範囲に衝撃波を放ち敵を減速させる"}
+    attackEffect:"敵の上に槌を落とし、まわりごと叩く。強化すると威力と範囲が上がる",
+    supportEffect:"槌の当たる範囲が広がる。強化ごとに半径＋12",effect:"当たる範囲がさらに広がり、敵の動きを遅くする"}
 };
 
 workshop.push(
   {id:"cold",attack:"寒波",support:"防寒手袋",evolution:"永久凍土",
-   attackEffect:"自分から氷の衝撃波を放ち、敵を減速",supportEffect:"凍傷の持続時間を12%ずつ短縮",effect:"半径210の氷の衝撃波。減速が3秒続く"},
+   attackEffect:"自分から氷の波が広がり、当たった敵の動きを遅くする。強化すると威力と範囲が上がる",supportEffect:"敵の氷で自分が遅くなる時間を短くする。強化ごとに12%",effect:"氷の波がさらに広がり、敵を遅くする時間が3秒に延びる"},
   {id:"coil",attack:"放電コイル",support:"変圧器",evolution:"送電網",
-   attackEffect:"自分から近くの敵へ同時に放電。Lvで対象数が増加",supportEffect:"雷とコイルの威力が10%ずつ上昇",effect:"周囲の最大10体に直接放電し、敵同士も電流でつなぐ"}
+   attackEffect:"近くの敵へ同時に電気を流す。強化すると威力が上がり、当たる敵が1体ずつ増える",supportEffect:"「落雷」と「放電コイル」が強くなる。強化ごとに威力＋10%",effect:"最大10体へ同時に電気を流し、遠くの敵にも届く"}
 );
 
 workshop.push(
-  {id:"flare",attack:"信号弾",support:"照明筒",evolution:"極夜の号砲",attackEffect:"敵の頭上で炸裂し周囲を攻撃",supportEffect:"信号弾の半径＋12ずつ",effect:"離れた敵を含め3か所で炸裂"},
-  {id:"siren",attack:"空襲警報",support:"拡声器",evolution:"赤都の大警鐘",attackEffect:"音波で周囲の敵を減速させる",supportEffect:"音波の間隔を0.3秒ずつ短縮",effect:"音波の射程が倍になり、減速が長く続く"}
+  {id:"flare",attack:"信号弾",support:"照明筒",evolution:"極夜の号砲",attackEffect:"近くの敵の頭上で弾が破裂し、まわりごと攻撃する。強化すると威力が上がる",supportEffect:"信号弾の爆発が広がる。強化ごとに半径＋12",effect:"近く、中間、遠くの3か所で同時に破裂する"},
+  {id:"siren",attack:"空襲警報",support:"拡声器",evolution:"赤都の大警鐘",attackEffect:"大きな音で、まわりの敵を攻撃して遅くする。強化すると威力が上がる",supportEffect:"警報が早く鳴る。強化ごとに間隔が0.3秒短くなる",effect:"音の届く距離と、敵を遅くする時間が2倍になる"}
 );
 let starterChoice = "random";
 const starterLabels = {random:"おまかせ",sword:"剣",crystal:"結晶",axe:"斧",bow:"弓",scythe:"鎌",hammer:"槌",spear:"槍",fist:"拳"};
@@ -350,7 +350,7 @@ function prepareStarters() {
     starterChoice=id;
     for(const node of list.children) node.setAttribute("aria-pressed",String(node.value===id));
     ui["starter-info"].textContent = id==="random" ? "8種類からランダムに選択" :
-      id==="sword" ? "近くの敵を素早く薙ぎ払う" : id==="crystal" ? "近くの敵を狙って結晶弾を連射" : starterPairs[id].attackEffect;
+      (id==="sword" ? swordPair : id==="crystal" ? skillPairs[0] : starterPairs[id]).attackEffect;
   }
   for(const [id,label] of Object.entries(starterLabels)){
     const node=document.createElement("button");
