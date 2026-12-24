@@ -428,7 +428,7 @@ crypt.names.forEach((name,id)=>{
 
 
 // Boss rehearsal page. One tap picks the boss, one more starts the fight.
-const drillPick={stage:0,foe:"boss",phase:"",style:1,weapon:"",variant:0,god:false,scene:true,chain:false,tune:null,tuning:false};
+const drillPick={stage:0,side:"stage",foe:"stage",phase:"",style:1,weapon:"",variant:0,god:false,scene:true,chain:false,tune:null,tuning:false};
 function drillPortrait(foe,stage){
   const c=document.createElement("canvas");c.width=c.height=96;
   const g=c.getContext("2d");
@@ -473,23 +473,27 @@ function showDrill(){
   const stages=ui["drill-stages"];
   if(!stages.children.length||stages.dataset.art!==String(!!enemyArt.sovereign)){
     stages.dataset.art=String(!!enemyArt.sovereign);
-    stages.replaceChildren(...operations.map(([name,id],i)=>{
-      const b=button("","",()=>set({stage:i,foe:"boss",phase:""})),n=document.createElement("b"),label=document.createElement("span");
+    stages.replaceChildren(...[...operations,["第十七炉",onigiri.index]].map(([name,id],i)=>{
+      const b=button("","",()=>set(drill.spot(i,drillPick.side))),n=document.createElement("b"),label=document.createElement("span");
       n.textContent=i+1;label.textContent=name;b.title="第"+(i+1)+"面　"+name+"　"+enemyTypes[id].name;
-      b.append(n,drillPortrait({id:"boss"},i),label);return b;
+      b.append(n,drillPortrait({id:i===16?"oni":"boss"},i),label);return b;
     }));
   }
-  [...stages.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===pick.stage)));
-  const foes=drill.foes(pick.stage),foe=[...foes,...drill.wardens].find(f=>f.id===pick.foe)||foes[0],under=foe.crypt!=null;
+  const foes=drill.foes(pick.stage),foe=drill.find(pick.stage,pick.foe),under=foe.crypt!=null,last=foe===drill.oni,tile=last?16:pick.stage;
+  [...stages.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===tile)));
   pick.foe=foe.id;
-  drillChoice(ui["drill-sides"],[["boss","面のボス"],["crypt","地下ボス"]],under?"crypt":"boss",side=>set({foe:side==="crypt"?"crypt"+vault.guardian(pick.stage):"boss",phase:""}));
+  drillChoice(ui["drill-sides"],[["stage","面を最初から"],["boss","ボスだけ"],["crypt","地下ボス"]],pick.side,side=>set(side==="crypt"?{side,foe:"crypt"+vault.guardian(pick.stage),phase:""}:drill.spot(tile,side)));
   const wardens=ui["drill-wardens"];
   if(under&&!wardens.children.length)wardens.replaceChildren(...drill.wardens.map(w=>{
     const b=button("","",()=>set({foe:w.id,stage:drill.nearest(w,drillPick.stage),phase:""})),label=document.createElement("span");
     label.textContent=w.short;b.title=w.name;b.append(drillPortrait(w),label);return b;
   }));
   [...wardens.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(drill.wardens[i]===foe)));
-  stages.hidden=ui["drill-foes"].hidden=under;
+  stages.hidden=under;
+  const several=!last&&foe!==drill.opening&&foes.length>1;
+  ui["drill-foes"].hidden=under||!several;
+  ui["drill-about"].hidden=under||several;
+  ui["drill-about"].textContent=foe===drill.opening?"3つの区間を進み、最後に「"+foes.at(-1).name+"」と戦います。":last?"道中はなく、「"+foe.name+"」との決戦から始まります。":foe.name;
   wardens.hidden=ui["drill-depth"].hidden=!under;
   if(under){
     ui["drill-floors"].replaceChildren(...operations.map(([name],i)=>{
@@ -497,12 +501,12 @@ function showDrill(){
       b.title=name;b.setAttribute("aria-label","第"+(i+1)+"面　"+name);b.setAttribute("aria-pressed",String(i===pick.stage));return b;
     }));
   }
-  ui["drill-kit"].textContent="第"+(pick.stage+1)+"面に着く頃の装備";
-  ui["drill-stage"].textContent=under?foe.name:"第"+(pick.stage+1)+"面　"+operations[pick.stage][0];
+  ui["drill-kit"].textContent="第"+(tile+1)+"面に着く頃の装備";
+  ui["drill-stage"].textContent=under?foe.name:"第"+(tile+1)+"面　"+(last?"第十七炉":operations[pick.stage][0]);
   ui["drill-foes"].replaceChildren(...foes.map(f=>{
     const b=button("","tool",()=>set({foe:f.id,phase:""})),tag=document.createElement("small"),name=document.createElement("span");
     tag.textContent=f.tag;name.textContent=f.name;b.append(tag,name);
-    b.setAttribute("aria-pressed",String(f===foe));return b;
+    b.setAttribute("aria-pressed",String(f.id===foe.id));return b;
   }));
   const phases=[["","最初から"],...drill.phases(pick.stage,foe)];
   if(!phases.some(([v])=>v===pick.phase))pick.phase="";
@@ -521,7 +525,7 @@ function showDrill(){
   const tuning=pick.tuning&&!!pick.tune;
   ui["drill-main"].hidden=tuning;ui["drill-tune"].hidden=!tuning;
   if(tuning)drillTune();
-  ui["drill-start"].textContent=foe.id==="stage"?"この面に出撃":"このボスと戦う";
+  ui["drill-start"].textContent=foe===drill.opening?"第"+(tile+1)+"面を始める":"このボスと戦う";
 }
 const drillPair=(i,weapon)=>i?skillPairs[i]:starterPairs[weapon]||(weapon==="sword"?swordPair:skillPairs[0]);
 // Hand tuning takes over the whole page, so only one job is on screen at a time.

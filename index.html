@@ -63,13 +63,13 @@
 <script src="story-face.js?v=1" defer></script>
 <script src="story.js?v=3" defer></script>
 <script src="game.js?v=200" defer></script>
-<script src="drill.js?v=4" defer></script>
-<script src="lab.js?v=40" defer></script>
+<script src="drill.js?v=5" defer></script>
+<script src="lab.js?v=41" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <link rel="stylesheet" href="ui.css?v=9">
-<link rel="stylesheet" href="lab.css?v=3">
+<link rel="stylesheet" href="lab.css?v=4">
 <style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
 <body>
@@ -197,7 +197,7 @@
 <dialog id="lab" aria-labelledby="lab-title">
   <header><strong id="lab-title">デバッグモード</strong><button class="tool" id="lab-exit">閉じる</button></header>
   <nav id="lab-tabs" hidden role="group" aria-label="デバッグの種類">
-    <button type="button" value="drill">ボス練習</button><button type="button" value="free">自由設定</button><button type="button" value="misc">その他</button>
+    <button type="button" value="drill">面・ボス</button><button type="button" value="free">自由設定</button><button type="button" value="misc">その他</button>
   </nav>
   <div class="lab-body">
     <div data-tab="drill" hidden>
@@ -208,6 +208,7 @@
         <div class="drill-cols">
           <section>
             <h3 id="drill-stage"></h3>
+            <p id="drill-about"></p>
             <div id="drill-foes" class="drill-list" role="group" aria-label="相手"></div>
             <div id="drill-depth" hidden>
               <p>戦う面　<small>金色は実際に出る面</small></p>
@@ -225,7 +226,7 @@
         </div>
       </div>
       <div id="drill-tune" hidden>
-        <div class="tune-head"><button class="tool" id="drill-tune-back" type="button">◀ ボス選びに戻る</button><h3>スキルの調整</h3></div>
+        <div class="tune-head"><button class="tool" id="drill-tune-back" type="button">◀ 戻る</button><h3>スキルの調整</h3></div>
         <div id="drill-tune-all" class="drill-row"></div>
         <div id="drill-pairs"></div>
       </div>
