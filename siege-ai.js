@@ -31,7 +31,10 @@ const siegeAI=(()=>{
     s.lanes={n:s.night,list};return list;
   }
   function threat(s,i,at=5){
-    let v=0;for(const [gx,gy,w] of lanes(s)){const cy=s.g.cy,d=Math.hypot(gx-C,gy-cy),x=C+(gx-C)*at/d,y=cy+(gy-cy)*at/d;v+=Math.max(0,5-Math.sqrt((X(i)-x)**2+(Y(i)-y)**2))*w}return v;
+    let v=0;
+    // The place its partner asked it to hold.
+    if(s.heed?.until>s.t)v+=Math.max(0,5-Math.hypot(X(i)-s.heed.x,Y(i)-s.heed.y))*1.2;
+    for(const [gx,gy,w] of lanes(s)){const cy=s.g.cy,d=Math.hypot(gx-C,gy-cy),x=C+(gx-C)*at/d,y=cy+(gy-cy)*at/d;v+=Math.max(0,5-Math.sqrt((X(i)-x)**2+(Y(i)-y)**2))*w}return v;
   }
   function site(s,k){
     const d=S.kinds[k],{hook,posts}=S.network(s);let best=-1,score=-1e9;
@@ -68,7 +71,7 @@ const siegeAI=(()=>{
   function need(s,ai){
     const p=S.nightPlan(s);let hp=0;for(const k in p.list)hp+=p.list[k]*S.troops[k==="small"?"yopi":k].hp*(k==="chief"?.7:1)*p.vigor;
     if(!s.solo)hp=hp*.7+(s.rivals||[]).reduce((v,r)=>v+r.b.reduce((n,b)=>n+(b?.k==="camp"?420*S.brood(b.lv)*S.heat(r):0),0)+Math.min(40,r.stock.length)*35*S.heat(r),0)+300*S.heat(s);
-    return hp/17*ai.guard;
+    return hp/17*ai.guard*(s.heed?.until>s.t?1.35:1);
   }
   function wish(s,ai){
     const have=Object.fromEntries(S.order.map(k=>[k,S.count(s,k)])),want={};

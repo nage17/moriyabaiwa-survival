@@ -1,7 +1,7 @@
 "use strict";
 // 工区対抗戦: screen, controls and the match itself.
 const siegeGame=(()=>{
-  const E=siegeEvo,S=siege,A=siegeArt,{Z,ink}=A,{N,X,Y,BANK}=S,H=Z/2,FAR=N+BANK;
+  const E=siegeEvo,S=siege,A=siegeArt,M=siegeMate,{Z,ink}=A,{N,X,Y,BANK}=S,H=Z/2,FAR=N+BANK;
   const saveKey="soviet-siege-1",yardKey="soviet-siege-solo",names=["第一工区","第二工区","第七工区","第八工区"];
   const tools=Object.values(S.groups).flat(),about=k=>S.kinds[k]||S.powers[k];
   const shelves={Q:"守り",W:"採掘",E:"工場",R:"支援"},brief={mine:"採掘機",raid:"砲撃",feast:"炊き出し"};
@@ -9,7 +9,7 @@ const siegeGame=(()=>{
   const put=(n,k,v)=>{if(n[k]!==v)n[k]=v};
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   // tool: what the next press builds ("" = nothing). chosen: the building whose panel is open.
-  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=false,last=0,clock=0,noticeUntil=0,look=2,goal=null,desk=false,plan=null,bulk=false,leaf="call",shelf="W",held=new Set(),dpr=1,hudAt=0,soft=1,tired=0;
+  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=false,last=0,clock=0,noticeUntil=0,look=2,goal=null,desk=false,plan=null,bulk=false,leaf="call",shelf="W",aiding=false,flagging="",held=new Set(),dpr=1,hudAt=0,soft=1,tired=0;
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
@@ -62,9 +62,9 @@ const siegeGame=(()=>{
     const map=make("canvas","sg-map");map.setAttribute("aria-label","全体図");
     const zoomer=make("div","sg-zoom");zoomer.append(push("＋","sg-small",()=>zoom(1)),push("－","sg-small",()=>zoom(-1)));zoomer.firstChild.setAttribute("aria-label","拡大");zoomer.lastChild.setAttribute("aria-label","縮小");
     const corner=make("div","sg-corner");corner.append(map,zoomer);
-    const side2=make("div","sg-left"),study=chip("rp","研究","研究","G",()=>research()),supply=chip("ore","生産","生産の一覧","L",()=>ledger()),aim=chip("cannon","射程","塔の射程を表示","O",()=>{ranges=!ranges}),spy=chip("look","敵陣","相手の拠点へ","V",()=>visit()),gather=chip(sign(r=>{r(5,3,2,19);r(7,4,12,8);r(9,12,8,1)}),"出撃","出撃の準備","B",()=>sortie(!desk)),call=chip("lamp","夜へ","夜を呼ぶ","N",()=>{if(match&&!match.net&&!match.done){S.hurry(match.me);play("raid",.1)}});
+    const side2=make("div","sg-left"),study=chip("rp","研究","研究","G",()=>research()),supply=chip("ore","生産","生産の一覧","L",()=>ledger()),aim=chip("cannon","射程","塔の射程を表示","O",()=>{ranges=!ranges}),spy=chip("look","敵陣","相手の拠点へ","V",()=>visit()),gather=chip(sign(r=>{r(5,3,2,19);r(7,4,12,8);r(9,12,8,1)}),"出撃","出撃の準備","B",()=>sortie(!desk)),mate=chip(sign(r=>{for(const x of [3,13]){r(x+2,4,5,5);r(x,11,9,3);r(x+1,14,7,6)}r(11,12,3,2)}),"味方","味方と助け合う","Y",()=>allies(!aiding)),call=chip("lamp","夜へ","夜を呼ぶ","N",()=>{if(match&&!match.net&&!match.done){S.hurry(match.me);play("raid",.1)}});
     const reserve=make("b","sg-times");gather.append(reserve);
-    side2.append(study,gather,supply,aim,spy,call);
+    side2.append(study,gather,mate,supply,aim,spy,call);
     const alarms=make("div","sg-alarms");alarms.setAttribute("role","group");alarms.setAttribute("aria-label","困っている施設");
     // Bottom middle: everything that can be built, in four groups
     const dock=make("div","sg-dock"),rack=make("div","sg-tools"),keys=new Map();rack.setAttribute("role","group");rack.setAttribute("aria-label","建てるもの");
@@ -78,17 +78,18 @@ const siegeGame=(()=>{
         b.onpointerenter=e=>{if(e.pointerType==="mouse")over=k};b.onpointerleave=()=>{if(over===k)over=""};dragOut(b,k);row.append(b);keys.set(k,{b,cost,many})}
       const cap=make("h3","",shelves[key]);cap.append(make("kbd","",key));box.append(cap,row);rack.append(box);
     }
-    const info=make("div","sg-info"),title=make("b"),text=make("span"),drop=push("やめる","tool",()=>{select("");choose(-1)});info.append(title,text,drop);
+    const info=make("div","sg-info"),title=make("b"),text=make("span"),drop=push("やめる","tool",()=>{select("");choose(-1)}),pact=make("div","sg-desk sg-mate");info.append(title,text,drop);
     const plot=make("div","sg-plot");plot.hidden=true;plot.setAttribute("role","group");dock.append(info,tabs,rack);
     const board=make("div","sg-desk");board.hidden=true;board.setAttribute("role","group");board.setAttribute("aria-label","出撃の準備");
+    pact.hidden=true;pact.setAttribute("role","group");pact.setAttribute("aria-label","味方と助け合う");
     const notice=make("p","sg-notice"),flag=make("p","sg-flag","停止中　建設と強化はできます");notice.setAttribute("role","status");const versus=make("div","sg-versus");notice.hidden=flag.hidden=versus.hidden=true;
-    root.append(view,stock,alarms,top,corner,side2,speeds,stop,flag,dock,plot,board,versus,notice);A.then(()=>draw());
+    root.append(view,stock,alarms,top,corner,side2,speeds,stop,flag,dock,plot,board,pact,versus,notice);A.then(()=>draw());
     const sheet=make("dialog");sheet.id="siege-sheet";
     document.body.append(root,sheet);
     root.addEventListener("cancel",e=>{e.preventDefault();if(match&&!sheet.open)back()});
     sheet.addEventListener("cancel",e=>{e.preventDefault();sheet.escape?.()});
     sheet.addEventListener("click",e=>{if(e.target===sheet&&sheet.light)sheet.escape?.()});
-    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,span,squad,alarms,tabs,speeds,speed,fast,map,m:map.getContext("2d"),study,aim,spy,gather,reserve,board,call,keys,rack,info,title,text,drop,plot,notice,flag,dock,versus};
+    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,span,squad,alarms,tabs,speeds,speed,fast,map,m:map.getContext("2d"),study,aim,spy,gather,reserve,board,mate,pact,call,keys,rack,info,title,text,drop,plot,notice,flag,dock,versus};
     new ResizeObserver(fit).observe(root);
     bindPointer(view);bindMap(map);turn(shelf);return dom;
   }
@@ -220,7 +221,7 @@ const siegeGame=(()=>{
     const my=yards.find(y=>y.seat===seat);
     match={yards,my,me:my.s,seed:my.s.seed,level,solo,net,host,pair,who,rows:solo||yard?N:N*2,start:performance.now(),steps:0,sentPic:0,heard:performance.now(),watched:!!pair,done:false,speed:1};
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
-    cur=my.s.g.core;aimed=false;chosen=-1;leaf="call";desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=true;ranges=false;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
+    cur=my.s.g.core;aimed=false;chosen=-1;leaf="call";desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;ranges=false;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
     d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*3;d.map.height=match.rows*3;d.squad.dataset.v="";
     for(const [box,team] of [[d.me,0],[d.foe,1]])box.rows.forEach((r,n)=>{r.y=yards.filter(y=>y.team===team).sort((a,b)=>a.oy-b.oy)[n];r.r.hidden=!r.y;if(r.y)r.p.setAttribute("aria-label",r.y.name+"の本部の体力")});
     if(d.sheet.open)shut();
@@ -250,8 +251,8 @@ const siegeGame=(()=>{
   const target=y=>{const list=match.yards.filter(o=>o.team!==y.team&&o.fell===Infinity);return list.find(o=>o.oy===y.oy)||list[0]};
   function advance(){
     const m=match;
-    for(const y of m.yards){if(y.kind==="net"||y.fell<Infinity)continue;if(y.ai)siegeAI.think(y.s,y.ai,target(y)?.s,S.STEP);for(const f of y.s.foes){f.px=f.x;f.py=f.y}for(const f of y.s.out){f.px=f.x;f.py=f.y}S.step(y.s)}
-    drain();
+    for(const y of m.yards){if(y.kind==="net"||y.fell<Infinity)continue;if(y.ai)siegeAI.think(y.s,y.ai,target(y)?.s,S.STEP);for(const f of y.s.foes){f.px=f.x;f.py=f.y}for(const f of y.s.out){f.px=f.x;f.py=f.y}S.step(y.s);if(m.pair&&y.ai)mateThink(y)}
+    if(m.pair)deliver();drain();
   }
   // The yard moves in twenty steps a second; pictures in between show each walker on its way from one step to the next.
   const between=(f,k)=>{const o=f["p"+k];return o==null||Math.abs(f[k]-o)>1?f[k]:o+(f[k]-o)*soft};
@@ -282,6 +283,7 @@ const siegeGame=(()=>{
     for(let n=0;n<600&&m.steps<due&&!m.done;n++){m.steps++;advance()}
     const eye=cam.x+(dom.view.width/cam.z)/2>(N+BANK)*Z;if(!m.pair&&eye!==m.eye){m.eye=eye;siegeNet.send({t:"look",on:eye})}
     if(now-m.sentPic>(m.pair?320:m.watched?200:600)){m.sentPic=now;for(const y of m.yards)if(y.kind!=="net"&&!y.said){y.said=y.fell<Infinity;siegeNet.send({t:"pic",s:y.seat,p:S.picture(y.s)})}}
+    if(m.pair&&now-(m.sentStock||0)>900){m.sentStock=now;for(const y of m.yards)if(y.kind!=="net"&&y.fell===Infinity){const p=partner(y);if(p?.kind==="net"&&p.fell===Infinity)siegeNet.send({t:"stock",s:y.seat,w:M.supply(y.s)},m.host?p.seat:-1)}}
     if(now-m.heard>20000&&(!m.host||siegeNet.linked))cut("相手からの通信が途絶えました。");
   }
   // from: the seat that sent it. A guest hears only from the host, who passes the others' news on.
@@ -293,6 +295,7 @@ const siegeGame=(()=>{
       const to=now.yards.find(o=>o.seat===m.s);if(!to||now.host&&to.seat>>1===from>>1)return;
       if(to.kind!=="net"){S.receive(to.s,S.cleanForce(m.f));if(to===now.my)play("drums")}else if(now.host)siegeNet.send({t:"force",s:to.seat,f:S.cleanForce(m.f)},to.seat);
     }
+    else if(now.pair&&["stock","load","sign"].includes(m.t))comrade(m,seat);
     else if(m.t==="look")now.watched=!!m.on;
     else if(m.t==="fall"&&y)fallen(seat,!!m.gone,Number.isFinite(m.at)?m.at:0);
     else if(m.t==="again"&&now.host){(now.agree||=new Set()).add(from);rematch()}
@@ -307,7 +310,7 @@ const siegeGame=(()=>{
     const m=match,y=m?.yards.find(o=>o.seat===seat);if(!y||y.fell<Infinity||m.over)return;
     y.fell=gone&&!m.pair?-1:at;y.s.over=true;y.s.hp=0;y.gone=gone;y.s.foes.length=y.s.ferry.length=y.s.out.length=0;
     if(m.net&&(m.host||y.kind==="me"))siegeNet.send({t:"fall",s:seat,at:y.fell,gone},-1,seat);
-    burst(y,S.C,y.s.g.cy);if(y.kind==="me"){choose(-1);select("")}
+    burst(y,S.C,y.s.g.cy);if(y.kind==="me"){choose(-1);select("");allies(false)}
     const team=m.yards.filter(o=>o.team===y.team);
     if(team.every(o=>o.fell<Infinity))settle(gone&&!m.pair);
     else say(y.name+(gone?"の工区長が退出した":"の本部が落ちた")+(y.kind==="me"?"。味方の戦いを見守ろう":""),4);
@@ -356,7 +359,7 @@ const siegeGame=(()=>{
       if(m.solo)keep(null);
       store();if(m.solo)medals.review();else medals.duel({win,net:m.net,s});play(win?"win":"lose");
       const facts=make("dl","sg-facts");
-      for(const [a,b] of [["越えた夜",held],["倒した敵",s.tally.killed],m.solo?["建てた数",s.tally.built]:["攻め込んだ数",s.tally.sent]]){const d=make("div");d.append(make("dt","",a),make("dd","",String(b)));facts.append(d)}
+      for(const [a,b] of [["越えた夜",held],["倒した敵",s.tally.killed],m.solo?["建てた数",s.tally.built]:["攻め込んだ数",s.tally.sent],...(m.pair?[["味方へ送った回数",s.tally.given||0]]:[])]){const d=make("div");d.append(make("dt","",a),make("dd","",String(b)));facts.append(d)}
       const status=make("p","sg-status"),again=push("もう一度","primary",()=>{if(m.net){m.meAgain=true;again.disabled=true;status.textContent=m.pair?"全員の返事を待っています…":"相手の返事を待っています…";siegeNet.send({t:"again"});rematch()}else if(m.solo)begin({solo:true,map:s.style,hard:s.hard,free:s.free,rest:s.rest});else begin({level:m.level,pair:m.pair,rest:s.rest})},true);again.dataset.again="";
       if(quit){again.hidden=true;siegeNet.close()}
       const best=m.solo&&!s.free?make("p","sg-best",S.maps[s.style].name+"・"+S.hardness[s.hard].name+"の最高記録　"+(bag.best[mark(s.style,s.hard,s.rest)]||0)+"夜"):null;
@@ -417,7 +420,7 @@ const siegeGame=(()=>{
     if(!match||match.done||waiting())return;
     const s=match.me,list=make("div","sg-stack");
     list.append(push("再開","primary",shut,true),push("遊び方","tool",()=>help()));
-    if(padOn()){list.append(push("研究","tool",()=>{shut();research()}));if(!match.solo)list.append(push("相手の拠点を見る","tool",()=>{shut();visit()}),push("出撃の準備","tool",()=>{shut();sortie()}));else if(s.phase==="day")list.append(push("夜を呼ぶ","tool",()=>{shut();early()}))}
+    if(padOn()){list.append(push("研究","tool",()=>{shut();research()}));if(!match.solo)list.append(push("相手の拠点を見る","tool",()=>{shut();visit()}),push("出撃の準備","tool",()=>{shut();sortie()}),...(match.pair?[push("味方と助け合う","tool",()=>{shut();allies()})]:[]));else if(s.phase==="day")list.append(push("夜を呼ぶ","tool",()=>{shut();early()}))}
     if(typeof openSettings==="function")list.append(push("設定","tool",openSettings));
     list.append(lookRow());
     if(match.solo)list.append(push("保存して、タイトルへ戻る","tool",()=>{keep(s);leave()}));
@@ -438,9 +441,9 @@ const siegeGame=(()=>{
       ["研究","中央の本部をクリックして行う。新しい塔の解禁、採掘、射程、威力、守り、召喚を伸ばせる。印が並ぶ研究は、続けて何段階も進められる。"],
       ["範囲","攻撃や索道の届く範囲は、マス目に沿った円で示す。色の付いたマスが範囲の中。敵は、立っているマスで判定する。左の「射程」かOキーで、すべての範囲を表示する。"],
       ...(duel?[["攻める","召喚炉を建て、召喚する敵を注文する。敵はストックにたまり、出撃させるまで待つ。ためられる数は、召喚炉の数とレベルで増える。準備期間にもためられる。"],
-        ["出撃","左の「出撃」か、地図の橋を押すと、出撃の準備が開く。出す敵と数、橋、隊形を選ぶ。橋は2つ以上選べて、敵は均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],
+        ["出撃","左の「出撃」か、地図の橋を押すと、出撃の準備が開く。出す敵と数、橋、隊形を選ぶ。橋は2つ以上選べて、敵は均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」か、Yキーで開く。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。合図は、地図の場所を押して伝えるものと、すぐ伝わるものがある。相手の組には見えない。CPUの味方も合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
         ["号令","米を使って、その出撃だけを強くする。突撃は速く、鉄の隊列は傷が減り、煙幕は渡ってすぐの間、塔に狙われない。夜に合わせた出撃を予約すると、相手が夜の敵と戦う時に攻め込める。"]]:[]),
-      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップで場所を決め、もう一度タップで建てる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"Q・W・E・Rで施設の組を選び、同じキーで次の施設へ。クリックで建て、右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、Aで強化、Sで上げられるだけ、Dで同じ種類をすべて、Xで段階をそろえる、Deleteで撤去。Gで研究、Bで出撃の準備、もう一度Bで出撃、Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
+      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップで場所を決め、もう一度タップで建てる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"Q・W・E・Rで施設の組を選び、同じキーで次の施設へ。クリックで建て、右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、Aで強化、Sで上げられるだけ、Dで同じ種類をすべて、Xで段階をそろえる、Deleteで撤去。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Yで味方と助け合い、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
       list.append(make("dt","",a),make("dd","",b))}
     panel({title:"遊び方",kind:"menu",escape:()=>{shut();pause()},body:[list,push("戻る","primary",()=>{shut();pause()},true)]});
   }
@@ -448,7 +451,7 @@ const siegeGame=(()=>{
   // ---- The menu of a building --------------------------------------------
   const picked=()=>chosen<0||!match?null:chosen===core()?S.centre(match.me):match.me.b[chosen];
   function choose(i){
-    if(i>=0&&desk)sortie(false);
+    if(i>=0&&desk)sortie(false);if(i>=0&&aiding)allies(false);
     if(i>=0&&match.me.g.inCore(i))i=core();chosen=i;const p=dom.plot,b=picked();p.replaceChildren();p.hidden=!b;p.sign="";if(!b){chosen=-1;return}
     menu();
     // On a small screen the view slides until the building is clear of its menu.
@@ -575,7 +578,7 @@ const siegeGame=(()=>{
   }
   function sortie(on=true){
     if(!dom)return;const s=match?.me;if(!on||!match||match.solo||match.done||waiting()||s.over){desk=false;dom.board.hidden=true;return}
-    if(tool)select("");choose(-1);desk=true;dom.board.hidden=false;outfit();
+    if(tool||flagging)select("");choose(-1);allies(false);desk=true;dom.board.hidden=false;outfit();
   }
   function outfit(){
     const p=dom.board,s=match.me,at=p.contains(document.activeElement)?chosenButtons().indexOf(document.activeElement):-1,again=fn=>()=>{fn();play("tap");outfit()};
@@ -629,10 +632,101 @@ const siegeGame=(()=>{
   function raiseAll(even=false){const b=match?.me.b[chosen];if(!b||match.done||b.k==="relay")return;const n=S.upgradeAll(match.me,b.k,even?b.lv:S.maxLevel);if(n){drain();say(S.kinds[b.k].name+"を合わせて"+n+"段階強化",1.8)}}
   function scrap(){if(chosen<0||!match||match.done||chosen===core())return;S.sell(match.me,chosen);drain();choose(-1)}
 
+  // ---- Partners ----------------------------------------------------------
+  const partner=y=>match?.pair?match.yards.find(o=>o.team===y.team&&o!==y):null;
+  const told=y=>y.kind==="net"?y.told||M.nothing:M.supply(y.s);
+  const worldAt=(x,y)=>{const [a,b]=pointAt(x,y);return [a,b+myTop()]};
+  // Something goes from one yard to its partner's. Returns how much left.
+  function send(from,k,n){
+    const to=partner(from);if(!to||to.fell<Infinity||from.fell<Infinity)return 0;
+    n=M.give(from.s,k,n);if(!n)return 0;
+    match.flights.push({from,to,k,n,t:0});if(to.kind==="net")siegeNet.send({t:"load",s:to.seat,k,n},match.host?to.seat:-1);
+    if(to===match.my){say(from.name+"が"+M.goods[k].name+n+"を送ってくれた",2.6);play("cable")}
+    return n;
+  }
+  // A machine's machine-to-person talk goes the same way as everybody else's.
+  const hands=y=>({send:(k,n)=>send(y,k,n),sign:(k,x,v)=>signal(y,k,x,v)});
+  function mateThink(y){const p=partner(y);if(p&&p.fell===Infinity&&!y.s.over)M.think(y,told(p),p.s.hp/p.s.max,p.kind!=="cpu",hands(y),S.STEP)}
+  function deliver(){
+    const m=match;for(const f of m.flights)if((f.t+=S.STEP)>=M.travel&&f.to.kind!=="net"){
+      const n=M.accept(f.to.s,f.k,f.n);if(f.to===m.my&&n){f.to.s.fx.push({k:"rise",x:S.C,y:f.to.s.g.cy,t:0,big:true});say(M.goods[f.k].name+n+"が届いた",2);play("ready")}}
+    m.flights=m.flights.filter(f=>f.t<M.travel);
+  }
+  // A signal reaches the partner only; the other side never hears of it.
+  function signal(from,k,x,y){
+    const to=partner(from);if(!to)return;
+    if(to.kind==="net")siegeNet.send({t:"sign",s:from.seat,k,x,y},match.host?to.seat:-1);
+    else if(to.kind==="cpu"&&to.ai){if(to.fell===Infinity)M.answer(to,{k,x,y},told(from),hands(to))}
+    if(from===match.my||to===match.my)raiseFlag(from,k,x,y);
+  }
+  function raiseFlag(from,k,x,y){
+    const v=M.signals[k],mine=from===match.my;match.flags=match.flags.filter(f=>f.seat!==from.seat||!v.spot!==!f.spot);
+    match.flags.push({seat:from.seat,name:from.name,mine,k,x,y,spot:!!v.spot,until:performance.now()+(mine?5000:v.spot||v.want?14000:4000)});
+    if(!mine){say(from.name+"「"+v.name+"」",3);play(v.spot?"strike":"ready");alarmAt=0}
+  }
+  // News from another machine. The host lets it through only between partners.
+  function comrade(m,seat){
+    const now=match;
+    if(m.t==="load"){
+      const v=M.cleanLoad(m),to=now.yards.find(y=>y.seat===m.s),from=to&&partner(to);if(!v||!to||!from||now.done||now.host&&from.seat!==seat||!now.host&&to!==now.my)return;
+      if(from.fell<Infinity||to.fell<Infinity)return;now.flights.push({from,to,...v,t:0});
+      if(to.kind==="net")siegeNet.send({t:"load",s:to.seat,...v},to.seat);
+      else if(to===now.my){say(from.name+"が"+M.goods[v.k].name+v.n+"を送ってくれた",2.6);play("cable")}
+      return;
+    }
+    const from=now.yards.find(y=>y.seat===seat),to=from&&partner(from);if(!from||from.kind!=="net"||!to||!now.host&&to!==now.my)return;
+    if(m.t==="stock"){from.told=M.cleanSupply(m.w);if(to.kind==="net")siegeNet.send({t:"stock",s:seat,w:from.told},to.seat);return}
+    const v=M.cleanSign(m),t=performance.now();if(!v||t-(from.spoke||0)<400)return;from.spoke=t;signal(from,v.k,v.x,v.y);
+  }
+  // The player speaks.
+  function speak(k){
+    const m=match;if(!m?.pair||m.done||waiting())return;
+    if(M.signals[k].spot){allies(false);select("");flagging=k;m.aim=null;return}
+    plant(S.C+.5,m.my.oy+m.me.g.cy+.5,k);
+  }
+  function plant(x,y,k=flagging){
+    const m=match,now=performance.now();if(!k||!m?.pair||m.done)return;
+    if(now-m.flagged<900){play("deny");return}m.flagged=now;flagging="";
+    signal(m.my,k,clamp(x,0,wide()/Z),clamp(y,0,tall()/Z));play("pick");if(aiding)allies(false);
+  }
+  function hand(k,n){
+    const m=match,p=partner(m.my);if(!p||m.done||waiting())return;const wait=M.rest-(m.me.t-m.loaded);
+    const why=m.me.over?"":p.fell<Infinity?"味方の本部は落ちています":wait>0?"次の荷は、あと"+Math.ceil(wait)+"秒で送れます":"";
+    if(why){say(why,1.8);play("deny");return}
+    const v=send(m.my,k,Math.min(n,M.room(told(p),k)));if(!v){play("deny");return}
+    m.loaded=m.me.t;play("cable");say(p.name+"へ"+M.goods[k].name+v+"を送った",2.2);pledge();
+  }
+  const doses={ore:[100,500],rice:[10,30],shell:[],round:[]};
+  function allies(on=true){
+    if(!dom)return;if(!on||!match?.pair||match.done||waiting()){aiding=false;dom.pact.hidden=true;return}
+    if(tool||flagging)select("");choose(-1);sortie(false);aiding=true;const p=dom.pact,y=partner(match.my);p.hidden=false;p.replaceChildren();p.rows=[];
+    const head=make("header"),name=make("h3","","味方と助け合う"),close=push("×","sg-close",()=>allies(false));p.state=make("b");name.append(p.state);close.setAttribute("aria-label","閉じる");head.append(name,close);
+    const list=make("div","sg-gifts");
+    for(const [k,v] of Object.entries(M.goods)){
+      const row=make("div"),label=make("span"),has=make("small"),acts=[...doses[k],0].map(n=>{const b=push("","tool",()=>hand(k,n||half(k)));row.append(b);return {b,n}});
+      label.append(make("b","",v.name),has);row.prepend(picture(v.icon),label);row.dataset.k=k;list.append(row);p.rows.push({k,has,acts});
+    }
+    const calls=make("div","sg-calls");
+    for(const [k,v] of Object.entries(M.signals)){const b=push("","tool",()=>speak(k));b.dataset.id=k;b.style.setProperty("--c",v.ink);b.append(picture(v.icon),make("span","",v.name));calls.append(b)}
+    p.append(head,make("h4","","物資を送る（4秒で届く）"),list,make("h4","","合図する（上の3つは、次に地図の場所を選ぶ）"),calls);pledge();
+  }
+  const half=k=>M.goods[k].gun?M.spare(match.me,k):Math.floor(M.spare(match.me,k)/2);
+  // The numbers on the board.
+  function pledge(){
+    if(!aiding)return;const p=dom.pact,s=match.me,y=partner(match.my);if(match.done||!y){allies(false);return}
+    const w=told(y),gone=y.fell<Infinity,wait=Math.max(0,Math.ceil(M.rest-(s.t-match.loaded)));
+    put(p.state,"textContent",y.name+(gone?"　陥落":"　本部 "+Math.ceil(y.s.hp/y.s.max*100)+"%"));
+    for(const {k,has,acts} of p.rows){
+      const gun=M.goods[k].gun,room=M.room(w,k),empty=w[k==="shell"?4:5],n=gun?S.count(y.s,gun):0;
+      put(has,"textContent",gun?!n?S.kinds[gun].name+"がない":empty?"弾切れ "+empty+"基":room<1?"満タン":"あと"+short(room)+"入る":"味方 "+short(w[k==="ore"?0:1]));has.classList.toggle("bad",!!gun&&!!n&&!!empty);
+      for(const {b,n} of acts){const v=Math.min(n||half(k),room);put(b,"textContent",wait&&!gone&&!s.over?"あと"+wait+"秒":n?String(n):gun?v?v+"発を送る":"送れる弾がない":"半分"+(v?short(v):""));b.disabled=gone||s.over||wait>0||v<1||M.spare(s,k)<(n||1)}
+    }
+  }
+
   // ---- Controls ----------------------------------------------------------
   function select(k){
     if(k&&S.kinds[k]&&match&&!S.open(match.me,k)){const v=S.kinds[k];say("研究「"+(v.any||[v.need]).map(id=>S.study[id].name).join("」か「")+"」で解禁",2);play("deny");return}
-    tool=k;aimed=false;if(k){choose(-1);sortie(false)}
+    tool=k;flagging="";aimed=false;if(k){choose(-1);sortie(false);allies(false)}
     for(const [id,{b}] of dom.keys)b.setAttribute("aria-pressed",String(id===k));
     if(k)turn(Object.keys(S.groups).find(g=>S.groups[g].includes(k)));
   }
@@ -652,9 +746,9 @@ const siegeGame=(()=>{
     if(p.ok)drain();
     else if(!quiet){say(p.why+(p.cost?"（"+p.cost+"必要）":""),1.6);play("deny")}
   }
-  const back=()=>{if(tool)select("");else if(desk)sortie(false);else if(chosen>=0)choose(-1);else pause()};
+  const back=()=>{if(tool||flagging)select("");else if(aiding)allies(false);else if(desk)sortie(false);else if(chosen>=0)choose(-1);else pause()};
 
-  const chosenButtons=()=>{const list=[...(desk?dom.board:dom.plot).querySelectorAll("button:not(:disabled):not(.sg-close)")],n=list.findIndex(b=>b.matches(".sg-acts .primary"));return n>0?[list[n],...list.filter((_,i)=>i!==n)]:list};
+  const chosenButtons=()=>{const list=[...(aiding?dom.pact:desk?dom.board:dom.plot).querySelectorAll("button:not(:disabled):not(.sg-close)")],n=list.findIndex(b=>b.matches(".sg-acts .primary"));return n>0?[list[n],...list.filter((_,i)=>i!==n)]:list};
   function bindPointer(v){
     const down=new Map();let stroke=null,pinch=0,button=0;
     // stroke: {id,x,y,sx,sy,moved,paint,again}
@@ -688,8 +782,9 @@ const siegeGame=(()=>{
       if(!stroke.mouse)aimed=false;
     });
     const up=(e,cancel)=>{
-      down.delete(e.pointerId);if(down.size)return;const p=stroke;stroke=null;if(!p||cancel||!match||waiting()||p.moved||p.two)return;const over=!button&&!tool&&bridgeAt(e.clientX,e.clientY);if(over>=0&&over!==false){gate(over);return}
-      if(button===2){if(tool)select("");else if(desk)sortie(false);else if(chosen>=0)choose(-1);return}
+      down.delete(e.pointerId);if(down.size)return;const p=stroke;stroke=null;if(!p||cancel||!match||waiting()||p.moved||p.two)return;
+      if(flagging){if(button===2)select("");else if(!button)plant(...worldAt(e.clientX,e.clientY));return}const over=!button&&!tool&&bridgeAt(e.clientX,e.clientY);if(over>=0&&over!==false){gate(over);return}
+      if(button===2){if(tool)select("");else if(aiding)allies(false);else if(desk)sortie(false);else if(chosen>=0)choose(-1);return}
       if(button)return;
       const b=match.me.b[p.first]||p.first>=0&&match.me.g.inCore(p.first);
       // A finger covers the plot, so the first tap only shows the plan.
@@ -716,7 +811,7 @@ const siegeGame=(()=>{
     b.addEventListener("pointercancel",()=>{from=null;aimed=false});
   }
   function bindMap(c){
-    const go=e=>{if(!match||waiting())return;const r=c.getBoundingClientRect();cam.x=(e.clientX-r.left)/r.width*wide();cam.y=(e.clientY-r.top)/r.height*tall();hold()};
+    const go=e=>{if(!match||waiting())return;const r=c.getBoundingClientRect();if(flagging&&e.type==="pointerdown"){plant((e.clientX-r.left)/r.width*wide()/Z,(e.clientY-r.top)/r.height*tall()/Z);return}cam.x=(e.clientX-r.left)/r.width*wide();cam.y=(e.clientY-r.top)/r.height*tall();hold()};
     c.addEventListener("pointerdown",e=>{c.setPointerCapture(e.pointerId);go(e)});c.addEventListener("pointermove",e=>{if(e.buttons)go(e)});c.addEventListener("touchend",e=>e.preventDefault(),{passive:false});
   }
   const moves={ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0]};
@@ -736,11 +831,18 @@ const siegeGame=(()=>{
     e.stopPropagation();const code=e.code;
     if(!e.isTrusted){
       // A controller steers a cursor instead of the view, and walks through the panel of a chosen building.
-      if((desk||chosen>=0)&&!tool){
+      if(flagging){
+        // The signal follows the stick, over every yard.
+        const p=match.aim||=[cam.x/Z,cam.y/Z];
+        if(moves[code]){p[0]=clamp(p[0]+moves[code][0],0,wide()/Z);p[1]=clamp(p[1]+moves[code][1],0,tall()/Z);goal=null;cam.x=p[0]*Z;cam.y=p[1]*Z;hold()}
+        else if(code==="Space")plant(...p);else if(code==="Escape")select("");
+        e.preventDefault();return;
+      }
+      if((desk||aiding||chosen>=0)&&!tool){
         const list=chosenButtons(),n=list.indexOf(document.activeElement);
         if(moves[code])list[(n+(moves[code][0]+moves[code][1]>0?1:n<0?0:list.length-1)+list.length)%list.length]?.focus();
-        else if(code==="Space"){const b=list[Math.max(0,n)],at=Math.max(0,n);b?.click();if(desk||chosen>=0)chosenButtons()[at]?.focus()}
-        else if(code==="Escape")desk?sortie(false):choose(-1);else if(code==="KeyQ"||code==="KeyE"){choose(-1);select(tools[0]);aimed=true}
+        else if(code==="Space"){const b=list[Math.max(0,n)],at=Math.max(0,n);b?.click();if(desk||aiding||chosen>=0)chosenButtons()[at]?.focus()}
+        else if(code==="Escape")aiding?allies(false):desk?sortie(false):choose(-1);else if(code==="KeyQ"||code==="KeyE"){choose(-1);allies(false);select(tools[0]);aimed=true}
         e.preventDefault();return;
       }
       if(moves[code]){const from=cur<0?core():cur,x=X(from)+moves[code][0],y=Y(from)+moves[code][1];if(match.me.g.inside(x,y)){cur=S.at(x,y);aimed=true;centre(cur,true)}}
@@ -765,6 +867,7 @@ const siegeGame=(()=>{
     else if(code==="KeyN"){if(!match.net&&!match.done)early()}
     else if(code==="KeyH")centre(core());
     else if(code==="KeyB")desk?depart():sortie();
+    else if(code==="KeyY")allies(!aiding);
     else if(code==="KeyA")raise();
     else if(code==="KeyS")raiseMax();
     else if(code==="KeyD")raiseAll();
@@ -803,8 +906,10 @@ const siegeGame=(()=>{
       add("off","relay","範囲の外",up.filter(b=>b.k!=="relay"&&!S.flat(b.k)&&!S.linked(s,b.i)));
       if(!match.solo){const idle=up.filter(b=>b.k==="camp");add("rice","riceSack","米不足",idle.filter(b=>S.idle(s,b)==="rice"));add("order","camp","注文なし",idle.filter(b=>S.idle(s,b)==="order"));add("full","camp","ストック満員",idle.filter(b=>S.idle(s,b)==="full").slice(0,1))}
     }
+    // A partner's last signal stays here for a while; pressing it goes there, or opens what was asked for.
+    const f=match.done?null:match.flags.findLast(f=>!f.mine&&now<f.until&&(M.signals[f.k].spot||M.signals[f.k].want));if(f)list.unshift(["sign",M.signals[f.k].icon,"味方："+M.signals[f.k].name,[f]]);
     const key=list.slice(0,3).map(v=>v[2]).join();d.now=Object.fromEntries(list.map(v=>[v[0],v[3]]));if(d.key===key)return;d.key=key;
-    d.replaceChildren(...list.slice(0,3).map(([id,pic,text])=>{const b=push("","",()=>{const of=d.now[id];if(!of?.length||match.done)return;if(id==="full"){sortie();return}const b=of[d.turn=((d.turn??-1)+1)%of.length];centre(b.i);select("");if(b.k==="camp")leaf="call";choose(b.i)});b.append(picture(pic),make("span","",text));return b}));
+    d.replaceChildren(...list.slice(0,3).map(([id,pic,text])=>{const b=push("","",()=>{const of=d.now[id];if(!of?.length||match.done)return;if(id==="full"){sortie();return}if(id==="sign"){const f=of[0];if(M.signals[f.k].want)allies();else{select("");goal=null;cam.x=f.x*Z;cam.y=f.y*Z;hold()}return}const b=of[d.turn=((d.turn??-1)+1)%of.length];centre(b.i);select("");if(b.k==="camp")leaf="call";choose(b.i)});b.dataset.id=id;b.append(picture(pic),make("span","",text));return b}));
   }
   const short=n=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e4?(n/1e3).toFixed(1)+"k":String(Math.floor(n));
   let mapAt=0;
@@ -818,7 +923,7 @@ const siegeGame=(()=>{
     const st=d.stat;put(st.ore.n,"textContent",s.free?"∞":short(s.ore));put(st.ore.more,"textContent",s.income?"+"+Math.round(s.income)+"/秒":"");put(st.rice.n,"textContent",short(s.rice));
     put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1))*S.support(s,b).work:0),0))+"/秒");
     d.speed.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");d.aim.setAttribute("aria-pressed",String(ranges));
-    d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.spy.hidden=d.gather.hidden=match.solo;if(!match.solo){d.gather.setAttribute("aria-pressed",String(desk));put(d.reserve,"textContent",s.stock.length?String(s.stock.length):"");d.gather.classList.toggle("ready",!S.prep(s)&&S.room(s)>0&&S.stocked(s)>=S.room(s));d.gather.classList.toggle("set",!!s.sortie);if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
+    d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.spy.hidden=d.gather.hidden=match.solo;d.mate.hidden=!match.pair;if(match.pair){d.mate.setAttribute("aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){d.gather.setAttribute("aria-pressed",String(desk));put(d.reserve,"textContent",s.stock.length?String(s.stock.length):"");d.gather.classList.toggle("ready",!S.prep(s)&&S.room(s)>0&&S.stocked(s)>=S.room(s));d.gather.classList.toggle("set",!!s.sortie);if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
       const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=S.small.includes(o.type)?"small":o.type;n[k]=(n[k]||0)+1}
       const text=JSON.stringify(n);
@@ -840,7 +945,8 @@ const siegeGame=(()=>{
     }
     let title="",line="";if(chosen>=0)refresh();place();const b=picked();
     const peek=over&&over!==tool?over:"",show=peek||tool;
-    if(show){
+    if(flagging){title="「"+M.signals[flagging].name+"」";line=padOn()?"スティックで場所を選び、"+gamepad.ok+"で伝える":"伝えたい場所を"+(touch()?"タップ":"クリック")+"。右上の全体図でもよい"}
+    else if(show){
       const k=about(show),kind=S.kinds[show],shut=kind&&!S.open(s,show);title=k.name;line=k.note;
       if(shut)line="研究「"+(kind.any||[kind.need]).map(id=>S.study[id].name).join("」か「")+"」で解禁　"+k.note;
       else if(kind){
@@ -852,7 +958,7 @@ const siegeGame=(()=>{
     }else if(b){}
     else if(aimed&&s.b[cur]&&!padOn()&&!touch()){const o=s.b[cur];title=S.kinds[o.k].name+(o.k==="relay"?"":"　Lv."+o.lv);line=S.stats(s,o).slice(0,3).map(([w,v])=>w+" "+fine(v)).join("　")||S.kinds[o.k].note}
     else if(hint){title="次は「"+S.kinds[hint[0]].name+"」";line=hint[1]}
-    d.info.hidden=!title;put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);d.drop.hidden=!tool;
+    d.info.hidden=!title;put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);d.drop.hidden=!tool&&!flagging;
     d.flag.hidden=match.speed!==0;
     if(now-mapAt>200){mapAt=now;minimap(now)}
   }
@@ -874,7 +980,8 @@ const siegeGame=(()=>{
   function minimap(now){
     const g=dom.m,k=3;for(const y of match.yards)sketch(g,y,now);
     if(!match.solo){g.fillStyle="#2b66b4";g.fillRect(N*k,0,BANK*k,match.rows*k);g.fillStyle="#c49a64";for(const y of match.yards)if(!y.team)for(const r of y.s.spans)g.fillRect(N*k-1,(y.oy+r)*k-1,BANK*k+2,4);if(match.pair){g.fillStyle="#e9e6d4";g.fillRect(0,N*k-1,N*k,1);g.fillRect(FAR*k,N*k-1,N*k,1)}}
-    const w=dom.view.width/cam.z/Z*k,h=dom.view.height/cam.z/Z*k;g.strokeStyle="#fff";g.lineWidth=1;g.strokeRect(Math.round(cam.x/Z*k-w/2)+.5,Math.round(cam.y/Z*k-h/2)+.5,Math.round(w),Math.round(h));
+    const w=dom.view.width/cam.z/Z*k,h=dom.view.height/cam.z/Z*k;if(match.pair&&Math.floor(now/250)%2)for(const f of match.flags)if(now<f.until&&f.spot){g.fillStyle=ink;g.fillRect(f.x*k-5,f.y*k-5,10,10);g.fillStyle=M.signals[f.k].ink;g.fillRect(f.x*k-4,f.y*k-4,8,8)}
+    g.strokeStyle="#fff";g.lineWidth=1;g.strokeRect(Math.round(cam.x/Z*k-w/2)+.5,Math.round(cam.y/Z*k-h/2)+.5,Math.round(w),Math.round(h));
   }
   // How far one pillar of the ropeway reaches.
   const lit=(s,p)=>S.span(s,p===s.g.core?{k:"core"}:s.b[p]);
@@ -962,15 +1069,16 @@ const siegeGame=(()=>{
     const at=(x,y)=>{g.setTransform(z,0,0,z,ox+x*Z*z,oy+y*Z*z);return [-ox/z-x*Z,-oy/z-y*Z,W/z,V/z]};
     if(!match.solo){const v=at(N,0);if(v[0]<BANK*Z&&v[0]+v[2]>0)A.river(g,match.rows,match.yards.filter(y=>!y.team).flatMap(y=>y.s.spans.map(r=>r+y.oy)),v[1],v[1]+v[3])}
     for(const y of match.yards)if(onView(y))yard(g,y,time,at(y.ox,y.oy));
+    if(match.pair)at(0,0),convoy(g,time);
     if(match.pair){at(0,0);for(const x0 of [0,FAR])for(let x=0;x<N;x++)A.put(g,x%4?"link0":"wall"+(x0?"b":"r")+"1",(x0+x)*Z+H,N*Z+(x%4?0:4))}
     at(0,0);if(!match.solo)crossing(g,time);
     for(const b of bits){const a=1-b.t/b.life;if(b.smoke)A.put(g,"puff"+Math.min(7,Math.floor(b.t/b.life*8)),b.x,b.y,b.z);else{g.globalAlpha=Math.min(1,a*2);g.fillStyle=b.c;g.fillRect(Math.round(b.x),Math.round(b.y),b.z,b.z)}}g.globalAlpha=1;
     if(look)glowing(g,time,W,V,ox,oy);
     else{const n=dusk(match.me);if(n){g.setTransform(1,0,0,1,0,0);g.globalAlpha=.42*n;g.fillStyle="#1c2466";g.fillRect(0,0,W,V);g.globalAlpha=1}}
-    signs(g,time);A.far(false);ahead();
+    signs(g,time);if(match.pair)flags(g,time);A.far(false);ahead();
     const s=match.me,v=at(0,match.my.oy);
     if(!s.free&&!s.over&&(s.phase==="day"||s.timer>S.nightLength-5)&&cam.x<FAR*Z)gates(g,s,time,...v);
-    if(!match.done&&!s.over)ghost(g,s,time);
+    if(!match.done&&!s.over&&!flagging)ghost(g,s,time);
   }
   // Hard light does two jobs in one pass: below the middle it darkens, above it glows. So half is plain daylight.
   function glowing(g,time,W,V,ox,oy){
@@ -989,6 +1097,31 @@ const siegeGame=(()=>{
       g.fillStyle=ink;g.fillRect(x-w/2-k,y-w/2-k,w+2*k,w+2*k);g.fillStyle=used&&desk&&Math.floor(time*3)%2?"#fff":used?"#ffc940":"#8b93a8";g.fillRect(x-w/2,y-w/2,w,w);g.fillStyle=used?"#6b2016":"#272c3f";g.fillRect(x-w/2+k,y-w/2+k,w-2*k,w-2*k);
       g.fillStyle=used?"#ffe9a0":"#fff9e6";[...["010110010010111","111001111100111","111001111001111","101101111001001","111100111001111"][n]].forEach((v,i)=>{if(v==="1")g.fillRect(x-w/2+(3+i%3)*k,y-w/2+(2+Math.floor(i/3))*k,k,k)});
     });
+  }
+  // Loads for a partner, on their way from one headquarters to the other.
+  function convoy(g,time){
+    for(const f of match.flights){
+      const t=clamp((f.t+soft*S.STEP)/M.travel,0,1),a=f.from,b=f.to,x=(S.C+.5)*Z,y0=(a.oy+a.s.g.cy)*Z-60,y1=(b.oy+b.s.g.cy)*Z-60,y=y0+(y1-y0)*t,kind=f.k;
+      g.globalCompositeOperation="lighter";streak(g,[[x,y0],[x,y]],M.signals[kind==="ore"||kind==="rice"?kind:"ammo"].ink,8,.25);g.globalCompositeOperation="source-over";
+      for(let n=0;n<5;n++)parcel(g,x+Math.sin(time*5+n*1.3)*15,y-Math.sign(y1-y0)*n*26,kind,2.6-n*.25);light(x,y,120,"#ffd873",.9);
+    }
+  }
+  // Signals of the two partners. One that lies off the screen waits at its edge.
+  function flags(g,time){
+    const now=performance.now(),z=cam.z,[ox,oy]=origin(),W=dom.view.width,V=dom.view.height,u=Math.round(15*dpr);g.setTransform(1,0,0,1,0,0);
+    match.flags=match.flags.filter(f=>now<f.until&&match.yards.some(y=>y.seat===f.seat));
+    g.save();g.font=u+"px "+(dom.face||=getComputedStyle(dom.root).fontFamily);g.textAlign="center";g.textBaseline="middle";
+    for(const f of match.flags){
+      const v=M.signals[f.k],X0=ox+f.x*Z*z,Y0=oy+f.y*Z*z,text=(f.mine?"":f.name+"　")+v.name,w=g.measureText(text).width+u*1.4,h=u*1.9,x=clamp(X0,w/2+6*dpr,W-w/2-6*dpr),y=clamp(Y0,130*dpr,V-((dom.low||0)+20)*dpr),away=Math.abs(x-X0)>w/2||Math.abs(y-Y0)>2,rise=away?0:Math.abs(Math.sin(time*4))*6*dpr+26*dpr;
+      g.globalAlpha=Math.min(1,(f.until-now)/600);
+      if(!away&&v.spot){const r=(.5+(time*1.2%1)*.9)*Z*z;g.strokeStyle=ink;g.lineWidth=6*dpr;g.beginPath();g.ellipse(X0,Y0,r,r*.75,0,0,7);g.stroke();g.strokeStyle=v.ink;g.lineWidth=3*dpr;g.stroke()}
+      const top=Math.round(y-rise-h);g.fillStyle=ink;g.fillRect(Math.round(x-w/2)-2*dpr,top-2*dpr,w+4*dpr,h+4*dpr);g.fillStyle=v.ink;g.fillRect(Math.round(x-w/2),top,w,h);
+      if(!away){g.fillStyle=v.ink;g.beginPath();g.moveTo(x-7*dpr,top+h);g.lineTo(x+7*dpr,top+h);g.lineTo(x,top+h+10*dpr);g.fill()}
+      g.fillStyle="#1a1420";g.fillText(text,x,top+h/2+1);
+    }
+    g.restore();
+    // Where the stick would put it.
+    if(flagging&&match.aim&&padOn()){const [a,b]=match.aim;g.setTransform(z,0,0,z,ox,oy);ring(g,a*Z,b*Z,44,"#fff",12);ring(g,a*Z,b*Z,20,M.signals[flagging].ink,8)}
   }
   // Those on the bridges, in the coordinates of the whole map.
   function crossing(g,time){
@@ -1161,6 +1294,6 @@ const siegeGame=(()=>{
 
   document.getElementById("siege-open")?.addEventListener("click",()=>{siegeSound.load();siegeMusic.load();lobby()});
   if(typeof gamepad!=="undefined")gamepad.register?.(()=>!!match&&!match.done&&!dom.sheet.open&&![...document.querySelectorAll("dialog[open]")].some(d=>d!==dom.root));
-  return {setLook,lobby,setup,begin,leave,select,visit,research,sortie,depart,get plan(){return plan},get desk(){return desk},centre,cam,cellAt,get tool(){return tool},get cursor(){return cur},get chosen(){return chosen},
+  return {allies,speak,plant,hand,get aiding(){return aiding},get flagging(){return flagging},setLook,lobby,setup,begin,leave,select,visit,research,sortie,depart,get plan(){return plan},get desk(){return desk},centre,cam,cellAt,get tool(){return tool},get cursor(){return cur},get chosen(){return chosen},
     get match(){return match},spot,draw,choose};
 })();
