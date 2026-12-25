@@ -272,7 +272,8 @@ const siege=(()=>{
     count=(s,k)=>{let n=0;for(const i of sites(s))if(s.b[i]?.k===k)n++;return n};
   function open(s,k){const d=kinds[k];return !(d.duel&&s.solo)&&(!!s.free||(!d.need||has(s,d.need))&&(!d.any||d.any.some(id=>has(s,id))))}
   const thrift=s=>has(s,"rush")?.88:1;
-  const price=(s,k)=>s.free?0:Math.round(kinds[k].cost*thrift(s)*(k==="mine"?1+.05*count(s,"mine"):k==="lab"?1+count(s,"lab"):k==="camp"?1+.5*count(s,"camp"):1));
+  // more: how many of the kind are planned before this one.
+  const price=(s,k,more=0)=>s.free?0:Math.round(kinds[k].cost*thrift(s)*(k==="mine"?1+.05*(count(s,"mine")+more):k==="lab"?1+count(s,"lab")+more:k==="camp"?1+.5*(count(s,"camp")+more):1));
   const upgradePrice=(s,b)=>s.free?0:b.k==="core"?Math.round(160*1.75**(b.lv-1)*thrift(s)*(1-.07*rank(s,"norm"))):Math.round(kinds[b.k].cost*.85*1.62**(b.lv-1)*thrift(s)*(1-.07*rank(s,"norm")));
   // What a level is worth: strength of a shot, output of a works, and vigour of whatever is summoned.
   const might=lv=>1+.6*(lv-1),brood=lv=>1+.45*(lv-1);
@@ -660,11 +661,21 @@ const siege=(()=>{
       if((b.made||0)<3&&b.stone>0&&(shell||b.coal>0)){b.stone--;if(!shell)b.coal--;b.made=(b.made||0)+2;b.cd=1.4/speed;b.work=1}else b.cd=.2;
     }
   }
+  // Every good as [name, made a second, used a second, in store]. Towers count as if they fired without a pause;
+  // the works count only for what those towers can use, and never for more than they are fed.
   function rates(s){
-    const dig=digging(s),sum=(k,v)=>s.b.reduce((n,b)=>n+(b?.k===k&&!b.raise&&linked(s,b.i)?60*v*f(b.lv)*(digs(k)?support(s,b).dig:support(s,b).work):0),0)*craft(s,k),use=(k,v)=>60*v*tempo(s)*(kinds[k].ammo?feed(s):1)*s.b.reduce((n,b)=>{const e=b&&E.of(b);return n+(b?.k===k&&!b.raise?k==="tesla"||k==="laser"?e.volt:e.feed/e.cd:0)},0);
-    const shell=sum("shells",2*8/1.4),round=sum("rounds",2*26/1.4);
-    return [["ore",sum("mine",2.1*bonus(s,"mine"))*dig,0],["rice",sum("paddy",1/3)*dig,0],["stone",sum("quarry",1/2.2)*dig,sum("shells",1/1.4)+sum("rounds",1/1.4)],["coal",sum("coal",1/2.4)*dig,sum("rounds",1/1.4)+sum("power",1/1.9)],
-      ["shell",shell,use("cannon",1/1.15)],["round",round,use("gun",1/.22)],["volt",sum("power",16/1.9),use("tesla",2.6)+use("laser",1.1/.25)]];
+    const up=s.b.filter(b=>b&&!b.raise&&linked(s,b.i)),dig=digging(s),held=k=>s.b.reduce((n,b)=>n+(b?.[k]||0),0),ammo=k=>s.b.reduce((n,b)=>n+(b?.k===k?b.ammo:0),0);
+    const sum=(k,v)=>up.reduce((n,b)=>n+(b.k===k?v*f(b.lv)*(digs(k)?support(s,b).dig*dig:support(s,b).work):0),0)*craft(s,k),fire=(k,v,e)=>up.reduce((n,b)=>n+(b.k===k?v*(b.lit?has(s,"lamp2")?1.4:1.25:1)*e(E.of(b)):0),0)*tempo(s)*(kinds[k].ammo?feed(s):1);
+    const shot=fire("cannon",1/1.15,e=>e.feed/e.cd),round=fire("gun",1/.22,e=>e.feed/e.cd),volt=fire("tesla",2.6,e=>e.volt)+fire("laser",1.1/.25,e=>e.volt);
+    const top={shells:sum("shells",1/1.4),rounds:sum("rounds",1/1.4),power:sum("power",1/1.9)},want={shells:Math.min(top.shells,shot/16),rounds:Math.min(top.rounds,round/52),power:Math.min(top.power,volt/16)};
+    const stone=sum("quarry",1/2.2),coal=sum("coal",1/2.4),share=(have,use)=>use>0?Math.min(1,have/use):1,fed={stone:share(stone,want.shells+want.rounds),coal:share(coal,want.rounds+want.power)};
+    // What is left over lets a works run faster than its towers need.
+    const spare={stone:Math.max(0,stone-want.shells-want.rounds),coal:Math.max(0,coal-want.rounds-want.power)};
+    const shells=Math.min(top.shells,want.shells*fed.stone+spare.stone),rounds=Math.min(top.rounds,want.rounds*Math.min(fed.stone,fed.coal)+Math.min(spare.stone,spare.coal)),power=Math.min(top.power,want.power*fed.coal+spare.coal);
+    const eat={ore:0,rice:0};
+    for(const b of up)if(b.k==="camp"){const u=recruits[b.busy>0?b.busyUnit:["full","order"].includes(idle(s,b))?"":b.queue[0]];if(u){const v=calling(b.lv)*support(s,b).work/u.time/(has(s,"camp1")?.7:1);eat.ore+=oreOf(s,u)*v;eat.rice+=u.rice*v}}
+    return [["ore",sum("mine",2.1*bonus(s,"mine"))+2,eat.ore,s.ore],["rice",sum("paddy",1/3)+.1,eat.rice,s.rice],["rp",wits(s)*(.4*f(s.lv)+up.reduce((n,b)=>n+(b.k==="lab"?.8*(1+.45*(b.lv-1))*support(s,b).work:0),0)),0,s.rp],["volt",power*16,volt,s.power],
+      ["stone",stone,want.shells+want.rounds,held("stone")],["coal",coal,want.rounds+want.power,held("coal")],["shell",shells*16,shot,ammo("cannon")],["round",rounds*52,round,ammo("gun")]];
   }
   const store=s=>{let v=0;for(const i of sites(s)){const b=s.b[i];if(b?.k==="power"&&!b.raise)v+=60*f(b.lv)*(1+.4*rank(s,"grid"))}return 80+v};
   function drop(s,c,lost){
