@@ -13,14 +13,16 @@ const siegeGame=(()=>{
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
-  let bag={wins:{},pairs:{},best:{},taught:false,look:null};
+  let bag={wins:{},pairs:{},best:{},taught:false,look:null,rest:5};
+  // Nights held are remembered apart for every length of the preparation.
+  const mark=(map,hard,rest)=>map+hard+(S.restOf(rest)===5?"":"-"+rest);
   try{
     const v=JSON.parse(localStorage.getItem(saveKey))||{};
     bag.look=[0,1,2].includes(v.look)?v.look:null;for(const id in siegeAI.levels){bag.wins[id]=Math.max(0,Math.floor(Number(v.wins?.[id])||0));bag.pairs[id]=Math.max(0,Math.floor(Number(v.pairs?.[id])||0))}
-    for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)bag.best[m+h]=Math.max(0,Math.floor(Number(v.best?.[m+h])||0));
-    bag.taught=!!v.trained;
+    for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)for(const r of S.rests){const k=mark(m,h,r);bag.best[k]=Math.max(0,Math.floor(Number(v.best?.[k])||0))}
+    bag.taught=!!v.trained;bag.rest=S.restOf(v.rest);
   }catch{}
-  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught}))}catch{}};
+  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,rest:bag.rest,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught}))}catch{}};
   const kept=()=>{try{const t=localStorage.getItem(yardKey);return t?S.load(t):null}catch{return null}};
   const keep=s=>{try{s?localStorage.setItem(yardKey,S.save(s)):localStorage.removeItem(yardKey)}catch{}};
   const padOn=()=>typeof gamepad!=="undefined"&&gamepad.on,touch=()=>matchMedia("(pointer: coarse)").matches;
@@ -144,6 +146,13 @@ const siegeGame=(()=>{
 
   // ---- Before the match --------------------------------------------------
   let pickMap=0,pickHard="normal",pickPair=false,pickCpu="normal";
+  // How long the quiet before the first night lasts. Every row on the screen shows the same choice.
+  function quiet(then){
+    const row=make("div","sg-row sg-rest"),show=()=>{for(const b of dom.sheet.querySelectorAll(".sg-rest button"))b.setAttribute("aria-pressed",String(+b.dataset.id===bag.rest))};
+    row.setAttribute("role","group");row.setAttribute("aria-label","準備時間");
+    for(const n of S.rests){const b=push(n+"分","tool",()=>{bag.rest=n;store();show();then?.()});b.dataset.id=n;b.setAttribute("aria-pressed",String(n===bag.rest));row.append(b)}
+    return row;
+  }
   function lobby(message=""){
     screen();
     const away=()=>{siegeNet.close();shut();document.getElementById("siege-open")?.focus()};
@@ -156,28 +165,30 @@ const siegeGame=(()=>{
     const kind=make("div","sg-row two"),row=make("div","sg-row"),shown=()=>{[...kind.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(!!n===pickPair)));[...row.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickCpu)));[...row.children].forEach(b=>b.lastChild.textContent=((pickPair?bag.pairs:bag.wins)[b.dataset.id]||0)+"勝")};
     for(const [two,t,note] of [[false,"1対1","縦に長い地図"],[true,"2対2","CPUの味方と組む"]]){const b=push("","tool",()=>{pickPair=two;shown()});b.append(make("span","",t),make("small","",note));kind.append(b)}
     for(const [id,l] of Object.entries(siegeAI.levels)){const b=push("","tool",()=>{pickCpu=id;shown()});b.dataset.id=id;b.append(make("span","",{easy:"新米",normal:"熟練",hard:"鬼"}[id]),make("small"));b.setAttribute("aria-label",l.name);row.append(b)}
-    shown();cpu.append(make("h3","","人数"),kind,make("h3","","相手の強さ"),row,push("対戦を始める","primary",()=>begin({level:pickCpu,pair:pickPair})));
+    shown();cpu.append(make("h3","","人数"),kind,make("h3","","相手の強さ"),row,make("h3","","準備時間"),quiet(),push("対戦を始める","primary",()=>begin({level:pickCpu,pair:pickPair,rest:bag.rest})));
     const net=make("section");net.append(head("relay","オンライン対戦","部屋コードを友だちに伝えて始める"));
     const code=make("input");code.placeholder="8桁の部屋コード";code.maxLength=8;code.autocomplete="off";code.setAttribute("aria-label","部屋コード");code.setAttribute("autocapitalize","characters");
     const status=make("p","sg-status",message);status.setAttribute("role","status");
-    const room=push("1対1の部屋を作る","tool",()=>link(true,false)),room2=push("2対2の部屋を作る","tool",()=>link(true,true)),join=push("参加する","tool",()=>link(false)),field=make("div","sg-row two net"),wait=make("div","sg-wait");wait.hidden=true;field.append(room,room2,code,join);net.append(medals.plate(),field,status,wait);
+    const room=push("1対1の部屋を作る","tool",()=>link(true,false)),room2=push("2対2の部屋を作る","tool",()=>link(true,true)),join=push("参加する","tool",()=>link(false)),field=make("div","sg-row two net"),wait=make("div","sg-wait");wait.hidden=true;field.append(room,room2,code,join);const calm=make("h3","","準備時間（部屋の主が決める）"),pace=quiet(()=>siegeNet.tell());net.append(medals.plate(),calm,pace,field,status,wait);
     const lock=on=>{for(const b of [room,room2,join])b.disabled=on},all=[room,room2,join];
     const handlers={
       code:text=>{status.replaceChildren(handlers.two?"このコードを友だちに伝えてください。最大4人で遊べます。":"このコードを相手に伝えてください。参加すると始まります。",make("output","",text));if(handlers.two)handlers.room([1,0,0,0],0,true)},
       // Who sits where, before a 2-on-2 begins.
-      room:(who,seat,two,tags=[])=>{
+      room:(who,seat,two,tags=[],rest=bag.rest)=>{
         if(!two||match)return;const first=wait.hidden;wait.hidden=false;wait.replaceChildren();
         const grid=make("div","sg-seats");
         for(const n of [0,2,1,3]){const b=make("div");b.append(who[n]?medals.badge(tags[n],n===seat?"あなた":n?"友だち":"部屋の主"):"CPU");b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.prepend(make("small","",(n>>1?"青組":"赤組")+(n&1?"・下":"・上")));grid.append(b)}
         wait.append(grid);
-        if(seat){wait.append(push("席をかえる","tool",()=>siegeNet.send({t:"seat"})),make("p","","部屋の主が始めるのを待っています。"));if(first)net.scrollIntoView({block:"end"});return}
+        calm.hidden=pace.hidden=!!seat;
+        if(seat){wait.append(make("p","","準備時間は"+rest+"分です。"),push("席をかえる","tool",()=>siegeNet.send({t:"seat"})),make("p","","部屋の主が始めるのを待っています。"));if(first)net.scrollIntoView({block:"end"});return}
         const lv=make("div","sg-row"),mark=()=>[...lv.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickCpu)));
         for(const [id,t] of [["easy","CPUは新米"],["normal","熟練"],["hard","鬼"]]){const b=push(t,"tool",()=>{pickCpu=id;mark()});b.dataset.id=id;lv.append(b)}
         mark();wait.append(lv,push(who.every(Boolean)?"始める":"始める（空席はCPU）","primary",()=>siegeNet.deal(pickCpu)));if(first)net.scrollIntoView({block:"end"});
       },
+      rest:()=>bag.rest,
       start:go=>begin({...go,net:true}),
       message:hear,gone:seat=>fallen(seat,true),
-      lost:why=>{if(match?.net)cut(why);else{lock(false);wait.hidden=true;status.textContent=why}}
+      lost:why=>{if(match?.net)cut(why);else{lock(false);wait.hidden=true;calm.hidden=pace.hidden=false;status.textContent=why}}
     };
     function link(host,two){
       lock(true);wait.hidden=true;handlers.two=two;status.textContent="接続しています…";
@@ -188,21 +199,21 @@ const siegeGame=(()=>{
   }
   function setup(){
     const maps=make("div","sg-maps"),hard=make("div","sg-row"),best=make("p","sg-best");
-    const show=()=>{[...maps.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===pickMap)));[...hard.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickHard)));const v=bag.best[pickMap+pickHard];best.textContent=v?"最高記録　"+v+"夜":"まだ記録がありません"};
+    const show=()=>{[...maps.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===pickMap)));[...hard.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickHard)));const v=bag.best[mark(pickMap,pickHard,bag.rest)];best.textContent=v?"最高記録　"+v+"夜":"まだ記録がありません"};
     S.maps.forEach((m,n)=>{const b=push("","tool",()=>{pickMap=n;show()}),c=make("canvas");c.width=c.height=N*2;chart(c.getContext("2d"),S.create(n*7+5,{map:n,solo:true}),2);const t=make("span");t.append(make("b","",m.name),make("small","",m.note));b.append(c,t);maps.append(b)});
     for(const [id,h] of Object.entries(S.hardness)){const b=push(h.name,"tool",()=>{pickHard=id;show()});b.dataset.id=id;hard.append(b)}
-    const start=free=>{if(kept()&&!start.sure){start.sure=true;best.textContent="続きのデータは消えます。よければ、もう一度押してください。";return}keep(null);begin({solo:true,map:pickMap,hard:pickHard,free})};
+    const start=free=>{if(kept()&&!start.sure){start.sure=true;best.textContent="続きのデータは消えます。よければ、もう一度押してください。";return}keep(null);begin({solo:true,map:pickMap,hard:pickHard,free,rest:bag.rest})};
     const go=make("div","sg-row two");go.append(push("ソロ防衛を始める","primary",()=>start(false),true),push("自由建設（資源無限）","tool",()=>start(true)));
-    show();panel({title:"ソロ防衛",tag:"地図と難しさを選ぶ",kind:"setup",escape:()=>lobby(),body:[maps,hard,best,go,push("戻る","tool",()=>lobby())]});
+    show();panel({title:"ソロ防衛",tag:"地図と難しさを選ぶ",kind:"setup",escape:()=>lobby(),body:[maps,hard,make("h3","","準備時間"),quiet(show),best,go,push("戻る","tool",()=>lobby())]});
   }
   function resume(){const s=kept();if(s)begin({solo:true,yard:s});else lobby("続きのデータを読めませんでした。")}
 
   // seat: 0 and 1 are one side (upper, lower), 2 and 3 the other. A 1-on-1 uses 0 and 2.
-  function begin({level="",seed=1+Math.floor(Math.random()*9e8),solo=false,map=seed%S.maps.length,hard="normal",free=false,yard=null,pair=false,net=false,seat=0,who=[1,0,0,0],tags=[]}){
+  function begin({level="",seed=1+Math.floor(Math.random()*9e8),solo=false,map=seed%S.maps.length,hard="normal",free=false,yard=null,pair=false,net=false,seat=0,who=[1,0,0,0],tags=[],rest=5}){
     const d=screen(),side=seat>>1,seats=solo?[0]:pair?[0,1,2,3]:[0,2],host=!net||siegeNet.host;
     const yards=seats.map(n=>{
       const team=n>>1===side?0:1,flip=team===1,kind=n===seat?"me":net&&(!host||who[n])?"net":"cpu";
-      const s=n===seat&&yard||S.create(seed,{map,hard,solo,free,flip,tall:!solo&&!pair,side:pair?(n&1)+1:0});if(kind==="net")s.mirror=true;
+      const s=n===seat&&yard||S.create(seed,{map,hard,solo,free,flip,tall:!solo&&!pair,side:pair?(n&1)+1:0,rest});if(kind==="net")s.mirror=true;
       return {seat:n,s,team,kind,ox:team?FAR:0,oy:pair?(n&1)*N:0,ai:kind==="cpu"&&host?siegeAI.create(level||"normal",seed+n*77+Math.floor(Math.random()*1e6)):null,name:"",fell:Infinity};
     });
     for(const [n,y] of [...yards].sort((a,b)=>a.team-b.team||a.oy-b.oy).entries()){y.tag=y.kind==="me"?medals.tag():y.kind==="net"?tags[y.seat]:null;y.name=y.tag?.name||names[y.team*2+(y.oy?1:0)]}
@@ -326,7 +337,7 @@ const siegeGame=(()=>{
         else if(e==="lost"&&v!=="wall"&&v!=="spikes"){say(S.kinds[v].name+"が壊された",2.4)}
         else if(e==="core"){if(!(m.alarm>s.t)){m.alarm=s.t+6;say("本部が攻撃されている！",2.4)}}
         else if(e==="night"){say("第"+s.night+"夜　敵が来る",2.6)}
-        else if(e==="day"){if(m.solo){if(!s.free&&s.night-1>(bag.best[s.style+s.hard]||0)){bag.best[s.style+s.hard]=s.night-1;store()}keep(s)}}
+        else if(e==="day"){if(m.solo){if(!s.free&&s.night-1>(bag.best[mark(s.style,s.hard,s.rest)]||0)){bag.best[mark(s.style,s.hard,s.rest)]=s.night-1;store()}keep(s)}}
       }
     }
     siegeSound.countdown(m.me);siegeMusic.watch(m.yards,m.me.t);
@@ -346,9 +357,9 @@ const siegeGame=(()=>{
       store();if(m.solo)medals.review();else medals.duel({win,net:m.net,s});play(win?"win":"lose");
       const facts=make("dl","sg-facts");
       for(const [a,b] of [["越えた夜",held],["倒した敵",s.tally.killed],m.solo?["建てた数",s.tally.built]:["攻め込んだ数",s.tally.sent]]){const d=make("div");d.append(make("dt","",a),make("dd","",String(b)));facts.append(d)}
-      const status=make("p","sg-status"),again=push("もう一度","primary",()=>{if(m.net){m.meAgain=true;again.disabled=true;status.textContent=m.pair?"全員の返事を待っています…":"相手の返事を待っています…";siegeNet.send({t:"again"});rematch()}else if(m.solo)begin({solo:true,map:s.style,hard:s.hard,free:s.free});else begin({level:m.level,pair:m.pair})},true);again.dataset.again="";
+      const status=make("p","sg-status"),again=push("もう一度","primary",()=>{if(m.net){m.meAgain=true;again.disabled=true;status.textContent=m.pair?"全員の返事を待っています…":"相手の返事を待っています…";siegeNet.send({t:"again"});rematch()}else if(m.solo)begin({solo:true,map:s.style,hard:s.hard,free:s.free,rest:s.rest});else begin({level:m.level,pair:m.pair,rest:s.rest})},true);again.dataset.again="";
       if(quit){again.hidden=true;siegeNet.close()}
-      const best=m.solo&&!s.free?make("p","sg-best",S.maps[s.style].name+"・"+S.hardness[s.hard].name+"の最高記録　"+(bag.best[s.style+s.hard]||0)+"夜"):null;
+      const best=m.solo&&!s.free?make("p","sg-best",S.maps[s.style].name+"・"+S.hardness[s.hard].name+"の最高記録　"+(bag.best[mark(s.style,s.hard,s.rest)]||0)+"夜"):null;
       const versus=m.net?make("div","sg-versus"):null;versus?.append(faces(0),make("strong","","対"),faces(1));
       panel({title:m.solo?held+"夜を守りぬいた":even?"引き分け":win?"勝利":"敗北",tag:quit?"相手が退出しました":m.solo?"本部が破壊された":even?"両工区の本部が同時に停止":win?m.pair?"相手の本部を2つとも破壊":m.yards.find(y=>y.team).name+"の本部を破壊":m.pair?"味方の本部が2つとも破壊された":m.my.name+"の本部が破壊された",kind:win?"win":"end",escape:leave,
         body:[...(versus?[versus]:[]),facts,...(best?[best]:[]),...(win||even||m.net?[]:[make("p","",tip(s))]),...(m.net?[status]:[]),again,push("タイトルへ戻る","tool",leave)]});
@@ -417,7 +428,7 @@ const siegeGame=(()=>{
   function help(){
     const list=make("dl","sg-help"),duel=!match?.solo;
     for(const [a,b] of [
-      ["準備期間","最初の4分間は、夜の敵も相手の召喚も来ない。採掘と守りを整える。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
+      ["準備期間","始める前に、0分・5分・10分から選ぶ。その間は、夜の敵も相手の召喚も来ない。0分では、始まってすぐに出撃でき、26秒で最初の夜が来る。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
       ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。5夜ごとに、おにぎり部長が来る。"],
       ["掘る","ジェム採掘機は、鉱脈の上下左右に、くっつけて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["置ける場所","施設を選ぶと、置けるマスが緑、置けないマスが赤になる。岩や木は、上に建てると片付く。置けないのは、川、鉱脈、ほかの施設の上、いちばん端の列、索道の範囲の外だけ。"],
