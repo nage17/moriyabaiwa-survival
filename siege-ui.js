@@ -336,7 +336,7 @@ const siegeGame=(()=>{
       if(quit){again.hidden=true;siegeNet.close()}
       const best=m.solo&&!s.free?make("p","sg-best",S.maps[s.style].name+"・"+S.hardness[s.hard].name+"の最高記録　"+(bag.best[s.style+s.hard]||0)+"夜"):null;
       panel({title:m.solo?held+"夜を守りぬいた":even?"引き分け":win?"勝利":"敗北",tag:quit?"相手が退出しました":m.solo?"本部が破壊された":even?"両工区の本部が同時に停止":win?m.pair?"相手の本部を2つとも破壊":names[2]+"の本部を破壊":m.pair?"味方の本部が2つとも破壊された":names[0]+"の本部が破壊された",kind:win?"win":"end",escape:leave,
-        body:[facts,...(best?[best]:[]),...(win||even?[]:[make("p","",tip(s))]),...(m.net?[status]:[]),again,push("タイトルへ戻る","tool",leave)]});
+        body:[facts,...(best?[best]:[]),...(win||even||m.net?[]:[make("p","",tip(s))]),...(m.net?[status]:[]),again,push("タイトルへ戻る","tool",leave)]});
     },m.net?1300:900);
   }
   // One useful remark after a defeat, taken from what the yard was missing.
@@ -402,7 +402,7 @@ const siegeGame=(()=>{
     for(const [a,b] of [
       ["準備期間","最初の4分間は、夜の敵も相手の召喚も来ない。採掘と守りを整える。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
       ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。5夜ごとに、おにぎり部長が来る。"],
-      ["掘る","ジェム採掘機は、鉱脈から2マス以内なら、どこにでも置ける。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
+      ["掘る","ジェム採掘機は、鉱脈の上下左右に、くっつけて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["置ける場所","施設を選ぶと、置けるマスが緑、置けないマスが赤になる。岩や木は、上に建てると片付く。置けないのは、川、鉱脈、ほかの施設の上、いちばん端の列、索道の範囲の外だけ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
       ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
@@ -481,11 +481,15 @@ const siegeGame=(()=>{
     const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+(S.prep(s)?"・準備期間が終わると召喚を始める":b.halt?"・休止中":b.busy>0?"・召喚中":b.rice<S.recruits[b.unit].rice?"・米が届くのを待っている":""):hq?"研究点 "+Math.floor(s.rp):b.k==="relay"?"荷を運ぶ範囲を広げる":"",aid=hq?null:S.support(s,b),helped=aid&&Math.max(aid.dig*!!k.on,aid.work*!k.on);
     put(p.load,"textContent",[b.raise?"建設中":"耐久 "+Math.ceil(b.hp)+"/"+b.max,load,hq||S.linked(s,b.i)?"":"範囲外で止まっている",helped>1?"索道塔の支援 +"+Math.round(helped*100-100)+"%":""].filter(Boolean).join("　"));
     if(a.up){
-      const cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k&&!c.raise),low=mates.reduce((v,c)=>c.lv<S.maxLevel?Math.min(v,S.upgradePrice(s,c)):v,Infinity),under=mates.filter(c=>c.lv<b.lv).reduce((v,c)=>Math.min(v,S.upgradePrice(s,c)),Infinity);
+      const cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k);
       put(a.up.cost,"textContent",price(cost));a.up.disabled=!(s.ore>=cost);
-      if(a.most){a.most.disabled=!(s.ore>=cost);a.all.disabled=!(s.ore>=low);a.even.disabled=!(s.ore>=under)}
+      if(a.most){
+        // What a press spends now and how many steps that buys. Evening out shows the whole bill.
+        const show=(o,r,done,whole)=>{o.disabled=!r.n;o.classList.toggle("short",!r.n&&!!r.all);put(o.cost,"textContent",!r.all?done:whole?"ジェム "+short(r.total)+(r.n&&r.n<r.all?"（今は"+short(r.cost)+"）":""):r.n?"ジェム "+short(r.cost)+"・+"+r.n:"ジェム "+short(r.next))};
+        show(a.most,S.forecast(s,[b]),b.raise?"":"最大");show(a.all,S.forecast(s,mates),"最大");show(a.even,S.forecast(s,mates,b.lv),"そろっている",true);
+      }
     }
-    for(const {o,cost,road,step,shut} of p.evo||[]){const v=S.evolvePrice(s,b,road);put(cost,"textContent",!step?"完了":price(v));o.disabled=!step||!!shut||!!b.raise||s.ore<v}
+    for(const {o,cost,road,step,shut} of p.evo||[]){const v=S.evolvePrice(s,b,road),n=whole&&step?s.b.filter(c=>c?.k===b.k&&!c.raise&&E.at(c,road)===E.at(b,road)&&!E.next(c,road).shut).length:1;put(cost,"textContent",!step?"完了":n>1?price(v*n)+"・"+n+"基":price(v));o.disabled=!step||!!shut||!!b.raise||s.ore<v}
     if(a.out)put(a.out.cost,"textContent","+"+S.refund(s,b));
     p.classList.toggle("can",!!a.up&&!a.up.disabled);
   }
@@ -673,8 +677,9 @@ const siegeGame=(()=>{
   // ---- Reading out -------------------------------------------------------
   function say(text,seconds=2){dom.notice.textContent=text;dom.notice.hidden=false;noticeUntil=performance.now()+seconds*1000}
   function lesson(s){
-    if(bag.taught||s.free)return null;
-    const n=k=>S.count(s,k),wants=[["mine",2,"光っている鉱脈のまわりに置く。まず2基"],["quarry",1,"石のまわりに置く"],["shells",1,"石を砲弾に変える。どこに置いてもよい"],["cannon",2,"赤い矢印が、今夜敵の来る方角。そちら側に2基置く"],["lab",1,"研究点が増える。研究は、中央の本部をクリックして行う"],["mine",4,"採掘機を4基に増やす"]];
+    // Nobody is led by the hand in a match against people.
+    if(bag.taught||s.free||match.net)return null;
+    const n=k=>S.count(s,k),wants=[["mine",2,"光っている鉱脈の上下左右に、くっつけて置く。まず2基"],["quarry",1,"石の上下左右に、くっつけて置く"],["shells",1,"石を砲弾に変える。どこに置いてもよい"],["cannon",2,"赤い矢印が、今夜敵の来る方角。そちら側に2基置く"],["lab",1,"研究点が増える。研究は、中央の本部をクリックして行う"],["mine",4,"採掘機を4基に増やす"]];
     for(const [k,c,t] of wants)if(n(k)<c)return S.kinds[k].on&&!s.b.some((_,i)=>S.fits(s,k,i))?["relay","範囲の端に置くと、その先まで建てられる"]:[k,t];
     bag.taught=true;store();say(s.solo?"準備完了。施設をクリックして強化しよう":"準備完了。施設をクリックして強化し、召喚炉で攻め込もう",4);return null;
   }

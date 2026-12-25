@@ -18,16 +18,16 @@ const siege=(()=>{
 
   // key: the letter that picks it. need: the study that unlocks it. on: the ground it digs, two plots away with a rail between.
   const kinds={
-    mine:{name:"ジェム採掘機",cost:60,hp:120,on:ORE,time:1.5,note:"ジェムの鉱脈のまわり、2マス以内に置く。1つの鉱脈に4基まで"},
+    mine:{name:"ジェム採掘機",cost:60,hp:120,on:ORE,time:1.5,note:"ジェムの鉱脈の上下左右に、くっつけて置く。1つの鉱脈に4基まで"},
     relay:{name:"索道塔",cost:45,hp:110,time:1.5,note:"荷を運ぶ範囲を広げる。施設は範囲の中にだけ建つ"},
-    quarry:{name:"石切場",cost:50,hp:120,on:STONE,time:1.5,note:"石のまわり、2マス以内に置く。切り出した石を砲弾工場へ送る"},
+    quarry:{name:"石切場",cost:50,hp:120,on:STONE,time:1.5,note:"石の上下左右に、くっつけて置く。切り出した石を砲弾工場へ送る"},
     shells:{name:"砲弾工場",cost:70,hp:150,time:2,note:"石から砲弾を作り、大砲へ配る"},
     cannon:{name:"大砲",cost:70,hp:190,time:2,range:4.5,ammo:"shell",note:"爆発する砲弾で群れを撃つ。砲弾が必要"},
     wall:{name:"防壁",cost:12,hp:340,time:.6,note:"敵を足止めする。なぞって続けて置ける"},
     lab:{name:"研究所",cost:120,hp:150,time:3,note:"研究点を生む。研究そのものは、中央の本部を選んで行う"},
-    paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地のまわり、2マス以内に置く。米は召喚と、非常時の命令に使う"},
+    paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地の上下左右に、くっつけて置く。米は召喚と、非常時の命令に使う"},
     camp:{name:"召喚炉",cost:110,hp:180,time:3,duel:true,note:"敵を次々に召喚し、橋を渡って相手の拠点へ攻め込ませる"},
-    coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭のまわり、2マス以内に置く。銃弾工場と発電所で使う"},
+    coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭の上下左右に、くっつけて置く。銃弾工場と発電所で使う"},
     rounds:{name:"銃弾工場",cost:100,hp:150,time:2,need:"arms",note:"石と石炭から銃弾を作り、機銃塔へ配る"},
     gun:{name:"機銃塔",cost:90,hp:190,time:2,range:3.5,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
     power:{name:"発電所",cost:130,hp:160,time:3,need:"electro",note:"石炭を燃やして電力をためる"},
@@ -296,10 +296,11 @@ const siege=(()=>{
     return path.filter((p,n)=>n===0||p!==path[n-1]);
   }
 
-  // A digger works a deposit from any plot around it, up to 2.5 away; a deposit has room for four.
-  const near=(s,k,i,room)=>{
-    let best=-1,d=6.26;const x=X(i),y=Y(i);
-    for(let b=y-2;b<=y+2;b++)for(let a=x-2;a<=x+2;a++){const v=(a-x)**2+(b-y)**2;if(v<d&&s.g.inside(a,b)&&s.map[at(a,b)]===kinds[k].on&&!(room&&crew(s,at(a,b))>=4)){d=v;best=at(a,b)}}
+  // A digger stands right against its deposit: above, below, left or right of it.
+  // One from an older save may stand up to 2.5 away and keeps working (old).
+  const near=(s,k,i,old)=>{
+    let best=-1,d=old?6.26:1.1;const x=X(i),y=Y(i),r=old?2:1;
+    for(let b=y-r;b<=y+r;b++)for(let a=x-r;a<=x+r;a++){const v=(a-x)**2+(b-y)**2;if(v<d&&s.g.inside(a,b)&&s.map[at(a,b)]===kinds[k].on&&(old||crew(s,at(a,b))<4)){d=v;best=at(a,b)}}
     return best;
   };
   function crew(s,v){
@@ -307,7 +308,7 @@ const siege=(()=>{
     return s.crews.n.get(v)||0;
   }
   // The deposit of the digger on this plot, or the one a new digger here would get. -1: none.
-  function vein(s,k,i){const b=s.b[i];return b?.k===k?b.vein??=near(s,k,i,false):near(s,k,i,true)}
+  function vein(s,k,i){const b=s.b[i];return b?.k===k?b.vein??=near(s,k,i,true):near(s,k,i,false)}
   // What stands in the way of building here: "" for nothing.
   const lump={[ORE]:"ジェムの鉱脈",[STONE]:"石",[COAL]:"石炭",[PADDY]:"湿地"};
   function bar(s,k,i){
@@ -317,7 +318,7 @@ const siege=(()=>{
     if(deposit(s.map[i]))return lump[s.map[i]]+"の上には建てられません";
     if(s.g.rim(i))return "いちばん端の列は、敵が入ってくる道です";
     if(!linked(s,i))return "索道の範囲の外です。索道塔で広げましょう";
-    if(kinds[k].on&&vein(s,k,i)<0)return near(s,k,i,false)<0?lump[kinds[k].on]+"から2マス以内に置きましょう":"この"+lump[kinds[k].on]+"はいっぱいです（4基まで）";
+    if(kinds[k].on&&vein(s,k,i)<0)return !s.g.around[i].some(a=>s.map[a]===kinds[k].on)?lump[kinds[k].on]+"の上下左右に、くっつけて置きましょう":"この"+lump[kinds[k].on]+"はいっぱいです（4基まで）";
     return "";
   }
   const fits=(s,k,i)=>!bar(s,k,i);
@@ -352,8 +353,17 @@ const siege=(()=>{
   function upgradeAll(s,k,limit=maxLevel){
     let n=0;for(;;){
       const b=s.b.filter(b=>b?.k===k&&!b.raise&&b.lv<limit).sort((a,b)=>a.lv-b.lv)[0];
-      if(!b||n>300||!upgrade(s,b.i))return n;n++;
+      if(!b||!upgrade(s,b.i))return n;n++;
     }
+  }
+  // What raising these buildings to a level takes, lowest first: n steps for cost out of today's stock, all steps for total.
+  function forecast(s,list,limit=maxLevel){
+    const steps=[],r={n:0,cost:0,all:0,total:0,next:0};
+    for(const b of list)if(!b.raise)for(let lv=b.lv;lv<limit;lv++)steps.push([lv,upgradePrice(s,{k:b.k,lv})]);
+    steps.sort((a,b)=>a[0]-b[0]);
+    r.next=steps[0]?.[1]||0;
+    for(const [,p] of steps){r.all++;r.total+=p;if(r.total<=s.ore){r.n++;r.cost=r.total}}
+    return r;
   }
   const evolvePrice=(s,b,road)=>s.free?0:Math.round((E.next(b,road).step?.cost||0)*thrift(s));
   function evolve(s,i,road){
@@ -718,5 +728,5 @@ const siege=(()=>{
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel)});
 
   return {prep,sendBy,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
-    create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
+    create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,forecast,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

@@ -38,7 +38,8 @@ const siegeAI=(()=>{
     for(const i of scan(s)){
       if(hook[i]<0||!free(s,i))continue;
       const x=X(i),y=Y(i),r=Math.hypot(x-C,y-s.g.cy);
-      if(d.on&&S.vein(s,k,i)<0)continue;
+      // The plots against a deposit are for diggers.
+      if(d.on?S.vein(s,k,i)<0:s.map[i]===S.RAIL)continue;
       let v;
       if(S.towers.includes(k))v=threat(s,i)*2-Math.abs(r-(k==="laser"?3.4:4.6))-s.g.around[i].reduce((n,a)=>n+(s.b[a]?.k===k),0)*.8;
       else if(d.on)v=-r;
@@ -57,7 +58,7 @@ const siegeAI=(()=>{
     for(const i of scan(s))if(s.map[i]===on&&hook[i]<0&&!s.g.rim(i)){const d=Math.min(...posts.map(p=>S.gap(p,i)))+S.gap(s.g.core,i)*.3;if(d<far){far=d;goal=i}}
     if(goal<0)return -1;
     let best=-1,score=1e9;
-    for(const i of scan(s))if(hook[i]>=0&&free(s,i)){const d=S.gap(i,goal);if(d<score){score=d;best=i}}
+    for(const i of scan(s))if(hook[i]>=0&&s.map[i]!==S.RAIL&&free(s,i)){const d=S.gap(i,goal);if(d<score){score=d;best=i}}
     return score<Math.min(...posts.map(p=>S.gap(p,goal)))-.5?best:-1;
   }
   const worth={cannon:26,gun:34,tesla:52,laser:62};

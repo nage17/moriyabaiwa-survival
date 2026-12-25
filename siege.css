@@ -209,7 +209,7 @@
   .sg-units { grid-template-columns: repeat(3, minmax(0, 1fr)); } #siege .sg-units button { grid-template-columns: 24px minmax(0, 1fr); column-gap: 3px; padding: 2px 3px; } .sg-units canvas { width: 24px; height: 24px; } .sg-units b { font-size: 12px; } .sg-units small { grid-column: 1 / -1; font-size: 11px; } .sg-plot[data-kind=camp] > .sg-note:nth-of-type(1) { display: none; }
   .sg-plot header { grid-template-columns: 44px minmax(0, 1fr) 38px; } .sg-plot header canvas { width: 44px; height: 44px; } #siege .sg-plot .sg-close { width: 38px; min-height: 38px; }
   .sg-stats { font-size: 13px; } .sg-stats dt, .sg-stats dd { padding: 2px 7px; }
-  .sg-acts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; } #siege .sg-acts button { min-height: 44px; padding: 2px; font-size: 12px; word-break: keep-all; } #siege .sg-acts .primary { font-size: 17px; }
+  .sg-acts { gap: 5px; } #siege .sg-acts button { min-height: 40px; padding: 2px; font-size: 13px; word-break: keep-all; } #siege .sg-acts .primary { font-size: 17px; }
   .sg-notice { top: 30%; font-size: 16px; } .sg-flag { top: calc(192px + env(safe-area-inset-top)); font-size: 13px; }
   .sg-dock { grid-template-columns: minmax(0, 1fr); left: 0; right: 0; transform: none; width: auto; max-width: none; justify-items: stretch; gap: 58px 0; grid-template-rows: auto; padding: 0 0 calc(5px + env(safe-area-inset-bottom)); }
   .sg-info { order: -1; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; min-height: 0; margin: 0 5px -3px; padding: 3px 5px 3px 9px; font-size: 13px; } .sg-info span { grid-row: 2; } .sg-info .tool { grid-area: 1 / 2 / 3 / 3; }
@@ -257,5 +257,8 @@
 .sg-dots { display: flex; gap: 3px; } .sg-dots u { width: 9px; height: 9px; background: #0c0b14; border: 2px solid #8b7a5a; text-decoration: none; } .sg-dots .on { background: #ffd24a; border-color: #ffe9a0; }
 #siege .sg-road[data-state=done] { opacity: 1; border-color: #ffd24a; background: #4a3416; } #siege .sg-road[data-state=shut] { opacity: .55; }
 @media (max-width: 759px) { #siege .sg-road { grid-template-columns: 40px minmax(0, 1fr); justify-items: start; text-align: left; column-gap: 6px; } #siege .sg-road canvas { width: 40px; height: 40px; grid-row: 1 / span 2; } .sg-road:not([data-road=base]) small { grid-column: 1 / -1; } .sg-road kbd { display: none; } }
+#siege .sg-acts .short i { color: #ff8a7a; }
 /* Why the building cannot stand here. */
 .sg-info.bad b, .sg-info.bad span { color: #ff8a7a; }
+/* The line of help lets presses through to the yard behind it. */
+.sg-info { pointer-events: none; } #siege .sg-info .tool { pointer-events: auto; }
