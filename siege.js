@@ -6,30 +6,32 @@ const siege=(()=>{
   const at=(x,y)=>y*N+x,X=i=>i%N,Y=i=>Math.floor(i/N),inside=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
   const inCore=i=>Math.abs(X(i)-C)<=1&&Math.abs(Y(i)-C)<=1,coreAt=at(C,C);
   const around=Array.from({length:N*N},(_,i)=>[[0,-1],[1,0],[0,1],[-1,0]].filter(([x,y])=>inside(X(i)+x,Y(i)+y)).map(([x,y])=>at(X(i)+x,Y(i)+y)));
-  const GROUND=0,ORE=1,PADDY=2,ROCK=3,STONE=4,COAL=5,WATER=6;
-  const blocked=k=>k===ROCK||k===WATER;
+  const GROUND=0,ORE=1,PADDY=2,ROCK=3,STONE=4,COAL=5,WATER=6,RAIL=7;
+  const blocked=k=>k>0&&k!==RAIL,deposit=k=>k===ORE||k===PADDY||k===STONE||k===COAL;
 
-  // key: the letter that picks it. need: the study that unlocks it. on: the ground it must stand on.
+  // key: the letter that picks it. need: the study that unlocks it. on: the ground it digs, two plots away with a rail between.
   const kinds={
-    mine:{name:"星鉄採掘機",key:"1",cost:60,hp:120,on:ORE,time:1.5,note:"星鉄を掘る。建設と強化の元手になる"},
-    relay:{name:"索道塔",key:"2",cost:45,hp:110,time:1.5,note:"荷を運ぶ範囲を広げる。施設は範囲の中にだけ建つ"},
-    quarry:{name:"石切場",key:"3",cost:50,hp:120,on:STONE,time:1.5,note:"石を切り出し、砲弾工場へ送る"},
-    shells:{name:"砲弾工場",key:"4",cost:70,hp:150,time:2,note:"石から砲弾を作り、大砲へ配る"},
-    cannon:{name:"大砲",key:"5",cost:70,hp:190,time:2,range:4.3,ammo:"shell",note:"爆発する砲弾で群れを撃つ。砲弾が必要"},
-    wall:{name:"防壁",key:"6",cost:12,hp:340,time:.6,note:"敵を足止めする。なぞって続けて置ける"},
-    lab:{name:"研究所",key:"7",cost:120,hp:150,time:3,note:"研究点を生む。研究で新しい施設と力を解禁する"},
-    paddy:{name:"米田",key:"8",cost:50,hp:100,on:PADDY,time:1.5,note:"米を作る。召集と、非常時の命令に使う"},
-    camp:{name:"召集所",key:"9",cost:110,hp:180,time:3,duel:true,note:"米で敵を呼び集め、夜ごとに相手の拠点へ攻め込ませる"},
-    coal:{name:"炭鉱",key:"R",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭を掘る。銃弾工場と発電所で使う"},
-    rounds:{name:"銃弾工場",key:"T",cost:100,hp:150,time:2,need:"arms",note:"石と石炭から銃弾を作り、機銃塔へ配る"},
-    gun:{name:"機銃塔",key:"Y",cost:90,hp:190,time:2,range:3.6,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
-    power:{name:"発電所",key:"U",cost:130,hp:160,time:3,need:"electro",note:"石炭を燃やして電力をためる"},
-    tesla:{name:"電磁塔",key:"I",cost:160,hp:180,time:3,range:3.3,need:"electro",note:"電撃が敵から敵へ飛び移り、動きを遅くする。電力を使う"},
-    laser:{name:"熱線塔",key:"O",cost:260,hp:180,time:3,range:5.2,need:"laser",note:"遠くまで届く熱線で、装甲ごと焼く。電力を使う"},
-    spikes:{name:"鉄条網",key:"H",cost:18,hp:160,time:.6,need:"spikes",note:"踏んだ敵を傷つけ、遅くする。なぞって続けて置ける"},
-    lamp:{name:"探照灯",key:"J",cost:80,hp:120,time:2,range:3,need:"lamp",note:"まわりの塔の射程を伸ばし、撃つ速さを25%上げる"},
-    shield:{name:"結界塔",key:"K",cost:220,hp:180,time:3,range:3.2,need:"shield",note:"範囲内の施設への攻撃を、電力で受け止める"}
+    mine:{name:"星鉄採掘機",cost:60,hp:120,on:ORE,time:1.5,note:"星鉄の鉱石の上下左右に置く。1つの鉱石に4基まで"},
+    relay:{name:"索道塔",cost:45,hp:110,time:1.5,note:"荷を運ぶ範囲を広げる。施設は範囲の中にだけ建つ"},
+    quarry:{name:"石切場",cost:50,hp:120,on:STONE,time:1.5,note:"石の上下左右に置く。切り出した石を砲弾工場へ送る"},
+    shells:{name:"砲弾工場",cost:70,hp:150,time:2,note:"石から砲弾を作り、大砲へ配る"},
+    cannon:{name:"大砲",cost:70,hp:190,time:2,range:4.3,ammo:"shell",note:"爆発する砲弾で群れを撃つ。砲弾が必要"},
+    wall:{name:"防壁",cost:12,hp:340,time:.6,note:"敵を足止めする。なぞって続けて置ける"},
+    lab:{name:"研究所",cost:120,hp:150,time:3,note:"研究点を生む。研究で新しい施設と力を解禁する"},
+    paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地の上下左右に置く。米は召集と、非常時の命令に使う"},
+    camp:{name:"召集所",cost:110,hp:180,time:3,duel:true,note:"米で敵を呼び集め、夜ごとに相手の拠点へ攻め込ませる"},
+    coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭の上下左右に置く。銃弾工場と発電所で使う"},
+    rounds:{name:"銃弾工場",cost:100,hp:150,time:2,need:"arms",note:"石と石炭から銃弾を作り、機銃塔へ配る"},
+    gun:{name:"機銃塔",cost:90,hp:190,time:2,range:3.6,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
+    power:{name:"発電所",cost:130,hp:160,time:3,need:"electro",note:"石炭を燃やして電力をためる"},
+    tesla:{name:"電磁塔",cost:160,hp:180,time:3,range:3.3,need:"electro",note:"電撃が敵から敵へ飛び移り、動きを遅くする。電力を使う"},
+    laser:{name:"熱線塔",cost:260,hp:180,time:3,range:5.2,need:"laser",note:"遠くまで届く熱線で、装甲ごと焼く。電力を使う"},
+    spikes:{name:"鉄条網",cost:18,hp:160,time:.6,need:"spikes",note:"踏んだ敵を傷つけ、遅くする。なぞって続けて置ける"},
+    lamp:{name:"探照灯",cost:80,hp:120,time:2,range:3,need:"lamp",note:"まわりの塔の射程を伸ばし、撃つ速さを25%上げる"},
+    shield:{name:"結界塔",cost:220,hp:180,time:3,range:3.2,need:"shield",note:"範囲内の施設への攻撃を、電力で受け止める"}
   };
+  // The rack: four groups, one key each. Pressing it again moves on inside the group.
+  const groups={Q:["cannon","gun","tesla","laser","wall","spikes","lamp","shield"],W:["mine","quarry","paddy","coal"],E:["shells","rounds","power","lab"],R:["relay","camp","raid","feast"]};
   const order=Object.keys(kinds),flat=k=>k==="wall"||k==="spikes",towers=["cannon","gun","tesla","laser"];
   const f=lv=>1+.5*(lv-1);
 
@@ -84,8 +86,8 @@ const siege=(()=>{
   };
   const party=Object.keys(recruits);
   const powers={
-    raid:{name:"砲撃要請",key:"Z",rice:25,wait:14,note:"選んだ場所の敵をまとめて吹き飛ばす"},
-    feast:{name:"炊き出し",key:"X",rice:40,wait:25,note:"本部を15%、施設をすべて修理する"}
+    raid:{name:"砲撃要請",rice:25,wait:14,note:"選んだ場所の敵をまとめて吹き飛ばす"},
+    feast:{name:"炊き出し",rice:40,wait:25,note:"本部を15%、施設をすべて修理する"}
   };
   const maps=[
     {name:"赤い広場",note:"見通しがよく、守りやすい。大砲の威力＋10%",bonus:{cannon:1.1}},
@@ -104,40 +106,46 @@ const siege=(()=>{
   const chance=s=>{s.rnd=next(s.rnd);return s.rnd/2147483647};
 
   // ---- Ground ------------------------------------------------------------
-  function survey(seed,style=0){
+  const mirrored=i=>at(N-1-X(i),Y(i));
+  function survey(seed,style=0,flip=false){
     for(let attempt=0;;attempt++){
       const roll=dice(seed+attempt*977+style*31),map=Array(N*N).fill(GROUND),far=i=>Math.hypot(X(i)-C,Y(i)-C);
       if(style===1){
         // A frozen river around two sides, with fords.
-        const flip=roll(2);
+        const turn=roll(2);
         for(const side of [-1,1]){
           let y=C+side*(8+roll(2));
           for(let x=0;x<N;x++){
             if(roll(3)===0)y+=roll(3)-1;y=side<0?Math.max(4,Math.min(C-6,y)):Math.min(N-5,Math.max(C+6,y));
             if(x%11>=4&&x%11<=6)continue;
-            for(const w of [0,1])map[flip?at(y+w,x):at(x,y+w)]=WATER;
+            for(const w of [0,1])map[turn?at(y+w,x):at(x,y+w)]=WATER;
           }
         }
       }
-      const blob=(kind,size,near,out,n)=>{
-        for(let tries=0;n&&tries<900;tries++){
-          const i=roll(N*N),d=far(i);if(map[i]||d<near||d>out)continue;
-          const cells=[i];
-          for(let k=0;cells.length<size&&k<60;k++){const c=cells[roll(cells.length)],a=around[c][roll(around[c].length)];if(!map[a]&&!cells.includes(a)&&far(a)>=Math.min(near,3.4))cells.push(a)}
-          if(cells.length<size)continue;
-          if(kind!==ROCK&&cells.some(c=>around[c].some(a=>map[a]&&map[a]!==ROCK&&map[a]!==WATER)))continue;
-          for(const c of cells)map[c]=kind;n--;
+      // A deposit is one big lump with a rail bed on each side; a digger stands at the end of each rail.
+      const keep=new Set(),nodes=[],node=(kind,near,out,n)=>{
+        for(let tries=0;n&&tries<1500;tries++){
+          const i=roll(N*N),x=X(i),y=Y(i),d=far(i);
+          if(d<near||d>out||x<4||y<4||x>N-5||y>N-5||nodes.some(o=>Math.hypot(X(o)-x,Y(o)-y)<4.4))continue;
+          const beds=around[i],ends=beds.map(b=>at(2*X(b)-x,2*Y(b)-y));
+          if([i,...beds,...ends].some(c=>map[c]||keep.has(c)||inCore(c)))continue;
+          map[i]=kind;for(const b of beds)map[b]=RAIL;for(const e of ends)keep.add(e);nodes.push(i);n--;
         }
       };
-      blob(ORE,3,3.5,5.2,2);blob(STONE,2,3.8,5.6,1);blob(PADDY,2,4,6.2,1);blob(COAL,2,5,7.6,1);
-      blob(ORE,4,7,11,style===2?5:4);blob(STONE,3,8,12,2);blob(COAL,3,8,12,2);blob(PADDY,3,7,12,2);
-      blob(ORE,5,11.5,18,style===2?6:4);blob(COAL,3,12,18,2);blob(STONE,3,12,18,2);
-      blob(ROCK,style===2?4:2,4.5,20,style===2?26:style===1?9:14);
+      node(ORE,4.4,5.6,2);node(STONE,4.4,6,1);node(PADDY,4.4,6.6,1);node(COAL,4.8,7.4,1);
+      node(ORE,8,12,style===2?5:4);node(STONE,8,13,2);node(COAL,8,13,2);node(PADDY,8,13,2);
+      node(ORE,12,17,style===2?5:4);node(COAL,12,17,2);node(STONE,12,17,2);
+      const size=style===2?4:2;
+      for(let n=style===2?20:style===1?7:11,tries=0;n&&tries<900;tries++){
+        const i=roll(N*N);if(map[i]||keep.has(i)||far(i)<4.5)continue;
+        const cells=[i];for(let k=0;cells.length<size&&k<40;k++){const c=cells[roll(cells.length)],a=around[c][roll(around[c].length)];if(!map[a]&&!keep.has(a)&&!cells.includes(a)&&far(a)>4)cells.push(a)}
+        for(const c of cells)map[c]=ROCK;n--;
+      }
       // Every border must reach the headquarters without breaking anything.
       const seen=new Uint8Array(N*N),line=[coreAt];seen[coreAt]=1;
       for(let n=0;n<line.length;n++)for(const a of around[line[n]])if(!seen[a]&&!blocked(map[a])){seen[a]=1;line.push(a)}
       const rim=[0,1,2,3].every(side=>Array.from({length:N-8},(_,k)=>edge(side,k+4)).filter(i=>seen[i]).length>12);
-      if(rim&&map.filter((k,i)=>k===ORE&&far(i)<6.5).length>=5&&map.some((k,i)=>k===STONE&&far(i)<7))return map;
+      if(rim&&[ORE,ORE,STONE,PADDY,COAL].every((k,n,l)=>map.filter((v,i)=>v===k&&far(i)<7.5).length>=(k===ORE?2:1)))return flip?map.map((_,i)=>map[mirrored(i)]):map;
     }
   }
   const edge=(side,k)=>[at(k,0),at(N-1,k),at(k,N-1),at(0,k)][side];
@@ -146,13 +154,20 @@ const siege=(()=>{
     // The sides open one after another and stay open, so a defence is never wasted.
     const roll=dice(s.seed*31),sides=[0,1,2,3],h=hardness[s.hard],late=s.solo?0:Math.max(0,n-6);
     for(let i=3;i>0;i--){const j=roll(i+1);[sides[i],sides[j]]=[sides[j],sides[i]]}
+    // In a duel the river between the yards is the side the other foreman's squads come from.
+    if(!s.solo)sides.splice(sides.indexOf(1),1);
     const spot=dice(s.seed*31+n*7919),gates=sides.slice(0,n<4?1:n<7?2:n<11?3:4).map(side=>{
-      for(let t=0;t<200;t++){const i=edge(side,8+spot(N-16));if(!blocked(s.map[i])&&!(s.shut||(s.shut=closed(s.map)))[i])return i}
-      return edge(side,C);
+      for(let t=0;t<200;t++){const e=edge(side,8+spot(N-16)),i=s.flip?mirrored(e):e;if(!blocked(s.map[i])&&!(s.shut||(s.shut=closed(s.map)))[i])return i}
+      return s.flip?mirrored(edge(side,C)):edge(side,C);
     });
     // The same order as a sortie: small fry, then the ones with tricks, then onigiri, then their chief.
     const push=1+late*.16,deep=s.solo?1.011**(Math.max(0,n-9)**2):1.22**late,some=(from,k)=>n<from?0:Math.round((1+(n-from)*k)*push);
     return {gates,vigor:h.hp*h.grow**(n-1)*deep,list:{small:Math.round((4+n*2)*push),claw:some(2,.8),poison:some(3,.6),rice:some(4,.9),water:some(6,.6),chief:n%5?0:1+Math.floor(n/15)+Math.floor(late/4)}};
+  }
+  function landing(s,n=s.night){
+    const spot=dice(s.seed*17+n*7907);s.shut||=closed(s.map);
+    for(let t=0;t<200;t++){const e=edge(1,7+spot(N-14)),i=s.flip?mirrored(e):e;if(!blocked(s.map[i])&&!s.shut[i])return i}
+    return s.flip?at(0,C):at(N-1,C);
   }
   function closed(map){
     const seen=new Uint8Array(N*N),line=[coreAt];seen[coreAt]=1;
@@ -162,8 +177,8 @@ const siege=(()=>{
   const nightLength=35,dayLength=n=>n===1?60:26;
 
   const empty=()=>Object.fromEntries(party.map(k=>[k,0]));
-  function create(seed,{map=0,hard="normal",solo=false,free=false}={}){
-    return {seed,style:map,hard,solo,free,map:survey(seed,map),b:Array(N*N).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,
+  function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false}={}){
+    return {v:3,seed,style:map,hard,solo,free,flip,map:survey(seed,map,flip),b:Array(N*N).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,
       night:1,phase:"day",timer:dayLength(1),t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],crates:[],shells:[],fx:[],spawns:[],squad:empty(),inbox:[],
       done:{},cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
@@ -171,7 +186,7 @@ const siege=(()=>{
   function save(s){const {map,net,way,shut,events,fx,...rest}=s;return JSON.stringify(rest)}
   function load(text){
     const s=JSON.parse(text);
-    if(!s||!Array.isArray(s.b)||s.b.length!==N*N||!hardness[s.hard]||!maps[s.style]||!Number.isInteger(s.seed))throw Error("save");
+    if(!s||s.v!==3||!Array.isArray(s.b)||s.b.length!==N*N||!hardness[s.hard]||!maps[s.style]||!Number.isInteger(s.seed))throw Error("save");
     for(const b of s.b)if(b&&!kinds[b.k])throw Error("save");
     return Object.assign(s,{map:survey(s.seed,s.style),events:[],fx:[]});
   }
@@ -180,9 +195,9 @@ const siege=(()=>{
   const has=(s,id)=>!!s.done[id],count=(s,k)=>s.b.reduce((n,b)=>n+(b?.k===k),0);
   function open(s,k){const d=kinds[k];return !(d.duel&&s.solo)&&(!!s.free||(!d.need||has(s,d.need))&&(!d.any||d.any.some(id=>has(s,id))))}
   const thrift=s=>has(s,"rush")?.88:1;
-  const price=(s,k)=>s.free?0:Math.round(kinds[k].cost*thrift(s)*(k==="lab"?1+count(s,"lab"):k==="camp"?1+.5*count(s,"camp"):1));
+  const price=(s,k)=>s.free?0:Math.round(kinds[k].cost*thrift(s)*(k==="mine"?1+.05*count(s,"mine"):k==="lab"?1+count(s,"lab"):k==="camp"?1+.5*count(s,"camp"):1));
   const upgradePrice=(s,b)=>s.free?0:Math.round(kinds[b.k].cost*.85*1.62**(b.lv-1)*thrift(s));
-  const span=(s,b)=>(b.k==="relay"?5.6:6.6)+(has(s,"rope")?1:0);
+  const span=(s,b)=>(b.k==="relay"?5.6:7.2)+(has(s,"rope")?1:0);
   function reach(s,b){
     let r=(kinds[b.k].range||0)+(kinds[b.k].range?(b.lv-1)*.08:0);
     if(b.k==="cannon"&&has(s,"cannon1"))r*=1.15;if(b.k==="tesla"&&has(s,"tesla2"))r+=.7;
@@ -210,15 +225,23 @@ const siege=(()=>{
     return path.filter((p,n)=>n===0||p!==path[n-1]);
   }
 
+  // The deposit a digger on this plot would reach, or -1.
+  function vein(s,k,i){
+    for(const b of around[i]){const x=2*X(b)-X(i),y=2*Y(b)-Y(i);if(s.map[b]===RAIL&&inside(x,y)&&s.map[at(x,y)]===kinds[k].on)return at(x,y)}
+    return -1;
+  }
+  const fits=(s,k,i)=>!s.map[i]&&!s.b[i]&&!inCore(i)&&X(i)>1&&Y(i)>1&&X(i)<N-2&&Y(i)<N-2&&linked(s,i)&&(!kinds[k].on||vein(s,k,i)>=0);
+
   // ---- Building ----------------------------------------------------------
   function plan(s,k,i){
     const d=kinds[k],no=why=>({ok:false,why,cost:0});
     if(!d||!(i>=0&&i<N*N)||!open(s,k))return no("");
     if(inCore(i))return no("本部の上には建てられません");
-    if(blocked(s.map[i]))return no(s.map[i]===WATER?"川の上には建てられません":"岩があります");
+    if(s.map[i]===WATER||s.map[i]===ROCK)return no(s.map[i]===WATER?"川の上には建てられません":"岩があります");
     if(s.b[i])return no("もう建っています");
     if(X(i)<2||Y(i)<2||X(i)>N-3||Y(i)>N-3)return no("地図の端は敵の通り道です");
-    if(d.on&&s.map[i]!==d.on)return no({[ORE]:"星鉄の鉱脈に置けます",[STONE]:"石の露頭に置けます",[COAL]:"石炭の層に置けます",[PADDY]:"湿地に置けます"}[d.on]);
+    if(s.map[i])return no(s.map[i]===RAIL?"線路の通り道です":"鉱石の上下左右に、1マス空けて置きましょう");
+    if(d.on&&vein(s,k,i)<0)return no({[ORE]:"星鉄の鉱石",[STONE]:"石",[COAL]:"石炭",[PADDY]:"湿地"}[d.on]+"の上下左右に、1マス空けて置きましょう");
     if(!linked(s,i))return no("索道の範囲の外です。索道塔で広げましょう");
     const cost=price(s,k);
     return {ok:s.ore>=cost,why:s.ore>=cost?"":"星鉄が足りません",cost};
@@ -241,6 +264,7 @@ const siege=(()=>{
       if(!b||n>300||!upgrade(s,b.i))return n;n++;
     }
   }
+  function upgradeMax(s,i){let n=0;while(upgrade(s,i))n++;return n}
   function refund(s,b){let v=kinds[b.k].cost;for(let n=1;n<b.lv;n++)v+=kinds[b.k].cost*.85*1.62**(n-1);return s.free?0:Math.floor(v*.6*thrift(s)*b.hp/b.max)}
   function sell(s,i){const b=s.b[i];if(!b)return 0;const v=refund(s,b);s.ore+=v;s.b[i]=null;s.rev++;s.events.push(["sell",i]);return v}
   const ready=(s,id)=>{const v=study[id];return !!v&&!has(s,id)&&!(v.duel&&s.solo)&&(!v.from||has(s,v.from))};
@@ -377,6 +401,12 @@ const siege=(()=>{
       if((b.made||0)<3&&b.stone>0&&(shell||b.coal>0)){b.stone--;if(!shell)b.coal--;b.made=(b.made||0)+2;b.cd=1.4/speed;b.work=1}else b.cd=.2;
     }
   }
+  function rates(s){
+    const dig=(has(s,"dig")?1.2:1)*(has(s,"plan")?1.3:1),sum=(k,v)=>s.b.reduce((n,b)=>n+(b?.k===k&&!b.raise&&linked(s,b.i)?60*v*f(b.lv):0),0),use=(k,v)=>60*v*s.b.reduce((n,b)=>n+(b?.k===k&&!b.raise?1:0),0);
+    const shell=sum("shells",2*8/1.4),round=sum("rounds",2*26/1.4);
+    return [["ore",sum("mine",2.1*bonus(s,"mine"))*dig,0],["rice",sum("paddy",1/3)*dig,0],["stone",sum("quarry",1/2.2)*dig,sum("shells",1/1.4)+sum("rounds",1/1.4)],["coal",sum("coal",1/2.4)*dig,sum("rounds",1/1.4)+sum("power",1/1.9)],
+      ["shell",shell,use("cannon",1/1.15)],["round",round,use("gun",1/.22)],["volt",sum("power",16/1.9),use("tesla",2.6)+use("laser",1.1/.25)]];
+  }
   const store=s=>80+s.b.reduce((v,b)=>v+(b?.k==="power"&&!b.raise?60*f(b.lv):0),0);
   function drop(s,c,lost){
     const to=c.path[c.path.length-1],b=s.b[to];
@@ -443,7 +473,7 @@ const siege=(()=>{
     const p=nightPlan(s),list=[];
     for(const type in p.list)for(let n=0;n<p.list[type];n++)list.push({type:type==="small"?small[n%3]:type,gate:p.gates[n%p.gates.length],vigor:p.vigor,at:type==="chief"?8+n*4:(n+.5)*20/p.list[type]});
     s.spawns.push(...list);
-    for(const o of s.inbox.splice(0))arrive(s,o,p.gates[s.night%p.gates.length]);
+    for(const o of s.inbox.splice(0))arrive(s,o,landing(s));
     if(!s.solo){
       const force={...s.squad,chief:has(s,"camp3")?1:0,vigor:1.15**(s.night-1)*1.2**Math.max(0,s.night-6)*(has(s,"camp2")?1.25:1)},total=force.chief+party.reduce((n,k)=>n+s.squad[k],0);
       s.squad=empty();
@@ -457,7 +487,7 @@ const siege=(()=>{
     s.events.push(["day"]);
   }
   function hurry(s){if(s.phase!=="day")return;s.call=true;s.timer=Math.min(s.timer,1)}
-  function receive(s,force){if(s.phase==="night"&&s.timer>10){const {gates}=nightPlan(s);arrive(s,force,gates[s.night%gates.length])}else s.inbox.push(force)}
+  function receive(s,force){if(s.phase==="night"&&s.timer>10)arrive(s,force,landing(s));else s.inbox.push(force)}
   function step(s){
     if(s.over)return;
     const dt=STEP;s.t+=dt;s.timer-=dt;s.ore+=2*dt;s.rice=Math.min(300,s.rice+.1*dt);s.coreFlash=Math.max(0,(s.coreFlash||0)-dt);
@@ -513,24 +543,24 @@ const siege=(()=>{
   // Data from another machine: accept only numbers in range, never names or markup.
   const num=(v,lo,hi)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):lo,whole=(v,lo,hi)=>Math.round(num(v,lo,hi));
   function mirror(seed,style,p,old){
-    const s=old?.mirror&&old.seed===seed?old:Object.assign(create(seed,{map:style}),{mirror:true});
+    const s=old?.mirror&&old.seed===seed?old:Object.assign(create(seed,{map:style,flip:true}),{mirror:true});
     if(!p||!Array.isArray(p.b)||!Array.isArray(p.f)||!Array.isArray(p.q))return s;
     s.night=whole(p.n,1,99);s.phase=p.p?"night":"day";s.hp=num(p.h,0,coreHp);s.squad=Object.fromEntries(party.map((k,n)=>[k,whole(p.q[n],0,999)]));
     s.b=Array(N*N).fill(null);
     for(const v of p.b.slice(0,N*N)){
       if(!Array.isArray(v))continue;
-      const i=whole(v[0],0,N*N-1),k=order[whole(v[1],0,order.length-1)];
-      s.b[i]={k,i,lv:whole(v[2],1,maxLevel),hp:whole(v[3],1,9),max:9,aim:num(v[4],-4,4),raise:v[5]?1:0,span:2,ammo:20,flash:0};
+      const i=mirrored(whole(v[0],0,N*N-1)),k=order[whole(v[1],0,order.length-1)];
+      s.b[i]={k,i,lv:whole(v[2],1,maxLevel),hp:whole(v[3],1,9),max:9,aim:Math.PI-num(v[4],-4,4),raise:v[5]?1:0,span:2,ammo:20,flash:0};
     }
     const before=new Map(s.foes.map(o=>[o.id,o]));
     s.foes=p.f.slice(0,140).filter(Array.isArray).map(v=>{
-      const id=whole(v[4],0,1e5),x=num(v[1],-1,N),y=num(v[2],-1,N),o=before.get(id);
+      const id=whole(v[4],0,1e5),x=N-1-num(v[1],-1,N),y=num(v[2],-1,N),o=before.get(id);
       return {id,type:names[whole(v[0],0,names.length-1)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,step:o?.step||0,slow:0,ice:0,hit:0,sent:!!v[5]};
     });
     s.rev++;return s;
   }
   function cleanForce(o){return {...Object.fromEntries(party.map(k=>[k,whole(o?.[k],0,k==="small"?120:60)])),chief:whole(o?.chief,0,1),vigor:num(o?.vigor,1,20)}}
 
-  return {N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,X,Y,at,inside,inCore,coreAt,around,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,cap,store,
-    create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradePrice,price,refund,sell,network,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,picture,mirror,cleanForce,dice};
+  return {N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,X,Y,at,inside,inCore,coreAt,around,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,cap,store,
+    create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,upgradePrice,price,refund,sell,network,vein,fits,landing,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

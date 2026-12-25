@@ -1,49 +1,71 @@
 "use strict";
-// 工区対抗戦: all pictures, 24 dots per plot, painted with the shared pixel easel. No image files.
+// 工区対抗戦: all pictures. A plot is 32 dots wide and a building 24, so pipes show between them.
+// Painted with the shared pixel easel. No image files.
 const siegeArt=(()=>{
-  const Z=24,cache=new Map(),{ramps,ink,easel}=pixelKit,S=siege,{N}=S;
+  const Z=32,B=24,O=4,cache=new Map(),{ramps,ink,easel}=pixelKit,S=siege,{N}=S;
   const teams=["red","blue"],glow=["#ff8a5c","#8fe4f2"];
   const make=(key,w,h,fn)=>{let c=cache.get(key);if(!c){c=document.createElement("canvas");c.width=w;c.height=h;fn(c.getContext("2d"),c);cache.set(key,c)}return c};
   function sheet(key,w,h,paint){return make(key,w,h,g=>{const e=easel(w,h);paint(e);e.print(g)})}
 
   // ---- Ground ------------------------------------------------------------
-  const lands=[["#2f2a3c","#37314a","#282335","#433c57"],["#27323f","#2e3d4c","#202a36","#3b4f60"],["#352b30","#40343a","#2b2329","#4f4147"]];
+  const lands=[["#3a4440","#424d48","#333c39","#4d5953"],["#38495a","#415465","#304050","#4c6173"],["#4a3e40","#54474a","#403538","#61535a"]];
   function ground(s){
-    return make("ground"+s.seed+"-"+s.style,N*Z,N*Z,g=>{
+    return make("ground"+s.seed+"-"+s.style+"-"+!!s.flip,N*Z,N*Z,g=>{
       const roll=S.dice(s.seed*3+11),pal=lands[s.style]||lands[0],W=N*Z,r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
       r(0,0,W,W,pal[0]);
-      for(let n=0;n<9000;n++)r(roll(W),roll(W),1+roll(3),1,pal[1+roll(2)]);
-      // Trodden snow and cinders in soft banks.
-      for(let n=0;n<90;n++){
-        const x=roll(W),y=roll(W),w=10+roll(34),h=3+roll(8);g.globalAlpha=.13;
-        for(let j=-h;j<=h;j++){const a=Math.round(w*Math.sqrt(1-j*j/(h*h+1))*(.7+.3*roll()));r(x-a,y+j,a*2,1,n%3?"#c6d8dc":"#0d0b16")}
-        g.globalAlpha=1;
+      // Broad soft banks, then tufts and cinders.
+      for(let n=0;n<70;n++){
+        const x=roll(W),y=roll(W),w=30+roll(80),h=12+roll(30);g.globalAlpha=.35;
+        for(let j=-h;j<=h;j+=2){const a=Math.round(w*Math.sqrt(1-j*j/(h*h+1))/2)*2;r(x-a,y+j,a*2,2,pal[1+n%2])}
       }
-      // Paving round the headquarters.
-      for(let y=S.C-3;y<=S.C+3;y++)for(let x=S.C-3;x<=S.C+3;x++)if(!s.map[S.at(x,y)]&&Math.hypot(x-S.C,y-S.C)<3.4){
-        for(let j=0;j<2;j++)for(let i=0;i<2;i++){r(x*Z+i*12,y*Z+j*12,11,11,pal[3]);r(x*Z+i*12,y*Z+j*12+10,11,1,pal[2]);if(!roll(3))r(x*Z+i*12+2+roll(6),y*Z+j*12+3,3,1,pal[1])}}
+      g.globalAlpha=1;
+      for(let n=0;n<700;n++){const x=roll(W),y=roll(W),k=roll(4);if(k){r(x,y,1,3,pal[2]);r(x+2,y+1,1,2,pal[2]);r(x+1,y+2,1,1,pal[3])}else{r(x,y,3,2,pal[2]);r(x,y,2,1,pal[3])}}
       for(let i=0;i<s.map.length;i++){
         const k=s.map[i],X=S.X(i)*Z,Y=S.Y(i)*Z,same=(dx,dy)=>S.inside(S.X(i)+dx,S.Y(i)+dy)&&s.map[S.at(S.X(i)+dx,S.Y(i)+dy)]===k;
-        if(!k)continue;
         if(k===S.WATER){
-          r(X,Y,Z,Z,"#1f3a78");r(X,Y,Z,Z,"#1b3767");
-          for(let n=0;n<5;n++)r(X+roll(16),Y+2+roll(20),4+roll(5),1,roll(3)?"#2b66b4":"#45a0e6");
-          if(!same(0,-1)){r(X,Y,Z,4,"#c6d8dc");r(X,Y+4,Z,2,"#5f7490")}if(!same(0,1)){r(X,Y+21,Z,3,"#8fa6ba")}
-          if(!same(-1,0))r(X,Y,3,Z,"#8fa6ba");if(!same(1,0))r(X+21,Y,3,Z,"#8fa6ba");
-          if(!roll(5)){r(X+7,Y+9,9,5,"#8fa6ba");r(X+7,Y+9,9,2,"#f7ffef")}
-        }else g.drawImage(tile(k,roll(3)),X,Y);
+          r(X,Y,Z,Z,"#1f3a78");
+          for(let n=0;n<6;n++)r(X+roll(24),Y+2+roll(28),4+roll(6),1,roll(3)?"#2b66b4":"#45a0e6");
+          if(!same(0,-1)){r(X,Y,Z,5,"#c6d8dc");r(X,Y+5,Z,2,"#5f7490")}if(!same(0,1))r(X,Y+28,Z,4,"#8fa6ba");
+          if(!same(-1,0))r(X,Y,4,Z,"#8fa6ba");if(!same(1,0))r(X+28,Y,4,Z,"#8fa6ba");
+        }else if(k===S.ROCK)g.drawImage(tile(k,roll(3)),X+O,Y+O);
       }
-      // The rim is no man's land.
-      g.globalAlpha=.4;g.fillStyle="#0b0a14";g.fillRect(0,0,W,2*Z);g.fillRect(0,W-2*Z,W,2*Z);g.fillRect(0,2*Z,2*Z,W-4*Z);g.fillRect(W-2*Z,2*Z,2*Z,W-4*Z);g.globalAlpha=1;
+      for(let i=0;i<s.map.length;i++)if(S.deposit(s.map[i])){const X=S.X(i)*Z-8,Y=S.Y(i)*Z-8;g.globalAlpha=.35;r(X+4,Y+38,42,8,"#07060d");g.globalAlpha=1;g.drawImage(lump(s.map[i],roll(3)),X,Y)}
     });
   }
-  const tile=(k,v)=>sheet("tile"+k+v,Z,Z,e=>{
-    if(k===S.ORE){e.ball("iron",12,16,10,6.5);for(const [x,y,h] of [[6+v,18,8],[12,19,13-v],[18-v,18,9]])e.slab("gold",[x-2.6,y,x-2,y-h+3,x,y-h,x+2.4,y-h+3,x+2.6,y],{base:.6});e.spark(12,7+v,"gold",false)}
-    else if(k===S.STONE){e.slab("bone",[2,20,3,12,9,9+v,14,13,14,21],{base:.5});e.slab("bone",[10,21,12,10,17,6+v,22,11,22,21],{base:.62});e.line(15,10,17,17,"bone",1)}
-    else if(k===S.COAL){e.ball("iron",8,16,6,5,{dim:.22});e.ball("iron",16,17,6,5,{dim:.18});e.ball("iron",12+v-1,11,6,5,{dim:.12});e.px(10,9,"steel",5);e.px(16,14,"steel",4);e.px(6,14,"steel",4)}
-    else if(k===S.PADDY){e.box("hide",1,2,22,20,{base:.4});e.box("aqua",3,4,18,16,{base:.3,bevel:.6});for(let j=0;j<3;j++)for(let i=0;i<4;i++){const x=5+i*4+(j+v)%2,y=7+j*5;e.line(x,y,x,y+2,"green",3);e.px(x+1,y-1,"green",4)}}
-    else{e.ball("steel",9,14,7.5,7.5,{dim:.12});e.ball("steel",16,16-v,6.5,6,{dim:.2});for(const [x,y,w] of [[5,7,7],[4,9,4],[14,11-v,5]])e.row(x,y,w,"bone",5)}
+  const tile=(k,v)=>sheet("tile"+k+v,B,B,e=>{e.ball("steel",9,14,7.5,7.5,{dim:.12});e.ball("steel",16,16-v,6.5,6,{dim:.2});for(const [x,y,w] of [[5,7,7],[4,9,4],[14,11-v,5]])e.row(x,y,w,"bone",5)});
+  // Deposits are great lumps, wider than a plot.
+  const lump=(k,v)=>sheet("lump"+k+v,48,48,e=>{
+    const shard=(m,x,y,h,w,lean=0)=>{e.slab(m,[x-w,y,x-w+1+lean,y-h*.7,x+lean,y-h,x+lean,y],{base:.78});e.slab(m,[x+lean,y,x+lean,y-h,x+w-1+lean,y-h*.66,x+w,y],{base:.46,shade:false})};
+    if(k===S.ORE){for(const [x,y,h,w,l] of [[14,30,17,7,-3],[34,30,19,7,3],[24,33,30-v,9,0],[9,40,14,6,-2],[39,41,13,6,2],[19,43,18,7,-1],[31,44,20+v,7,1]])shard("gold",x,y,h,w,l);e.spark(24,8+v,"gold");e.spark(35,16,"gold",false)}
+    else if(k===S.STONE){e.slab("bone",[3,38,5,22,14,9,27,4+v,39,11,45,25,43,39,30,44,12,44],{base:.5,bevel:3});e.slab("bone",[12,22,22,9,32,18,26,29,14,30],{base:.74,shade:false});e.slab("bone",[32,18,40,16,43,30,34,37,26,29],{base:.44,shade:false});e.slab("bone",[14,30,26,29,34,37,28,43,13,42],{base:.34,shade:false});e.line(22,9,27,5+v,"bone",5)}
+    else if(k===S.COAL){for(const [x,y,r] of [[13,30,10],[34,31,11],[24,20,12],[23,36,11],[38,40,6],[9,40,6]])e.ball("iron",x,y,r,r*.86,{dim:.12});for(const [x,y] of [[20,14],[30,27],[11,26],[24,33],[37,28],[16,37]]){e.px(x,y,"steel",5);e.px(x+1,y,"steel",4)}}
+    else{e.box("hide",2,6,44,38,{base:.42});e.box("aqua",5,9,38,32,{base:.32,bevel:.8});for(let j=0;j<5;j++)for(let i=0;i<7;i++){const x=8+i*5+(j+v)%2*2,y=13+j*6;e.line(x,y,x,y+3,"green",3);e.px(x-1,y+1,"green",2);e.px(x+1,y-1,"green",4)}}
   });
+  // The rail from a digger to its lump, painted from the middle of one plot to the middle of the other.
+  function track(g,ax,ay,bx,by){
+    const flat=ay===by,x=Math.min(ax,bx),y=Math.min(ay,by),n=Math.max(Math.abs(bx-ax),Math.abs(by-ay)),r=(p,q,w,h,c)=>{g.fillStyle=c;flat?g.fillRect(x+p,y+q,w,h):g.fillRect(x+q,y+p,h,w)};
+    r(0,-9,n,18,"#1d2138");for(let k=2;k<n;k+=6)r(k,-7,3,14,"#6a3430");for(const q of [-5,3]){r(0,q,n,2,"#8fa6ba");r(0,q+1,n,1,"#3a4560")}
+  }
+  // The clouds over everything nobody has reached yet.
+  function fog(s,circles){
+    const k=4,W=N*k,c=document.createElement("canvas"),g=c.getContext("2d");c.width=c.height=W;
+    const img=g.createImageData(W,W),d=img.data,roll=S.dice(s.seed+5),L=10,grid=Array.from({length:L*L},()=>roll()),mix=(a,b,t)=>a+(b-a)*t*t*(3-2*t);
+    const noise=(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),q=(i,j)=>grid[(j%L)*L+i%L];return mix(mix(q(X,Y),q(X+1,Y),x-X),mix(q(X,Y+1),q(X+1,Y+1),x-X),y-Y)};
+    for(let y=0;y<W;y++)for(let x=0;x<W;x++){
+      let far=9;for(const [a,b,r] of circles){const v=Math.hypot(x/k-a-.5,y/k-b-.5)-r;if(v<far)far=v}
+      const cloud=Math.floor((noise(x/14,y/14)*.65+noise(x/5+3,y/5+7)*.35)*7)/7,a=Math.max(0,Math.min(1,Math.floor((far+.8)*5)/9)),i=(y*W+x)*4;
+      d[i]=38+cloud*66;d[i+1]=42+cloud*66;d[i+2]=54+cloud*66;d[i+3]=a*246;
+    }
+    g.putImageData(img,0,0);return c;
+  }
+  function river(){return make("river",Z*3,N*Z,g=>{
+    const roll=S.dice(9),W=Z*3;let e=[4,6];
+    for(let y=0;y<N*Z;y++){
+      if(y%9===0)e=[Math.max(1,Math.min(9,e[0]+roll(3)-1)),Math.max(1,Math.min(9,e[1]+roll(3)-1))];
+      g.fillStyle="#4a4a58";g.fillRect(0,y,W,1);g.fillStyle="#5f7490";g.fillRect(e[0],y,W-e[0]-e[1],1);g.fillStyle="#1f3a78";g.fillRect(e[0]+4,y,W-e[0]-e[1]-8,1);g.fillStyle="#2756a0";g.fillRect(e[0]+16,y,W-e[0]-e[1]-32,1);
+    }
+    for(let n=0;n<260;n++){g.fillStyle=n%3?"#2b66b4":"#45a0e6";g.fillRect(16+roll(60),roll(N*Z),1,4+roll(9))}
+  })}
 
   // ---- Buildings ---------------------------------------------------------
   const base=(e,m,y=13,h=9)=>{e.box("iron",2,y,20,h,{base:.62});e.row(5,y+h-3,14,m,3);e.row(5,y+h-3,14,m,4);e.px(4,y+2,"gold",4);e.px(19,y+2,"gold",4)};
@@ -66,7 +88,7 @@ const siegeArt=(()=>{
     gunBase(e,m){base(e,m,13,9);e.box(m,6,7,12,10,{base:.55})},
     laserBase(e,m){base(e,m,13,9);e.ring("gold",12,11,8,5.4);e.ball("fire",12,11,4.6)},
     tesla(e,m,f){base(e,m,16,6);e.rod("brass",12,18,12,6,7,5);for(let j=0;j<4;j++)e.row(8,8+j*3,8,"gold",4-j%2);e.ball("blue",12,5,4.6);if(f){e.line(8,3,4,1,"blue",5);e.line(16,5,21,3,"blue",5);e.line(14,1,17,0,"blue",5)}},
-    wall(e,m){e.box("steel",1,4,22,18,{base:.5});for(const [x,y,w] of [[2,10,20],[2,16,20]])e.row(x,y,w,"steel",1);for(const [x,y] of [[8,5],[16,5],[5,11],[18,11],[8,17],[16,17]])e.line(x,y,x,y+4,"steel",1);e.row(2,4,20,"bone",5);e.row(3,5,8,"bone",4);e.star(m,12,13.4,4.6,{base:.72})},
+    wall(e,m){e.ball("iron",12,16,9,6);e.box("steel",3,9,18,8,{base:.45});e.ball("steel",12,17,9,4.6,{shade:false});e.ring(m,12,9,9,5.4);for(let a=0;a<8;a++)e.px(12+Math.cos(a*.785)*7-.5,9+Math.sin(a*.785)*7-.5,m,5);e.ball(m,12,9,5,5,{dim:.3,shade:false})},
     spikes(e,m){for(const x of [4,12,20]){e.rod("hide",x,9,x,22,2.4);}for(const y of [12,18])e.line(1,y,22,y,"steel",4);for(let i=0;i<6;i++){const x=2+i*4;e.line(x,10,x+2,14,"steel",5);e.line(x+2,16,x,20,"steel",5)}e.px(12,8,m,4)},
     lamp(e,m,f){e.box("iron",5,18,14,4,{base:.55});e.rod("steel",8,20,12,9,2);e.rod("steel",16,20,12,9,2);e.slab(m,[4,3,12,1,14,11,7,13],{base:.55});e.ball("gold",15.5,6.5,5,5.4);e.ball("bone",16.4,6,2.6+f*.4)},
     shield(e,m,f){base(e,m,16,6);e.rod("steel",5,18,7,7,2.4);e.rod("steel",19,18,17,7,2.4);e.ring("gold",12,9,8.4,6.8);e.ball("aqua",12,9,5.6+f*.4);e.px(10,6,"aqua",5)}
@@ -81,7 +103,7 @@ const siegeArt=(()=>{
     for(const [x,y] of [[7,44],[7,56],[55,44],[55,56]]){e.box("gold",x,y,10,7,{base:.75});e.line(x+5,y,x+5,y+6,"iron",0)}
   })}
   const body={cannon:"cannonBase",gun:"gunBase",laser:"laserBase"};
-  const pic=(k,team,f=0)=>k==="core"?core(team):sheet([k,team,f].join(),Z,Z,e=>paint[body[k]||k](e,teams[team],f));
+  const pic=(k,team,f=0)=>k==="core"?core(team):sheet([k,team,f].join(),B,B,e=>paint[body[k]||k](e,teams[team],f));
   function flash(c,key,col="#fff9e4"){
     return make("flash"+key+col,c.width,c.height,g=>{g.drawImage(c,0,0);g.globalCompositeOperation="source-atop";g.globalAlpha=.65;g.fillStyle=col;g.fillRect(0,0,c.width,c.height)});
   }
@@ -94,18 +116,16 @@ const siegeArt=(()=>{
     else if(kind==="laser"){wide(-2,12,0,6,ink);wide(-2,11,0,4,go[3]);wide(-2,11,-1,1,go[5]);dot(12,0,5,ink);dot(12,0,3,"#fff")}
     else{wide(-4,12,0,9,ink);wide(-4,11,0,7,st[2]);wide(-4,11,-1.6,2,st[4]);for(const d of [5,6])dot(d,0,7,go[3]);dot(11,0,5,ink)}
   }
-  // Up to three pips say how far a building has come: bronze, silver, gold.
-  function rank(g,x,y,lv){
-    if(lv<2)return;
-    const tier=lv>=8?2:lv>=5?1:0,n=lv>=S.maxLevel?3:lv>=8?lv-7:lv>=5?lv-4:lv-1,c=["#cd7540","#c6d8dc","#ffd667"][tier];
-    for(let k=0;k<n;k++){g.fillStyle=ink;g.fillRect(x+1+k*5,y+18,5,5);g.fillStyle=c;g.fillRect(x+2+k*5,y+19,3,3);g.fillStyle="#fff";g.fillRect(x+2+k*5,y+19,1,1)}
-  }
+  // The level stands under the building.
+  const font={0:"111101101101111",1:"010110010010111",2:"111001111100111",3:"111001111001111",4:"101101111001001",5:"111100111001111",6:"111100111101111",7:"111001001010010",8:"111101111101111",9:"111101111001111"};
+  const number=(n,col="#ffe4ef")=>make("no"+n+col,String(n).length*4+1,7,g=>{[...String(n)].forEach((d,k)=>{g.fillStyle=ink;[...font[d]].forEach((v,i)=>{if(v==="1")g.fillRect(k*4+i%3,Math.floor(i/3),3,3)});g.fillStyle=col;[...font[d]].forEach((v,i)=>{if(v==="1")g.fillRect(k*4+1+i%3,1+Math.floor(i/3),1,1)})})});
+  function rank(g,x,y,lv){const c=number(lv,lv>=S.maxLevel?"#ffd667":"#ffe4ef");g.drawImage(c,Math.round(x+12-c.width/2),y+22)}
   function building(g,s,b,team,time){
-    const x=S.X(b.i)*Z,y=S.Y(b.i)*Z;
+    const x=S.X(b.i)*Z+O,y=S.Y(b.i)*Z+O;
     if(b.raise){
       // Scaffolding fills from the ground up.
-      const c=pic(b.k,team),h=Math.max(2,Math.round(Z*(1-b.raise/b.span)));
-      g.globalAlpha=.3;g.drawImage(c,x,y);g.globalAlpha=1;g.drawImage(c,0,Z-h,Z,h,x,y+Z-h,Z,h);
+      const c=pic(b.k,team),h=Math.max(2,Math.round(B*(1-b.raise/b.span)));
+      g.globalAlpha=.3;g.drawImage(c,x,y);g.globalAlpha=1;g.drawImage(c,0,B-h,B,h,x,y+B-h,B,h);
       g.fillStyle="#eda236";for(const v of [2,21])g.fillRect(x+v,y+2,1,20);for(const v of [6,13,20])g.fillRect(x+2,y+v,20,1);return;
     }
     const live=!!(b.work>0||b.busy>0||s.mirror),f=k=>+(k==="tesla"?b.cd>.85||Math.floor(time*3+b.i)%7===0:k==="lamp"?Math.floor(time*2)%2:live&&Math.floor(time*6+b.i)%2);
@@ -114,8 +134,8 @@ const siegeArt=(()=>{
     g.drawImage(b.flash>0?flash(c,b.k+team+f(b.k)):c,x,y);
     if(body[b.k])barrel(g,x+12,y+11,b.aim||-1.57,b.k,team);
     if(b.sick>0){g.fillStyle="#b4e070";for(let n=0;n<3;n++){const t=(time*1.4+n/3)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x+5+n*6),Math.round(y+14-t*14),3,3)}g.globalAlpha=1}
-    if(b.guard>0){g.fillStyle="#8cf3d066";g.fillRect(x,y,Z,Z)}
-    rank(g,x,y,b.lv);
+    if(b.guard>0){g.fillStyle="#8cf3d066";g.fillRect(x,y,B,B)}
+    if(!S.flat(b.k)&&b.k!=="relay")rank(g,x,y,b.lv);
   }
 
   // ---- The small fry of the main game ------------------------------------
@@ -125,7 +145,7 @@ const siegeArt=(()=>{
   const stand=k=>sheet("stand"+k,20,20,e=>{const m=inks[k];if(k==="rice"||k==="chief"){e.slab(m,[10,1,19,17,1,17],{base:.72,bevel:3});e.box("iron",6,11,8,6,{base:.2})}else{e.ball(m,10,9,8,7.6);e.box(m,5,14,3,4);e.box(m,12,14,3,4)}e.box("iron",6,8,2,3,{shade:false,base:.1});e.box("iron",12,8,2,3,{shade:false,base:.1})});
   const face=k=>typeof enemyArt!=="undefined"&&enemyArt[sealed[k]]||null;
   function foe(g,f,team,time){
-    const d=S.troops[f.type],air=f.air>0?Math.sin((1-f.air/.35)*Math.PI)*14:0,x=f.x*Z+12,y=f.y*Z+12,hop=Math.abs(Math.sin(f.step*7))*1.6+air,h=Math.round(20*d.size),art=face(f.type),foot=y+h*.38;
+    const d=S.troops[f.type],air=f.air>0?Math.sin((1-f.air/.35)*Math.PI)*14:0,x=f.x*Z+16,y=f.y*Z+16,hop=Math.abs(Math.sin(f.step*7))*1.6+air,h=Math.round(24*d.size),art=face(f.type),foot=y+h*.38;
     // A squad sent by the other yard stands on a plate of its colour.
     g.globalAlpha=f.sent?.8:.4;g.fillStyle=f.sent?ramps[teams[team]][3]:"#07060d";g.fillRect(Math.round(x-h*.42),Math.round(foot-3),Math.round(h*.84),4);g.globalAlpha=1;
     if(art){
@@ -141,9 +161,9 @@ const siegeArt=(()=>{
   function icon(k,team=0){
     const m=teams[team],troop=S.recruits[k]?.icon||(S.troops[k]?k:"");
     if(troop){const art=face(troop);if(!art)return stand(troop);const c=art.crop||[0,0,art.image.width,art.image.height],h=64,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
-    if(body[k])return make("icon"+k+team,Z,Z,g=>{g.drawImage(pic(k,team),0,0);barrel(g,11,12,-.8,k,team)});
+    if(body[k])return make("icon"+k+team,B,B,g=>{g.drawImage(pic(k,team),0,0);barrel(g,11,12,-.8,k,team)});
     if(paint[k])return pic(k,team,k==="tesla"?1:0);
-    return sheet("icon"+k+team,Z,Z,e=>{
+    return sheet("icon"+k+team,B,B,e=>{
       if(k==="ore"){for(const [x,y,h] of [[6,20,11],[12,22,19],[18,20,13]])e.slab("gold",[x-3.4,y,x-3,y-h+4,x,y-h,x+3,y-h+4,x+3.4,y],{base:.6})}
       else if(k==="riceSack"){e.ball("hide",12,15,8.6,7.6);e.slab("hide",[8,3,16,3,14,9,10,9],{base:.6});e.row(9,8,6,m,4);e.ball("bone",12,16,3.6,3)}
       else if(k==="rp"){e.slab("aqua",[9,2,15,2,15,8,20,20,17,22,7,22,4,20,9,8],{base:.55});e.row(8,2,8,"bone",5);e.px(9,17,"aqua",5);e.px(14,14,"aqua",5)}
@@ -154,5 +174,5 @@ const siegeArt=(()=>{
       else{e.gear("steel",12,12,11);e.ball("gold",12,12,3.4)}
     });
   }
-  return {Z,ground,pic,building,foe,icon,teams,glow,flash,ink,ramps};
+  return {Z,track,fog,river,number,ground,pic,building,foe,icon,teams,glow,flash,ink,ramps};
 })();

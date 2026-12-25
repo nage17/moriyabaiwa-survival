@@ -21,7 +21,7 @@ const siegeAI=(()=>{
   // Where the next nights arrive, weighted towards tonight.
   function lanes(s){
     if(s.lanes?.n===s.night)return s.lanes.list;
-    const list=[];for(let k=0;k<3;k++){const p=S.nightPlan(s,s.night+k);for(const g of p.gates)list.push([X(g),Y(g),1/(k+1)/p.gates.length])}
+    const list=[];for(let k=0;k<3;k++){const p=S.nightPlan(s,s.night+k);for(const g of p.gates)list.push([X(g),Y(g),1/(k+1)/p.gates.length]);if(!s.solo&&s.night+k>1){const l=S.landing(s,s.night+k);list.push([X(l),Y(l),.7/(k+1)])}}
     s.lanes={n:s.night,list};return list;
   }
   function threat(s,i,at=5){
@@ -30,8 +30,9 @@ const siegeAI=(()=>{
   function site(s,k){
     const d=S.kinds[k],{hook,posts}=S.network(s);let best=-1,score=-1e9;
     for(let i=0;i<N*N;i++){
-      if(hook[i]<0||s.b[i]||S.inCore(i)||(d.on?s.map[i]!==d.on:s.map[i]))continue;
+      if(hook[i]<0||s.b[i]||S.inCore(i)||s.map[i])continue;
       const x=X(i),y=Y(i),r=Math.hypot(x-C,y-C);if(x<2||y<2||x>N-3||y>N-3)continue;
+      if(d.on&&S.vein(s,k,i)<0)continue;
       let v;
       if(S.towers.includes(k))v=threat(s,i)*2-Math.abs(r-(k==="laser"?3.4:4.6))-S.around[i].reduce((n,a)=>n+(s.b[a]?.k===k),0)*.8;
       else if(d.on)v=-r;
