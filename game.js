@@ -1004,7 +1004,9 @@ function attackSound(id){
   sample(attackSounds[id],.095,.135,id==="hammer"?.62:id==="stab"?1.3:1);
 }
 document.addEventListener("click",event=>{
-  if(event.target.closest("button"))sample("click",.15,.055);
+  if(!event.target.closest("button"))return;
+  if(event.target.closest("#siege,#siege-sheet"))siegeSound.play("tap");
+  else sample("click",.15,.055);
 },true);
 
 let lastTime = performance.now();
