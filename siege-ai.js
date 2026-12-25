@@ -13,9 +13,9 @@ const siegeAI=(()=>{
   const opening=["mine","mine","quarry","shells","cannon","mine","lab","paddy","cannon","camp"];
   // A study named twice is taken to its second step at that point, and so on.
   const paths=[
-    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","repair","optics","electro","camp2","rope","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","cannon3","powder","laser2","optics","dig","shield","rush","soul","tesla3","powder","hull","wall2","powder"],
-    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","dig","camp2","optics","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","soul","powder","hull","powder"],
-    ["cannon1","dig","camp1","cannon2","signal","powder","arms","camp2","dig","optics","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","optics","dig","wall2","powder","soul","powder"]
+    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","school","sift","repair","optics","electro","camp2","body","rope","load","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","cannon3","powder","laser2","slug","sift","optics","dig","shield","load","cannon4","body","rush","soul","tesla3","powder","depot","hull","laser3","load","body","wall2","powder","cannon4","sift","cheap","coregun"],
+    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","school","dig","sift","camp2","body","optics","load","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","body","load","slug","sift","soul","laser3","powder","depot","hull","grid","powder","cannon4","load","body","cheap","coregun"],
+    ["cannon1","dig","camp1","cannon2","signal","powder","arms","school","sift","camp2","body","dig","optics","load","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","optics","dig","wall2","slug","cannon4","body","load","powder","sift","soul","powder","depot","load","cannon4","body","cheap","coregun"]
   ];
   function create(level,seed,{path,solo=false}={}){
     const roll=S.dice(seed*7+3);

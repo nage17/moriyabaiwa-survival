@@ -16,7 +16,7 @@ const siegeNet=(()=>{
   const post=(c,data)=>{if(c?.open)c.send(data)};
   // The host reaches one seat, or everybody but one; a guest only ever talks to the host.
   function send(data,to=-1,but=-1){if(!host)post(line,data);else for(const [n,c] of guests)if((to<0||n===to)&&n!==but)post(c,data)}
-  // on: {code(text), rest() of the host, room(who,seat,pair,tags,rest), start({seed,pair,seat,who,level,rest,tags}), message(data,seat), gone(seat), lost(reason)}
+  // on: {code(text), rest() and mixed() of the host, room(who,seat,pair,tags,rest), start({seed,pair,seat,who,level,rest,tags}), message(data,seat), gone(seat), lost(reason)}
   async function open(asHost,code,handlers,two=false){
     close();host=asHost;on=handlers;pair=host&&two;
     if(host)code=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n%32]).join("");
@@ -71,6 +71,15 @@ const siegeNet=(()=>{
   }
   // Everyone in the waiting room sees who sits where.
   function tell(){if(!host||playing)return;for(const [n,c] of guests)post(c,{t:"room",who:who(),seat:n,pair,rest:on.rest(),tags:tags()});on.room?.(who(),0,pair,tags(),on.rest())}
+  // Friends and machine players change places by lot; the host stays. again: never the same places twice running.
+  function lots(again){
+    const old=[...guests],at=old.map(([n])=>n).join();if(!pair||!old.length)return;
+    do{
+      const free=seats();for(let i=free.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[free[i],free[j]]=[free[j],free[i]]}
+      guests=new Map(old.map(([,c],k)=>[free[k],c]));
+    }while(again&&[...guests.keys()].join()===at);
+  }
+  function mix(){if(host&&!playing){lots(true);tell()}}
   // A new name or title, while everybody is still waiting.
   function retag(){if(!peer||playing)return;if(host)tell();else send({t:"tag",tag:medals.tag()})}
   document.addEventListener("close",e=>{if(e.target.id==="pass")retag()},true);
@@ -80,6 +89,7 @@ const siegeNet=(()=>{
     // Somebody who is still on the way in is left out.
     for(const [n,c] of guests)if(!c.open){guests.delete(n);c.close()}
     if(!host||dealt||!pair&&!guests.size)return;
+    if(on.mixed?.())lots(false);
     level=strength;playing=true;ready.clear();dealt={seed:1+Math.floor(Math.random()*9e8),pair,who:who(),level,rest:on.rest(),tags:tags()};
     for(const [n,c] of guests)post(c,{t:"go",seat:n,...dealt});
     clearTimeout(timer);timer=setTimeout(()=>begin(true),5000);begin();
@@ -88,5 +98,5 @@ const siegeNet=(()=>{
   // Voice goes straight to the partner. A guest who sits with the host knows the way; two guests are told by the host.
   const dial=(id,stream)=>peer&&!peer.disconnected&&!peer.destroyed?peer.call(id,stream):null;
   const wayTo=seat=>host?guests.get(seat)?.peer||"":seat===0?line?.peer||"":"";
-  return {open,close,send,deal,dial,wayTo,tell,retag,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
+  return {open,close,send,deal,dial,wayTo,tell,mix,retag,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
 })();

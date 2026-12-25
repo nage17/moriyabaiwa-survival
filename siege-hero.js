@@ -38,9 +38,9 @@ const siegeHero=(()=>{
   // The wanted weapon once it has been studied, or else the bare hands.
   const arm=(s,k)=>{s.hero.w=owns(s,k)?k:"fist"};
   const open=(s,x,y)=>{const a=Math.round(x),b=Math.round(y);if(!s.g.inside(a,b))return false;const i=S.at(a,b);return !S.blocked(s.map[i])&&!s.g.inCore(i)};
-  const vigour=s=>100+8*(s.lv-1);
+  const vigour=s=>Math.round((100+8*(s.lv-1))*(1+.15*S.rank(s,"hero1")));
   // The foreman keeps pace with the nights the way the shelling does, and with the level of the headquarters.
-  const might=s=>S.hardness[s.hard].grow**(s.night-1)*(1+.08*(s.lv-1));
+  const might=s=>S.hardness[s.hard].grow**(s.night-1)*(1+.08*(s.lv-1))*(1+.15*S.rank(s,"hero1"));
   const can=s=>!s.over&&!s.hero.down&&s.hero.wait<=0&&(s.phase==="night"||s.foes.length>0);
 
   // Every picture of the foreman goes through here, so the other machines can be shown the same.
@@ -105,7 +105,7 @@ const siegeHero=(()=>{
   // steer: where the player is heading, for the skills that move.
   function cast(s,n,steer={x:0,y:0}){
     const h=s.hero,id=h?.skills[n];if(!h?.out||s.over||!id||h.rest[id]>0||id==="rush"&&h.roll>0)return false;
-    const at={x:h.x,y:h.y};h.rest[id]=skills[id].wait;
+    const at={x:h.x,y:h.y};h.rest[id]=skills[id].wait*(1-.12*S.rank(s,"hero3"));
     if(id==="rush"){
       const m=Math.hypot(steer.x,steer.y),u=m>.2?steer.x/m:h.fx,v=m>.2?steer.y/m:h.fy,l=Math.hypot(u,v)||1;
       h.rx=h.fx=u/l;h.ry=h.fy=v/l;h.roll=.26;h.safe=Math.max(h.safe,.4);h.rush=[];show(s,{k:"heroRush",...at,X:h.rx,Y:h.ry,life:.4});
@@ -210,7 +210,7 @@ const siegeHero=(()=>{
     if(s.phase==="day"&&!s.foes.length&&!s.spawns.length){leave(s,"dawn");return}
     for(const k of ["rollCd","safe","hurt","just","swing"])if(h[k]>0)h[k]-=dt;
     if(h.roll>0){h.roll-=dt;const v=(h.rush?19:roll.speed)*dt;slide(s,h.rx*v,h.ry*v)}
-    else{const n=Math.hypot(steer.x,steer.y);if(n>.05){const k=pace/Math.max(1,n);slide(s,steer.x*k*dt,steer.y*k*dt);h.fx=steer.x/n;h.fy=steer.y/n;h.step+=dt*pace*Math.min(1,n)}else h.step=0}
+    else{const n=Math.hypot(steer.x,steer.y);if(n>.05){const k=pace*(1+.15*S.rank(s,"hero2"))/Math.max(1,n);slide(s,steer.x*k*dt,steer.y*k*dt);h.fx=steer.x/n;h.fy=steer.y/n;h.step+=dt*pace*Math.min(1,n)}else h.step=0}
     h.cd-=dt;if(h.cd<=0&&h.roll<=0)strike(s);
     threaten(s,dt);
   }

@@ -20,9 +20,9 @@ const siegeGame=(()=>{
     const v=JSON.parse(localStorage.getItem(saveKey))||{};
     bag.look=[0,1,2].includes(v.look)?v.look:null;for(const id in siegeAI.levels){bag.wins[id]=Math.max(0,Math.floor(Number(v.wins?.[id])||0));bag.pairs[id]=Math.max(0,Math.floor(Number(v.pairs?.[id])||0))}
     for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)for(const r of S.rests){const k=mark(m,h,r);bag.best[k]=Math.max(0,Math.floor(Number(v.best?.[k])||0))}
-    bag.taught=!!v.trained;bag.rest=S.restOf(v.rest);bag.weapon=F.weapons[v.weapon]?v.weapon:"";bag.skills=F.cleanSkills(v.skills);
+    bag.taught=!!v.trained;bag.rest=S.restOf(v.rest);bag.mix=v.mix===true;bag.weapon=F.weapons[v.weapon]?v.weapon:"";bag.skills=F.cleanSkills(v.skills);
   }catch{}
-  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,rest:bag.rest,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught,weapon:bag.weapon||undefined,skills:bag.skills}))}catch{}};
+  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,rest:bag.rest,mix:bag.mix,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught,weapon:bag.weapon||undefined,skills:bag.skills}))}catch{}};
   const kept=()=>{try{const t=localStorage.getItem(yardKey);return t?S.load(t):null}catch{return null}};
   const keep=s=>{try{s?localStorage.setItem(yardKey,S.save(s)):localStorage.removeItem(yardKey)}catch{}};
   const padOn=()=>typeof gamepad!=="undefined"&&gamepad.on,touch=()=>matchMedia("(pointer: coarse)").matches;
@@ -180,10 +180,14 @@ const siegeGame=(()=>{
     const key=make("div","sg-code"),copy=push("コピー","tool",()=>{const done=ok=>{copy.textContent=ok?"コピー済み":"できません";setTimeout(()=>{copy.textContent="コピー"},1600)};if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>done(true),()=>done(false));else done(false)});
     key.append(make("small","","部屋コード"),make("output","",code),copy);
     const start=push("開始","primary sg-go",()=>{start.disabled=true;state.textContent="始めています…";siegeNet.deal(pickCpu)}),level=make("div","sg-row"),strength=make("h3","","空いた席のCPUの強さ");
+    const now=push("ランダムに分ける","tool",()=>siegeNet.mix());
     if(host){
       const mark=()=>[...level.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickCpu)));
       for(const [id,t] of [["easy","新米"],["normal","熟練"],["hard","鬼"]]){const b=push(t,"tool",()=>{pickCpu=id;mark()});b.dataset.id=id;level.append(b)}
-      mark();rules.append(make("h3","","準備時間"),quiet(siegeNet.tell));if(two)rules.append(strength,level);
+      mark();rules.append(make("h3","","準備時間"),quiet(siegeNet.tell));if(two){
+        const each=push("","tool",()=>{bag.mix=!bag.mix;store();lots()}),lots=()=>{each.textContent="毎試合まぜる　"+(bag.mix?"ON":"OFF");each.setAttribute("aria-pressed",String(!!bag.mix))};lots();
+        const row=make("div","sg-row two");row.append(now,each);rules.append(make("h3","","チーム分け"),row,strength,level);
+      }
     }else{const line=make("p","sg-pace");line.append("準備時間　",pace);rules.append(line);if(two)rules.append(push("席をかえる","tool",()=>siegeNet.send({t:"seat"})))}
     const own=gear();own.prepend(medals.plate());
     panel({title:two?"2対2の待合室":"1対1の待合室",tag:host?"コードを友だちに伝えて、そろったら開始":"部屋の主が開始すると始まります",kind:"room",escape:out,body:[key,seats,state,rules,own,...(host?[start]:[]),push("部屋を出る","tool",out)]});
@@ -194,7 +198,7 @@ const siegeGame=(()=>{
         const b=make("div","sg-seat");b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.dataset.empty=String(!who[n]);
         b.append(make("small","",(n>>1?"青組":"赤組")+(two?n&1?"・下":"・上":"")+(n===seat?"・あなた":n?"":"・部屋の主")),...(who[n]?[siegeAvatar.portrait(tags[n]?.avatar,n>>1)]:[]),who[n]?medals.badge(tags[n],"名前なし"):make("span","sg-vacant",two?"参加待ち（CPU）":"参加待ち"));return b;
       }));
-      const full=here===list.length;pace.textContent=rest+"分";start.disabled=here<2;start.textContent=two&&!full&&here>1?"開始（空いた席はCPU）":"開始";strength.hidden=level.hidden=full;
+      const full=here===list.length;pace.textContent=rest+"分";start.disabled=now.disabled=here<2;start.textContent=two&&!full&&here>1?"開始（空いた席はCPU）":"開始";strength.hidden=level.hidden=full;
       state.dataset.full=String(host&&full);state.textContent=!host?"部屋の主が開始するのを待っています。":full?"全員そろいました。「開始」で始まります。":here<2?"参加を待っています…　"+here+" / "+list.length+"人":"あと"+(list.length-here)+"人入れます。今のまま始めると、空いた席はCPUが戦います。";
       if(here>had)play("ready");had=here;
     };
@@ -221,7 +225,7 @@ const siegeGame=(()=>{
     const handlers={
       code:text=>{place=hall(true,handlers.two,text);siegeNet.tell()},
       room:(who,seat,two,tags,rest)=>{if(!match)(place||=hall(false,two,code.value.trim().toUpperCase()))(who,seat,tags,rest)},
-      rest:()=>bag.rest,
+      rest:()=>bag.rest,mixed:()=>bag.mix,
       start:go=>begin({...go,net:true}),
       message:hear,gone:seat=>fallen(seat,true),
       lost:why=>{if(match?.net)cut(why);else if(place)lobby(why);else{lock(false);status.textContent=why}}
@@ -265,8 +269,8 @@ const siegeGame=(()=>{
     if(!d.root.open)d.root.showModal();
     document.activeElement?.blur?.();
     look=usual();tired=0;siege.live=true;siegeMusic.reset();if(typeof syncMusic==="function")syncMusic();
-    select("");fit();centre(cur);say(yard?"第"+my.s.night+"夜から再開":net?"対戦開始":solo?free?"自由建設":S.maps[my.s.style].name+"の防衛、開始":siegeAI.levels[level].name+(pair?"2人との2対2、開始":"との勝負、開始"),3);play("start");
-    d.versus.hidden=!net;if(net){d.versus.replaceChildren(faces(0),make("strong","","対"),faces(1));match.greet=setTimeout(()=>{d.versus.hidden=true},6000)}
+    select("");fit();centre(cur);say(yard?"第"+my.s.night+"夜から再開":net?"対戦開始":solo?free?"自由建設":S.maps[my.s.style].name+"の防衛、開始":siegeAI.levels[level].name+(pair?"2人との2対2、開始":"との勝負、開始"),1.8);play("start");
+    d.versus.hidden=!net;if(net){d.versus.replaceChildren(faces(0),make("strong","","対"),faces(1));match.greet=setTimeout(()=>{d.versus.hidden=true},2500)}
     connect();
     clearInterval(match.beat);if(net)match.beat=setInterval(online,50);
     requestAnimationFrame(loop);
@@ -420,7 +424,7 @@ const siegeGame=(()=>{
   function rematch(){const m=match;if(m?.net&&m.host&&m.meAgain&&siegeNet.guests.length&&siegeNet.guests.every(n=>m.agree?.has(n))){m.meAgain=false;m.agree=null;siegeNet.deal()}}
 
   // ---- Panels ------------------------------------------------------------
-  const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",camp1:"camp",camp2:"poison",camp3:"chief"},arms={arm1:"sword",arm2:"bow",arm3:"hammer",arm4:"sickle"};
+  const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",sift:"mine",terrace:"paddy",works:"shells",grid:"power",loot:"ore",school:"lab",load:"gun",thrifty:"rounds",slug:"rice",norm:"gear",thorn:"wall",dawn:"feast",coregun:"core",raid2:"raid",cannon4:"cannon",laser3:"laser",spikes2:"spikes",lamp2:"lamp",hero1:"core",hero2:"relay",hero3:"rp",body:"rice",swift:"claw",depot:"camp",cheap:"ore",camp1:"camp",camp2:"poison",camp3:"chief"},arms={arm1:"sword",arm2:"bow",arm3:"hammer",arm4:"sickle"};
   // A picture of the main game, copied so that it can stand in several places.
   const copied=c=>{const n=make("canvas");n.width=c.width;n.height=c.height;n.getContext("2d").drawImage(c,0,0);n.setAttribute("aria-hidden","true");return n};
   function research(first=""){
@@ -519,7 +523,7 @@ const siegeGame=(()=>{
       const row=make("div","sg-units"),opts=make("div","sg-opts"),flip=(label,on,fn)=>{const o=push(label,"tool",()=>{fn();play("tap");menu()});o.setAttribute("aria-pressed",String(!!on));opts.append(o);return o};
       for(const u of S.party){const t=S.recruits[u],shut=!S.canCall(s,u),o=push("","tool",()=>{
           if(S.enlist(s,b.i,u,bulk?5:1))play("furnace");else{say("注文は1つの召喚炉に"+S.mostOrders+"体までです",1.8);play("deny")}refresh()});
-        o.disabled=shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+t.ore+"・米"+t.rice));row.append(o)}
+        o.disabled=shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+S.oreOf(match.me,t)+"・米"+t.rice));row.append(o)}
       p.queue=make("div","sg-queue");p.queue.setAttribute("aria-label","注文");
       flip("くり返す",b.loop,()=>{b.loop=!b.loop}).title="召喚が終わった注文を、列の最後にもう一度入れる";flip("5体ずつ",bulk,()=>{bulk=!bulk});
       const same=push("全炉へ写す","tool",()=>{S.copyOrders(s,b.i);play("furnace");say("すべての召喚炉に、同じ注文を入れた",1.8)});same.disabled=S.count(s,"camp")<2;opts.append(same,push("注文を消す","tool",()=>{S.cancel(s,b.i);refresh()}));
@@ -1103,7 +1107,7 @@ const siegeGame=(()=>{
     const calm=S.prep(s);if(d.phase!==s.phase+s.night){d.phase=s.phase+s.night;d.span.max=Math.max(1,s.timer)}put(d.span,"value",s.free&&s.phase==="day"?0:s.timer);alarm(now);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
     d.root.dataset.phase=s.phase;d.root.dataset.soon=s.phase==="day"&&left<=5&&!s.free;
     const st=d.stat;put(st.ore.n,"textContent",s.free?"∞":short(s.ore));put(st.ore.more,"textContent",s.income?"+"+Math.round(s.income)+"/秒":"");put(st.rice.n,"textContent",short(s.rice));
-    put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1))*S.support(s,b).work:0),0))+"/秒");
+    put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(S.wits(s)*(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1))*S.support(s,b).work:0),0)))+"/秒");
     d.speed.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");d.aim.setAttribute("aria-pressed",String(ranges));
     const h=s.hero;d.fight.hidden=!h;d.evade.hidden=!h?.out||!touch()||padOn();if(h){const word=h.out?"戻る":h.down?"手当て中":"出陣";put(d.fight.children[1],"textContent",word);d.fight.setAttribute("aria-pressed",String(h.out||h.ready));d.fight.classList.toggle("ready",!h.out&&!h.down&&(s.phase==="night"||s.foes.some(o=>o.sent)));d.root.dataset.fight=String(h.out);d.evade.classList.toggle("rest",h.rollCd>0);d.arts.hidden=!h.out;if(h.out)[...d.arts.children].forEach((b,n)=>{const id=h.skills[n],k=F.skills[id],left=Math.max(0,h.rest[id]||0);if(b.dataset.id!==id){b.dataset.id=id;b.firstChild.replaceChildren(copied(F.tile(id)));b.title=k.name;b.setAttribute("aria-label",k.name)}b.style.setProperty("--k",(left/k.wait*100).toFixed(1)+"%");b.dataset.rest=String(left>0);put(b.children[1],"textContent",padOn()?gamepad.arts[n]:String(n+1));put(b.lastChild,"textContent",left>0?String(Math.ceil(left)):"")})}else d.root.dataset.fight="false";
     d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.gather.hidden=match.solo;d.spy.hidden=match.solo||!!h?.out;d.mate.hidden=!match.pair;voice();if(match.pair){d.mate.setAttribute("aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){d.gather.setAttribute("aria-pressed",String(desk));put(d.reserve,"textContent",s.stock.length?String(s.stock.length):"");d.gather.classList.toggle("ready",!S.prep(s)&&S.room(s)>0&&S.stocked(s)>=S.room(s));d.gather.classList.toggle("set",!!s.sortie);if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
