@@ -6,6 +6,32 @@
 <meta name="theme-color" content="#24212c">
 <title>ソヴィエトサバイバー</title>
 <link rel="stylesheet" href="style.css?v=53">
+<script>
+// 工区対抗戦の入口。部品のファイルが1つでも届かないと、ボタンを押しても何も起きなくなる。その時に待つ、取り直す、理由を伝える。
+(()=>{
+  const faults=[],mark="siege-repair",heavy=/enemy-art|march\.js|eight-art|crypt-art|-track|-bank/;let done=false,wanted=false,busy=false;
+  const button=()=>document.getElementById("siege-open"),say=t=>{const n=button().querySelector("small");n.setAttribute("role","status");n.textContent=t};
+  const ready=()=>{try{return !!siegeGame}catch{return false}},fault=()=>faults.length?"（"+faults[faults.length-1].slice(0,60)+"）":"";
+  addEventListener("error",e=>{const s=e.target;if(s&&s.tagName==="SCRIPT")faults.push(s.src.split("/").pop().split("?")[0]);else if(e.message)faults.push(e.message)},true);
+  async function repair(){
+    if(busy)return;let last=0;try{last=+sessionStorage.getItem(mark)||0}catch{}
+    if(Date.now()-last<60000){say("読み込めませんでした。通信を確認して、1分後にもう一度押してください。"+fault());return}
+    busy=true;say("部品を読み込み直しています…");
+    try{
+      const page=await (await fetch(location.pathname,{cache:"reload"})).text();
+      const files=[...page.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css)(?:\?v=\d+)?)"/g)].map(m=>m[1]).filter(f=>!heavy.test(f));
+      await Promise.all(files.map(f=>fetch(f,{cache:"reload"}).then(r=>r.blob())));
+    }catch{}
+    try{sessionStorage.setItem(mark,Date.now());location.reload()}catch{busy=false;say("読み込めませんでした。ページを開き直してください。"+fault())}
+  }
+  addEventListener("DOMContentLoaded",()=>{done=true;if(!wanted)return;if(ready()){say("読み込みが終わりました");button().click()}else repair()});
+  addEventListener("click",e=>{
+    if(!e.target.closest?.("#siege-open"))return;
+    if(!ready()){if(done)repair();else{wanted=true;say("読み込んでいます。終わると開きます…")}return}
+    if(!document.getElementById("siege-sheet")?.open)repair();
+  });
+})();
+</script>
 <script src="gamepad.js?v=2" defer></script>
 <script src="enemy-art.js?v=25" defer></script>
 <script src="workshop.js?v=58" defer></script>
@@ -34,7 +60,7 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=11" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="news.js?v=61" defer></script>
+<script src="news.js?v=62" defer></script>
 <script src="orders.js?v=54" defer></script>
 <script src="research.js?v=20" defer></script>
 <script src="sectors.js?v=11" defer></script>
