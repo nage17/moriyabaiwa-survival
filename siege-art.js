@@ -40,9 +40,118 @@ const siegeArt=(()=>{
       water:(x,y)=>{const list=near.get(S.at(Math.max(0,Math.min(N-1,Math.floor(x+.5))),Math.max(0,Math.min(s.g.h-1,Math.floor(y+.5)))));if(!list)return -1;let d=9;for(const i of list){const a=Math.max(0,Math.abs(x-S.X(i))-.5),b=Math.max(0,Math.abs(y-S.Y(i))-.5);d=Math.min(d,Math.hypot(a,b))}return .16-d+(rough(x,y)-.5)*.42}};
     Object.defineProperty(s,"soil",{value,configurable:true,enumerable:false});return value;
   }
+  // ---- Mountains and woods ----------------------------------------------
+  // Plots of rock that touch are one mountain, or one wood. Which of the two never changes, even when a part is cleared.
+  function masses(s){
+    if(s.masses)return s.masses;const value=new Map(),was=new Set(s.dug),rock=i=>s.map[i]===S.ROCK||was.has(i),roll=S.dice(s.seed*13+7);
+    for(let i=0;i<s.g.cells;i++)if(rock(i)&&!value.has(i)){
+      const kind=s.style!==2&&roll(5)<2?"wood":"hill",list=[i];value.set(i,kind);
+      for(let n=0;n<list.length;n++)for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const a=S.X(list[n])+x,b=S.Y(list[n])+y,k=s.g.inside(a,b)?S.at(a,b):-1;if(k>=0&&rock(k)&&!value.has(k)){value.set(k,kind);list.push(k)}}
+      if(kind==="wood")continue;
+      // The summit stands on the plot with the most company; from there the ridge falls away on both sides.
+      const own=new Set(list),near=k=>s.g.around[k].filter(a=>own.has(a)),top=list.reduce((a,k)=>near(k).length>near(a).length?k:a),line=[top],fall=new Map([[top,0]]);
+      for(const k of line)for(const a of near(k))if(!fall.has(a)){fall.set(a,fall.get(k)+1);line.push(a)}
+      for(const k of list)value.set(k,list.length>1?Math.max(34,58+Math.min(6,list.length)*5-(fall.get(k)??2)*21):46);
+    }
+    Object.defineProperty(s,"masses",{value,configurable:true,enumerable:false});return value;
+  }
+  // How deep a spot lies inside its mass, in plots; below 0 is outside.
+  function depth(is,x,y){
+    const a=Math.floor(x),b=Math.floor(y);if(!is(a,b))return -1;let d=1.4;
+    for(let j=b-1;j<b+2;j++)for(let i=a-1;i<a+2;i++)if(!is(i,j)){const u=Math.max(i-x,0,x-i-1),v=Math.max(j-y,0,y-j-1),e=Math.hypot(u,v);if(e<d)d=e}
+    return d;
+  }
+  // Rock from shade to light, then what lies on the peaks.
+  const crags=[["#191a24","#272935","#383a47","#4d4f5a","#676869","#85847a","#a5a18e"],["#1b2132","#2b3449","#3f4c62","#596a80","#8199ad","#bfd3de","#f2fbff"],["#21141a","#341f23","#4d2d2c","#6b4036","#8b5843","#ab7655","#cd9a72"]];
+  // A mountain is a crest line through the middles of its plots, with one slope falling away on every side.
+  // The crests around a plot: [x, y, run, rise, height here, height there, reach]. A square of four is filled by a dome.
+  function crests(s,is,x,y){
+    const mass=masses(s),list=[],spot=(a,b)=>{const v=(a*7349+b*9151+s.seed%997*31>>>0)%9973;return [a+.5+(v%9-4)*.022,b+.52+(v%7-3)*.02,mass.get(S.at(a,b))+v%11-5]};
+    // Only what can reach this plot.
+    const add=([X,Y,h],[u,v,k],r)=>{const f=r*1.15;if(Math.max(X,u)+f>x&&Math.min(X,u)-f<x+1&&Math.max(Y,v)+f>y&&Math.min(Y,v)-f<y+1)list.push([X,Y,u-X,v-Y,h,k,r])};
+    for(let b=y-2;b<y+3;b++)for(let a=x-2;a<x+3;a++)if(is(a,b)){
+      const p=spot(a,b),e=is(a+1,b),d=is(a,b+1),o=is(a+1,b+1);if(!e&&!d&&!is(a-1,b)&&!is(a,b-1))add(p,p,.62);
+      if(e)add(p,spot(a+1,b),.62);if(d)add(p,spot(a,b+1),.62);
+      if(e&&d&&o){const l=[p,spot(a+1,b),spot(a,b+1),spot(a+1,b+1)],m=[a+1,b+1,Math.max(...l.map(q=>q[2]))+15];for(const q of l)add(m,q,.8)}
+      else{if(o&&!e&&!d)add([p[0],p[1],p[2]*.7],[a+1.5,b+1.5,mass.get(S.at(a+1,b+1))*.7],.46);if(is(a-1,b+1)&&!d&&!is(a-1,b))add([p[0],p[1],p[2]*.7],[a-.5,b+1.5,mass.get(S.at(a-1,b+1))*.7],.46)}
+    }
+    return list;
+  }
+  // Heights of the rock in and around one block, on a grid of 2 dots, or null where there is none.
+  const FINE=32,PAD=1;
+  function relief(s,is,x0,y0){
+    const w=(BLOCK+2*PAD)*FINE,h=(BLOCK+3+PAD)*FINE,so=soil(s);let high=null;
+    for(let b=y0-PAD;b<y0+BLOCK+3;b++)for(let a=x0-PAD;a<x0+BLOCK+PAD;a++){
+      let some=false;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++)some||=is(a+u,b+v);if(!some)continue;
+      high||=new Float32Array(w*h);const part=slope(s,is,a,b);
+      for(let j=0;j<FINE;j++)high.set(part.subarray(j*FINE,(j+1)*FINE),((b-y0+PAD)*FINE+j)*w+(a-x0+PAD)*FINE);
+    }
+    return high&&{high,w,h,taken:new Uint8Array(w*(BLOCK*FINE))};
+  }
+  // Works out the slopes of a whole yard in idle moments, so that a new block has little left to do.
+  function warm(s,is){
+    if(s.warmed||!window.requestIdleCallback)return;Object.defineProperty(s,"warmed",{value:true,configurable:true,enumerable:false});
+    const list=[];s.map.forEach((v,i)=>{const x=S.X(i),y=S.Y(i);for(let b=y-1;b<y+2;b++)for(let a=x-1;a<x+2;a++)if(is(a,b)){list.push([x,y]);return}});
+    const go=idle=>{while(list.length&&idle.timeRemaining()>3)slope(s,is,...list.pop());if(list.length)requestIdleCallback(go)};requestIdleCallback(go);
+  }
+  // The heights of one plot. They are kept with the yard, so that clearing a plot only works out the few around it again.
+  function slope(s,is,a,b){
+    if(!s.slopes)Object.defineProperty(s,"slopes",{value:new Map(),configurable:true,enumerable:false});
+    let mask=0;for(let v=-2;v<4;v++)for(let u=-2;u<4;u++)mask=mask*2+is(a+u,b+v);
+    const id=b*99+a,old=s.slopes.get(id);if(old?.mask===mask)return old.part;
+    const part=new Float32Array(FINE*FINE),so=soil(s),list=crests(s,is,a,b);
+    for(let j=0;j<FINE;j++)for(let i=0;i<FINE;i++){
+        const x=a+(i+.5)/FINE,y=b+(j+.5)/FINE;let best=0,wide=0,top=1;
+        for(const [px,py,u,v,h0,h1,r] of list){
+          const l=u*u+v*v,k=l?Math.max(0,Math.min(1,((x-px)*u+(y-py)*v)/l)):0,dx=x-px-u*k,dy=y-py-v*k,d=dx*dx+dy*dy;if(d>r*r*1.3)continue;
+          const t=1-Math.sqrt(d)/r,H=(h0+(h1-h0)*k)*(l?1-k*(1-k):1),up=H*t*(.62+.38*t);if(up>best){best=up;top=H}wide=Math.max(wide,t);
+        }
+        if(!best)continue;
+        // Spurs: the slope swells and sinks across the way down, so that light and shade alternate.
+        const f=so.n(x*4.1+7,y*2.3+3)*3+so.m(x*2.2,y*2.2)*1.4,spur=Math.abs(f%1-.5)*2,side=Math.min(1,Math.max(0,1-best/top)*2.2),t=wide+(so.rough(x*2.4,y*2.4)-.5)*.3;
+        if(t<=.04)continue;
+        const crag=(so.m(x*7,y*7)-.5)*7;
+        part[j*FINE+i]=Math.max(3,best*(1-.42*spur*side)+crag*Math.min(1,t*3)+5*t);
+      }
+    s.slopes.set(id,{mask,part});return part;
+  }
+  // One line of plots of a mountain, painted from the back to the front, each dot raised by its height.
+  const rgb=c=>parseInt(c.slice(1),16),swap=v=>(255<<24|(v&255)<<16|v&65280|v>>16)>>>0,tint=c=>swap(rgb(c));
+  const hues=crags.map(l=>l.map(tint)),grass=["#33422a","#46592f","#627440","#84934f"].map(tint),snow=["#8fabc4","#c3d6e4","#e6f1f8","#ffffff"].map(tint),line=tint("#100f1e");
+  // One strip serves every block.
+  let strip=null,dots=null;
+  function ridge(g,s,rock,x0,y0,row){
+    const {high,w,taken}=rock,W=BLOCK*FINE,so=soil(s),pal=hues[s.style],from=(row-y0+PAD)*FINE;let some=false;
+    for(let n=from*w,e=n+FINE*w;n<e&&!some;n++)some=high[n]>0;if(!some)return;
+    const REACH=72,top=(row-y0)*FINE-REACH,tall=REACH+FINE+2,c=strip||=Object.assign(document.createElement("canvas"),{width:W,height:tall}),q=c.getContext("2d",{willReadFrequently:true}),img=dots||=q.createImageData(W,tall),out=new Uint32Array(img.data.buffer);out.fill(0);
+    let l=W,t=tall,e=0,f=0;// the part of the strip in use
+    for(let j=0;j<FINE;j++)for(let i=0;i<W;i++){
+      const n=(from+j)*w+i+PAD*FINE,h=high[n];if(!h)continue;
+      const dx=high[n+2]-high[n-2],dy=(high[n+2*w]||0)-(high[n-2*w]||0),x=x0+i/FINE,y=row+j/FINE;
+      // Light from the top left; steps of shade, never a smooth blend.
+      const up=Math.min(1,h/80),tilt=Math.max(-1,Math.min(1,dx*.085-dy*.012)),grain=(so.m(x*11,y*11)-.5)*.9;
+      let k=Math.max(1,Math.min(6,Math.round(2.7+tilt*2.5+up*1.1+grain))),ink=pal[k];
+      if(s.style===0&&h<34+(so.rough(x*3,y*3)-.5)*34)ink=grass[Math.max(0,Math.min(3,k-2))];
+      else if(s.style===1&&h>30+(so.rough(x*3,y*3)-.5)*30)ink=snow[Math.max(0,Math.min(3,k-2))];
+      const foot=!high[n+w]||!high[n+1]||!high[n-1];if(foot&&h<14)ink=line;
+      const head=REACH+j-Math.round(h/2),low=REACH+j+1;
+      for(let v=Math.max(0,head);v<low;v++)out[v*W+i]=ink;
+      if(i<l)l=i;if(i>e)e=i;if(head<t)t=head;if(low>f)f=low;
+    }
+    // A dark rim against the ground, but not where the mountain goes on behind.
+    const seen=(i,v)=>{const y=top+v;return y>=0&&y<BLOCK*FINE&&taken[y*w+i]};
+    l=Math.max(0,l-1);t=Math.max(0,t-1);e=Math.min(W,e+2);f=Math.min(tall,f+1);if(e<=l)return;
+    const rim=[],body=o=>out[o]&&out[o]!==line;
+    for(let v=t;v<f;v++)for(let i=l;i<e;i++){const o=v*W+i;if(!out[o]&&!seen(i,v)&&(body(o+W)||i&&body(o-1)||i<W-1&&body(o+1)))rim.push(o)}
+    for(const o of rim)out[o]=line;
+    for(let v=t;v<f;v++)for(let i=l;i<e;i++){const y=top+v;if(out[v*W+i]&&y>=0&&y<BLOCK*FINE)taken[y*w+i]=1}
+    q.putImageData(img,0,0,l,t,e-l,f-t);g.drawImage(c,l,t,e-l,f-t,l*2,(top+t)*2,(e-l)*2,(f-t)*2);
+  }
+  // The stray boulders of the red land, in its own colour.
+  function boulder(name){const a=map[name];return make("red"+name,a[2],a[3],g=>{g.drawImage(single(name),0,0);g.globalCompositeOperation="color";g.fillStyle="#8b5843";g.fillRect(0,0,a[2],a[3]);g.globalCompositeOperation="destination-in";g.drawImage(single(name),0,0)})}
   const texture=name=>name==="calm"?calm():make("tx"+name,map[name][2],map[name][3],g=>g.drawImage(image,...map[name].slice(0,4),0,0,map[name][2],map[name][3]));
   // Names a block of soil, with the plots that were cleared in it or beside it.
-  const plate=(s,bx,by)=>[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by,...s.dug.filter(i=>{const x=S.X(i)-bx*BLOCK,y=S.Y(i)-by*BLOCK;return x>-3&&x<BLOCK+3&&y>-2&&y<BLOCK+3})].join();
+  const plate=(s,bx,by)=>[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by,...s.dug.filter(i=>{const x=S.X(i)-bx*BLOCK,y=S.Y(i)-by*BLOCK;return x>-4&&x<BLOCK+4&&y>-4&&y<BLOCK+4})].join();
   function block(s,bx,by){
     const key=plate(s,bx,by);let c=blocks.get(key);
     if(c){blocks.delete(key);blocks.set(key,c);return c}
@@ -67,17 +176,31 @@ const siegeArt=(()=>{
     // The plots: a groove along the top and left of each one, with light caught on its far side.
     g.fillStyle="#0a081499";for(let n=0;n<W;n+=Z){g.fillRect(n,0,2,W);g.fillRect(0,n,W,2)}
     g.fillStyle="#fff4d82a";for(let n=0;n<W;n+=Z){g.fillRect(n+2,0,2,W);g.fillRect(0,n+2,W,2)}
+    // The shade of a mountain, and the dark floor of a wood.
+    const mass=masses(s),part=kind=>(x,y)=>s.g.inside(x,y)&&s.map[S.at(x,y)]===S.ROCK&&(kind==="wood")===(mass.get(S.at(x,y))==="wood"),hill=part("hill"),wood=part("wood");
+    let rocky=false;for(let y=y0-1;y<=y0+BLOCK;y++)for(let x=x0-1;x<=x0+BLOCK;x++)rocky||=hill(x,y)||wood(x,y);
+    if(rocky)for(let j=0;j<q;j++)for(let i=0;i<q;i++){
+      const x=x0+(i+.5)*step/Z,y=y0+(j+.5)*step/Z,a=Math.floor(x),b=Math.floor(y);
+      if(hill(Math.floor(x-.2),Math.floor(y-.1))&&!hill(a,b)&&so.rough(x*2,y*2)>.3){g.fillStyle="#0a081466";g.fillRect(i*step,j*step,step,step)}
+      else if(wood(a,b)&&depth(wood,x,y)+(so.rough(x*2,y*2)-.5)*.5>.12){g.fillStyle=s.style===1?"#1d2b3acc":(i+j)%5?"#1c2a1edd":"#2d3f27dd";g.fillRect(i*step,j*step,step,step)}
+    }
+    const rock=relief(s,hill,x0,y0);warm(s,hill);
     // Things that stand on the ground, back to front. Neighbours reach into this block.
     const roll=S.dice(s.seed*7+1),kind=Uint32Array.from({length:s.g.cells},()=>roll(1e6));
     const at=(i,name,dx=0,dy=0,k=1)=>put(g,name,(S.X(i)-x0)*Z+H+dx,(S.Y(i)-y0)*Z+H+dy,k);
-    for(let y=y0-1;y<y0+BLOCK+2;y++)for(let x=x0-2;x<x0+BLOCK+2;x++){
+    for(let y=y0-1;y<y0+BLOCK+3;y++){if(rock)ridge(g,s,rock,x0,y0,y);const trees=[];for(let x=x0-2;x<x0+BLOCK+2;x++){
       if(!s.g.inside(x,y))continue;const i=S.at(x,y),v=s.map[i],r=kind[i];
-      if(v===S.ROCK){s.style!==2&&r%5<3?at(i,"pine"+(s.style===1?2+r%2:r%2),r%9-4,r%7+4):at(i,"rock"+r%3,r%7-3,4)}
+      if(v===S.ROCK){
+        // A wood closes the gaps between its plots: a tree on every plot, and one on each line where two of them meet.
+        if(wood(x,y)){const tree=(dx,dy,n,k)=>trees.push([i,"pine"+(s.style===1?2+n%2:n%2),dx,dy,k]);
+          tree(r%13-6,r%7+6,r,.92);tree(-20+r%7,-12+r%5,r>>3,.74);if(wood(x+1,y))tree(32+r%7-3,r%9-2,r>>2,.86);else tree(17,-9+r%5,r>>4,.7);if(wood(x,y+1))tree(r%15-7,33,r>>5,.8)}
+      }
       else if(S.deposit(v))at(i,"lump_"+{[S.ORE]:"ore",[S.STONE]:"stone",[S.COAL]:"coal",[S.PADDY]:"paddy"}[v]+r%2);
       else if(!v&&s.g.rim(i)&&(s.solo||s.spans.every(b=>Math.abs(b-y)>2||Math.abs(x-(s.flip?0:N-1))>4))){
-        const n=r%100;if(n<26)at(i,s.style===2?(n<8?"stump":"rock"+n%3):s.style===1?"pine"+(2+n%2):n<16?"pine"+n%2:"birch"+n%2,r%21-10,r%17-4);else if(n<30)at(i,["barrel","crate","wagon","lampost"][n%4],r%13-6,r%9);else if(n<42&&s.style!==1)at(i,"bush",r%25-12,r%19-6,.8)}
+        const n=r%100;if(n>7&&n<26&&s.style===2){const a=map["rock"+n%3];g.drawImage(boulder("rock"+n%3),(x-x0)*Z+H+r%21-10-a[4],(y-y0)*Z+H+r%17-4-a[5])}else if(n<26)at(i,s.style===2?"stump":s.style===1?"pine"+(2+n%2):n<16?"pine"+n%2:"birch"+n%2,r%21-10,r%17-4);else if(n<30)at(i,["barrel","crate","wagon","lampost"][n%4],r%13-6,r%9);else if(n<42&&s.style!==1)at(i,"bush",r%25-12,r%19-6,.8)}
       else if(!v&&r%100<5&&s.style===0)at(i,"bush",r%31-15,r%25-8,.55);
     }
+      trees.sort((a,b)=>a[3]-b[3]);for(const t of trees)at(...t)}
     blocks.set(key,c);return c;
   }
   // The same soil for a view from further away: a half or a quarter of the dots. These are small enough to keep.
