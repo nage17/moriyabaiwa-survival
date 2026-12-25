@@ -365,9 +365,8 @@ const siegeArt=(()=>{
 
   // ---- The small fry of the main game ------------------------------------
   // Their sealed faces are used only when the gate has already opened them in memory.
-  const sealed={yopi:"yopinaga",izumi:"izumi",fuse:"fuse",claw:"leftFuse",poison:"poison",water:"water",rice:"onigiri",chief:"captain",dragon:"dragon",myth:"myth",tank:"tank",master:"master",intelli:"intelli",rocks:"rock0",fusion:"fusion",legend:"legend",naito:"naito"};
-  // The part of a picture that holds the figure, where the rest of it is empty.
-  const cuts={legend:[123,123,254,254]},auras={dragon:"#8ef060",myth:"#6cb4ff",tank:"#ff993e",master:"#ff6a49",intelli:"#ffe07a",rocks:"#6ceaff",fusion:"#bc86ff",legend:"#ffcb56",naito:"#d060ff"};
+  const sealed={yopi:"yopinaga",izumi:"izumi",fuse:"fuse",claw:"leftFuse",poison:"poison",water:"water",rice:"onigiri",chief:"captain",dragon:"dragon",myth:"myth",tank:"tank",master:"master",intelli:"intelli",rocks:"rock0",fusion:"fusion",naito:"naito"};
+  const auras={dragon:"#8ef060",myth:"#6cb4ff",tank:"#ff993e",master:"#ff6a49",intelli:"#ffe07a",rocks:"#6ceaff",fusion:"#bc86ff",naito:"#d060ff"};
   const face=k=>typeof enemyArt!=="undefined"&&enemyArt[sealed[k]]||null;
   // The shadow, and the ring of those who were summoned. x and y: where the feet stand.
   function footing(g,x,y,h,ring){
@@ -388,14 +387,11 @@ const siegeArt=(()=>{
     g.globalAlpha=1;const veiled=f.cry==="smoke"&&!(f.veil<=0);if(veiled)g.globalAlpha=.5;
     g.save();g.translate(x,foot-hop);g.rotate(Math.sin(walk)*.07);if(!air){const q=Math.sin(walk*2)*.035;g.scale(1+q,1-q)}
     let tall=h*1.35;
-    const swing=f.cast?Math.max(0,1-f.cast.t/f.cast.marks[0].T):0;
-    // The warrior is the same figure that the foreman can be possessed by.
-    if(f.type==="legend"&&!plain&&typeof siegeSpirit!=="undefined"&&siegeSpirit.figure(g,"legend",{x:0,foot:0,a:f.dir?Math.atan2(f.dir[1],f.dir[0]):Math.PI/2,time,step:f.step,swing,size:1.4,keep:f.keep??={}})!==false)tall=h*1.45;
-    else if(art&&d.boss){
+    if(art&&d.boss){
       // Wide figures are held to the same room as tall ones. The dragon looks left in its picture.
       const pair=f.type==="rocks"&&enemyArt.rock1?[enemyArt.rock1,art]:[art];g.imageSmoothingEnabled=true;
       for(const [n,p] of pair.entries()){
-        const c=p.crop||cuts[f.type]||[0,0,p.image.width,p.image.height],k=Math.min(tall/c[3],h*1.7/c[2])*(pair.length>1?.78:1),w=c[2]*k,v=c[3]*k,ox=pair.length>1?(n?-.34:.36)*h:0;
+        const c=p.crop||[0,0,p.image.width,p.image.height],k=Math.min(tall/c[3],h*1.7/c[2])*(pair.length>1?.78:1),w=c[2]*k,v=c[3]*k,ox=pair.length>1?(n?-.34:.36)*h:0;
         if(f.hit>0&&typeof flashSprite==="function")p.hit??=flashSprite(p.image,"#fff9e480");
         g.save();g.translate(ox,pair.length>1?-n*4:0);if(f.type==="dragon"&&(f.dir?f.dir[0]>0:f.X>f.x+.02))g.scale(-1,1);g.drawImage(f.hit>0&&p.hit||p.image,c[0],c[1],c[2],c[3],-w/2,-v,w,v);g.restore();if(pair.length<2)tall=v;
       }
@@ -430,7 +426,7 @@ const siegeArt=(()=>{
     }
     if(k.startsWith("altar"))return make("icon"+k+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,+k.split("@")[1]*10||1),0,0)});
     const troop=faceOf(k),art=troop&&face(troop);
-    if(art){const c=art.crop||cuts[troop]||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
+    if(art){const c=art.crop||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
     const name=troop?"foe_"+(S.troops[troop].boss?"chief":troop)+"0":gems[k]||(k==="core"?"core"+tag[team]+"0":map[k+tag[team]+"0"]?k+tag[team]+"0":map[k+tag[team]+"0.0"]?k+tag[team]+"0.0":"");
     if(name){
       const key="icon"+name;let c=cache.get(key);if(c)return c;c=document.createElement("canvas");cache.set(key,c);

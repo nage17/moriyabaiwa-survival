@@ -107,7 +107,7 @@ const siege=(()=>{
     {id:"cheap",row:"召喚",name:"召喚の節約",cost:[60,150],from:"camp1",duel:true,note:"1段階ごとに、召喚に使うジェムが10%減る"},
     {id:"boss1",row:"ボス",name:"ボス召喚施設",cost:90,duel:true,note:"ボス召喚施設を解禁。フセゴン、イズミャル、ながTSUKA＆タイ-Tを召喚できる"},
     {id:"boss2",row:"ボス",name:"強敵の召喚",cost:170,from:"boss1",duel:true,note:"マスター吉永んにゅ、インテリズミ、石ころ兄弟を召喚できる"},
-    {id:"boss3",row:"ボス",name:"伝説の召喚",cost:300,from:"boss2",duel:true,note:"三竜融合と、伝説の戦士を召喚できる"},
+    {id:"boss3",row:"ボス",name:"三竜融合の召喚",cost:300,from:"boss2",duel:true,note:"三竜融合を召喚できる"},
     {id:"boss4",row:"ボス",name:"最終古代兵器",cost:460,from:"boss3",duel:true,note:"最終古代兵器たいT Naitoを召喚できる"},
     {id:"boss5",row:"ボス",name:"再召喚の準備",cost:[90,220],from:"boss1",duel:true,note:"1段階ごとに、ボスが倒されたあとの待ち時間が15%短くなる"}
   ];
@@ -134,7 +134,6 @@ const siege=(()=>{
     intelli:{name:"超難問龍王 インテリズミ",hp:3000,speed:.6,bite:70,size:2.4,pay:170,armor:4,boss:true,bold:true,moves:[{reach:5,r:1.7,hit:40,n:2,sick:6,drain:50,tint:"gold"},{heal:.07}]},
     rocks:{name:"まじきも石ころ兄弟",hp:3600,speed:.48,bite:120,size:2.3,pay:180,armor:12,boss:true,bold:true,moves:[{reach:2.6,r:2.4,hit:90,n:1,self:true,tint:"blue"}]},
     fusion:{name:"三竜融合",hp:4600,speed:.52,bite:110,size:2.9,pay:260,armor:6,boss:true,bold:true,moves:[{reach:4.6,r:1.5,hit:75,n:2,sick:6,tint:"green"},{reach:5,r:1,hit:80,n:4,tint:"orange"}]},
-    legend:{name:"伝説の戦士",hp:4400,speed:.85,bite:140,size:2.1,pay:260,armor:7,boss:true,bold:true,moves:[{reach:4,r:1.1,hit:110,n:3,guns:true,wind:.9,tint:"gold"},{reach:2.2,r:2.2,hit:100,n:1,self:true,wind:.9,tint:"red"}]},
     naito:{name:"最終古代兵器 たいT Naito",hp:7200,speed:.5,bite:170,size:3,pay:420,armor:9,boss:true,bold:true,moves:[{reach:4.6,r:2,hit:125,n:1,tint:"violet"},{reach:7,r:1,hit:95,n:4,guns:true,tint:"red"},{reach:3.2,r:3,hit:80,n:1,self:true,sick:5,tint:"violet"}]}
   };
   const small=["yopi","izumi","fuse"];
@@ -156,7 +155,6 @@ const siege=(()=>{
     intelli:{need:"boss2",ore:440,rice:36,rest:60,note:"電力を奪い、施設を鈍らせ、自分を治す"},
     rocks:{need:"boss2",ore:480,rice:36,rest:60,note:"とても硬い。足元のまわりをまとめて砕く"},
     fusion:{need:"boss3",ore:720,rice:50,rest:75,note:"毒の息と火の玉を、交互に放つ"},
-    legend:{need:"boss3",ore:740,rice:52,rest:75,note:"足が速い。塔を3つまとめて斬る"},
     naito:{need:"boss4",ore:1200,rice:80,rest:100,note:"最強のボス。踏みつけ、熱線、衝撃波で攻める"}
   };
   const lair=Object.keys(bosses),riteOf=type=>type==="naito"?12:8;
@@ -933,7 +931,7 @@ const siege=(()=>{
     }
     const crowd=(list,old,n)=>{const before=new Map(old.map(o=>[o.id,o]));return rows(list,n).map(v=>{
       const id=whole(v[4],0,1e5),x=side(num(v[1],-1,N)),y=num(v[2],-1,h),o=before.get(id);
-      return {id,type:names[whole(v[0],0,names.length-1)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,step:o?.step||0,...(o?.keep?{keep:o.keep}:{}),slow:0,ice:0,hit:0,sent:!!v[5],lv:whole(v[6],0,maxLevel),...unmark(v[7])};
+      return {id,type:names[whole(v[0],0,names.length-1)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,step:o?.step||0,slow:0,ice:0,hit:0,sent:!!v[5],lv:whole(v[6],0,maxLevel),...unmark(v[7])};
     })};
     s.foes=crowd(p.f,s.foes,140);s.out=crowd(p.o,s.out,90);
     s.ferry=rows(p.y,60).map(v=>({type:names[whole(v[0],0,names.length-1)],row:whole(v[1],0,h-1),t:num(v[2],0,1),span:1,lv:whole(v[3],1,maxLevel),lane:num(v[4],-.5,.5),...unmark(v[5])}));
