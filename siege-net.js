@@ -16,7 +16,7 @@ const siegeNet=(()=>{
   const post=(c,data)=>{if(c?.open)c.send(data)};
   // The host reaches one seat, or everybody but one; a guest only ever talks to the host.
   function send(data,to=-1,but=-1){if(!host)post(line,data);else for(const [n,c] of guests)if((to<0||n===to)&&n!==but)post(c,data)}
-  // on: {code(text), room(who,seat,pair,tags), start({seed,pair,seat,who,level,tags}), message(data,seat), gone(seat), lost(reason)}
+  // on: {code(text), rest() of the host, room(who,seat,pair,tags,rest), start({seed,pair,seat,who,level,rest,tags}), message(data,seat), gone(seat), lost(reason)}
   async function open(asHost,code,handlers,two=false){
     close();host=asHost;on=handlers;pair=host&&two;
     if(host)code=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n%32]).join("");
@@ -27,7 +27,7 @@ const siegeNet=(()=>{
     const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode("siege"+code)]);
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
     if(on!==handlers)return;
-    const room="soviet-siege-10-"+hash.slice(0,32),proof=hash.slice(32);
+    const room="soviet-siege-12-"+hash.slice(0,32),proof=hash.slice(32);
     const mine=peer=new Peer(host?room:undefined,{secure:true,...siegeNet.options});
     const live=()=>peer===mine,fail=why=>{if(live())close(why)};
     const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>fail("接続できません。コードやネットワークを確認してください。"),25000)};
@@ -41,8 +41,8 @@ const siegeNet=(()=>{
       c.on("data",m=>{
         if(!live()||!m||typeof m!=="object")return;
         const list=Array.isArray(m.who)?[0,1,2,3].map(n=>m.who[n]?1:0):null,seat=[1,2,3].includes(m.seat)?m.seat:2;
-        if(m.t==="room"&&list){clearTimeout(timer);on.room(list,seat,!!m.pair,names(m.tags))}
-        else if(m.t==="go"&&list&&Number.isInteger(m.seed)&&m.seed>0&&m.seed<1e9){clearTimeout(timer);playing=true;send({t:"ready"});on.start({seed:m.seed,pair:!!m.pair,seat,who:list,level:siegeAI.levels[m.level]?m.level:"normal",tags:names(m.tags)})}
+        if(m.t==="room"&&list){clearTimeout(timer);on.room(list,seat,!!m.pair,names(m.tags),siege.restOf(m.rest))}
+        else if(m.t==="go"&&list&&Number.isInteger(m.seed)&&m.seed>0&&m.seed<1e9){clearTimeout(timer);playing=true;send({t:"ready"});on.start({seed:m.seed,pair:!!m.pair,seat,who:list,level:siegeAI.levels[m.level]?m.level:"normal",rest:siege.restOf(m.rest),tags:names(m.tags)})}
         else if(playing)on.message(m,Number.isInteger(m.s)&&m.s>=0&&m.s<4?m.s:0);
       });
     });
@@ -65,14 +65,14 @@ const siegeNet=(()=>{
     });
   }
   // Everyone in the waiting room sees who sits where.
-  function tell(){for(const [n,c] of guests)post(c,{t:"room",who:who(),seat:n,pair,tags:tags()});on.room?.(who(),0,pair,tags())}
+  function tell(){for(const [n,c] of guests)post(c,{t:"room",who:who(),seat:n,pair,rest:on.rest(),tags:tags()});on.room?.(who(),0,pair,tags(),on.rest())}
   // The host picks the ground for every round. Empty seats are played by the machine.
   let dealt=null;
   function deal(strength=level){
-    level=strength;playing=true;ready.clear();dealt={seed:1+Math.floor(Math.random()*9e8),pair,who:who(),level,tags:tags()};
+    level=strength;playing=true;ready.clear();dealt={seed:1+Math.floor(Math.random()*9e8),pair,who:who(),level,rest:on.rest(),tags:tags()};
     for(const [n,c] of guests)post(c,{t:"go",seat:n,...dealt});
     clearTimeout(timer);timer=setTimeout(()=>begin(true),5000);begin();
   }
   function begin(force=false){if(!dealt||!force&&[...guests.keys()].some(n=>!ready.has(n)))return;clearTimeout(timer);const d=dealt;dealt=null;on.start({...d,seat:0})}
-  return {open,close,send,deal,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
+  return {open,close,send,deal,tell:()=>{if(host&&pair&&!playing)tell()},options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
 })();

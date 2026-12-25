@@ -205,15 +205,15 @@ const siege=(()=>{
     for(let n=0;n<line.length;n++)for(const a of around[line[n]])if(!seen[a]&&!blocked(map[a])){seen[a]=1;line.push(a)}
     return seen.map(v=>1-v);
   }
-  const nightLength=35,dayLength=n=>n===1?240:26;
-  // The first day is long and quiet: nobody attacks, from outside or over the river.
-  const prep=s=>s.night===1&&s.phase==="day"&&!s.free;
+  const nightLength=35,dayLength=26,rests=[0,5,10];
+  // The first day can be long and quiet: nobody attacks, from outside or over the river. rest: its minutes, 0 for an ordinary day.
+  const prep=s=>s.night===1&&s.phase==="day"&&!s.free&&s.rest!==0,restOf=n=>rests.includes(n)?n:5;
 
   // tall: twice as deep. side: 1 the upper half of a pair, 2 the lower half.
-  function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false,tall=false,side=0}={}){
-    const g=land(tall?N*2:N);
-    return {v:5,seed,style:map,hard,solo,free,flip,tall,side,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
-      night:1,phase:"day",timer:dayLength(1),t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],lining:[],sortie:null,
+  function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false,tall=false,side=0,rest=5}={}){
+    const g=land(tall?N*2:N);rest=restOf(rest);
+    return {v:5,seed,style:map,hard,solo,free,flip,tall,side,rest,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
+      night:1,phase:"day",timer:rest*60||dayLength,t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],lining:[],sortie:null,
       done:{},dug:[],cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
   // Only plain data is kept; everything derived is worked out again.
@@ -697,7 +697,7 @@ const siege=(()=>{
     if(s.sortie&&!s.solo){launch(s,s.sortie);s.sortie=null}
   }
   function dawn(s){
-    s.phase="day";s.night++;s.timer=dayLength(s.night);s.rp+=4+s.night;s.ore+=30+12*s.night;
+    s.phase="day";s.night++;s.timer=dayLength;s.rp+=4+s.night;s.ore+=30+12*s.night;
     for(const b of s.b)if(b&&!b.raise&&linked(s,b.i))b.hp=Math.min(b.max,b.hp+b.max*.35);
     s.events.push(["day"]);
   }
@@ -791,6 +791,6 @@ const siege=(()=>{
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:""});
 
-  return {prep,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
+  return {prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,wound,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,forecast,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();
