@@ -889,7 +889,7 @@ const siegeGame=(()=>{
     }
     for(const [id,k] of Object.entries(F.skills)){
       const b=push("","tool",()=>{const n=h.skills.indexOf(id);if(n>=0)h.skills.splice(n,1);else if(h.skills.length<F.slots)h.skills.push(id);else{say("技は3つまで。外したい技を先に押す",1.8);play("deny");return}if(h.skills.length===F.slots){bag.skills=[...h.skills];store()}mark();play("pick")});b.dataset.id=id;
-      b.append(copied(F.tile(id)),make("span","",k.name),make("small","",k.note),make("em","",k.wait+"秒"),make("b"));kit.append(b);
+      b.append(copied(F.tile(id)),make("span","",k.name),make("small","",k.note),make("em","","再使用 "+k.wait+"秒"),make("b"));kit.append(b);
     }
     const leaveIt=()=>{if(h.skills.length<F.slots)h.skills=[...bag.skills];shut()};
     const go=push("出陣する","primary sg-go",()=>{shut();match.geared=true;if(later){h.ready=true;say("夜になったら出陣する",2.4);play("cable")}else sally()},true);
@@ -899,7 +899,7 @@ const siegeGame=(()=>{
   function news(v,s,more){
     const h=s.hero;
     if(v==="out"){if(match.speed>1)setSpeed(1);select("");choose(-1);sortie(false);held.clear();goal=null;play("start");if(!match.fought){match.fought=true;say(fists()+"。攻撃は自動",5)}}
-    else if(v==="skill"){const id=more;play({rush:"rapid",ball:"heavy",dogs:"cable",rail:"tesla",frost:"frost",phoenix:"burst",bombs:"cannon",orbit:"ready",siren:"horn",ration:"ready"}[id]||"ready",{loud:1.7,rate:id==="dogs"?1.5:1});say(F.skills[id].name+"！",.9)}
+    else if(v==="skill"){const id=more;play({rush:"rapid",ball:"heavy",dogs:"summon",rail:"volt",frost:"frost",phoenix:"flame",bombs:"raid",orbit:"evolve",siren:"start",ration:"feast"}[id]||"ready",{loud:/^(rush|ball|frost|phoenix|rail)$/.test(id)?2:1});say(F.skills[id].name+"！",.9)}
     else if(v==="zap")play("tesla",{loud:1.2});
     else if(v==="hit")play({fist:"rapid",sword:"rapid",bow:"gun",hammer:"heavy",sickle:"frost"}[h.w],{loud:1.5});
     else if(v==="roll"){if(typeof sample==="function")sample("evade",.14,.1);else play("cable",{rate:1.6})}
