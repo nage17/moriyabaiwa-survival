@@ -1075,7 +1075,10 @@ function easeMusic(){
   if(goal>.99&&musicDip>.985){musicDip=1;clearInterval(dipTimer);dipTimer=undefined}
   applyMusicVolume();
 }
-function applyMusicVolume(){music.volume=Math.min(1,musicBase*musicDip*saga.hush*loudness("bgm"))}
+function applyMusicVolume(){
+  const level=musicDip*saga.hush*loudness("bgm");
+  music.volume=Math.min(1,musicBase*level);siegeMusic.setLevel(level);
+}
 
 function shouldPlayMusic() {
   return !run?.ascent && !onigiri.waiting && musicEnabled && (musicUrl || finaleUrl) && (protocolMusic || siege.live || (coop.watching ? coop.musicPlaying : ["playing","upgrade","pause","retry","loot"].includes(mode)));
@@ -1094,7 +1097,10 @@ function syncMusic() {
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
   ui.bgm.setAttribute("aria-pressed", String(musicEnabled));
-  if (!shouldPlayMusic()) {
+  const own=siege.live&&siegeMusic.ready;
+  if(siege.live&&musicEnabled)siegeMusic.load();
+  siegeMusic.run(own&&shouldPlayMusic());
+  if (own||!shouldPlayMusic()) {
     music.pause();
     return;
   }
@@ -4428,6 +4434,7 @@ async function readEnemyArt(key, pack) {
   prepareMusic(key);
   prepareAngelTrack(angelSecrets);
   prepareFuseCry(angelSecrets);
+  siegeMusic.unlock(angelSecrets);
   saga.unlock(angelSecrets);
 }
 

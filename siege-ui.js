@@ -207,7 +207,7 @@ const siegeGame=(()=>{
     if(d.sheet.open)shut();
     if(!d.root.open)d.root.showModal();
     document.activeElement?.blur?.();
-    look=bag.look??(touch()?1:2);tired=0;siege.live=true;if(typeof syncMusic==="function")syncMusic();
+    look=bag.look??(touch()?1:2);tired=0;siege.live=true;siegeMusic.reset();if(typeof syncMusic==="function")syncMusic();
     select("");fit();centre(cur);say(yard?"第"+my.s.night+"夜から再開":net?"対戦開始":solo?free?"自由建設":S.maps[my.s.style].name+"の防衛、開始":siegeAI.levels[level].name+(pair?"2人との2対2、開始":"との勝負、開始"),3);play("start");
     clearInterval(match.beat);if(net)match.beat=setInterval(online,50);
     requestAnimationFrame(loop);
@@ -305,6 +305,7 @@ const siegeGame=(()=>{
         siegeSound.hear(e,v,s,p=>ear(y,p),mine);
         if(e==="cross"){const t=target(y);if(t){if(t.kind==="net")siegeNet.send({t:"force",s:t.seat,f:v},m.host?t.seat:-1);else{S.receive(t.s,S.cleanForce(v));if(t===m.my)play("drums");if(t===m.my&&v.k==="chief")say("敵のおにぎり部長が橋を渡ってくる",3)}}}
         else if(e==="fall"){play("fall");fallen(y.seat);if(!match||m.over)return}
+        else if(e==="launch")siegeMusic.launch(m.me.t,mine);
         else if(!mine)continue;
         else if(e==="summon"){if(!m.first){m.first=true;say("召喚した敵が橋へ向かった",2.6)}}
         else if(e==="study"){say("研究完了　"+S.study[v].name+(S.steps(v).length>1?" "+S.rank(s,v)+"段階目":""),2.6)}
@@ -315,7 +316,7 @@ const siegeGame=(()=>{
         else if(e==="day"){if(m.solo){if(!s.free&&s.night-1>(bag.best[s.style+s.hard]||0)){bag.best[s.style+s.hard]=s.night-1;store()}keep(s)}}
       }
     }
-    siegeSound.countdown(m.me);
+    siegeSound.countdown(m.me);siegeMusic.watch(m.yards,m.me.t);
     for(const y of m.yards)if(y.team&&!m.solo){
       if(y.s.hp<(y.was??S.coreHp)-1&&y.fell===Infinity&&!(m.landed>m.me.t)){m.landed=m.me.t+20;say(y.name+"の本部に攻撃が届いた",2.6);play("strike")}
       y.was=y.s.hp;
@@ -1030,7 +1031,7 @@ const siegeGame=(()=>{
   // Where a plot of the player's yard is on the screen.
   const spot=i=>{const r=dom.view.getBoundingClientRect(),[ox,oy]=origin();return [r.left+((X(i)*Z+H)*cam.z+ox)/dpr,r.top+(((Y(i)+myTop())*Z+H)*cam.z+oy)/dpr]};
 
-  document.getElementById("siege-open")?.addEventListener("click",()=>{siegeSound.load();lobby()});
+  document.getElementById("siege-open")?.addEventListener("click",()=>{siegeSound.load();siegeMusic.load();lobby()});
   if(typeof gamepad!=="undefined")gamepad.register?.(()=>!!match&&!match.done&&!dom.sheet.open&&![...document.querySelectorAll("dialog[open]")].some(d=>d!==dom.root));
   return {setLook,lobby,setup,begin,leave,select,visit,research,rally,centre,cam,cellAt,get tool(){return tool},get cursor(){return cur},get chosen(){return chosen},
     get match(){return match},spot,draw,choose};
