@@ -1,7 +1,7 @@
 "use strict";
 // 工区対抗戦: screen, controls and the match itself.
 const siegeGame=(()=>{
-  const S=siege,A=siegeArt,{Z,ink}=A,{N,X,Y,BANK}=S,H=Z/2,FAR=N+BANK;
+  const E=siegeEvo,S=siege,A=siegeArt,{Z,ink}=A,{N,X,Y,BANK}=S,H=Z/2,FAR=N+BANK;
   const saveKey="soviet-siege-1",yardKey="soviet-siege-solo",names=["第一工区","第二工区","第七工区","第八工区"];
   const tools=Object.values(S.groups).flat(),about=k=>S.kinds[k]||S.powers[k];
   const make=(tag,cls="",text="")=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
@@ -369,7 +369,7 @@ const siegeGame=(()=>{
     const close=push("戻る","primary sg-close",shut,true);show();
     panel({title:"中央研究室",tag:match.net?"オンライン中は時間が止まりません":"",kind:"study",light:true,escape:shut,body:[points,list,close]});
   }
-  const fine=v=>v>=100?String(Math.round(v)):v>=10?v.toFixed(1):v.toFixed(2);
+  const fine=v=>v%1===0?String(v):v>=100?String(Math.round(v)):v>=10?v.toFixed(1):v.toFixed(2);
   function ledger(){
     if(!match||match.done||waiting())return;const s=match.me,list=make("div","sg-ledger"),label={ore:["ジェム","mine"],rice:["米","paddy"],stone:["石","quarry"],coal:["石炭","coal"],shell:["砲弾","shells"],round:["銃弾","rounds"],volt:["電力","power"]};
     for(const [k,made,used] of S.rates(s)){
@@ -425,10 +425,10 @@ const siegeGame=(()=>{
   // Rebuilt only when something on it changes; the numbers that move are filled in by refresh().
   function menu(){
     const p=dom.plot,s=match.me,b=picked(),hq=b.k==="core",k=hq?{name:"中央本部"}:S.kinds[b.k],fixed=b.k==="relay",at=p.contains(document.activeElement)?chosenButtons().indexOf(document.activeElement):-1;
-    p.replaceChildren();p.dataset.kind=b.k;p.sign=signOf(b);
+    p.replaceChildren();p.evo=null;p.dataset.kind=b.k;p.sign=signOf(b);
     const head=make("header"),t=make("div"),life=make("progress"),close=push("×","sg-close",()=>choose(-1));life.max=1;close.setAttribute("aria-label","閉じる");life.setAttribute("aria-label","耐久");
-    const name=make("h3","",k.name);if(!fixed)name.append(make("b",b.lv>=S.maxLevel?"top":"","Lv."+b.lv));
-    t.append(name,life);head.append(picture(b.k),t,close);p.append(head);
+    const name=make("h3","",E.title(b)||k.name);if(!fixed)name.append(make("b",b.lv>=S.maxLevel?"top":"","Lv."+b.lv));
+    t.append(name,life);head.append(picture(faceOf(b)),t,close);p.append(head);
     if(hq){const g=push("","primary sg-study",()=>research());g.append(picture("rp"),make("span","","研究する"),make("kbd","","G"));p.append(g)}
     if(b.k==="camp"){
       const row=make("div","sg-units");
@@ -441,27 +441,50 @@ const siegeGame=(()=>{
       p.append(make("p","sg-note",S.recruits[b.unit].note),row,way);
     }
     const table=make("dl","sg-stats"),top=b.lv>=S.maxLevel;
-    for(const [what,now,next] of S.stats(s,b)){const v=make("dd","",fine(now));if(!top)v.append(make("i","","→"),make("em","",fine(next)));table.append(make("dt","",what),v)}
+    for(const [what,now,next] of S.stats(s,b)){const v=make("dd","",fine(now));if(!top&&fine(now)!==fine(next))v.append(make("i","","→"),make("em","",fine(next)));table.append(make("dt","",what),v)}
     if(table.children.length)p.append(table);
     p.load=make("p","sg-note");p.append(p.load);
     const acts=make("div","sg-acts"),act=(label,key,fn,cls="tool")=>{const n=push("",cls,fn),c=make("i");n.append(make("span","",label),c,make("kbd","",key));acts.append(n);n.cost=c;return n};
     p.acts={};if(!fixed){p.acts.up=act(top?"最大レベル":"強化","A",()=>raise(),"primary");if(!hq){p.acts.most=act("上げられるだけ","S",()=>raiseMax());p.acts.all=act("同じ種類すべて","D",()=>raiseAll());p.acts.even=act("段階をそろえる","X",()=>raiseAll(true))}}
     if(!hq)p.acts.out=act("撤去","Del",()=>scrap(),"tool sg-out");
-    p.append(acts);p.life=life;refresh();if(at>=0)chosenButtons()[at]?.focus();
+    p.append(acts);if(E.trees[b.k])p.append(growth(p,b));p.life=life;refresh();if(at>=0)chosenButtons()[at]?.focus();
   }
-  const signOf=b=>[b.k,b.lv,b.unit,b.gate,S.prep(match.me),b.halt,!!b.raise,Object.values(match.me.done).join("")].join();
+  // Evolutions: one shared line, then two roads side by side.
+  let whole=false;
+  const faceOf=b=>{const n=E.at(b,"a"),m=E.at(b,"b");return b.k==="relay"?n+m?"relay:"+n+m:"relay":n||m?b.k+":"+(n?"a"+n:"b"+m):b.k};
+  function growth(p,b){
+    const s=match.me,t=E.trees[b.k],box=make("section","sg-evo"),head=make("div","sg-evo-top"),all=push("同じ種類もまとめて","tool",()=>{whole=!whole;menu()});p.evo=[];
+    all.setAttribute("aria-pressed",String(whole));head.append(make("b","","進化"),all);box.append(head);
+    for(const [n,road] of E.roads.entries()){
+      const {step,n:at,of,shut}=E.next(b,road),list=road==="base"?t.base:t[road].steps,show=step||list[of-1],o=push("","tool sg-road",()=>evolve(road)),dots=make("span","sg-dots"),cost=make("i");
+      o.dataset.road=road;o.dataset.state=!step?"done":shut?"shut":"open";for(let k=0;k<of;k++)dots.append(make("u",k<at?"on":""));
+      if(road!=="base")o.append(picture(b.k+":"+(b.k==="relay"?road==="a"?Math.min(of,at+1)+"0":"0"+Math.min(of,at+1):road+Math.min(of,at+1))));
+      o.append(make("b","",show.name),dots,make("small","",!step||!shut?show.note:shut+"。"+show.note),cost,make("kbd","",String(n+1)));
+      o.setAttribute("aria-label",(road==="base"?"共通の強化":t[road].tag+"の道")+"　"+show.name+"　"+at+"/"+of);p.evo.push({o,cost,road,step,shut});box.append(o);
+    }
+    return box;
+  }
+  function evolve(road){
+    const s=match?.me,b=picked();if(!b||match.done||b.k==="core"||!E.trees[b.k])return;const {step,shut}=E.next(b,road),cost=S.evolvePrice(s,b,road);
+    if(b.raise)say("建設中です",1.4);else if(!step)say("この道は最後まで進化済みです",1.6);else if(shut)say(shut,1.8);
+    else if(s.ore<cost)say("進化にはジェムが"+cost+"必要です",1.6);
+    else{const n=whole?S.evolveAll(s,chosen,road):+S.evolve(s,chosen,road);drain();say(step.name+(n>1?"　"+n+"基を進化":"に進化"),2);menu();return}
+    play("deny");
+  }
+  const signOf=b=>[b.k,b.evo,whole,b.lv,b.unit,b.gate,S.prep(match.me),b.halt,!!b.raise,Object.values(match.me.done).join("")].join();
   function refresh(){
     const p=dom.plot,s=match.me,b=picked();if(!b||match.done){if(chosen>=0)choose(-1);return}
     if(p.sign!==signOf(b)){menu();return}
     const hq=b.k==="core",k=S.kinds[b.k]||{},a=p.acts,price=v=>v<Infinity?"ジェム "+short(v):"";
     put(p.life,"value",b.hp/b.max);
-    const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+(S.prep(s)?"・準備期間が終わると召喚を始める":b.halt?"・休止中":b.busy>0?"・召喚中":b.rice<S.recruits[b.unit].rice?"・米が届くのを待っている":""):hq?"研究点 "+Math.floor(s.rp):b.k==="relay"?"荷を運ぶ範囲を広げる":"";
-    put(p.load,"textContent",[b.raise?"建設中":"耐久 "+Math.ceil(b.hp)+"/"+b.max,load,hq||S.linked(s,b.i)?"":"範囲外で止まっている"].filter(Boolean).join("　"));
+    const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+(S.prep(s)?"・準備期間が終わると召喚を始める":b.halt?"・休止中":b.busy>0?"・召喚中":b.rice<S.recruits[b.unit].rice?"・米が届くのを待っている":""):hq?"研究点 "+Math.floor(s.rp):b.k==="relay"?"荷を運ぶ範囲を広げる":"",aid=hq?null:S.support(s,b),helped=aid&&Math.max(aid.dig*!!k.on,aid.work*!k.on);
+    put(p.load,"textContent",[b.raise?"建設中":"耐久 "+Math.ceil(b.hp)+"/"+b.max,load,hq||S.linked(s,b.i)?"":"範囲外で止まっている",helped>1?"索道塔の支援 +"+Math.round(helped*100-100)+"%":""].filter(Boolean).join("　"));
     if(a.up){
       const cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k&&!c.raise),low=mates.reduce((v,c)=>c.lv<S.maxLevel?Math.min(v,S.upgradePrice(s,c)):v,Infinity),under=mates.filter(c=>c.lv<b.lv).reduce((v,c)=>Math.min(v,S.upgradePrice(s,c)),Infinity);
       put(a.up.cost,"textContent",price(cost));a.up.disabled=!(s.ore>=cost);
       if(a.most){a.most.disabled=!(s.ore>=cost);a.all.disabled=!(s.ore>=low);a.even.disabled=!(s.ore>=under)}
     }
+    for(const {o,cost,road,step,shut} of p.evo||[]){const v=S.evolvePrice(s,b,road);put(cost,"textContent",!step?"完了":price(v));o.disabled=!step||!!shut||!!b.raise||s.ore<v}
     if(a.out)put(a.out.cost,"textContent","+"+S.refund(s,b));
     p.classList.toggle("can",!!a.up&&!a.up.disabled);
   }
@@ -632,6 +655,7 @@ const siegeGame=(()=>{
     else if(code==="KeyS")raiseMax();
     else if(code==="KeyD")raiseAll();
     else if(code==="KeyX")raiseAll(true);
+    else if(/^(Digit|Numpad)[123]$/.test(code))evolve(E.roads[code.slice(-1)-1]);
     else if(code==="Delete"||code==="Backspace")scrap();
     else if(code==="Equal"||code==="NumpadAdd"||code==="Semicolon")zoom(1);
     else if(code==="Minus"||code==="NumpadSubtract")zoom(-1);
@@ -663,7 +687,7 @@ const siegeGame=(()=>{
     const calm=S.prep(s);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
     d.root.dataset.phase=s.phase;d.root.dataset.soon=s.phase==="day"&&left<=5&&!s.free;
     const st=d.stat;put(st.ore.n,"textContent",s.free?"∞":short(s.ore));put(st.ore.more,"textContent",s.income?"+"+Math.round(s.income)+"/秒":"");put(st.rice.n,"textContent",short(s.rice));
-    put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1)):0),0))+"/秒");
+    put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1))*S.support(s,b).work:0),0))+"/秒");
     d.speed.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");d.aim.setAttribute("aria-pressed",String(ranges));
     d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.spy.hidden=d.gather.hidden=match.solo;d.gather.setAttribute("aria-pressed",String(!!s.hold));d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
@@ -917,7 +941,10 @@ const siegeGame=(()=>{
       const x=X(b.i)*Z+H,y=Y(b.i)*Z+H,r=S.reach(s,b)*Z;if(b.work>0)zone(g,s,[[b.i,r/Z]],"#8cf3d0",.2);else{g.globalAlpha=.4;A.shine(g,x,y,r*.6,"#3ccbb0",.18)}}
     for(const q of s.shells){
       if(q.t<0)continue;const k=Math.min(1,(q.t+soft*S.STEP)/q.time),x=(q.x+(q.tx-q.x)*k)*Z+H,y=(q.y+(q.ty-q.y)*k)*Z+H-20*(1-k)-Math.sin(k*Math.PI)*(q.raid?0:56);
-      ring(g,q.tx*Z+H,q.ty*Z+H,q.r*Z,"#ff8b5a",14);g.fillStyle="#06050e60";g.beginPath();g.ellipse((q.x+(q.tx-q.x)*k)*Z+H,(q.y+(q.ty-q.y)*k)*Z+H,8,5,0,0,7);g.fill();
+      ring(g,q.tx*Z+H,q.ty*Z+H,q.r*Z,q.rice?"#fff4d8":"#ff8b5a",14);g.fillStyle="#06050e60";g.beginPath();g.ellipse((q.x+(q.tx-q.x)*k)*Z+H,(q.y+(q.ty-q.y)*k)*Z+H,8,5,0,0,7);g.fill();
+      if(q.rice){
+        // A riceball the size of a cart, turning as it flies.
+        const r=9+q.r*5;g.save();g.translate(x,y);g.rotate(k*5);g.lineJoin="round";for(const [c,w] of [[ink,9],["#f7f4ec",5]]){g.fillStyle=g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(0,-r*.8);g.lineTo(r*.8,r*.55);g.lineTo(-r*.8,r*.55);g.closePath();g.fill();g.stroke()}g.fillStyle="#1c2030";g.fillRect(-r*.34,r*.1,r*.68,r*.66);g.restore();glow(x,y,60,"#fff0c8",.6);if(often(30))throwBit(x+o.ox*Z,y+o.oy*Z,Math.random()*40-20,0,.4,"#fffdf4",4,120);continue}
       A.shine(g,x,y,26,"#ff8b3a",.8);g.fillStyle=ink;g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle="#ffd873";g.beginPath();g.arc(x-1,y-1,5.5,0,7);g.fill();g.fillStyle="#fffbd0";g.fillRect(x-4,y-5,4,4);glow(x,y,70,"#ff9a40",.8);if(often(40))throwBit(x+o.ox*Z,y+o.oy*Z,0,-10,.35,"#ffa84c",4);
     }
     for(const e of s.fx)if(e.t>=0)effect(g,e,o,glow);
@@ -931,9 +958,11 @@ const siegeGame=(()=>{
     const x=e.x*Z+H,y=e.y*Z+H,u=e.X*Z+H,v=e.Y*Z+H-8,add=fn=>{g.globalCompositeOperation="lighter";fn();g.globalCompositeOperation="source-over"},fly=(n,cs,q,z=4,f=300)=>{if(e.lit)return;e.lit=true;for(let i=0;i<n;i++){const a=Math.random()*6.283,w=q*(.4+Math.random());throwBit(x+o.ox*Z,y+o.oy*Z-10,Math.cos(a)*w,Math.sin(a)*w*.7-q*.5,.35+Math.random()*.4,cs[i%cs.length],z,f)}};
     if(e.k==="trace"){add(()=>{streak(g,[[x,y-20],[u,v]],"#ffb050",4,.35);streak(g,[[x+(u-x)*.35,y-20+(v-y+20)*.35],[u,v]],"#fff4c0",2,.95)});A.shine(g,u,v,16,"#ffd873",.9)}
     else if(e.k==="bolt"){add(()=>{const p=zigzag(x,y-(e.x%1?8:50),u,v,18);streak(g,p,"#2b66f4",10,.35);streak(g,p,"#86d8fb",4,.8);streak(g,p,"#ffffff",1.6,1)});glow(u,v,90,"#60b8ff",1)}
-    else if(e.k==="ray"){const a=1-e.t/.25,p=[[x,y-22],[u,v]];add(()=>{streak(g,p,"#f2641f",18,.3*a);streak(g,p,"#ff9a40",9,.6*a);streak(g,p,"#fffbd0",3.4,a)});A.shine(g,u,v,34,"#ffb050",a);glow((x+u)/2,(y+v)/2,120,"#ff8030",a);glow(u,v,90,"#ff8030",a);if(Math.random()<.5)throwBit(u+o.ox*Z,v+o.oy*Z,Math.random()*160-80,-90*Math.random(),.35,"#ffe678",3,300)}
+    else if(e.k==="snipe"){const a=1-e.t/.28,p=[[x,y-22],[u,v]];add(()=>{streak(g,p,"#54aaec",12*a+1,.4*a);streak(g,p,"#ffffff",4*a+1,a)});if(!e.lit){e.lit=true;for(let n=0;n<10;n++)throwBit(u+o.ox*Z,v+o.oy*Z,Math.random()*200-100,-140*Math.random(),.4,n%2?"#ffffff":"#94dffa",4,300)}glow(u,v,100,"#a0d8ff",a)}
+    else if(e.k==="sky"){const a=1-e.t/.5,r=e.r*Z;add(()=>{g.globalAlpha=.4*a;g.fillStyle="#60a8ff";g.beginPath();g.ellipse(x,y,r,r*.8,0,0,7);g.fill();for(const d of [-.5,0,.5]){const q=zigzag(x+d*r*.6,y-330,x+d*r*1.4,y+(d?8:0),46);streak(g,q,"#2b66f4",(d?9:18)*a+1,.4*a);streak(g,q,"#94dffa",(d?4:8)*a+1,.9*a);streak(g,q,"#ffffff",(d?1.6:3)*a+.6,a)}});if(!e.lit){e.lit=true;o.marks?.push({x,y,r:r*.6,t:0});for(let n=0;n<14;n++)throwBit(x+o.ox*Z,y+o.oy*Z,Math.random()*300-150,-160*Math.random(),.45,n%2?"#ffffff":"#7fe0ff",4,360)}glow(x,y,r*3,"#80c0ff",a)}
+    else if(e.k==="ray"){const a=1-e.t/.25,p=[[x,y-22],[u,v]],w=.7+.5*(e.hot||1)*.6;add(()=>{streak(g,p,"#f2641f",18*w,.3*a);streak(g,p,"#ff9a40",9*w,.6*a);streak(g,p,"#fffbd0",3.4*w,a)});A.shine(g,u,v,34,"#ffb050",a);glow((x+u)/2,(y+v)/2,120,"#ff8030",a);glow(u,v,90,"#ff8030",a);if(Math.random()<.5)throwBit(u+o.ox*Z,v+o.oy*Z,Math.random()*160-80,-90*Math.random(),.35,"#ffe678",3,300)}
     else if(e.k==="water"||e.k==="venom"){const a=e.t/.36,c=e.k==="water"?["#2b66b4","#54aaec","#e8ffff"]:["#28583a","#6fa84c","#f0ffc4"];for(let n=0;n<6;n++){const t=clamp(a*1.6-n*.1,0,1),p=x+(u-x)*t,q=y+(v-y)*t-Math.sin(t*Math.PI)*24,r=10-n*1.2;g.fillStyle=c[0];g.beginPath();g.arc(p,q,r,0,7);g.fill();g.fillStyle=c[1];g.beginPath();g.arc(p-1,q-1,r*.7,0,7);g.fill();g.fillStyle=c[2];g.fillRect(p-r*.4,q-r*.5,3,3)}glow(u,v,50,c[1],.7)}
-    else if(e.k==="boom"){const a=e.t/.75,k=e.r*Z/54;if(!e.lit){fly(16,["#ffd873","#ff8a30","#7a1e24","#8d816d"],190*k,4);o.marks?.push({x,y,r:e.r*Z*.7,t:0})}A.put(g,"boom"+Math.min(13,Math.floor(a*14)),x,y-6,k*1.25);if(a<.5)glow(x,y,e.r*Z*2.6,"#ff9030",1-a*2)}
+    else if(e.k==="boom"){const a=e.t/.75,k=e.r*Z/54;if(!e.lit){fly(16,e.rice?["#fffdf4","#f7ebc8","#1c2030","#ffffff"]:["#ffd873","#ff8a30","#7a1e24","#8d816d"],190*k,e.rice?6:4);o.marks?.push({x,y,r:e.r*Z*.7,t:0})}A.put(g,"boom"+Math.min(13,Math.floor(a*14)),x,y-6,k*1.25);if(a<.5)glow(x,y,e.r*Z*2.6,"#ff9030",1-a*2)}
     else if(e.k==="puff"||e.k==="wreck"){
       const a=e.t/.5,big=e.big||e.k==="wreck";fly(big?26:9,e.k==="wreck"?["#8e97aa","#7c5230","#ff8a30","#3f3a4c"]:["#ffe678","#ffffff","#b07ae8"],big?230:130,big?6:4);
       if(e.k==="wreck"){A.put(g,"boom"+Math.min(13,Math.floor(a*14)),x,y-10,.8);glow(x,y,120,"#ff8030",1-a)}else{g.globalAlpha=1-a;g.strokeStyle="#fff4d8";g.lineWidth=4*(1-a)+1;g.beginPath();g.arc(x,y,(big?50:24)*(.3+a),0,7);g.stroke();g.globalAlpha=1}
@@ -954,6 +983,8 @@ const siegeGame=(()=>{
   function ghost(g,s,time){
     const blink=Math.floor(time*4)%2,b=picked();
     if(b){const x=X(chosen)*Z,y=Y(chosen)*Z,hq=b.k==="core",r=hq||b.k==="relay"?S.span(s,b):S.reach(s,b);if(r)zone(g,s,[[chosen,r]],hq||b.k==="relay"?"#6cdcff":"#ffc45c");frame(g,x,y,blink?"#fff":"#8cf3d0",hq?1:0)}
+    // Everything this tower helps is framed while it is chosen.
+    if(b?.k==="relay"&&!b.raise){const e=E.of(b);for(const c of S.covered(s,b)){const on=S.kinds[c.k].on?e.dig:e.work;if(on)frame(g,X(c.i)*Z,Y(c.i)*Z,S.kinds[c.k].on?"#ec7cf0":"#ffc940",-.06)}}
     // The arrow over the chosen building: gold when another press would raise it.
     if(b&&b.k!=="relay"&&!b.raise&&b.lv<S.maxLevel){
       const can=s.ore>=S.upgradePrice(s,b),x=X(chosen)*Z+H,y=Y(chosen)*Z-(b.k==="core"?150:44)-(can?Math.round(Math.abs(Math.sin(time*4))*5):0);

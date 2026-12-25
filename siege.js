@@ -2,6 +2,7 @@
 // 工区対抗戦: the rules. No drawing, no DOM, no network in this file.
 // Each side runs only its own yard; in a duel the sides meet through the squads they launch.
 const siege=(()=>{
+  const E=siegeEvo;
   // A yard is 33 plots wide. Solo and 2-on-2 yards are 33 deep; in a 1-on-1 it is twice as deep.
   const N=33,C=16,BANK=4,STEP=1/20,coreHp=1000,maxLevel=10;
   const at=(x,y)=>y*N+x,X=i=>i%N,Y=i=>Math.floor(i/N),lands={};
@@ -201,11 +202,11 @@ const siege=(()=>{
       done:{},cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
   // Only plain data is kept; everything derived is worked out again.
-  function save(s){const {g,map,net,way,road,shut,events,fx,...rest}=s;return JSON.stringify(rest)}
+  function save(s){const {g,map,net,way,road,aura,shut,events,fx,...rest}=s;return JSON.stringify(rest)}
   function load(text){
     const s=JSON.parse(text),g=land(N);
     if(!s||![4,5].includes(s.v)||s.tall||!Array.isArray(s.b)||s.b.length!==g.cells||!hardness[s.hard]||!maps[s.style]||!Number.isInteger(s.seed))throw Error("save");
-    for(const b of s.b)if(b&&!kinds[b.k])throw Error("save");
+    for(const b of s.b)if(b){if(!kinds[b.k])throw Error("save");const evo=E.clean(b.k,b.evo);delete b.evo;if(evo)b.evo=evo}
     // The fast ropeway used to reach one plot further as well.
     if(s.v===4&&s.done.rope)s.done.signal=1;s.v=5;
     for(const id in s.done)if(!study[id]){s.rp+=former[id]||0;delete s.done[id]}
@@ -227,21 +228,22 @@ const siege=(()=>{
   const centre=s=>({k:"core",i:s.g.core,lv:s.lv,hp:s.hp,max:s.max});
   // [what, now, after one more level] for the panel of a building.
   function stats(s,b){
-    const k=b.k,up=Math.min(maxLevel,b.lv+1),two=fn=>[fn(b.lv),fn(up)],hit=(base,per,boost)=>two(lv=>base*might(lv)*bonus(s,k)*boost/per);
+    const k=b.k,up=Math.min(maxLevel,b.lv+1),two=fn=>[fn(b.lv),fn(up)],e=E.of(b),aid=support(s,b),hit=(base,per,boost)=>two(lv=>base*might(lv)*bonus(s,k)*boost*e.power/per);
+    if(k==="relay")return [["範囲（マス）",...two(()=>span(s,b))],["支援する施設",...two(()=>covered(s,b).length)]];
     if(k==="core")return [["研究点/秒",...two(lv=>.4*f(lv))],["体力",...two(lv=>coreMax(lv,s))],["本部の砲",...two(lv=>13*might(lv))]];
-    if(k==="mine")return [["ジェム/秒",...two(lv=>2.1*f(lv)*digging(s)*bonus(s,"mine"))]];
-    if(k==="paddy")return [["米/秒",...two(lv=>f(lv)*digging(s)/3)]];
-    if(k==="quarry")return [["石/秒",...two(lv=>f(lv)*digging(s)/2.2)]];
-    if(k==="coal")return [["石炭/秒",...two(lv=>f(lv)*digging(s)/2.4)]];
-    if(k==="shells")return [["砲弾/秒",...two(lv=>16/1.4*f(lv))]];
-    if(k==="rounds")return [["銃弾/秒",...two(lv=>52/1.4*f(lv))]];
-    if(k==="power")return [["電力/秒",...two(lv=>16/1.9*f(lv))],["蓄電",...two(lv=>60*f(lv))]];
-    if(k==="lab")return [["研究点/秒",...two(lv=>.8*(1+.45*(lv-1)))]];
-    if(k==="cannon")return [["1発の威力",...hit(26,1,has(s,"cannon2")?1.4:1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
-    if(k==="gun")return [["毎秒の威力",...hit(9,.22,has(s,"arms2")?1.35:1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
-    if(k==="tesla")return [["1撃の威力",...hit(24,1,1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
+    if(k==="mine")return [["ジェム/秒",...two(lv=>2.1*f(lv)*digging(s)*aid.dig*bonus(s,"mine"))]];
+    if(k==="paddy")return [["米/秒",...two(lv=>f(lv)*digging(s)*aid.dig/3)]];
+    if(k==="quarry")return [["石/秒",...two(lv=>f(lv)*digging(s)*aid.dig/2.2)]];
+    if(k==="coal")return [["石炭/秒",...two(lv=>f(lv)*digging(s)*aid.dig/2.4)]];
+    if(k==="shells")return [["砲弾/秒",...two(lv=>16/1.4*f(lv)*aid.work)]];
+    if(k==="rounds")return [["銃弾/秒",...two(lv=>52/1.4*f(lv)*aid.work)]];
+    if(k==="power")return [["電力/秒",...two(lv=>16/1.9*f(lv)*aid.work)],["蓄電",...two(lv=>60*f(lv))]];
+    if(k==="lab")return [["研究点/秒",...two(lv=>.8*(1+.45*(lv-1))*aid.work)]];
+    if(k==="cannon")return [["1発の威力",...hit(26,1,has(s,"cannon2")?1.4:1)],...(e.cd<1||e.cd>1?[["発射/秒",...two(()=>1/1.15/e.cd)]]:[]),["射程",...two(lv=>reach(s,{...b,lv}))]];
+    if(k==="gun")return [["毎秒の威力",...hit(9,.22*e.cd,has(s,"arms2")?1.35:1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
+    if(k==="tesla")return [["1撃の威力",...hit(24,1,1)],...(e.sky?[]:[["当たる数",...two(()=>(has(s,"tesla3")?8:4)+e.jumps)]]),["射程",...two(lv=>reach(s,{...b,lv}))]];
     if(k==="laser")return [["毎秒の威力",...hit(17,.25,has(s,"laser2")?1.45:1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
-    if(k==="camp"){const u=recruits[b.unit]||recruits.small,t=troops[u.icon],e=lv=>brood(lv)*heat(s);return [["敵の体力",...two(lv=>t.hp*e(lv))],["敵の攻撃",...two(lv=>t.bite*Math.sqrt(e(lv)))],["召喚/分",...two(lv=>60*calling(lv)/(u.time*(has(s,"camp1")?.7:1)))]]}
+    if(k==="camp"){const u=recruits[b.unit]||recruits.small,t=troops[u.icon],e=lv=>brood(lv)*heat(s);return [["敵の体力",...two(lv=>t.hp*e(lv))],["敵の攻撃",...two(lv=>t.bite*Math.sqrt(e(lv)))],["召喚/分",...two(lv=>60*calling(lv)*aid.work/(u.time*(has(s,"camp1")?.7:1)))]]}
     if(k==="lamp"||k==="shield")return [["範囲",...two(lv=>reach(s,{...b,lv}))],...(k==="shield"?[["受け止める力",...two(lv=>4*f(lv))]]:[])];
     if(flat(k))return [["耐久",...two(lv=>sturdy(s,k,lv))]];
     return [];
@@ -251,12 +253,12 @@ const siege=(()=>{
   const haste=s=>6.5*(1+.4*rank(s,"rope"));
   // Every range is a circle of whole plots: a plot is inside when its middle is. Radii go in halves.
   const covers=(a,i,r)=>(X(a)-X(i))**2+(Y(a)-Y(i))**2<=r*r+.01;
-  const span=(s,b)=>(b.k==="relay"?5.5:7.5)+rank(s,"signal");
+  const span=(s,b)=>(b.k==="relay"?5.5:7.5)+rank(s,"signal")+E.of(b).range;
   function reach(s,b){
     let r=kinds[b.k].range||0;if(!r)return 0;
     r+=b.lv>=10?1:b.lv>=5?.5:0;
     if(towers.includes(b.k)){r+=.5*rank(s,"optics");if(b.lit)r+=.5}
-    if(b.k==="cannon")r+=.5*rank(s,"cannon1");if(b.k==="tesla"&&has(s,"tesla2"))r+=.5;if(b.k==="shield")r+=.5*rank(s,"shield2");
+    if(b.k==="cannon")r+=.5*rank(s,"cannon1");if(b.k==="tesla"&&has(s,"tesla2"))r+=.5;if(b.k==="shield")r+=.5*rank(s,"shield2");r+=E.of(b).range;
     return r;
   }
   const sturdy=(s,k,lv)=>Math.round(kinds[k].hp*(1+.55*(lv-1))*(1+(flat(k)?.45:.25)*rank(s,"wall2")));
@@ -273,6 +275,18 @@ const siege=(()=>{
     return s.net={rev:s.rev,posts:line,link,hook,range};
   }
   const linked=(s,i)=>network(s).hook[i]>=0;
+  // What the evolved towers do for the works around them. Two towers never add up: the better one counts.
+  const digs=k=>!!kinds[k]?.on,works=k=>["shells","rounds","power","lab","camp"].includes(k),alone={dig:1,work:1};
+  const covered=(s,p)=>s.b.filter(b=>b&&(digs(b.k)||works(b.k))&&covers(p.i,b.i,span(s,p)));
+  function support(s,b){
+    if(!digs(b.k)&&!works(b.k))return alone;
+    if(s.aura?.rev!==s.rev){
+      const at=new Map();
+      for(const i of network(s).posts){const p=s.b[i],e=p&&E.of(p);if(e&&(e.dig||e.work))for(const c of covered(s,p)){const v=at.get(c.i)||{dig:1,work:1};v.dig=Math.max(v.dig,1+e.dig);v.work=Math.max(v.work,1+e.work);at.set(c.i,v)}}
+      s.aura={rev:s.rev,at};
+    }
+    return s.aura.at.get(b.i)||alone;
+  }
   function route(s,from,to){
     const {link,hook}=network(s),{inCore,core:coreAt}=s.g,climb=i=>{const list=[];for(let p=inCore(i)?coreAt:link.has(i)?i:hook[i];p>=0;p=link.get(p)??-1)list.push(p);return list};
     const a=climb(from),b=climb(to);if(!a.length||!b.length)return null;
@@ -324,8 +338,21 @@ const siege=(()=>{
       if(!b||n>300||!upgrade(s,b.i))return n;n++;
     }
   }
+  const evolvePrice=(s,b,road)=>s.free?0:Math.round((E.next(b,road).step?.cost||0)*thrift(s));
+  function evolve(s,i,road){
+    const b=s.b[i];if(!b||b.raise||s.over||!E.roads.includes(road))return false;
+    const {step,shut}=E.next(b,road),cost=evolvePrice(s,b,road);if(!step||shut||s.ore<cost)return false;
+    s.ore-=cost;b.evo=b.evo?[...b.evo]:[0,0,0];b.evo[E.roads.indexOf(road)]++;b.heat=0;s.rev++;
+    s.fx.push({k:"rise",x:X(i),y:Y(i),t:0,evo:true});s.events.push(["evolve",i],["sound",{cue:"evolve",i}]);return true;
+  }
+  // The same step for every building of the kind that stands where this one stands.
+  function evolveAll(s,i,road){
+    const b=s.b[i];if(!b)return 0;const n=E.at(b,road);let done=0;
+    for(const c of [b,...s.b.filter(c=>c?.k===b.k&&c!==b)])if(E.at(c,road)===n&&evolve(s,c.i,road))done++;
+    return done;
+  }
   function upgradeMax(s,i){let n=0;while(upgrade(s,i))n++;return n}
-  const invested=(s,b)=>{let v=kinds[b.k].cost;for(let n=1;n<b.lv;n++)v+=kinds[b.k].cost*.85*1.62**(n-1);return s.free?0:v*thrift(s)};
+  const invested=(s,b)=>{let v=kinds[b.k].cost;for(let n=1;n<b.lv;n++)v+=kinds[b.k].cost*.85*1.62**(n-1);v+=E.spent(b);return s.free?0:v*thrift(s)};
   const refund=(s,b)=>Math.floor(invested(s,b)*.6*b.hp/b.max);
   function sell(s,i){const b=s.b[i];if(!b)return 0;const v=refund(s,b);s.ore+=v;s.b[i]=null;s.rev++;s.events.push(["sell",i]);return v}
   const ready=(s,id)=>{const v=study[id];return !!v&&rank(s,id)<steps(id).length&&!(v.duel&&s.solo)&&(!v.from||has(s,v.from))};
@@ -397,9 +424,9 @@ const siege=(()=>{
       s.fx.push({k:"puff",x:o.x,y:o.y,t:0,big:troops[o.type].size>1.2});s.events.push(["kill",o.type]);
     }
   }
-  function burst(s,x,y,r,damage){
-    for(const o of s.foes)if(!o.dead){const d=off(o,x,y);if(d<r+.25)wound(s,o,damage*(d<r*.5?1:.65),99)}
-    s.fx.push({k:"boom",x,y,r,t:0});
+  function burst(s,x,y,r,damage,q={}){
+    for(const o of s.foes)if(!o.dead){const d=off(o,x,y);if(d<r+.25){wound(s,o,damage*(d<r*.5?1:.65),99);if(q.stick)o.slow=Math.max(o.slow,q.stick)}}
+    s.fx.push({k:"boom",x,y,r,t:0,...(q.rice?{rice:true}:{})});
   }
   function harm(s,b,n){
     // A shield pays for the blow with electricity.
@@ -417,7 +444,7 @@ const siege=(()=>{
   const bonus=(s,k)=>(maps[s.style].bonus[k]||1)*(towers.includes(k)?1+.1*rank(s,"powder"):1);
   function shoot(s,b,dt){
     b.cd-=dt*(b.lit?1.25:1)*(b.sick>0?.5:1);if(b.cd>0)return;
-    const d=kinds[b.k],x=X(b.i),y=Y(b.i),r=reach(s,b),strong=might(b.lv)*bonus(s,b.k);
+    const d=kinds[b.k],x=X(b.i),y=Y(b.i),r=reach(s,b),e=E.of(b),strong=might(b.lv)*bonus(s,b.k)*e.power,sound=name=>s.events.push(e.cue?["sound",{cue:e.cue,i:b.i}]:[name]);
     if(d.ammo&&b.ammo<=0)return;
     // Whoever stands on a plot of the circle is in range.
     const rr=r*r+.01,near=s.foes.filter(o=>{const a=Math.round(o.x)-x,b=Math.round(o.y)-y;return a*a+b*b<=rr&&!o.dead});if(!near.length){b.cd=.1;return}
@@ -429,31 +456,44 @@ const siege=(()=>{
         for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const l=box.get(key(o.x+u,o.y+v));if(l)for(const q of l)n+=off(q,o.x,o.y)<1}
         if(n>score){score=n;best=o}
       }
-      b.cd=1.15;b.ammo--;b.fire=.12;b.aim=Math.atan2(best.y-y,best.x-x);
+      b.cd=1.15*e.cd;b.ammo=Math.max(0,b.ammo-e.feed);b.fire=.12;b.aim=Math.atan2(best.y-y,best.x-x);
       const lead=.4*troops[best.type].speed*(best.slow>0?.5:1),way=best.dir||[0,0];
-      s.shells.push({x,y,tx:best.x+way[0]*lead,ty:best.y+way[1]*lead,t:0,time:.45,damage:26*strong*(has(s,"cannon2")?1.4:1),r:.85,split:has(s,"cannon3")});
-      s.events.push(["mortar"]);return;
+      s.shells.push({x,y,tx:best.x+way[0]*lead,ty:best.y+way[1]*lead,t:0,time:.45,damage:26*strong*(has(s,"cannon2")?1.4:1),r:e.blast||.85,split:has(s,"cannon3"),...(e.rice?{rice:true,stick:e.stick}:{})});
+      sound("mortar");return;
     }
     near.sort((a,c)=>off(a,x,y)-off(c,x,y));
-    if(b.k==="gun"){
-      b.cd=.22;b.ammo--;b.fire=.1;b.aim=Math.atan2(near[0].y-y,near[0].x-x);
-      for(const o of near.slice(0,has(s,"arms3")?3:1)){wound(s,o,9*strong*(has(s,"arms2")?1.35:1),has(s,"arms2")?5:0);s.fx.push({k:"trace",x,y,X:o.x,Y:o.y,t:0})}
-      s.events.push(["gun"]);return;
+    if(b.k==="gun"&&e.snipe){
+      const o=near.reduce((a,c)=>c.hp>a.hp?c:a);b.cd=.22*e.cd;b.ammo=Math.max(0,b.ammo-e.feed);b.fire=.12;b.aim=Math.atan2(o.y-y,o.x-x);
+      wound(s,o,9*strong*(has(s,"arms2")?1.35:1)*(has(s,"arms3")?1.5:1),99);if(!o.dead&&o.type!=="chief"&&o.hp<o.max*e.finish)wound(s,o,o.hp*5,99);
+      s.fx.push({k:"snipe",x,y,X:o.x,Y:o.y,t:0});sound("gun");return;
     }
-    const need=b.k==="laser"?1.1:2.6;if(s.power<need){b.dry=true;b.cd=.3;return}
+    if(b.k==="gun"){
+      b.cd=.22*e.cd;b.ammo--;b.fire=.1;b.aim=Math.atan2(near[0].y-y,near[0].x-x);
+      for(const o of near.slice(0,(has(s,"arms3")?3:1)+e.targets)){wound(s,o,9*strong*(has(s,"arms2")?1.35:1),has(s,"arms2")?5:0);s.fx.push({k:"trace",x,y,X:o.x,Y:o.y,t:0})}
+      sound("gun");return;
+    }
+    const need=(b.k==="laser"?1.1:2.6)*e.volt;if(s.power<need){b.dry=true;b.cd=.3;return}
     b.dry=false;s.power-=need;
     if(b.k==="laser"){
-      const o=near.find(o=>o.id===b.mark)||near.reduce((a,c)=>c.hp>a.hp?c:a);b.mark=o.id;b.cd=.25;b.aim=Math.atan2(o.y-y,o.x-x);
-      wound(s,o,17*strong*(has(s,"laser2")?1.45:1),99);s.fx.push({k:"ray",x,y,X:o.x,Y:o.y,t:0});s.events.push(["laser"]);return;
+      const o=near.find(o=>o.id===b.mark)||near.reduce((a,c)=>c.hp>a.hp?c:a);b.heat=b.mark===o.id?Math.min(3,(b.heat||0)+.25):0;b.mark=o.id;b.cd=.25;b.aim=Math.atan2(o.y-y,o.x-x);
+      const hot=1+(e.focus-1)*b.heat/3;for(const q of [o,...near.filter(q=>q!==o).slice(0,e.beams-1)]){wound(s,q,17*strong*(has(s,"laser2")?1.45:1)*hot,99);s.fx.push({k:"ray",x,y,X:q.x,Y:q.y,t:0,hot})}
+      sound("laser");return;
     }
-    const top=has(s,"tesla3");b.cd=1;let from={x,y},left=near;
-    for(let n=0;n<(top?8:4)&&left.length;n++){
+    const top=has(s,"tesla3"),drag=(has(s,"tesla2")?2.4:1.4)+e.slow;b.cd=1;
+    if(e.sky){
+      // The cloud strikes where most of them stand together.
+      const some=near.slice(0,60);let best=some[0],most=-1;for(const o of some){const n=some.reduce((v,q)=>v+(off(q,o.x,o.y)<e.sky),0);if(n>most){most=n;best=o}}
+      for(const o of s.foes)if(!o.dead&&off(o,best.x,best.y)<e.sky+.25){wound(s,o,24*strong,20);o.slow=Math.max(o.slow,drag);if(top)o.ice=Math.max(o.ice,.4)}
+      s.fx.push({k:"sky",x:best.x,y:best.y,r:e.sky,t:0});sound("tesla");return;
+    }
+    let from={x,y},left=near;
+    for(let n=0;n<(top?8:4)+e.jumps&&left.length;n++){
       const o=left.reduce((a,c)=>off(c,from.x,from.y)<off(a,from.x,from.y)?c:a);if(n&&off(o,from.x,from.y)>2)break;
-      wound(s,o,24*strong*.9**n,4);o.slow=Math.max(o.slow,has(s,"tesla2")?2.4:1.4);if(top)o.ice=Math.max(o.ice,.4);
+      wound(s,o,24*strong*.9**n,4);o.slow=Math.max(o.slow,drag);const ice=Math.max(top?.4:0,e.ice)*(o.type==="chief"?.4:1);if(ice)o.ice=Math.max(o.ice,ice);
       s.fx.push({k:"bolt",x:from.x,y:from.y,X:o.x,Y:o.y,t:0});from={x:o.x,y:o.y};
       left=(n?left:s.foes.filter(q=>!q.dead&&off(q,x,y)<r+3)).filter(q=>q!==o);
     }
-    s.events.push(["tesla"]);
+    sound("tesla");
   }
 
   // ---- Works -------------------------------------------------------------
@@ -469,7 +509,7 @@ const siege=(()=>{
   }
   function produce(s,b,dt,by){
     if(!linked(s,b.i))return;
-    b.cd-=dt*(b.sick>0?.5:1);const speed=b.k==="camp"?calling(b.lv)*(b.sick>0?.5:1):f(b.lv),dig=digging(s),coreAt=s.g.core;
+    b.cd-=dt*(b.sick>0?.5:1);const aid=support(s,b),speed=(b.k==="camp"?calling(b.lv)*(b.sick>0?.5:1):f(b.lv))*(works(b.k)?aid.work:1),dig=digging(s)*aid.dig,coreAt=s.g.core;
     if(b.k==="camp"){
       if(prep(s))return;const u=recruits[b.unit];
       if(b.busy>0){b.busy-=dt*speed/(has(s,"camp1")?.7:1);if(b.busy<=0){b.busy=0;b.turn=(b.turn||0)+1;b.work=.6;s.fx.push({k:"call",x:X(b.i),y:Y(b.i),t:0});summon(s,b,b.busyUnit==="small"?small[b.turn%3]:b.busyUnit,brood(b.lv)*heat(s))}}
@@ -482,7 +522,7 @@ const siege=(()=>{
     else if(b.k==="paddy"){b.cd=3/speed/dig;b.work=.5;if(!deliver(s,"rice",b.i,by.camp,4))haul(s,"rice",b.i,coreAt,1.5)}
     else if(b.k==="quarry"){if(deliver(s,"stone",b.i,[...by.shells,...by.rounds],4)){b.cd=2.2/speed/dig;b.work=.5}else b.cd=.4}
     else if(b.k==="coal"){if(deliver(s,"coal",b.i,[...by.rounds,...by.power],4)){b.cd=2.4/speed/dig;b.work=.5}else b.cd=.4}
-    else if(b.k==="lab"){b.cd=1;s.rp+=.8*(1+.45*(b.lv-1));b.work=.5}
+    else if(b.k==="lab"){b.cd=1;s.rp+=.8*(1+.45*(b.lv-1))*aid.work;b.work=.5}
     else if(b.k==="power"){if(b.coal>0&&s.power<store(s)){b.coal--;s.power=Math.min(store(s),s.power+16);b.cd=1.9/speed;b.work=1.5}else b.cd=.3}
     else if(b.k==="shells"||b.k==="rounds"){
       const shell=b.k==="shells",kind=shell?"shell":"round",pack=shell?8:26;
@@ -494,7 +534,7 @@ const siege=(()=>{
     }
   }
   function rates(s){
-    const dig=digging(s),sum=(k,v)=>s.b.reduce((n,b)=>n+(b?.k===k&&!b.raise&&linked(s,b.i)?60*v*f(b.lv):0),0),use=(k,v)=>60*v*s.b.reduce((n,b)=>n+(b?.k===k&&!b.raise?1:0),0);
+    const dig=digging(s),sum=(k,v)=>s.b.reduce((n,b)=>n+(b?.k===k&&!b.raise&&linked(s,b.i)?60*v*f(b.lv)*(digs(k)?support(s,b).dig:support(s,b).work):0),0),use=(k,v)=>60*v*s.b.reduce((n,b)=>{const e=b&&E.of(b);return n+(b?.k===k&&!b.raise?k==="tesla"||k==="laser"?e.volt:e.feed/e.cd:0)},0);
     const shell=sum("shells",2*8/1.4),round=sum("rounds",2*26/1.4);
     return [["ore",sum("mine",2.1*bonus(s,"mine"))*dig,0],["rice",sum("paddy",1/3)*dig,0],["stone",sum("quarry",1/2.2)*dig,sum("shells",1/1.4)+sum("rounds",1/1.4)],["coal",sum("coal",1/2.4)*dig,sum("rounds",1/1.4)+sum("power",1/1.9)],
       ["shell",shell,use("cannon",1/1.15)],["round",round,use("gun",1/.22)],["volt",sum("power",16/1.9),use("tesla",2.6)+use("laser",1.1/.25)]];
@@ -618,14 +658,14 @@ const siege=(()=>{
     s.crates=s.crates.filter(c=>!c.done);
     for(const q of s.shells){
       q.t+=dt;if(q.t<q.time)continue;
-      q.done=true;burst(s,q.tx,q.ty,q.r,q.damage);s.events.push(["boom"]);
-      if(q.split)for(let n=0;n<3;n++){const a=n*2.09+q.tx;s.shells.push({x:q.tx,y:q.ty,tx:q.tx+Math.cos(a)*1.1,ty:q.ty+Math.sin(a)*1.1,t:0,time:.28,damage:q.damage*.45,r:q.r*.8})}
+      q.done=true;burst(s,q.tx,q.ty,q.r,q.damage,q);s.events.push(["boom"]);
+      if(q.split)for(let n=0;n<3;n++){const a=n*2.09+q.tx;s.shells.push({x:q.tx,y:q.ty,tx:q.tx+Math.cos(a)*1.1,ty:q.ty+Math.sin(a)*1.1,t:0,time:.28,damage:q.damage*.45,r:q.r*.8,...(q.rice?{rice:true,stick:q.stick}:{})})}
     }
     s.shells=s.shells.filter(q=>!q.done);
     for(const o of s.foes)if(!o.dead)march(s,o,dt);
     s.foes=s.foes.filter(o=>!o.dead);
     for(const e of s.fx)e.t+=dt;
-    s.fx=s.fx.filter(e=>e.t<({trace:.08,bolt:.16,ray:.2,water:.35,venom:.35,boom:.75,rise:.8}[e.k]||.5));
+    s.fx=s.fx.filter(e=>e.t<({trace:.08,bolt:.16,ray:.2,snipe:.28,water:.35,venom:.35,boom:.75,rise:.8}[e.k]||.5));
   }
 
   // ---- What the other side is allowed to see -----------------------------
@@ -634,7 +674,7 @@ const siege=(()=>{
   function picture(s){
     const r=n=>Math.round(n*100)/100,x=v=>r(s.flip?N-1-v:v),cell=i=>s.flip?mirrored(i):i;
     return {n:s.night,p:s.phase==="night"?1:0,h:Math.ceil(s.hp),m:s.max,l:s.lv,w:s.hold?1:0,d:s.over?1:0,
-      b:s.b.flatMap(b=>b?[[cell(b.i),order.indexOf(b.k),b.lv,Math.ceil(9*b.hp/b.max),r(s.flip?Math.PI-(b.aim||0):b.aim||0),b.raise?1:0]]:[]),
+      b:s.b.flatMap(b=>b?[[cell(b.i),order.indexOf(b.k),b.lv,Math.ceil(9*b.hp/b.max),r(s.flip?Math.PI-(b.aim||0):b.aim||0),b.raise?1:0,E.code(b)]]:[]),
       f:s.foes.slice(0,140).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),Math.ceil(9*o.hp/o.max),o.id%100000,o.sent?1:0,o.lv||0]),
       o:s.out.slice(0,90).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),9,o.id%100000,1,o.lv]),
       y:s.ferry.slice(0,60).map(o=>[names.indexOf(o.type),o.row,r(o.t/o.span),o.lv,r(o.lane)])};
@@ -648,7 +688,7 @@ const siege=(()=>{
     s.b=Array(cells).fill(null);
     for(const v of rows(p.b,cells)){
       const c=whole(v[0],0,cells-1),i=s.flip?mirrored(c):c,k=order[whole(v[1],0,top)],aim=num(v[4],-7,7);
-      s.b[i]={k,i,lv:whole(v[2],1,maxLevel),hp:whole(v[3],1,9),max:9,aim:s.flip?Math.PI-aim:aim,raise:v[5]?1:0,span:2,ammo:20,flash:0};
+      s.b[i]={k,i,lv:whole(v[2],1,maxLevel),hp:whole(v[3],1,9),max:9,aim:s.flip?Math.PI-aim:aim,raise:v[5]?1:0,span:2,ammo:20,flash:0};const evo=E.decode(k,whole(v[6],0,63));if(evo)s.b[i].evo=evo;
     }
     const crowd=(list,old,n)=>{const before=new Map(old.map(o=>[o.id,o]));return rows(list,n).map(v=>{
       const id=whole(v[4],0,1e5),x=side(num(v[1],-1,N)),y=num(v[2],-1,h),o=before.get(id);
@@ -661,5 +701,5 @@ const siege=(()=>{
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel)});
 
   return {prep,sendBy,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
-    create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
+    create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

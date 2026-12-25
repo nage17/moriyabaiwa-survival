@@ -1,7 +1,7 @@
 "use strict";
 // 工区対抗戦: the rival foreman. Plays by exactly the same rules and prices as the player.
 const siegeAI=(()=>{
-  const S=siege,{N,C,X,Y}=S,free=(s,i)=>!s.b[i]&&!s.map[i]&&!s.g.inCore(i)&&!s.g.rim(i);
+  const E=siegeEvo,S=siege,{N,C,X,Y}=S,free=(s,i)=>!s.b[i]&&!s.map[i]&&!s.g.inCore(i)&&!s.g.rim(i);
   // Ties go to the plot away from the river, whichever bank the yard is on.
   const orders={},scan=s=>orders[s.g.h+!!s.flip]||=Array.from({length:s.g.cells},(_,i)=>s.flip?S.mirrored(i):i);
   // pace: seconds between decisions. guard: how much defence it wants for the coming night.
@@ -19,7 +19,7 @@ const siegeAI=(()=>{
   ];
   function create(level,seed,{path,solo=false}={}){
     const roll=S.dice(seed*7+3);
-    return {...levels[level]||levels.normal,level,solo,path:paths[path??roll(paths.length)],wait:1.5,roll,n:0,goal:null};
+    return {...levels[level]||levels.normal,level,solo,path:paths[path??roll(paths.length)],wait:1.5,roll,bent:roll(2),n:0,goal:null};
   }
   // Where the next nights arrive, weighted towards tonight.
   function lanes(s){
@@ -61,7 +61,9 @@ const siegeAI=(()=>{
     return score<Math.min(...posts.map(p=>S.gap(p,goal)))-.5?best:-1;
   }
   const worth={cannon:26,gun:34,tesla:52,laser:62};
-  function strength(s){return s.b.reduce((v,b)=>v+(b&&worth[b.k]?worth[b.k]*(1+.6*(b.lv-1)):0),0)}
+  function strength(s){return s.b.reduce((v,b)=>v+(b&&worth[b.k]?worth[b.k]*(1+.6*(b.lv-1))*E.worth(b):0),0)}
+  // The road a tower takes: a foreman mixes them, but always decides the same for the same plot.
+  const road=(b,ai)=>E.at(b,"base")<E.trees[b.k].base.length?"base":E.at(b,"b")||!E.at(b,"a")&&(b.i*7+ai.path.length+ai.bent)%2?"b":"a";
   function need(s,ai){
     const p=S.nightPlan(s);let hp=0;for(const k in p.list)hp+=p.list[k]*S.troops[k==="small"?"yopi":k].hp*(k==="chief"?.7:1)*p.vigor;
     if(!s.solo)hp=hp*.7+(s.rivals||[]).reduce((v,r)=>v+r.b.reduce((n,b)=>n+(b?.k==="camp"?420*S.brood(b.lv)*S.heat(r):0),0),0)+300*S.heat(s);
@@ -89,6 +91,7 @@ const siegeAI=(()=>{
       let best=null,v=0;
       for(const k of list){const c=worth[k]/S.price(s,k)*(n<6?1.5:n<14?1:.55)*(.8+.4*ai.roll());if(c>v&&site(s,k)>=0){v=c;best={k}}}
       for(const b of s.b)if(b&&worth[b.k]&&!b.raise&&b.lv<S.maxLevel){const c=worth[b.k]*.6/S.upgradePrice(s,b)*(.9+threat(s,b.i)*.12);if(c>v){v=c;best={up:b.i}}}
+      if(ai.level!=="easy")for(const b of s.b)if(b&&worth[b.k]&&!b.raise&&b.lv>2){const r=road(b,ai),{step,shut}=E.next(b,r);if(step&&!shut){const c=worth[b.k]*(1+.6*(b.lv-1))*E.worth(b)*step.gain*(r==="base"?1.7:1)/S.evolvePrice(s,b,r)*(.9+threat(s,b.i)*.12);if(c>v){v=c;best={up:b.i,road:r}}}}
       if(best)return best;
     }
     if(s.night>=5&&S.open(s,"lamp")&&have.lamp<2&&(g=get("lamp")))return g;
@@ -99,6 +102,15 @@ const siegeAI=(()=>{
     if(have.paddy<3)add(get("paddy"),.6);
     if(!s.solo){if(have.camp<(s.tall?6:4))add(get("camp"),1.4*ai.army);up("camp",3*ai.army)}
     up("cannon",.8);up("gun",.8);up("tesla",1);up("laser",1.2);
+    if(ai.level!=="easy"){
+      const b=s.b.filter(b=>b&&worth[b.k]&&!b.raise&&b.lv>2&&!E.next(b,road(b,ai)).shut&&E.next(b,road(b,ai)).step).sort((a,b)=>b.lv+threat(s,b.i)*.3-a.lv-threat(s,a.i)*.3)[0];
+      if(b){const r=road(b,ai);list.push({up:b.i,road:r,w:(r==="base"?2:4)*60/S.evolvePrice(s,b,r)*E.next(b,r).step.gain*3})}
+    }
+    // A pillar among many diggers or works is worth a foreman of its own.
+    if(ai.level!=="easy")for(const b of s.b)if(b?.k==="relay"&&!b.raise){
+      const near=S.covered(s,b),dig=near.filter(c=>S.kinds[c.k].on).reduce((v,c)=>v+1+.5*(c.lv-1),0),work=near.filter(c=>!S.kinds[c.k].on).reduce((v,c)=>v+1+.5*(c.lv-1),0);
+      for(const [r,n] of [["a",dig],["b",work*.7]]){const {step}=E.next(b,r);if(step&&n>5)list.push({up:b.i,road:r,w:n*24/S.evolvePrice(s,b,r)})}
+    }
     if(!list.length)return null;
     let v=ai.roll()*list.reduce((n,o)=>n+o.w,0),n=0;while(n<list.length-1&&(v-=list[n].w)>0)n++;return list[n];
   }
@@ -133,7 +145,7 @@ const siegeAI=(()=>{
     if(ai.purse&&!s.solo&&s.ore<ai.purse*S.count(s,"camp")&&strength(s)>need(s,ai)*.8)return;
     for(let n=0;n<(ai.level==="easy"?1:4);n++){
       ai.goal??=wish(s,ai);const g=ai.goal;if(!g)return;
-      if(g.up!=null){const b=g.up===s.g.core?S.centre(s):s.b[g.up];if(!b||b.lv>=S.maxLevel){ai.goal=null;continue}if(!S.upgrade(s,g.up)){if(b.raise||(g.age=(g.age||0)+ai.pace)>30)ai.goal=null;return}}
+      if(g.up!=null){const b=g.up===s.g.core?S.centre(s):s.b[g.up];if(!b||!g.road&&b.lv>=S.maxLevel){ai.goal=null;continue}if(!(g.road?S.evolve(s,g.up,g.road):S.upgrade(s,g.up))){if(b.raise||(g.age=(g.age||0)+ai.pace)>30)ai.goal=null;return}}
       else{const i=g.i??site(s,g.k);if(i<0){ai.goal=null;return}const p=S.plan(s,g.k,i);if(!p.ok){if(!p.cost||(g.age=(g.age||0)+ai.pace)>40)ai.goal=null;return}S.build(s,g.k,i)}
       ai.goal=null;
     }

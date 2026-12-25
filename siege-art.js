@@ -11,7 +11,7 @@ const siegeArt=(()=>{
   const file=new Image(),image=document.createElement("canvas"),half=document.createElement("canvas");let small=false;let ready=false;const queue=[];
   // Drawn from a canvas, the sheet costs a tenth of what the file itself does.
   file.onload=()=>{image.width=file.naturalWidth;image.height=file.naturalHeight;image.getContext("2d").drawImage(file,0,0);half.width=image.width/2;half.height=image.height/2;const q=half.getContext("2d");q.imageSmoothingQuality="high";q.drawImage(file,0,0,half.width,half.height);ready=true;for(const fn of queue.splice(0))fn()};
-  const load=()=>{if(!file.src)file.src="siege-atlas.webp?v=2"},then=fn=>{load();ready?fn():queue.push(fn)};
+  const load=()=>{if(!file.src)file.src="siege-atlas.webp?v=3"},then=fn=>{load();ready?fn():queue.push(fn)};
   function put(g,name,x,y,k=1){const a=map[name];if(!a||!ready)return;if(small)g.drawImage(half,a[0]/2,a[1]/2,a[2]/2,a[3]/2,x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k);else g.drawImage(image,a[0],a[1],a[2],a[3],x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k)}
   // Seen from far away, half the dots are enough.
   const far=v=>{small=v};
@@ -143,6 +143,8 @@ const siegeArt=(()=>{
   // ---- Buildings ---------------------------------------------------------
   const tier=lv=>lv>=7?2:lv>=4?1:0,turrets={cannon:-4,gun:-4,laser:-4},spins={mine:7,quarry:11,coal:6};
   function look(k,team,lv,time=0,live=false){return k+tag[team]+(k==="relay"?0:tier(lv))+(spins[k]?"."+(live?Math.floor(time*spins[k])%3:0):"")}
+  // A weapon on one of the two roads carries another gun; a ropeway tower carries what it was given.
+  const form=b=>{const a=siegeEvo.at(b,"a"),c=siegeEvo.at(b,"b");return b.k==="relay"?a+c?""+a+c:"":a?"a"+a:c?"b"+c:""};
   const face24=a=>((Math.round(-a*12/Math.PI)%24)+24)%24;
   const level=(n,col)=>make("lv"+n+col,String(n).length*8+2,14,g=>{g.imageSmoothingEnabled=false;const c=number(n,col);g.drawImage(c,0,0,c.width*2,c.height*2)});
   function rank(g,x,y,lv){const c=level(lv,lv>=S.maxLevel?"#ffd667":lv>=7?"#ffe6a0":"#ffffff");g.drawImage(c,Math.round(x-c.width/2),y+17)}
@@ -154,13 +156,13 @@ const siegeArt=(()=>{
       g.globalAlpha=.28;put(g,look(k,team,1),x,y);g.globalAlpha=1;g.drawImage(image,a[0],a[1]+a[3]-h,a[2],h,x-a[4],y-a[5]+a[3]-h,a[2],h);
       g.fillStyle="#3c1c1a";for(const v of [-25,0,24])g.fillRect(x+v,y-42,3,62);for(const v of [-38,-18,2])g.fillRect(x-26,y+v,53,3);g.fillStyle="#e0a14c";for(const v of [-25,0,24])g.fillRect(x+v,y-42,1,62);for(const v of [-38,-18,2])g.fillRect(x-26,y+v,53,1);return;
     }
-    const name=look(k,team,b.lv,time+b.i,live);
+    const shape=form(b),name=shape&&turrets[k]==null?k+tag[team]+shape:look(k,team,b.lv,time+b.i,live);
     b.flash>0?putFlash(g,name,x,y):put(g,name,x,y);
     if(k==="camp"){const f=Math.floor(time*(b.busy>0||s.mirror?14:6)+b.i)%8;g.globalAlpha=b.halt?.35:1;put(g,"swirl"+f,x,y-20);g.globalAlpha=1}
     if(turrets[k]!=null){
       // The gun jumps back when it fires.
-      const a=b.aim??0,kick=(k==="cannon"?Math.max(0,b.cd-.85)*22:k==="gun"?Math.max(0,b.cd-.1)*30:0)*(b.ammo>0||k==="laser"?1:0);
-      put(g,k+"T"+tag[team]+tier(b.lv)+"."+face24(a),Math.round(x-Math.cos(a)*kick),Math.round(y+turrets[k]-Math.sin(a)*kick));
+      const a=b.aim??0,kick=(shape?Math.max(0,b.fire||0)*60:k==="cannon"?Math.max(0,b.cd-.85)*22:k==="gun"?Math.max(0,b.cd-.1)*30:0)*(b.ammo>0||k==="laser"?1:0);
+      put(g,k+"T"+tag[team]+(shape||tier(b.lv))+"."+face24(a),Math.round(x-Math.cos(a)*kick),Math.round(y+turrets[k]-Math.sin(a)*kick));
       if(b.fire>0&&k!=="laser"){const r=k==="cannon"?48:40;g.save();g.translate(x+Math.cos(a)*r,y-21+Math.sin(a)*r);g.rotate(a);put(g,"muzzle"+Math.min(2,Math.floor((.12-b.fire)*25)),0,0,k==="cannon"?1.2:.7);g.restore()}
     }
     if(b.sick>0){g.fillStyle="#b4e070";for(let n=0;n<4;n++){const t=(time*1.4+n/4)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x-18+n*11),Math.round(y-t*34),5,5)}g.globalAlpha=1}
@@ -202,6 +204,12 @@ const siegeArt=(()=>{
   const gems={ore:"lump_ore0"},faceOf=k=>S.recruits[k]?.icon||(S.troops[k]?k:"");
   // Fills a canvas now, or as soon as the atlas has arrived.
   function icon(k,team=0){
+    // "cannon:a1": an evolved form.
+    if(k.includes(":")){
+      const [kind,shape]=k.split(":"),gun=turrets[kind]!=null,name=gun?kind+tag[team]+"1":kind+tag[team]+shape,key="icon"+k+team;let c=cache.get(key);if(c)return c;c=document.createElement("canvas");cache.set(key,c);
+      const a=map[name],top=gun?a[5]-56:a[5]-88,w=gun?88:80,h=gun?88:104;c.width=w;c.height=h;
+      then(()=>{const g=c.getContext("2d"),x=w/2,y=a[5]-top;put(g,name,x,y);if(gun)put(g,kind+"T"+tag[team]+shape+".21",x,y+turrets[kind]);c.painted?.forEach(fn=>fn())});return c;
+    }
     const troop=faceOf(k),art=troop&&face(troop);
     if(art){const c=art.crop||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
     const name=troop?"foe_"+troop+"0":gems[k]||(k==="core"?"core"+tag[team]+"0":map[k+tag[team]+"0"]?k+tag[team]+"0":map[k+tag[team]+"0.0"]?k+tag[team]+"0.0":"");

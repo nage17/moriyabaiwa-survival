@@ -68,7 +68,7 @@ const siegeSound=(()=>{
     else if(e==="kill"){const d=siege.troops[v]?.size||1;from(mark(s,"puff"),"pop",{rate:1.25-.35*d,loud:d>1.2?1.8:1})}
     else if(e==="hex")from(mark(s,"venom","water"),"hex");
     // Works with their own voice: {cue, i} from the rules.
-    else if(e==="sound"){if(v&&cues[v.cue]){const spot=v.i>=0?where(s,v.i):null;(v.cue==="evolve"?mine&&news:from)?.(spot,v.cue)}}
+    else if(e==="sound"){if(v&&cues[v.cue]){const spot=v.i>=0?where(s,v.i):null;(v.cue==="evolve"?mine?news:null:from)?.(spot,v.cue)}}
     else if(!mine)return;
     else if(e==="build")news(where(s,v),"place",s.b[v]&&siege.flat(s.b[v].k)?{rate:1.3,loud:.7}:{});
     else if(e==="ready"){const b=s.b[v];if(b&&!siege.flat(b.k))from(where(s,v),b.k==="relay"?"cable":"ready")}
