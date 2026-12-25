@@ -160,7 +160,7 @@ const siegeArt=(()=>{
     }
     const shape=form(b),name=shape&&turrets[k]==null?k+tag[team]+shape:look(k,team,b.lv,time+b.i,live);
     b.flash>0?putFlash(g,name,x,y):put(g,name,x,y);
-    if(k==="camp"){const f=Math.floor(time*(b.busy>0||s.mirror?14:6)+b.i)%8;g.globalAlpha=b.halt?.35:1;put(g,"swirl"+f,x,y-20);g.globalAlpha=1}
+    if(k==="camp"){const f=Math.floor(time*(b.busy>0||s.mirror?14:6)+b.i)%8;put(g,"swirl"+f,x,y-20)}
     if(turrets[k]!=null){
       // The gun jumps back when it fires.
       const a=b.aim??0,kick=(shape?Math.max(0,b.fire||0)*60:k==="cannon"?Math.max(0,b.cd-.85)*22:k==="gun"?Math.max(0,b.cd-.1)*30:0)*(b.ammo>0||k==="laser"?1:0);
@@ -189,6 +189,9 @@ const siegeArt=(()=>{
     g.fillStyle="#06050e70";g.beginPath();g.ellipse(x+3,foot-1,h*.4,h*.17,0,0,7);g.fill();
     if(f.sent){g.strokeStyle=glow[team];g.globalAlpha=.85;g.lineWidth=2.5;g.beginPath();g.ellipse(x,foot-2,h*.42,h*.18,0,0,7);g.stroke();g.globalAlpha=1}
     if(lv>=4&&!plain){const c=lv>=7?"#ff7a2a":"#b060ff";g.globalCompositeOperation="lighter";shine(g,x,foot-h*.5,h*(.8+.08*Math.sin(time*7+f.id)),c,.5);g.globalCompositeOperation="source-over";g.fillStyle=lv>=7?"#ffd060":"#dcb2ff";for(let n=0;n<(lv>=7?5:3);n++){const t=(time*1.3+n*.37+f.id*.13)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x+Math.sin(n*2.4+f.id)*h*.4),Math.round(foot-t*h*1.2),3,3)}g.globalAlpha=1}
+    if(f.cry==="guard"){g.strokeStyle="#bfe6ff";g.lineWidth=3;g.globalAlpha=.75;g.beginPath();g.ellipse(x,foot-h*.5,h*.52,h*.66,0,0,7);g.stroke();g.globalAlpha=1}
+    else if(f.cry==="charge")for(let n=0;n<3;n++){g.globalAlpha=.75-n*.2;g.fillStyle=n?"#ff8a50":"#ffe08a";const q=Math.round(((time*2.5+n*.37+f.id*.2)%1)*h*.5);g.fillRect(Math.round(x-h*.72+n*h*.68),Math.round(foot-h*.25-q),5,Math.round(h*.4))}
+    g.globalAlpha=1;const veiled=f.cry==="smoke"&&!(f.veil<=0);if(veiled)g.globalAlpha=.5;
     g.save();g.translate(x,foot-hop);g.rotate(Math.sin(walk)*.07);if(!air){const q=Math.sin(walk*2)*.035;g.scale(1+q,1-q)}
     let tall=h*1.35;
     if(art){
@@ -196,7 +199,8 @@ const siegeArt=(()=>{
       if(f.hit>0&&typeof flashSprite==="function")art.hit??=flashSprite(art.image,"#fff9e480");
       g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);
     }else{const name="foe_"+f.type+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):put(g,name,0,-4);tall=h*1.15}
-    g.restore();g.imageSmoothingEnabled=false;
+    g.restore();g.imageSmoothingEnabled=false;g.globalAlpha=1;
+    if(veiled)for(let n=0;n<(plain?2:4);n++){const a=time*1.1+n*1.7+f.id;g.globalAlpha=.42;g.fillStyle=n%2?"#c9c4d6":"#8f8aa2";g.beginPath();g.arc(x+Math.cos(a)*h*.32,foot-h*.4+Math.sin(a*1.3)*h*.3,h*.27,0,7);g.fill();g.globalAlpha=1}
     if(f.ice>0||f.slow>0){g.globalAlpha=f.ice>0?.55:.3;g.fillStyle="#86d8fb";g.beginPath();g.ellipse(x,foot-2,h*.46,h*.2,0,0,7);g.fill();if(f.ice>0){g.fillRect(x-h*.3,foot-h,h*.6,h*.9)}g.globalAlpha=1}
     if(f.hp<f.max||lv>0){const w=Math.max(24,h*.8),t=Math.round(foot-tall-10);if(f.hp<f.max){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-1),t,w+2,6);g.fillStyle=f.sent?glow[team]:"#ffd36b";g.fillRect(Math.round(x-w/2),t+1,Math.ceil(w*f.hp/f.max),4)}
       if(lv>1&&!plain){const c=level(lv,"#e2b4ff");g.drawImage(c,Math.round(x-c.width/2),t-14)}}
