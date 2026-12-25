@@ -425,7 +425,7 @@ function marchPressure(o,p,boss){
   return 1+tier*(.08+.09*Math.max(0,p.maxHp-100)/100);
 }
 function marchRecovery(p){
-  return run.op&&p.suppressedUntil>run.t?1-.15*(run.op.rank-1):1;
+  return run?.op&&p.suppressedUntil>run.t?1-.15*(run.op.rank-1):1;
 }
 function marchUnit(e,p,dt,angle,range){
   if(e.charge>0)return;
@@ -574,7 +574,8 @@ function marchMenu(practice=false,weapon){
   if(!opDialog.querySelector("canvas.flag").dataset.ready)marchArt.sky(opDialog.querySelector("canvas.flag"));
 }
 function operationResult(win){
-  if(run.op.final)return saga.finalResult(win);
+  if(run.op.final){saga.finalResult(win);return medals.review()}
+  medals.stage(run.op,win);
   const {i,name,rank,practice,total,lives}=run.op,p=run.player;
   let next;
   if(win&&!practice&&i<15){

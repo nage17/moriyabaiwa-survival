@@ -1,0 +1,92 @@
+@charset "UTF-8";
+/* Player's pass: name, achievements and titles. Shares the metal and enamel of ui.css. */
+.id-tag { display: inline-grid; justify-items: center; max-width: 100%; line-height: 1.25; text-align: center; }
+.id-tag b { font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cream); }
+.id-tag small { max-width: 100%; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.45; color: #ffe5a9; background: #7f2328; border: 1px solid var(--bronze); }
+
+.right-desk { grid-column: 2 !important; grid-row: 1 / span 4; align-self: start; display: grid; gap: 12px; }
+.right-desk > .timed { grid-column: 1; grid-row: auto; }
+#pass-open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 58px; padding: 6px 14px 6px 10px; text-align: left; color: var(--cream); background: var(--steel); border: 2px solid var(--night); box-shadow: inset 2px 2px #906c54, inset -2px -2px #342933, 0 3px var(--night); }
+#pass-open:hover { background: #554035; }
+#pass-open .star { width: 38px; height: 38px; }
+#pass-open .id-tag { justify-items: start; }
+#pass-open .id-tag b { font-size: 19px; color: #ffe5a9; }
+#pass-open > small { display: grid; justify-items: end; font-size: 13px; line-height: 1.35; color: var(--muted); }
+#pass-open em { font-style: normal; font-size: 16px; color: var(--gold); }
+
+.id-plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; background: var(--night); border: 2px solid var(--bronze); text-align: left; }
+.id-plate > div { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.id-plate > div > small { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.id-plate .id-tag { grid-template-columns: auto auto; align-items: center; justify-content: start; gap: 7px; }
+.id-plate .id-tag b { font-size: 17px; }
+.id-plate .tool { flex: none; min-height: 40px; padding: 5px 12px; font-size: 14px; }
+#lobby .id-plate { margin-bottom: 12px; }
+
+#pass { width: min(760px, 97vw); max-height: 94dvh; padding: 0; overflow: auto; color: var(--cream); border: 20px solid; border-image: url("ui-frame.png") 12/20px; background: var(--plate); image-rendering: pixelated; font-family: var(--mono); }
+#pass > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 10px; background: var(--plate); border-bottom: 2px solid var(--bronze); }
+#pass > header strong { font-weight: 400; font-size: 21px; color: #ffe5a9; }
+.pass-top { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 16px; }
+.pass-top > * { display: grid; grid-template-rows: auto 1fr; gap: 5px; min-width: 0; font-size: 14px; color: var(--muted); }
+#player-name { width: 100%; min-height: 54px; padding: 4px 12px; font-size: 19px; color: var(--cream); background: var(--night); border: 2px solid var(--gold); border-radius: 0; user-select: text; -webkit-user-select: text; }
+#player-name::placeholder { color: #a5989a; font-size: 15px; }
+.pass-look { display: grid; place-items: center; min-height: 54px; padding: 4px; background: var(--well); border: 2px solid var(--bronze); }
+.pass-look .id-tag b { font-size: 18px; }
+#pass h2 { display: flex; justify-content: space-between; font-size: 19px; }
+#pass h2 output { font-size: 17px; font-weight: 400; color: var(--gold); text-shadow: none; }
+#pass > p { margin: 6px 0 10px; font-size: 14px; color: var(--muted); }
+#pass h3 { margin: 14px 0 6px; font-size: 16px; font-weight: 400; color: var(--gold); }
+.medal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.medal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 1px 10px; width: 100%; min-height: 44px; padding: 8px 11px; text-align: left; color: var(--cream); background: var(--steel); border: 2px solid var(--bronze); border-radius: 0; }
+.medal b { font-weight: 400; font-size: 17px; line-height: 1.35; color: #ffe5a9; }
+.medal small { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.medal em { grid-column: 2; grid-row: 1; align-self: center; font-style: normal; font-size: 13px; color: var(--gold); }
+.medal progress { grid-column: 1 / -1; height: 6px; margin-top: 4px; }
+.medal[data-got=false] { background: var(--well); border-color: #4a4048; }
+.medal[data-got=false] b { color: #b9aea4; }
+.medal[data-got=false] em { color: #b9aea4; }
+.medal[data-got=true]:hover { background: #554035; }
+.medal[aria-pressed=true] { background: #692d29; border-color: #ffca70; }
+
+.medal-slip { position: fixed; inset: auto; top: calc(14px + env(safe-area-inset-top)); left: 50%; z-index: 90; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: 94vw; margin: 0; padding: 7px 18px 7px 10px; pointer-events: none; color: var(--cream); background: #24212cf5; border: 2px solid var(--gold); box-shadow: 0 0 0 2px var(--night), 0 5px var(--night); animation: medal-in .3s steps(6); }
+.medal-slip .star { width: 40px; height: 40px; }
+.medal-slip div { display: grid; }
+.medal-slip b { font-weight: 400; font-size: 18px; line-height: 1.35; color: #ffe5a9; }
+.medal-slip small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+@keyframes medal-in { from { translate: 0 -90px; } }
+
+/* Both sides of an online match */
+.sg-versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.sg-versus > div { display: grid; justify-items: center; gap: 7px; padding: 8px 6px; min-width: 0; background: #5b2028; border: 2px solid var(--night); }
+.sg-versus > div[data-side="1"] { background: #1d4660; }
+.sg-versus strong { font-weight: 400; font-size: 24px; color: var(--gold); }
+#siege > .sg-versus strong { padding: 0 7px; background: #100f19ee; border: 2px solid var(--gold); }
+.sg-versus .id-tag b { font-size: 19px; }
+#siege > .sg-versus { position: absolute; top: calc(25% + 48px); left: 50%; transform: translateX(-50%); width: min(520px, 92vw); pointer-events: none; }
+.sg-seats .id-tag { display: grid; }
+.sg-seats .id-tag b { font-size: 17px; }
+.sg-seats .id-tag small { color: #ffe5a9; }
+#siege .sg-hq div { min-width: 0; }
+#siege .sg-hq span { white-space: nowrap; }
+#siege .sg-hq b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 849px) {
+  .right-desk { display: contents; }
+  #pass-open { order: -1; }
+  #pass-open .star { width: 32px; height: 32px; }
+}
+@media (max-height: 539px) and (min-width: 560px) {
+  .right-desk { display: grid; }
+  .sg-versus .id-tag b { font-size: 16px; }
+}
+@media (max-width: 559px) {
+  #siege > .sg-versus { top: calc(30% + 46px); width: 97vw; }
+  .sg-versus { gap: 5px; }
+  .sg-versus > div { padding: 7px 2px; }
+  .sg-versus .id-tag b { font-size: 15px; }
+  .sg-versus strong { font-size: 18px; }
+  .sg-seats .id-tag b { font-size: 15px; }
+  .medal-grid { grid-template-columns: 1fr; }
+  .pass-top { grid-template-columns: 1fr; gap: 10px; }
+  #lobby .id-plate .id-tag, .id-plate .id-tag { grid-template-columns: auto; justify-items: start; gap: 1px; }
+}
+@media (prefers-reduced-motion: reduce) { .medal-slip { animation: none; } }

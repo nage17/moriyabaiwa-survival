@@ -2889,7 +2889,7 @@ let hudNews={};
 function updateHud() {
   const p = run.player;
   ui.allyLife.hidden=!run.partner;
-  if(run.partner)hudValue(ui.allyLife,"textContent","2P  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
+  if(run.partner)hudValue(ui.allyLife,"textContent",heroName(run.partner)+"  HP "+Math.ceil(run.partner.hp)+" / "+run.partner.maxHp);
   if(run.op){
     const task=starStatus(run.op),key=run.op.i+"/"+run.op.leg+"/"+task;
     hudValue(ui["star-task"],"textContent",task);
@@ -3441,6 +3441,7 @@ function finish(cleared) {
   if(!sample(cleared?"win":"fail",.21))playTone(cleared ? 910 : 145, .4);
   run.sealVictory=!!(cleared&&!run.lab&&run.limit===900&&run.difficulty==="hard"&&run.finale);
   if(run.sealVictory&&!protocolOpen)playProtocol(true);
+  medals.timed(cleared);
   const finalBoss = run.finalBattle && enemyTypes[run.finale ? 17 : timedFinalBoss.get(run.limit)];
   const result = cleared ? (finalBoss ? finalBoss.name + "撃破" : "生存成功") : "生存失敗";
   modal("result", (run.endless?"エンドレス":modeLabel(run.limit))+(cleared?"　任務完了":"　任務失敗"), result,
@@ -3464,6 +3465,7 @@ function intro() {
   ui.record.hidden = !records.length;
   ui.record.textContent = records.join("\n");
   showCampaign();
+  medals.review();
   ui.intro.scrollTop = ui.overlay.scrollTop = 0;
   focusFirst(ui.campaign);
 }

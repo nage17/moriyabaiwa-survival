@@ -11,6 +11,8 @@ function areaHurt(damage,inside){
   }
   return landed;
 }
+// Player one is the host. Without a name of their own, players stay 1P and 2P.
+function heroName(h){return h.tag?.name||(h===run?.partner?"2P":"1P")}
 function leadHero(){return run.player.hp<=0 && run.partner ? run.partner:run.player}
 
 // Each player owns their projectiles, timers, pets and effects. The world stays shared.
@@ -29,6 +31,7 @@ function initPartner(){
   coop.round=(coop.round||0)+1;
   run.partner=structuredClone(run.player);
   Object.assign(run.partner,{orders:validOrders(coop.orders),x:48,weapon:coop.weapon||"crystal",sword:coop.weapon==="sword"});
+  run.player.tag=medals.tag();run.partner.tag=coop.tag||medals.clean();
   run.kit={bullets:[],spells:[]};
   asPartner(initWorkshop);
 }
@@ -41,7 +44,8 @@ function checkRescue(dt){
   fallen.rescue=distance(fallen,helper)<=74?(fallen.rescue||0)+dt:0;
   if(fallen.rescue>=rescueSeconds-1e-7){
     Object.assign(fallen,{hp:Math.ceil(fallen.maxHp*.5),hurt:2,flash:0,poison:0,frost:0,bound:0,rescue:0});
-    announce((fallen===a?"1P":"2P")+" 復活！");
+    announce(heroName(fallen)+" 復活！");
+    if(helper===a)medals.add("rescue");else if(coop.conn?.open)coop.conn.send({medal:"rescue"});
     playTone(840,.32);
   }
 }
@@ -49,20 +53,25 @@ function drawPartner(){
   const a=run.player,b=run.partner;
   ctx.save();ctx.font="bold 12px monospace";ctx.textAlign="center";
   for(const h of [a,b]){
-    const color=h===a?"#ffda68":"#62eeff",id=h===a?"1P":"2P";
+    const color=h===a?"#ffda68":"#62eeff",id=h.tag?.name||(h===a?"1P":"2P"),title=medals.titleOf(h.tag?.title);
     if(h.hp<=0){
       pixelRing(h.x,h.y,74,"#75ecd78c",3);
       plot(h.x,h.y,26,8,color);plot(h.x,h.y,8,26,color);
       const x=h.x,y=h.y-27;
-      plot(x,y,118,23,"#101823ef");ctx.fillStyle=color;
-      ctx.fillText(id+" 救助 "+(Math.ceil((rescueSeconds-(h.rescue||0))*10)/10).toFixed(1)+"秒",x,y+4);
+      const text=id+" 救助 "+(Math.ceil((rescueSeconds-(h.rescue||0))*10)/10).toFixed(1)+"秒";
+      plot(x,y,Math.max(118,Math.ceil(ctx.measureText(text).width)+14),23,"#101823ef");ctx.fillStyle=color;
+      ctx.fillText(text,x,y+4);
       const progress=108*(h.rescue||0)/rescueSeconds;
       plot(x-54+progress/2,y+10,progress,3,color);
       continue;
     }
     drawPlayer(h);
-    plot(h.x,h.y-44,25,15,"#12151fea");
+    plot(h.x,h.y-44,Math.max(25,Math.ceil(ctx.measureText(id).width)+10),15,"#12151fea");
     ctx.fillStyle=color;ctx.fillText(id,h.x,h.y-40);
+    if(title){
+      ctx.font="11px monospace";plot(h.x,h.y-58,Math.ceil(ctx.measureText(title).width)+10,14,"#5b2028ea");
+      ctx.fillStyle="#ffe5a9";ctx.fillText(title,h.x,h.y-54);ctx.font="bold 12px monospace";
+    }
     plot(h.x,h.y-31,34,6,"#10191b");
     const w=32*h.hp/h.maxHp;plot(h.x-16+w/2,h.y-31,w,4,color);
   }
@@ -93,7 +102,7 @@ function sendTeamHud(now){
   const skills=p.skills.map(s=>""+s.attack+s.support+Number(!!s.evolved)).join("");
   const hud={
     incident:run.incident,evadeCD:p.evadeCD,bound:p.bound,paralyzed:p.paralyzed,frozen:p.frozen,hp:Math.ceil(p.hp),maxHp:p.maxHp,level:p.level,xp:Math.floor(p.xp),goal:p.goal,
-    ally:Math.ceil(a.hp)+"/"+a.maxHp,weapon:p.weapon,kills:run.kills,
+    ally:Math.ceil(a.hp)+"/"+a.maxHp,allyName:heroName(a),weapon:p.weapon,kills:run.kills,
     venom:!!p.venom,poison:Math.ceil(Math.max(0,p.poison)),frost:Math.ceil(Math.max(0,p.frost)),buff:Math.ceil(Math.max(0,p.buff)),
     magnet:Math.max(0,Math.ceil(run.magnetUntil-run.t)),
     dogs:p.gear.dog.attack?patrol(p).map(d=>({hp:Math.ceil(d.hp),revive:Math.ceil(d.revive)})):[],
@@ -120,7 +129,7 @@ function showGuestHud({hud:p,skills}){
   }
   ui.hud.hidden=false;
   ui.allyLife.hidden=false;
-  hudValue(ui.allyLife,"textContent","1P  HP "+p.ally);
+  hudValue(ui.allyLife,"textContent",(medals.clean({name:p.allyName}).name||"1P")+"  HP "+p.ally);
   renderStats(p,p.kills,p.magnet,p.dogs,p.evolved,p.shiba);
   hudValue(ui.clock,"textContent",p.clock);
   hudValue(ui["clock-label"],"textContent",p.label);
@@ -142,7 +151,7 @@ function closeCoop(reason=""){
   const guest=coop.watching,host=coop.hosting;
   const {peer}=coop;
   clearTimeout(coop.timeout);clearInterval(coop.timer);
-  Object.assign(coop,{hosting:false,watching:false,peer:null,conn:null,move:null,received:-Infinity});
+  Object.assign(coop,{hosting:false,watching:false,peer:null,conn:null,tag:null,move:null,received:-Infinity});
 
   peer?.destroy();
   ui.overlay.inert=false;ui.sound.closest("header").inert=false;
@@ -184,6 +193,7 @@ async function openRoom(host){
       if(!live()||!msg)return;
       if(!host && msg.frame){receiveWorld(msg,conn).catch(()=>fail("同期データを受信できませんでした。再接続してください。"));return}
       if(!host && msg.start && !coop.watching){joinWorld();return}
+      if(!host && msg.medal){medals.relay(msg.medal);return}
       if(host&&coop.hosting&&Number.isInteger(msg.study)&&typeof msg.weapon==="string"&&run?.partner){study(run.partner,msg.weapon,msg.study);return}
       if(host && msg.ready && !coop.hosting){
         clearTimeout(coop.timeout);
@@ -194,7 +204,7 @@ async function openRoom(host){
         ui.lobby.close();
         const limit=[180,420,900].includes(+ui.roomMode.value)?+ui.roomMode.value:180;
         startGame(limit===0,resolveStarter(),null,limit);
-        announce("協力開始　1P 黄 ／ 2P 水色");
+        announce("協力開始　"+heroName(run.player)+" 黄 ／ "+heroName(run.partner)+" 水色",4);
       }else if(host && Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
         const length=Math.max(1,Math.hypot(msg.x,msg.y));
         coop.move={x:msg.x/length,y:msg.y/length};coop.received=performance.now();
@@ -207,11 +217,11 @@ async function openRoom(host){
     if(host){
       clearTimeout(coop.timeout);
       ui.roomKey.textContent=code;ui.roomStatus.textContent="このコードを相手に伝えてください。参加すると開始します。";
-    }else bind(peer.connect(room,{metadata:{proof},serialization:"binary"}));
+    }else bind(peer.connect(room,{metadata:{proof,tag:medals.tag()},serialization:"binary"}));
   });
   peer.on("connection",conn=>{
     if(!host||coop.conn||conn.metadata?.proof!==proof||!live()){conn.close();return}
-    bind(conn);timeout();
+    coop.tag=medals.clean(conn.metadata.tag);bind(conn);timeout();
     conn.on("open",()=>{
       if(!live())return;
       ui.roomKey.textContent="";
@@ -297,6 +307,7 @@ async function receiveWorld(msg,conn){
     return obj;
   }
   const state=restore(JSON.parse(text));
+  for(const h of [state.player,state.partner])h.tag=medals.clean(h.tag);
   for(const n of state.numbers){
     const key=n.value+"-"+n.tier+"-"+n.kind;
     if(remoteLabels.size>256)remoteLabels.clear();

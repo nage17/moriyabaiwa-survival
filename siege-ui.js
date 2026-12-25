@@ -75,14 +75,14 @@ const siegeGame=(()=>{
     const info=make("div","sg-info"),title=make("b"),text=make("span"),drop=push("やめる","tool",()=>{select("");choose(-1)});info.append(title,text,drop);
     const plot=make("div","sg-plot");plot.hidden=true;plot.setAttribute("role","group");dock.append(info,rack);
     const board=make("div","sg-desk");board.hidden=true;board.setAttribute("role","group");board.setAttribute("aria-label","出撃の準備");
-    const notice=make("p","sg-notice"),flag=make("p","sg-flag","停止中　建設と強化はできます");notice.setAttribute("role","status");notice.hidden=flag.hidden=true;
-    root.append(view,stock,top,corner,side2,speeds,stop,flag,dock,plot,board,notice);A.then(()=>draw());
+    const notice=make("p","sg-notice"),flag=make("p","sg-flag","停止中　建設と強化はできます");notice.setAttribute("role","status");const versus=make("div","sg-versus");notice.hidden=flag.hidden=versus.hidden=true;
+    root.append(view,stock,top,corner,side2,speeds,stop,flag,dock,plot,board,versus,notice);A.then(()=>draw());
     const sheet=make("dialog");sheet.id="siege-sheet";
     document.body.append(root,sheet);
     root.addEventListener("cancel",e=>{e.preventDefault();if(match&&!sheet.open)back()});
     sheet.addEventListener("cancel",e=>{e.preventDefault();sheet.escape?.()});
     sheet.addEventListener("click",e=>{if(e.target===sheet&&sheet.light)sheet.escape?.()});
-    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,squad,speeds,speed,fast,map,m:map.getContext("2d"),study,aim,spy,gather,reserve,board,call,keys,rack,info,title,text,drop,plot,notice,flag,dock};
+    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,squad,speeds,speed,fast,map,m:map.getContext("2d"),study,aim,spy,gather,reserve,board,call,keys,rack,info,title,text,drop,plot,notice,flag,dock,versus};
     new ResizeObserver(fit).observe(root);
     bindPointer(view);bindMap(map);return dom;
   }
@@ -154,15 +154,15 @@ const siegeGame=(()=>{
     const net=make("section");net.append(head("relay","オンライン対戦","部屋コードを友だちに伝えて始める"));
     const code=make("input");code.placeholder="8桁の部屋コード";code.maxLength=8;code.autocomplete="off";code.setAttribute("aria-label","部屋コード");code.setAttribute("autocapitalize","characters");
     const status=make("p","sg-status",message);status.setAttribute("role","status");
-    const room=push("1対1の部屋を作る","tool",()=>link(true,false)),room2=push("2対2の部屋を作る","tool",()=>link(true,true)),join=push("参加する","tool",()=>link(false)),field=make("div","sg-row two net"),wait=make("div","sg-wait");wait.hidden=true;field.append(room,room2,code,join);net.append(field,status,wait);
+    const room=push("1対1の部屋を作る","tool",()=>link(true,false)),room2=push("2対2の部屋を作る","tool",()=>link(true,true)),join=push("参加する","tool",()=>link(false)),field=make("div","sg-row two net"),wait=make("div","sg-wait");wait.hidden=true;field.append(room,room2,code,join);net.append(medals.plate(),field,status,wait);
     const lock=on=>{for(const b of [room,room2,join])b.disabled=on},all=[room,room2,join];
     const handlers={
       code:text=>{status.replaceChildren(handlers.two?"このコードを友だちに伝えてください。最大4人で遊べます。":"このコードを相手に伝えてください。参加すると始まります。",make("output","",text));if(handlers.two)handlers.room([1,0,0,0],0,true)},
       // Who sits where, before a 2-on-2 begins.
-      room:(who,seat,two)=>{
+      room:(who,seat,two,tags=[])=>{
         if(!two||match)return;const first=wait.hidden;wait.hidden=false;wait.replaceChildren();
         const grid=make("div","sg-seats");
-        for(const n of [0,2,1,3]){const b=make("div","",(who[n]?n===seat?"あなた":n?"友だち":"部屋の主":"CPU"));b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.prepend(make("small","",(n>>1?"青組":"赤組")+(n&1?"・下":"・上")));grid.append(b)}
+        for(const n of [0,2,1,3]){const b=make("div");b.append(who[n]?medals.badge(tags[n],n===seat?"あなた":n?"友だち":"部屋の主"):"CPU");b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.prepend(make("small","",(n>>1?"青組":"赤組")+(n&1?"・下":"・上")));grid.append(b)}
         wait.append(grid);
         if(seat){wait.append(push("席をかえる","tool",()=>siegeNet.send({t:"seat"})),make("p","","部屋の主が始めるのを待っています。"));if(first)net.scrollIntoView({block:"end"});return}
         const lv=make("div","sg-row"),mark=()=>[...lv.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickCpu)));
@@ -192,14 +192,14 @@ const siegeGame=(()=>{
   function resume(){const s=kept();if(s)begin({solo:true,yard:s});else lobby("続きのデータを読めませんでした。")}
 
   // seat: 0 and 1 are one side (upper, lower), 2 and 3 the other. A 1-on-1 uses 0 and 2.
-  function begin({level="",seed=1+Math.floor(Math.random()*9e8),solo=false,map=seed%S.maps.length,hard="normal",free=false,yard=null,pair=false,net=false,seat=0,who=[1,0,0,0]}){
+  function begin({level="",seed=1+Math.floor(Math.random()*9e8),solo=false,map=seed%S.maps.length,hard="normal",free=false,yard=null,pair=false,net=false,seat=0,who=[1,0,0,0],tags=[]}){
     const d=screen(),side=seat>>1,seats=solo?[0]:pair?[0,1,2,3]:[0,2],host=!net||siegeNet.host;
     const yards=seats.map(n=>{
       const team=n>>1===side?0:1,flip=team===1,kind=n===seat?"me":net&&(!host||who[n])?"net":"cpu";
       const s=n===seat&&yard||S.create(seed,{map,hard,solo,free,flip,tall:!solo&&!pair,side:pair?(n&1)+1:0});if(kind==="net")s.mirror=true;
       return {seat:n,s,team,kind,ox:team?FAR:0,oy:pair?(n&1)*N:0,ai:kind==="cpu"&&host?siegeAI.create(level||"normal",seed+n*77+Math.floor(Math.random()*1e6)):null,name:"",fell:Infinity};
     });
-    for(const [n,y] of [...yards].sort((a,b)=>a.team-b.team||a.oy-b.oy).entries())y.name=names[y.team*2+(y.oy?1:0)];
+    for(const [n,y] of [...yards].sort((a,b)=>a.team-b.team||a.oy-b.oy).entries()){y.tag=y.kind==="me"?medals.tag():y.kind==="net"?tags[y.seat]:null;y.name=y.tag?.name||names[y.team*2+(y.oy?1:0)]}
     const my=yards.find(y=>y.seat===seat);
     match={yards,my,me:my.s,seed:my.s.seed,level,solo,net,host,pair,who,rows:solo||yard?N:N*2,start:performance.now(),steps:0,sentPic:0,heard:performance.now(),watched:!!pair,done:false,speed:1};
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
@@ -211,11 +211,14 @@ const siegeGame=(()=>{
     document.activeElement?.blur?.();
     look=bag.look??(touch()?1:2);tired=0;siege.live=true;siegeMusic.reset();if(typeof syncMusic==="function")syncMusic();
     select("");fit();centre(cur);say(yard?"第"+my.s.night+"夜から再開":net?"対戦開始":solo?free?"自由建設":S.maps[my.s.style].name+"の防衛、開始":siegeAI.levels[level].name+(pair?"2人との2対2、開始":"との勝負、開始"),3);play("start");
+    d.versus.hidden=!net;if(net){d.versus.replaceChildren(faces(0),make("strong","","対"),faces(1));match.greet=setTimeout(()=>{d.versus.hidden=true},6000)}
     clearInterval(match.beat);if(net)match.beat=setInterval(online,50);
     requestAnimationFrame(loop);
   }
+  // Both sides with their names and titles, before an online match and after it.
+  function faces(team){const n=make("div");n.dataset.side=team;for(const y of match.yards.filter(y=>y.team===team))n.append(medals.badge(y.tag,y.kind==="cpu"||match.net&&!match.host&&!match.who[y.seat]?"CPU":y.name));return n}
   function leave(){
-    if(match){clearInterval(match.beat);clearTimeout(match.ending);match.done=true}
+    if(match){clearInterval(match.beat);clearTimeout(match.ending);clearTimeout(match.greet);match.done=true}
     if(match?.net){siegeNet.send({t:"quit"});siegeNet.close()}
     match=null;siege.live=false;held.clear();dom.sheet.close();dom.root.close();
     if(typeof syncMusic==="function")syncMusic();
@@ -334,14 +337,15 @@ const siegeGame=(()=>{
       const lost=t=>Math.max(...m.yards.filter(y=>y.team===t).map(y=>y.fell)),mine=lost(0),theirs=m.solo?Infinity:lost(1),win=!m.solo&&mine>theirs,even=mine===theirs,s=m.me,held=s.night-1;
       if(win&&!m.net){const b=m.pair?bag.pairs:bag.wins;b[m.level]=(b[m.level]||0)+1}
       if(m.solo)keep(null);
-      store();play(win?"win":"lose");
+      store();if(m.solo)medals.review();else medals.duel({win,net:m.net,s});play(win?"win":"lose");
       const facts=make("dl","sg-facts");
       for(const [a,b] of [["越えた夜",held],["倒した敵",s.tally.killed],m.solo?["建てた数",s.tally.built]:["攻め込んだ数",s.tally.sent]]){const d=make("div");d.append(make("dt","",a),make("dd","",String(b)));facts.append(d)}
       const status=make("p","sg-status"),again=push("もう一度","primary",()=>{if(m.net){m.meAgain=true;again.disabled=true;status.textContent=m.pair?"全員の返事を待っています…":"相手の返事を待っています…";siegeNet.send({t:"again"});rematch()}else if(m.solo)begin({solo:true,map:s.style,hard:s.hard,free:s.free});else begin({level:m.level,pair:m.pair})},true);again.dataset.again="";
       if(quit){again.hidden=true;siegeNet.close()}
       const best=m.solo&&!s.free?make("p","sg-best",S.maps[s.style].name+"・"+S.hardness[s.hard].name+"の最高記録　"+(bag.best[s.style+s.hard]||0)+"夜"):null;
-      panel({title:m.solo?held+"夜を守りぬいた":even?"引き分け":win?"勝利":"敗北",tag:quit?"相手が退出しました":m.solo?"本部が破壊された":even?"両工区の本部が同時に停止":win?m.pair?"相手の本部を2つとも破壊":names[2]+"の本部を破壊":m.pair?"味方の本部が2つとも破壊された":names[0]+"の本部が破壊された",kind:win?"win":"end",escape:leave,
-        body:[facts,...(best?[best]:[]),...(win||even||m.net?[]:[make("p","",tip(s))]),...(m.net?[status]:[]),again,push("タイトルへ戻る","tool",leave)]});
+      const versus=m.net?make("div","sg-versus"):null;versus?.append(faces(0),make("strong","","対"),faces(1));
+      panel({title:m.solo?held+"夜を守りぬいた":even?"引き分け":win?"勝利":"敗北",tag:quit?"相手が退出しました":m.solo?"本部が破壊された":even?"両工区の本部が同時に停止":win?m.pair?"相手の本部を2つとも破壊":m.yards.find(y=>y.team).name+"の本部を破壊":m.pair?"味方の本部が2つとも破壊された":m.my.name+"の本部が破壊された",kind:win?"win":"end",escape:leave,
+        body:[...(versus?[versus]:[]),facts,...(best?[best]:[]),...(win||even||m.net?[]:[make("p","",tip(s))]),...(m.net?[status]:[]),again,push("タイトルへ戻る","tool",leave)]});
     },m.net?1300:900);
   }
   // One useful remark after a defeat, taken from what the yard was missing.
@@ -764,7 +768,7 @@ const siegeGame=(()=>{
   function hud(now){
     const s=match.me,d=dom,them=match.yards.filter(y=>y.team);
     if(!d.notice.hidden&&now>noticeUntil)d.notice.hidden=true;
-    for(const box of [d.me,d.foe])for(const {y,b,v,p,r} of box.rows)if(y){put(p,"max",y.s.max);put(p,"value",y.s.hp);put(b,"textContent",match.solo?"本部":match.pair&&y===match.my?"あなた":y.name);put(v,"textContent",y.fell<Infinity?"陥落":Math.ceil(y.s.hp/y.s.max*100)+"%");r.dataset.hit=y.s.coreFlash>0}
+    for(const box of [d.me,d.foe])for(const {y,b,v,p,r} of box.rows)if(y){put(p,"max",y.s.max);put(p,"value",y.s.hp);put(b,"textContent",match.solo?"本部":match.pair&&y===match.my&&!y.tag?.name?"あなた":y.name);put(v,"textContent",y.fell<Infinity?"陥落":Math.ceil(y.s.hp/y.s.max*100)+"%");r.dataset.hit=y.s.coreFlash>0}
     const left=Math.max(0,Math.ceil(s.timer));
     const calm=S.prep(s);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
     d.root.dataset.phase=s.phase;d.root.dataset.soon=s.phase==="day"&&left<=5&&!s.free;

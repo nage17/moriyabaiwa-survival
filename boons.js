@@ -203,7 +203,7 @@ const boons=(()=>{
   }
   const chips=new Map();
   function hud(p){
-    const own=run.op?.boons||[];
+    const own=run?.op?.boons||[];
     for(const [id,node] of chips)if(node.hidden===own.includes(id))node.hidden=!own.includes(id);
     for(const id of own){
       let node=chips.get(id);
