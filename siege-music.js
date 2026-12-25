@@ -34,7 +34,7 @@ const siegeMusic=(()=>{
       syncMusic();
     }catch{loading=false}
   }
-  // The ancient weapon's piece costs nothing until a match is under way, and is only unpacked at the first sign of a boss.
+  // The ancient weapon's piece costs nothing until a match is under way, and is only unpacked once somebody can call a boss.
   const fetchGiant=()=>sealed??=(async()=>{
     if(typeof sealedSiegeGiant==="undefined")await loadLocal("siege-giant-track.js?v=1");
     const track=await openSealed(sealedSiegeGiant,secrets);
@@ -49,7 +49,7 @@ const siegeMusic=(()=>{
       if(playing&&mood==="naito"){stop(.35);start("naito",now()-raised,.05)}
     }).catch(()=>{setTimeout(()=>{arming=undefined},5000)});
   }
-  // Until it is unpacked, the dark march stands in.
+  // Should the music start before it is unpacked, the dark march stands in.
   const piece=()=>mood==="naito"&&!buffers.naito?"dread":mood;
   function start(id,at,fade){
     const source=audio.createBufferSource(),gain=audio.createGain(),t=now();
@@ -90,13 +90,16 @@ const siegeMusic=(()=>{
   function herald(){
     called=clock;if(mood==="naito")return;
     if(audio)raised=now();
-    turn("naito");armGiant();
+    armGiant();
+    // Unpacking takes a moment; what is playing goes on until then, unless the file is slow to come.
+    if(buffers.naito)turn("naito");
+    else{mood="naito";setTimeout(()=>{if(playing&&mood==="naito"&&!buffers.naito&&voice?.id==="duty"){stop(.35);start("dread",0,.02)}},2000)}
   }
   // Every step of the match: is anything summoned still on the move or inside a yard?
   function watch(yards,t){
     clock=t;
     if(out&&musicEnabled&&t>15)fetchGiant();
-    if(yards.some(y=>y.s.boss))armGiant();
+    if(!buffers.naito&&!arming&&yards.some(y=>y.s.boss||y.s.b?.some(b=>b?.k==="altar")))armGiant();
     if(yards.some(y=>y.s.boss?.type==="naito")){if(mood!=="naito")herald();called=t-3}
     // The call can come a moment before the yard shows it.
     else if(mood==="naito"&&t-called>3){calmAt=t;turn("duty")}
