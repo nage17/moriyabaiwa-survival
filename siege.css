@@ -335,3 +335,16 @@
 @media (min-width: 760px) and (max-width: 1040px), (min-width: 560px) and (max-height: 539px) { .sg-line { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sg-line h3 { grid-column: 1 / -1; } }
 /* Short phones: everything at the sides moves closer together. */
 @media (max-width: 759px) and (min-height: 540px) and (max-height: 760px) { #siege .sg-chip { height: 42px; } .sg-chip canvas { width: 23px; height: 23px; } .sg-left { top: calc(186px + env(safe-area-inset-top)); transform: none; gap: 3px; } .sg-speed { top: calc(254px + env(safe-area-inset-top)); transform: none; gap: 3px; } #siege .sg-gear { bottom: calc(204px + env(safe-area-inset-bottom)); } }
+/* The foreman in the field */
+#siege .sg-fight.ready { background: #7a2a1c; border-color: #ffca70; } #siege .sg-fight[aria-pressed=true] { background: #8a2b20; border-color: #ffd182; }
+#siege .sg-evade { right: calc(78px + env(safe-area-inset-right)); bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 3; width: 92px; height: 92px; padding: 0; font-size: 20px; color: #fffbe1; background: #1f6a78e6; border: 3px solid #7ff5ff; border-radius: 50%; touch-action: none; }
+.sg-evade b { font-weight: 400; } #siege .sg-evade.rest { background: #2f2b3ae0; border-color: #6d6880; }
+.sg-stick { left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.sg-stick::before { content: ""; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; background: url("ui-ring.png") center/100%; image-rendering: pixelated; opacity: .6; }
+.sg-stick i { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; background: url("ui-knob.png") center/100%; image-rendering: pixelated; }
+#siege-sheet .sg-arms button { display: grid; align-content: start; gap: 3px; min-height: 72px; padding: 8px 10px !important; } .sg-arms span { font-size: 20px; color: #ffe5a9; } .sg-arms small { line-height: 1.4; word-break: auto-phrase; }
+@media (max-width: 559px), (max-width: 759px) and (min-height: 540px) { #siege .sg-evade { right: 64px; bottom: calc(222px + env(safe-area-inset-bottom)); } }
+@media (max-height: 539px) and (min-width: 560px) { #siege .sg-evade { right: 62px; bottom: 76px; width: 78px; height: 78px; } }
+/* One more button on the left edge than before: a match against the CPU shows seven. */
+@media (min-width: 760px) and (min-height: 540px) and (max-height: 860px) { #siege .sg-left .sg-chip { height: 50px; } .sg-left .sg-chip canvas { width: 27px; height: 27px; } .sg-left { gap: 5px; top: calc(236px + env(safe-area-inset-top)); transform: none; } }
+@media (max-width: 759px) and (min-height: 540px) and (max-height: 760px) { .sg-left { grid-template-columns: repeat(2, auto); } }
