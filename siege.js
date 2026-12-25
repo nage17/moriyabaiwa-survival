@@ -11,23 +11,23 @@ const siege=(()=>{
     const cells=N*h,cy=h>>1,inside=(x,y)=>x>=0&&y>=0&&x<N&&y<h,core=at(C,cy);
     return lands[h]={h,cells,cy,core,inside,inCore:i=>Math.abs(X(i)-C)<=1&&Math.abs(Y(i)-cy)<=1,
       around:Array.from({length:cells},(_,i)=>[[0,-1],[1,0],[0,1],[-1,0]].filter(([x,y])=>inside(X(i)+x,Y(i)+y)).map(([x,y])=>at(X(i)+x,Y(i)+y))),
-      rim:i=>X(i)<2||Y(i)<2||X(i)>N-3||Y(i)>h-3};
+      rim:i=>X(i)<1||Y(i)<1||X(i)>N-2||Y(i)>h-2};
   }
   const GROUND=0,ORE=1,PADDY=2,ROCK=3,STONE=4,COAL=5,WATER=6,RAIL=7;
   const blocked=k=>k>0&&k!==RAIL,deposit=k=>k===ORE||k===PADDY||k===STONE||k===COAL;
 
   // key: the letter that picks it. need: the study that unlocks it. on: the ground it digs, two plots away with a rail between.
   const kinds={
-    mine:{name:"ジェム採掘機",cost:60,hp:120,on:ORE,time:1.5,note:"ジェムの鉱脈の上下左右に置く。1つの鉱脈に4基まで"},
+    mine:{name:"ジェム採掘機",cost:60,hp:120,on:ORE,time:1.5,note:"ジェムの鉱脈のまわり、2マス以内に置く。1つの鉱脈に4基まで"},
     relay:{name:"索道塔",cost:45,hp:110,time:1.5,note:"荷を運ぶ範囲を広げる。施設は範囲の中にだけ建つ"},
-    quarry:{name:"石切場",cost:50,hp:120,on:STONE,time:1.5,note:"石の上下左右に置く。切り出した石を砲弾工場へ送る"},
+    quarry:{name:"石切場",cost:50,hp:120,on:STONE,time:1.5,note:"石のまわり、2マス以内に置く。切り出した石を砲弾工場へ送る"},
     shells:{name:"砲弾工場",cost:70,hp:150,time:2,note:"石から砲弾を作り、大砲へ配る"},
     cannon:{name:"大砲",cost:70,hp:190,time:2,range:4.5,ammo:"shell",note:"爆発する砲弾で群れを撃つ。砲弾が必要"},
     wall:{name:"防壁",cost:12,hp:340,time:.6,note:"敵を足止めする。なぞって続けて置ける"},
     lab:{name:"研究所",cost:120,hp:150,time:3,note:"研究点を生む。研究そのものは、中央の本部を選んで行う"},
-    paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地の上下左右に置く。米は召喚と、非常時の命令に使う"},
+    paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地のまわり、2マス以内に置く。米は召喚と、非常時の命令に使う"},
     camp:{name:"召喚炉",cost:110,hp:180,time:3,duel:true,note:"敵を次々に召喚し、橋を渡って相手の拠点へ攻め込ませる"},
-    coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭の上下左右に置く。銃弾工場と発電所で使う"},
+    coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭のまわり、2マス以内に置く。銃弾工場と発電所で使う"},
     rounds:{name:"銃弾工場",cost:100,hp:150,time:2,need:"arms",note:"石と石炭から銃弾を作り、機銃塔へ配る"},
     gun:{name:"機銃塔",cost:90,hp:190,time:2,range:3.5,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
     power:{name:"発電所",cost:130,hp:160,time:3,need:"electro",note:"石炭を燃やして電力をためる"},
@@ -199,10 +199,10 @@ const siege=(()=>{
     const g=land(tall?N*2:N);
     return {v:5,seed,style:map,hard,solo,free,flip,tall,side,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
       night:1,phase:"day",timer:dayLength(1),t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],hold:false,crates:[],shells:[],fx:[],spawns:[],
-      done:{},cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
+      done:{},dug:[],cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
   // Only plain data is kept; everything derived is worked out again.
-  function save(s){const {g,map,net,way,road,aura,shut,events,fx,...rest}=s;return JSON.stringify(rest)}
+  function save(s){const {g,map,net,way,road,aura,shut,crews,events,fx,...rest}=s;return JSON.stringify(rest)}
   function load(text){
     const s=JSON.parse(text),g=land(N);
     if(!s||![4,5].includes(s.v)||s.tall||!Array.isArray(s.b)||s.b.length!==g.cells||!hardness[s.hard]||!maps[s.style]||!Number.isInteger(s.seed))throw Error("save");
@@ -210,7 +210,8 @@ const siege=(()=>{
     // The fast ropeway used to reach one plot further as well.
     if(s.v===4&&s.done.rope)s.done.signal=1;s.v=5;
     for(const id in s.done)if(!study[id]){s.rp+=former[id]||0;delete s.done[id]}
-    return Object.assign(s,{g,spans:bridges(s.seed,g.h),map:survey(s.seed,s.style),events:[],fx:[]});
+    const map=survey(s.seed,s.style);s.dug=(s.dug||[]).filter(i=>map[i]===ROCK);for(const i of s.dug)map[i]=GROUND;
+    return Object.assign(s,{g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
   }
 
   // ---- Prices and strength -----------------------------------------------
@@ -295,31 +296,47 @@ const siege=(()=>{
     return path.filter((p,n)=>n===0||p!==path[n-1]);
   }
 
-  // The deposit a digger on this plot would reach, or -1.
-  function vein(s,k,i){
-    for(const b of s.g.around[i]){const x=2*X(b)-X(i),y=2*Y(b)-Y(i);if(s.map[b]===RAIL&&s.g.inside(x,y)&&s.map[at(x,y)]===kinds[k].on)return at(x,y)}
-    return -1;
+  // A digger works a deposit from any plot around it, up to 2.5 away; a deposit has room for four.
+  const near=(s,k,i,room)=>{
+    let best=-1,d=6.26;const x=X(i),y=Y(i);
+    for(let b=y-2;b<=y+2;b++)for(let a=x-2;a<=x+2;a++){const v=(a-x)**2+(b-y)**2;if(v<d&&s.g.inside(a,b)&&s.map[at(a,b)]===kinds[k].on&&!(room&&crew(s,at(a,b))>=4)){d=v;best=at(a,b)}}
+    return best;
+  };
+  function crew(s,v){
+    if(s.crews?.rev!==s.rev||s.crews.list!==s.b){const n=new Map();for(const b of s.b)if(b&&kinds[b.k].on){const v=vein(s,b.k,b.i);n.set(v,(n.get(v)||0)+1)}s.crews={rev:s.rev,list:s.b,n}}
+    return s.crews.n.get(v)||0;
   }
-  const fits=(s,k,i)=>!s.map[i]&&!s.b[i]&&!s.g.inCore(i)&&!s.g.rim(i)&&linked(s,i)&&(!kinds[k].on||vein(s,k,i)>=0);
+  // The deposit of the digger on this plot, or the one a new digger here would get. -1: none.
+  function vein(s,k,i){const b=s.b[i];return b?.k===k?b.vein??=near(s,k,i,false):near(s,k,i,true)}
+  // What stands in the way of building here: "" for nothing.
+  const lump={[ORE]:"ジェムの鉱脈",[STONE]:"石",[COAL]:"石炭",[PADDY]:"湿地"};
+  function bar(s,k,i){
+    if(s.g.inCore(i))return "本部の上には建てられません";
+    if(s.b[i])return "もう建っています";
+    if(s.map[i]===WATER)return "川の上には建てられません";
+    if(deposit(s.map[i]))return lump[s.map[i]]+"の上には建てられません";
+    if(s.g.rim(i))return "いちばん端の列は、敵が入ってくる道です";
+    if(!linked(s,i))return "索道の範囲の外です。索道塔で広げましょう";
+    if(kinds[k].on&&vein(s,k,i)<0)return near(s,k,i,false)<0?lump[kinds[k].on]+"から2マス以内に置きましょう":"この"+lump[kinds[k].on]+"はいっぱいです（4基まで）";
+    return "";
+  }
+  const fits=(s,k,i)=>!bar(s,k,i);
 
   // ---- Building ----------------------------------------------------------
   function plan(s,k,i){
     const d=kinds[k],no=why=>({ok:false,why,cost:0});
     if(!d||!(i>=0&&i<s.g.cells)||!open(s,k))return no("");
-    if(s.g.inCore(i))return no("本部の上には建てられません");
-    if(s.map[i]===WATER||s.map[i]===ROCK)return no(s.map[i]===WATER?"川の上には建てられません":"岩があります");
-    if(s.b[i])return no("もう建っています");
-    if(s.g.rim(i))return no("地図の端は敵の通り道です");
-    if(s.map[i])return no(s.map[i]===RAIL?"線路の通り道です":"鉱脈の上下左右に、1マス空けて置きましょう");
-    if(d.on&&vein(s,k,i)<0)return no({[ORE]:"ジェムの鉱脈",[STONE]:"石",[COAL]:"石炭",[PADDY]:"湿地"}[d.on]+"の上下左右に、1マス空けて置きましょう");
-    if(!linked(s,i))return no("索道の範囲の外です。索道塔で広げましょう");
+    const why=bar(s,k,i);if(why)return no(why);
     const cost=price(s,k);
     return {ok:s.ore>=cost,why:s.ore>=cost?"":"ジェムが足りません",cost};
   }
+  // Rocks and trees make way for whatever is built on them, for good.
+  function clear(s,i){if(s.map[i]!==ROCK)return;s.map[i]=GROUND;s.dug.push(i);delete s.chart}
   function build(s,k,i){
     const p=plan(s,k,i);if(!p.ok||s.over)return p;
     s.ore-=p.cost;const max=sturdy(s,k,1),time=s.free?.2:kinds[k].time*(has(s,"rush")?.5:1);
-    s.b[i]={k,i,lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"small"}:{})};
+    const at=kinds[k].on?vein(s,k,i):null;clear(s,i);
+    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"small"}:{})};
     s.rev++;s.tally.built++;s.events.push(["build",i]);return p;
   }
   function upgrade(s,i){
@@ -687,7 +704,7 @@ const siege=(()=>{
     s.night=whole(p.n,1,99);s.phase=p.p?"night":"day";s.lv=whole(p.l,1,maxLevel);s.max=num(p.m,1,coreMax(maxLevel)*4);s.hp=num(p.h,0,s.max);s.hold=!!p.w;
     s.b=Array(cells).fill(null);
     for(const v of rows(p.b,cells)){
-      const c=whole(v[0],0,cells-1),i=s.flip?mirrored(c):c,k=order[whole(v[1],0,top)],aim=num(v[4],-7,7);
+      const c=whole(v[0],0,cells-1),i=s.flip?mirrored(c):c,k=order[whole(v[1],0,top)],aim=num(v[4],-7,7);clear(s,i);
       s.b[i]={k,i,lv:whole(v[2],1,maxLevel),hp:whole(v[3],1,9),max:9,aim:s.flip?Math.PI-aim:aim,raise:v[5]?1:0,span:2,ammo:20,flash:0};const evo=E.decode(k,whole(v[6],0,63));if(evo)s.b[i].evo=evo;
     }
     const crowd=(list,old,n)=>{const before=new Map(old.map(o=>[o.id,o]));return rows(list,n).map(v=>{
@@ -700,6 +717,6 @@ const siege=(()=>{
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel)});
 
-  return {prep,sendBy,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
+  return {prep,sendBy,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

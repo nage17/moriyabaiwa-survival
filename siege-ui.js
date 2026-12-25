@@ -402,7 +402,8 @@ const siegeGame=(()=>{
     for(const [a,b] of [
       ["準備期間","最初の4分間は、夜の敵も相手の召喚も来ない。採掘と守りを整える。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
       ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。5夜ごとに、おにぎり部長が来る。"],
-      ["掘る","ジェム採掘機は、鉱脈の上下左右に1マス空けて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
+      ["掘る","ジェム採掘機は、鉱脈から2マス以内なら、どこにでも置ける。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
+      ["置ける場所","施設を選ぶと、置けるマスが緑、置けないマスが赤になる。岩や木は、上に建てると片付く。置けないのは、川、鉱脈、ほかの施設の上、いちばん端の列、索道の範囲の外だけ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
       ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
       ["強化","施設をクリックすると強化メニューが出る。同じ施設をもう一度クリックすると、その場で1段階上がる。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
@@ -673,7 +674,7 @@ const siegeGame=(()=>{
   function say(text,seconds=2){dom.notice.textContent=text;dom.notice.hidden=false;noticeUntil=performance.now()+seconds*1000}
   function lesson(s){
     if(bag.taught||s.free)return null;
-    const n=k=>S.count(s,k),wants=[["mine",2,"光っている鉱脈の上下左右に置く。まず2基"],["quarry",1,"石の上下左右に置く"],["shells",1,"石を砲弾に変える。どこに置いてもよい"],["cannon",2,"赤い矢印が、今夜敵の来る方角。そちら側に2基置く"],["lab",1,"研究点が増える。研究は、中央の本部をクリックして行う"],["mine",4,"採掘機を4基に増やす"]];
+    const n=k=>S.count(s,k),wants=[["mine",2,"光っている鉱脈のまわりに置く。まず2基"],["quarry",1,"石のまわりに置く"],["shells",1,"石を砲弾に変える。どこに置いてもよい"],["cannon",2,"赤い矢印が、今夜敵の来る方角。そちら側に2基置く"],["lab",1,"研究点が増える。研究は、中央の本部をクリックして行う"],["mine",4,"採掘機を4基に増やす"]];
     for(const [k,c,t] of wants)if(n(k)<c)return S.kinds[k].on&&!s.b.some((_,i)=>S.fits(s,k,i))?["relay","範囲の端に置くと、その先まで建てられる"]:[k,t];
     bag.taught=true;store();say(s.solo?"準備完了。施設をクリックして強化しよう":"準備完了。施設をクリックして強化し、召喚炉で攻め込もう",4);return null;
   }
@@ -722,7 +723,7 @@ const siegeGame=(()=>{
     }else if(b){}
     else if(aimed&&s.b[cur]&&!padOn()&&!touch()){const o=s.b[cur];title=S.kinds[o.k].name+(o.k==="relay"?"":"　Lv."+o.lv);line=S.stats(s,o).slice(0,3).map(([w,v])=>w+" "+fine(v)).join("　")||S.kinds[o.k].note}
     else if(hint){title="次は「"+S.kinds[hint[0]].name+"」";line=hint[1]}
-    d.info.hidden=!title;put(d.title,"textContent",title);put(d.text,"textContent",line);d.drop.hidden=!tool;
+    d.info.hidden=!title;put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);d.drop.hidden=!tool;
     d.flag.hidden=match.speed!==0;
     if(now-mapAt>200){mapAt=now;minimap(now)}
   }
@@ -768,6 +769,22 @@ const siegeGame=(()=>{
     }
     const k=Math.max(1,.5/cam.z);if(wash){g.globalAlpha=wash;g.fillStyle=c;g.fill(z.fill)}
     g.lineCap="square";g.globalAlpha=.7;g.strokeStyle=ink;g.lineWidth=8*k;g.stroke(z.edge);g.globalAlpha=1;g.strokeStyle=c;g.lineWidth=4*k;g.stroke(z.edge);
+  }
+  // Every plot for the chosen building: green where it can stand, crossed out where it cannot, dark where the ropeway does not reach.
+  let survey=null;
+  function plots(s,k){
+    if(survey?.s===s&&survey.k===k&&survey.rev===s.rev)return survey;
+    const p=survey={s,k,rev:s.rev,ok:new Path2D(),no:new Path2D(),cross:new Path2D(),idle:new Path2D(),far:new Path2D(),lumps:[]},{hook}=S.network(s),on=S.kinds[k].on;
+    for(let i=0;i<s.g.cells;i++){
+      const x=X(i)*Z,y=Y(i)*Z,v=s.map[i];
+      if(hook[i]<0){p.far.rect(x,y,Z,Z);continue}
+      if(on&&v===on){p.lumps.push(i);continue}
+      if(s.b[i]||s.g.inCore(i))continue;
+      if(S.fits(s,k,i))p.ok.rect(x+4,y+4,Z-8,Z-8);
+      else if(v===S.WATER||S.deposit(v)||s.g.rim(i)){p.no.rect(x,y,Z,Z);p.cross.moveTo(x+22,y+22);p.cross.lineTo(x+42,y+42);p.cross.moveTo(x+42,y+22);p.cross.lineTo(x+22,y+42)}
+      else p.idle.rect(x,y,Z,Z);
+    }
+    return p;
   }
   // Everything the ropeway reaches.
   const served=s=>{const {posts}=S.network(s);return posts.map(p=>[p,lit(s,p)])};
@@ -851,12 +868,12 @@ const siegeGame=(()=>{
   // The soil with its pipes, rails and wall links, in blocks. A block is painted again only when what lies on it changes.
   function works(o){
     const s=o.s;if(o.works?.rev===s.rev&&o.works.list===s.b)return o.works;
-    const net=S.network(s),key=s.b.reduce((v,b)=>b?v+b.i+b.k+net.hook[b.i]+",":v,"");
+    const net=S.network(s),key=s.b.reduce((v,b)=>b?v+b.i+b.k+net.hook[b.i]+",":v,"")+s.dug.length;
     if(o.works?.key===key){o.works.rev=s.rev;o.works.list=s.b;return o.works}
     const lines=[],rails=[],links=[],wall=i=>s.b[i]?.k==="wall";
     for(const b of s.b)if(b){
       if(!S.flat(b.k)&&b.k!=="relay"&&net.hook[b.i]>=0)lines.push(pipe(b.i,net.hook[b.i]));
-      if(S.kinds[b.k].on){const v=S.vein(s,b.k,b.i);if(v>=0)rails.push([X(b.i)*Z+H,Y(b.i)*Z+H,(X(b.i)*.42+X(v)*.58)*Z+H,(Y(b.i)*.42+Y(v)*.58)*Z+H])}
+      if(S.kinds[b.k].on){const v=S.vein(s,b.k,b.i);if(v>=0){const x=X(b.i)*Z+H,y=Y(b.i)*Z+H,u=X(v)*Z+H,w=Y(v)*Z+H;if(x===u||y===w)rails.push([x,y,x*.42+u*.58,y*.42+w*.58]);else rails.push([x,y,u,y],[u,y,u,y*.42+w*.58])}}
       if(b.k==="wall")for(const [dx,dy,n] of [[1,0,0],[0,1,1],[1,1,2],[-1,1,3]]){const x=X(b.i)+dx,y=Y(b.i)+dy;if(s.g.inside(x,y)&&wall(S.at(x,y))&&!(dx&&dy&&(wall(S.at(x,Y(b.i)))||wall(S.at(X(b.i),y)))))links.push(["link"+n,X(b.i)*Z+H+dx*H,Y(b.i)*Z+H+dy*H+4])}
     }
     return o.works={rev:s.rev,list:s.b,key,lines,rails,links};
@@ -870,7 +887,7 @@ const siegeGame=(()=>{
     // New soil takes a while to lay: only so much of it in one picture, and the rest a moment later.
     let soil=A.soilAt(s,bx,by,q,false);if(!soil){if(spare<=0)return c||null;const t=performance.now();soil=A.soilAt(s,bx,by,q);spare-=performance.now()-t;if(!soil)return c||null}
     const near=(x,y,u,v)=>Math.max(x,u)>x0-60&&Math.min(x,u)<x0+L+60&&Math.max(y,v)>y0-60&&Math.min(y,v)<y0+L+60;
-    const lines=w.lines.filter(p=>p.list.some(([x,y],k)=>k&&near(x,y,...p.list[k-1]))),rails=w.rails.filter(r=>near(...r)),links=w.links.filter(l=>near(l[1],l[2],l[1],l[2])),key=JSON.stringify([lines.map(p=>p.list),rails,links]);
+    const lines=w.lines.filter(p=>p.list.some(([x,y],k)=>k&&near(x,y,...p.list[k-1]))),rails=w.rails.filter(r=>near(...r)),links=w.links.filter(l=>near(l[1],l[2],l[1],l[2])),key=JSON.stringify([lines.map(p=>p.list),rails,links,s.dug.length]);
     if(c?.key===key){c.works=w.key;return c}
     if(!c){if(slabs.size>=most[q]){const old=slabs.keys().next().value;c=slabs.get(old);slabs.delete(old)}else{c=make("canvas");c.width=c.height=L*q}}else slabs.delete(n);slabs.set(n,c);
     c.works=w.key;c.key=key;const g=c.getContext("2d",{alpha:false});g.setTransform(1,0,0,1,0,0);g.drawImage(soil,0,0);if(o.team){g.globalAlpha=.1;g.fillStyle="#4030c0";g.fillRect(0,0,L,L);g.globalAlpha=1}
@@ -897,12 +914,12 @@ const siegeGame=(()=>{
     for(let i=0;i<cells;i++)if(s.map[i]===S.ORE&&sight(X(i)*Z,Y(i)*Z)){const x=X(i)*Z+H,y=Y(i)*Z+H;glow(x,y-20,92,"#d050f0",.75+.15*Math.sin(time*2+i));if(often(1.3))throwBit(x+o.ox*Z+Math.random()*60-30,y+o.oy*Z-10-Math.random()*44,0,-14,.8,"#ffd8ff",3)}
     // While something is being placed, plots out of reach go dark and the right spots light up.
     if(kind){
-      g.fillStyle="#08070f80";for(let i=0;i<cells;i++)if(net.hook[i]<0&&sight(X(i)*Z,Y(i)*Z))g.fillRect(X(i)*Z,Y(i)*Z,Z,Z);
-      g.fillStyle="#fff4d826";const t=Math.max(2,1/cam.z),c0=Math.max(0,Math.floor(vx/Z)),c1=Math.min(N,Math.ceil((vx+vw)/Z)),r0=Math.max(0,Math.floor(vy/Z)),r1=Math.min(s.g.h,Math.ceil((vy+vh)/Z));for(let a=c0;a<=c1;a++)g.fillRect(a*Z,r0*Z,t,(r1-r0)*Z);for(let b=r0;b<=r1;b++)g.fillRect(c0*Z,b*Z,(c1-c0)*Z,t);
+      const p=plots(s,tool),grid=Math.max(2,1/cam.z);
+      g.globalAlpha=.62;g.fillStyle="#08070f";g.fill(p.far);g.globalAlpha=.34;g.fill(p.idle);
+      g.globalAlpha=.24;g.fillStyle="#ff4d3d";g.fill(p.no);g.globalAlpha=.75;g.strokeStyle="#ff6657";g.lineWidth=grid*1.5;g.stroke(p.cross);
+      g.globalAlpha=kind.on?.34:.2;g.fillStyle="#5dff94";g.fill(p.ok);g.globalAlpha=.7;g.strokeStyle="#8dffb0";g.lineWidth=grid;g.stroke(p.ok);g.globalAlpha=1;
       zone(g,s,served(s),"#6cdcff",0);
-      if(kind.on){const c=Math.floor(time*3)%2?"#fff6bd":"#eda236";for(let i=0;i<cells;i++)if(sight(X(i)*Z,Y(i)*Z)){
-        if(s.map[i]===kind.on){if(net.hook[i]>=0)frame(g,X(i)*Z,Y(i)*Z,c,.25)}
-        else if(S.fits(s,tool,i)){g.fillStyle="#8dffb03c";g.fillRect(X(i)*Z+4,Y(i)*Z+4,56,56);frame(g,X(i)*Z,Y(i)*Z,"#8dffb0")}}}
+      if(kind.on){const c=Math.floor(time*3)%2?"#fff6bd":"#eda236";for(const i of p.lumps)if(sight(X(i)*Z,Y(i)*Z))frame(g,X(i)*Z,Y(i)*Z,S.crew(s,i)>=4?"#8f8990":c,.25)}
     }
     const near=s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z));
     const pace=S.haste(s)*S.STEP*soft,on=(c,a,b)=>Math.min(1,c.t+pace/Math.max(1,S.gap(a,b)));
@@ -910,7 +927,7 @@ const siegeGame=(()=>{
       const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)],post=i=>net.link.has(i);if(post(a)&&post(b))continue;
       const [x,y]=post(a)?along(pipe(b,a),1-on(c,a,b)):along(pipe(a,b),on(c,a,b));if(sight(x,y))parcel(g,x,y,c.kind);
     }
-    for(const b of near)if(S.kinds[b.k].on&&!b.raise&&b.work>0){const v=S.vein(s,b.k,b.i);if(v>=0){const t=clamp(1-b.work/.5,0,1),x=(X(v)+(X(b.i)-X(v))*t)*Z+H,y=(Y(v)+(Y(b.i)-Y(v))*t)*Z+H;parcel(g,x,y,{mine:"ore",quarry:"stone",coal:"coal",paddy:"rice"}[b.k],1.5)}}
+    for(const b of near)if(S.kinds[b.k].on&&!b.raise&&b.work>0){const v=S.vein(s,b.k,b.i);if(v>=0){const t=clamp(1-b.work/.5,0,1),[x,y]=load(v,b.i,t);parcel(g,x,y,{mine:"ore",quarry:"stone",coal:"coal",paddy:"rice"}[b.k],1.5)}}
     // Buildings and walkers stand in one row order, so nobody walks on a roof.
     const row=[];
     for(const b of near)row.push([Y(b.i)*Z+H+(b.k==="spikes"?-30:4),()=>{
@@ -953,6 +970,8 @@ const siegeGame=(()=>{
     g.restore();
   }
   const cargo={ore:["#8226a4","#ec7cf0","#fff2ff"],rice:["#9c8068","#f7ebc8","#fffdec"],shell:["#8a1a2a","#ff8a62","#ffd0ac"],round:["#7f3a22","#f5bb7e","#ffe8b8"],stone:["#686272","#e0dccc","#ffffff"],coal:["#0e1018","#45506a","#c6d8e8"]};
+  // A load on its way from the deposit: first along the column, then along the row, as the rails lie.
+  function load(v,i,t){const dx=X(i)-X(v),dy=Y(i)-Y(v),d=(Math.abs(dx)+Math.abs(dy))*t,a=Math.min(d,Math.abs(dy)),b=d-a;return [(X(v)+Math.sign(dx)*b)*Z+H,(Y(v)+Math.sign(dy)*a)*Z+H]}
   function parcel(g,x,y,kind,k=1){const [a,b,c]=cargo[kind],p=Math.round(x),q=Math.round(y),r=Math.round(6*k);g.fillStyle=ink;g.fillRect(p-r-1,q-r-1,r*2+2,r*2+2);g.fillStyle=a;g.fillRect(p-r,q-r,r*2,r*2);g.fillStyle=b;g.fillRect(p-r,q-r,r*2-2,r*2-3);g.fillStyle=c;g.fillRect(p-r+1,q-r+1,r,2)}
   function effect(g,e,o,glow){
     const x=e.x*Z+H,y=e.y*Z+H,u=e.X*Z+H,v=e.Y*Z+H-8,add=fn=>{g.globalCompositeOperation="lighter";fn();g.globalCompositeOperation="source-over"},fly=(n,cs,q,z=4,f=300)=>{if(e.lit)return;e.lit=true;for(let i=0;i<n;i++){const a=Math.random()*6.283,w=q*(.4+Math.random());throwBit(x+o.ox*Z,y+o.oy*Z-10,Math.cos(a)*w,Math.sin(a)*w*.7-q*.5,.35+Math.random()*.4,cs[i%cs.length],z,f)}};
@@ -994,12 +1013,14 @@ const siegeGame=(()=>{
     if(tool==="raid"){const ok=s.free||s.rice>=S.powers.raid.rice&&!s.cool.raid;zone(g,s,[[cur,1.5]],ok?"#ff7a54":"#8f8990");frame(g,x,y,ok?"#ffd667":"#8f8990");return}
     if(s.g.inCore(cur)){if(!b)frame(g,S.C*Z,s.g.cy*Z,blink?"#fff":"#8cf3d0",1);return}
     if(!tool||s.b[cur]){if(s.b[cur]||tool)frame(g,x,y,blink?"#fff":"#8cf3d0");return}
-    const p=S.plan(s,tool,cur),good=p.ok||p.cost>0,c=p.ok?"#ffdb5c":"#8f8990";
+    const at=S.kinds[tool]?.on?S.vein(s,tool,cur):-1,p=S.plan(s,tool,cur),good=p.ok||p.cost>0,c=p.ok?"#ffdb5c":"#8f8990";
+    if(good&&at>=0){streak(g,[[x+H,y+H],[X(at)*Z+H,y+H],[X(at)*Z+H,Y(at)*Z+H]],"#ffdb5c",6,.8);frame(g,X(at)*Z,Y(at)*Z,"#ffdb5c",.25)}
     if(good){
       const hook=S.network(s).hook[cur];if(!S.flat(tool)&&hook>=0){if(tool==="relay")beam(g,cur,hook,time);else duct(g,pipe(cur,hook),8,"#ffd66799")}
       g.globalAlpha=p.ok?.85:.45;const i=A.icon(tool);g.drawImage(i,x+H-32,y+H+4-54);g.globalAlpha=1;
       const r=tool==="relay"?S.span(s,{k:"relay"}):S.reach(s,{k:tool,lv:1});if(r)zone(g,s,[[cur,r]],tool==="relay"&&p.ok?"#6cdcff":c)}
-    frame(g,x,y,p.ok?blink?"#fff":"#8dffb0":"#ff6657");
+    if(!good)streak(g,[[x+16,y+16],[x+48,y+48]],"#ff6657",7),streak(g,[[x+48,y+16],[x+16,y+48]],"#ff6657",7);
+    frame(g,x,y,p.ok?blink?"#fff":"#8dffb0":good?"#ffc45c":"#ff6657");
   }
   // Where a plot of the player's yard is on the screen.
   const spot=i=>{const r=dom.view.getBoundingClientRect(),[ox,oy]=origin();return [r.left+((X(i)*Z+H)*cam.z+ox)/dpr,r.top+(((Y(i)+myTop())*Z+H)*cam.z+oy)/dpr]};

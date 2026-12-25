@@ -1,7 +1,7 @@
 "use strict";
 // 工区対抗戦: the rival foreman. Plays by exactly the same rules and prices as the player.
 const siegeAI=(()=>{
-  const E=siegeEvo,S=siege,{N,C,X,Y}=S,free=(s,i)=>!s.b[i]&&!s.map[i]&&!s.g.inCore(i)&&!s.g.rim(i);
+  const E=siegeEvo,S=siege,{N,C,X,Y}=S,free=(s,i)=>!s.b[i]&&(!s.map[i]||s.map[i]===S.RAIL)&&!s.g.inCore(i)&&!s.g.rim(i);
   // Ties go to the plot away from the river, whichever bank the yard is on.
   const orders={},scan=s=>orders[s.g.h+!!s.flip]||=Array.from({length:s.g.cells},(_,i)=>s.flip?S.mirrored(i):i);
   // pace: seconds between decisions. guard: how much defence it wants for the coming night.

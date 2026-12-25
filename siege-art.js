@@ -41,8 +41,10 @@ const siegeArt=(()=>{
     Object.defineProperty(s,"soil",{value,configurable:true,enumerable:false});return value;
   }
   const texture=name=>name==="calm"?calm():make("tx"+name,map[name][2],map[name][3],g=>g.drawImage(image,...map[name].slice(0,4),0,0,map[name][2],map[name][3]));
+  // Names a block of soil, with the plots that were cleared in it or beside it.
+  const plate=(s,bx,by)=>[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by,...s.dug.filter(i=>{const x=S.X(i)-bx*BLOCK,y=S.Y(i)-by*BLOCK;return x>-3&&x<BLOCK+3&&y>-2&&y<BLOCK+3})].join();
   function block(s,bx,by){
-    const key=[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by].join();let c=blocks.get(key);
+    const key=plate(s,bx,by);let c=blocks.get(key);
     if(c){blocks.delete(key);blocks.set(key,c);return c}
     if(!ready)return null;
     while(blocks.size>56)blocks.delete(blocks.keys().next().value);
@@ -81,8 +83,8 @@ const siegeArt=(()=>{
   // The same soil for a view from further away: a half or a quarter of the dots. These are small enough to keep.
   const minis=new Map();
   function soilAt(s,bx,by,level,make=true){
-    if(level===1)return make||blocks.has([s.seed,s.style,+s.flip,s.g.h,s.side,bx,by].join())?block(s,bx,by):null;
-    const key=[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by,level].join();let c=minis.get(key);if(c||!make)return c||null;
+    if(level===1)return make||blocks.has(plate(s,bx,by))?block(s,bx,by):null;
+    const key=plate(s,bx,by)+"/"+level;let c=minis.get(key);if(c||!make)return c||null;
     const from=soilAt(s,bx,by,level*2);if(!from)return null;
     if(minis.size>420)minis.clear();c=document.createElement("canvas");c.width=c.height=BLOCK*Z*level;const g=c.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";g.drawImage(from,0,0,c.width,c.height);minis.set(key,c);return c;
   }
