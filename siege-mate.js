@@ -11,11 +11,14 @@ const siegeMate=(()=>{
     look:{name:"ここを見て",icon:"look",spot:true,ink:"#ffd24a"},
     ore:{name:"ジェムがほしい",icon:"ore",want:true,ink:"#ec7cf0"},
     rice:{name:"米がほしい",icon:"riceSack",want:true,ink:"#f7ebc8"},
-    ammo:{name:"弾がほしい",icon:"shells",want:true,ink:"#ffa32e"},
-    ok:{name:"了解",icon:"wall",ink:"#8dffb0"},
-    no:{name:"今は無理",icon:"gear",ink:"#b9adab"},
-    thanks:{name:"ありがとう",icon:"lamp",ink:"#ffe08a"}
+    ammo:{name:"弾がほしい",icon:"shells",want:true,ink:"#ffa32e"}
   };
+  // Stamps say something at once, without a place.
+  const stamps={
+    go:{name:"攻めて！",ink:"#ff7a54"},hold:{name:"守って！",ink:"#54c8f0"},help:{name:"助けて！",ink:"#ff6657"},now:{name:"今だ！",ink:"#ffd24a"},wait:{name:"待って！",ink:"#ffa88a"},
+    nice:{name:"ナイス！",ink:"#ffe08a"},ok:{name:"了解！",ink:"#8dffb0"},no:{name:"むり！",ink:"#c9a4ff"},thanks:{name:"ありがとう",ink:"#ff9cb0"},sorry:{name:"ごめん！",ink:"#94dffa"}
+  };
+  const longest=60;
   const travel=4,rest=5;           // seconds on the way, and between two loads of one foreman
   const guns=(s,k)=>s.b.filter(b=>b&&b.k===goods[k].gun&&!b.raise&&S.linked(s,b.i));
 
@@ -56,10 +59,13 @@ const siegeMate=(()=>{
   const own=(o,k)=>typeof k==="string"&&Object.hasOwn(o,k);
   const cleanLoad=m=>own(goods,m?.k)&&Number.isFinite(m.n)&&m.n>=1?{k:m.k,n:Math.floor(num(m.n,1,goods[m.k].most))}:null;
   const cleanSign=m=>own(signals,m?.k)?{k:m.k,x:num(m.x,0,N*2+S.BANK),y:num(m.y,0,N*2)}:null;
+  const cleanStamp=k=>own(stamps,k)?k:"";
+  // One line of plain text: no control marks, nothing that turns the writing round, no pile of accents.
+  const cleanText=v=>typeof v==="string"?Array.from(v.slice(0,400).normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cs}]/gu," ").replace(/(\p{M}{2})\p{M}+/gu,"$1").replace(/\s+/g," ").trim()).slice(0,longest).join(""):"";
   const cleanSupply=w=>nothing.map((_,i)=>Math.floor(num(Array.isArray(w)?w[i]:0,0,1e7)));
 
   // ---- The machine as a partner ------------------------------------------
-  // me: its yard {s,ai,oy}, w: supply of the partner, health: 0 to 1, act: {send(k,n), sign(k,x,y)}
+  // me: its yard {s,ai,oy}, w: supply of the partner, health: 0 to 1, act: {send(k,n), sign(k,x,y), stamp(k)}
   const mind=ai=>ai.mate||={wait:3,gave:-99,asked:-99,said:-99,order:null};
   const strongEnough=s=>s.hp>s.max*.35;
   function ammo(me,w,act){
@@ -67,9 +73,9 @@ const siegeMate=(()=>{
   }
   // A signal from its partner.
   function answer(me,m,w,act){
-    const {s,ai}=me,q=mind(ai),say=(k)=>act.sign(k,C+.5,me.oy+s.g.cy+.5);if(s.over)return;
+    const {s,ai}=me,q=mind(ai),say=k=>act.stamp(k);if(s.over)return;
     const share=(k,part,least)=>{const v=Math.floor(spare(s,k)*part);return v>=least?act.send(k,v):0};
-    if(m.k==="ok"||m.k==="no"||m.k==="thanks"||m.k==="look")return;
+    if(m.k==="look")return;
     if(m.k==="ore"||m.k==="rice"||m.k==="ammo"){
       if(s.t-q.gave<12||!strongEnough(s))return say("no");
       const n=m.k==="ammo"?ammo(me,w,act):m.k==="ore"?share("ore",.5,40):room(w,"rice")>=5?share("rice",.5,5):0;
@@ -81,12 +87,22 @@ const siegeMate=(()=>{
     if(s.t-q.gave<12||!strongEnough(s))return say("no");
     const n=ammo(me,w,act)+share("ore",.3,40);if(n)q.gave=s.t;say(n?"ok":"no");
   }
+  // A stamp from its partner. at: the middle of the partner's yard.
+  function reply(me,k,w,act,at){
+    const {s,ai}=me,q=mind(ai);if(s.over)return;
+    if(k==="go"||k==="now"){s.halt=0;q.order={row:s.g.cy,until:s.t+60,now:k==="now"};act.stamp("ok")}
+    else if(k==="wait"){q.order=null;s.halt=s.t+45;act.stamp("ok")}
+    else if(k==="hold"){q.order=null;s.heed={x:C,y:s.g.cy,until:s.t+60};ai.goal=null;act.stamp("ok")}
+    else if(k==="help")answer(me,{k:"guard",x:C+.5,y:at},w,act);
+  }
+  // Goods from a person have arrived.
+  function thank(me,act){const {s,ai}=me,q=mind(ai);if(s.over||s.t-(q.thanked??-99)<20)return;q.thanked=s.t;act.stamp("thanks")}
   // Now and then, without being asked. person: the partner is a human, so it is worth talking.
   function think(me,w,health,person,act,dt){
     const {s,ai}=me,q=mind(ai);if(s.over||(q.wait-=dt)>0)return;q.wait=1.5;
     if(q.order){
       if(s.t>q.order.until)q.order=null;
-      else if(!S.prep(s)&&S.stocked(s)+S.stocked(s,"chief")>=Math.min(4,S.room(s))&&S.stocked(s)){
+      else if(!S.prep(s)&&S.stocked(s)+S.stocked(s,"chief")>=(q.order.now?1:Math.min(4,S.room(s)))&&S.stocked(s)){
         const g=s.spans.reduce((a,r,n)=>Math.abs(r-q.order.row)<Math.abs(s.spans[a]-q.order.row)?n:a,0);
         S.launch(s,{gates:[g],form:"line"});ai.since=s.t;q.order=null;
       }
@@ -100,5 +116,5 @@ const siegeMate=(()=>{
     const v=supply(s),tell=(k)=>{q.said=s.t;act.sign(k,C+.5,me.oy+s.g.cy+.5)};
     if(s.hp<s.max*.5&&s.foes.length)tell("guard");else if(v[4]+v[5]>=3&&s.foes.length)tell("ammo");
   }
-  return {goods,signals,travel,rest,spare,supply,nothing,room,give,accept,cleanLoad,cleanSign,cleanSupply,answer,think};
+  return {goods,signals,stamps,longest,cleanStamp,cleanText,reply,thank,travel,rest,spare,supply,nothing,room,give,accept,cleanLoad,cleanSign,cleanSupply,answer,think};
 })();

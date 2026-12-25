@@ -9,7 +9,7 @@ const siegeNet=(()=>{
   const tags=()=>[0,1,2,3].map(n=>n===0?medals.tag():guests.get(n)?.tag||null);
   const names=list=>[0,1,2,3].map(n=>Array.isArray(list)&&list[n]?medals.clean(list[n]):null);
   function close(why=""){
-    const old=peer,had=on;clearTimeout(timer);
+    const old=peer,had=on;clearTimeout(timer);siegeVoice.leave();
     peer=null;line=null;on={};guests=new Map();ready.clear();playing=false;old?.destroy();
     if(old&&why)had.lost?.(why);
   }
@@ -27,14 +27,18 @@ const siegeNet=(()=>{
     const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode("siege"+code)]);
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
     if(on!==handlers)return;
-    const room="soviet-siege-13-"+hash.slice(0,32),proof=hash.slice(32);
+    const room="soviet-siege-15-"+hash.slice(0,32),proof=hash.slice(32);
     const mine=peer=new Peer(host?room:undefined,{secure:true,...siegeNet.options});
     const live=()=>peer===mine,fail=why=>{if(live())close(why)};
     const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>fail("接続できません。コードやネットワークを確認してください。"),25000)};
     wait();
-    mine.on("error",e=>{if(e.type==="peer-unavailable")fail("部屋が見つかりません。コードを確認してください。");else if(!line?.open&&!guests.size)fail("接続エラー。別の回線で再度お試しください。")});
+    mine.on("error",e=>{if(e.type==="peer-unavailable"){if(!playing)fail("部屋が見つかりません。コードを確認してください。")}else if(!line?.open&&!guests.size)fail("接続エラー。別の回線で再度お試しください。")});
+    // Voice needs the meeting point again later; the match itself does not.
+    mine.on("disconnected",()=>setTimeout(()=>{if(live()&&playing&&mine.disconnected&&!mine.destroyed)mine.reconnect()},3000));
+    mine.on("call",c=>{if(live()&&playing)siegeVoice.ring(c);else c.close()});
+    let opened=false;
     mine.on("open",()=>{
-      if(!live())return;
+      if(!live()||opened)return;opened=true;
       if(host){clearTimeout(timer);on.code(code);return}
       const c=line=mine.connect(room,{metadata:{proof,tag:medals.tag()},serialization:"binary",reliable:true}),cut=()=>fail(playing?"相手との接続が切れました。":"接続が切れました。部屋が満員か、もう始まっています。");
       c.on("close",cut);c.on("error",cut);
@@ -81,5 +85,8 @@ const siegeNet=(()=>{
     clearTimeout(timer);timer=setTimeout(()=>begin(true),5000);begin();
   }
   function begin(force=false){if(!dealt||!force&&[...guests.keys()].some(n=>!ready.has(n)))return;clearTimeout(timer);const d=dealt;dealt=null;on.start({...d,seat:0})}
-  return {open,close,send,deal,tell,retag,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
+  // Voice goes straight to the partner. A guest who sits with the host knows the way; two guests are told by the host.
+  const dial=(id,stream)=>peer&&!peer.disconnected&&!peer.destroyed?peer.call(id,stream):null;
+  const wayTo=seat=>host?guests.get(seat)?.peer||"":seat===0?line?.peer||"":"";
+  return {open,close,send,deal,dial,wayTo,tell,retag,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
 })();

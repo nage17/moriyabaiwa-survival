@@ -132,6 +132,8 @@ const siegeAI=(()=>{
   // Saves up a squad, then picks the bridge, the order of march and the cry.
   function strike(s,ai,rival){
     const have=S.stocked(s),chief=S.stocked(s,"chief");if(!rival||S.prep(s)||!have&&!chief){ai.since=s.t;return}
+    // Its partner asked it to wait.
+    if(s.halt>s.t)return;
     const hard=ai.level==="hard",easy=ai.level==="easy",want=Math.min(S.room(s)*.9,(hard?12:easy?4:8)+s.night*(easy?.5:1.4));
     if(have<want&&s.t-(ai.since??=s.t)<(hard?55:45))return;
     // The night keeps the rival's towers busy: worth a short wait.
