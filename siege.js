@@ -69,6 +69,10 @@ const siege=(()=>{
     {id:"tesla2",row:"兵器",name:"凍結碍子",cost:130,from:"electro",note:"電磁塔の射程が0.5マス伸び、敵を遅くする時間も伸びる"},
     {id:"tesla3",row:"兵器",name:"極北雷葬",cost:300,from:"tesla2",note:"電撃が8体に飛び移り、敵を凍らせる"},
     {id:"laser2",row:"兵器",name:"収束鏡",cost:240,from:"laser",note:"熱線の威力が45%上がる"},
+    {id:"arm1",row:"出陣",name:"剣の支給",cost:30,note:"工区長の武器に、前をなぎ払う剣を解禁"},
+    {id:"arm2",row:"出陣",name:"弓の支給",cost:45,note:"遠くの敵を4体まで貫く弓を解禁"},
+    {id:"arm3",row:"出陣",name:"槌の支給",cost:60,note:"遅いが重く、装甲ごと砕く槌を解禁"},
+    {id:"arm4",row:"出陣",name:"鎌の支給",cost:60,note:"まわりをすべて刈り、倒すと回復する鎌を解禁"},
     {id:"camp1",row:"召喚",name:"増産計画",cost:60,duel:true,note:"召喚にかかる時間が30%短くなる"},
     {id:"camp2",row:"召喚",name:"術者の召喚",cost:120,from:"camp1",duel:true,note:"毒素ヨピナガと水術のいずみを召喚できる。全員の体力＋25%"},
     {id:"camp3",row:"召喚",name:"おにぎり部長の召喚",cost:260,from:"camp2",duel:true,note:"毎晩、おにぎり部長が1体ストックに加わる。3体までためられる"}
@@ -754,7 +758,7 @@ const siege=(()=>{
     for(const o of s.foes)if(!o.dead)march(s,o,dt);
     s.foes=s.foes.filter(o=>!o.dead);
     for(const e of s.fx)e.t+=dt;
-    s.fx=s.fx.filter(e=>e.t<({trace:.08,bolt:.16,ray:.2,snipe:.28,water:.35,venom:.35,boom:.75,rise:.8}[e.k]||.5));
+    s.fx=s.fx.filter(e=>e.t<({trace:.08,bolt:.16,ray:.2,snipe:.28,water:.35,venom:.35,boom:.75,rise:.8}[e.k]||e.life||.5));
   }
 
   // ---- What the other side is allowed to see -----------------------------
@@ -768,7 +772,7 @@ const siege=(()=>{
       b:s.b.flatMap(b=>b?[[cell(b.i),order.indexOf(b.k),b.lv,Math.ceil(9*b.hp/b.max),r(s.flip?Math.PI-(b.aim||0):b.aim||0),b.raise?1:0,E.code(b)]]:[]),
       f:s.foes.slice(0,140).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),Math.ceil(9*o.hp/o.max),o.id%100000,o.sent?1:0,o.lv||0,mark(o)]),
       o:s.out.slice(0,90).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),9,o.id%100000,1,o.lv,mark(o)]),
-      y:s.ferry.slice(0,60).map(o=>[names.indexOf(o.type),o.row,r(o.t/o.span),o.lv,r(o.lane),mark(o)])};
+      y:s.ferry.slice(0,60).map(o=>[names.indexOf(o.type),o.row,r(o.t/o.span),o.lv,r(o.lane),mark(o)]),a:siegeHero.picture(s)};
   }
   // Data from another machine: accept only numbers in range, never names or markup.
   const num=(v,lo,hi)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):lo,whole=(v,lo,hi)=>Math.round(num(v,lo,hi)),rows=(v,n)=>Array.isArray(v)?v.slice(0,n).filter(Array.isArray):[];
@@ -787,7 +791,7 @@ const siege=(()=>{
     })};
     s.foes=crowd(p.f,s.foes,140);s.out=crowd(p.o,s.out,90);
     s.ferry=rows(p.y,60).map(v=>({type:names[whole(v[0],0,names.length-1)],row:whole(v[1],0,h-1),t:num(v[2],0,1),span:1,lv:whole(v[3],1,maxLevel),lane:num(v[4],-.5,.5),...unmark(v[5])}));
-    s.rev++;return s;
+    siegeHero.mirror(s,p.a);s.rev++;return s;
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:""});
 

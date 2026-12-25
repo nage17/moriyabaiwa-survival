@@ -67,7 +67,8 @@ const gamepad=(()=>{
    const top=stack.findLast(d=>d.open&&d.isConnected);
    if(saga.active&&top?.id!=="pad-ask")return {kind:"story"};
    if(protocolPlaying)return {kind:"scene"};
-   if(top?.id!=="pad-ask"&&boards.some(wants=>wants()))return {kind:"board"};
+   const wish=top?.id!=="pad-ask"&&boards.map(wants=>wants()).find(Boolean);
+   if(wish)return {kind:"board",field:wish==="field"};
    if(top?.id==="dispatch"&&dispatch.playing)return {kind:"mission",style:dispatch.playing};
    if(top)return {kind:"menu",root:top,name:top.id};
    if(coop.watching)return {kind:"battle"};
@@ -295,9 +296,9 @@ const gamepad=(()=>{
    if(!on){lean=none;return}
    const p=place(),id=p.kind+(p.name||""),entered=id!==screen;
    if(entered){screen=id;since=now;armed=false;repeat=null;if(p.kind==="battle"&&!toured&&run){toured=true;tip=now+7000}}
-   lean=p.kind==="battle"||p.kind==="mission"&&p.style==="walk"?{x:state.x,y:state.y}:none;
+   lean=p.kind==="battle"||p.kind==="mission"&&p.style==="walk"||p.field?{x:state.x,y:state.y}:none;
    if(p.kind==="mission")mission(p,state);
-   else if(p.kind==="board")board(state,now);
+   else if(p.kind==="board")p.field?field():board(state,now);
    else{
      hold([]);
      if(p.kind==="battle")battle();
@@ -346,7 +347,17 @@ const gamepad=(()=>{
    if(fresh.has(backIndex())||fresh.has(9))tap("Escape");
    if(fresh.has(4))tap("KeyQ");
    if(fresh.has(5))tap("KeyE");
+   if(fresh.has(8))tap("KeyT");
  }
+ // Somebody is walking there: the stick is read through "lean", the face buttons are three skills and the roll.
+ function field(){
+   hold([]);repeat=null;
+   if([confirmIndex(),4,5,6,7].some(i=>fresh.has(i)))tap("Space");
+   arts().forEach((i,n)=>{if(fresh.has(i))tap("Digit"+(n+1))});
+   if(fresh.has(9))tap("Escape");
+   if(fresh.has(8))tap("KeyT");
+ }
+ const arts=()=>[2,3,backIndex()];
  function menu(p,state,now,entered,woke){
    let el=settle(p,entered);
    if(!state.down.some(Boolean)&&now-since>(p.name==="upgrade"?420:200))armed=true;
@@ -413,7 +424,7 @@ const gamepad=(()=>{
    const label=()=>{b.textContent="決定ボタン "+okName()};
    label();return [b];
  }
- return {get on(){return on},get lean(){return lean},get ok(){return okName()},ask,controls,setting,
-   // register(fn): while fn() is true, the pad types keys for that screen. See board().
+ return {get on(){return on},get lean(){return lean},get ok(){return okName()},get arts(){return arts().map(i=>names().face[i])},ask,controls,setting,
+   // register(fn): while fn() is true, the pad types keys for that screen. See board(), and field() for fn() === "field".
    register(wants){boards.push(wants)}};
 })();

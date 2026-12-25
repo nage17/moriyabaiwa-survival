@@ -342,7 +342,24 @@
 .sg-stick { left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
 .sg-stick::before { content: ""; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; background: url("ui-ring.png") center/100%; image-rendering: pixelated; opacity: .6; }
 .sg-stick i { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; background: url("ui-knob.png") center/100%; image-rendering: pixelated; }
-#siege-sheet .sg-arms button { display: grid; align-content: start; gap: 3px; min-height: 72px; padding: 8px 10px !important; } .sg-arms span { font-size: 20px; color: #ffe5a9; } .sg-arms small { line-height: 1.4; word-break: auto-phrase; }
+#siege .sg-arts { z-index: 3; right: calc(24px + env(safe-area-inset-right)); bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+#siege .sg-arts[hidden] { display: none; }
+#siege .sg-arts button { position: relative; width: 70px; height: 70px; min-height: 0; padding: 0; background: #2b1c33f0; border: 3px solid #ffca70; touch-action: none; }
+.sg-arts i { position: absolute; inset: 0; display: grid; place-content: center; } .sg-arts canvas { width: 54px; height: 54px; image-rendering: pixelated; }
+.sg-arts button::after { content: ""; position: absolute; inset: 0; height: var(--k, 0%); background: #08070fc8; }
+.sg-arts kbd { position: absolute; left: -9px; top: -11px; z-index: 1; } .sg-arts b { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; font-weight: 400; font-size: 26px; color: #fff; }
+#siege .sg-arts [data-rest=true] { border-color: #6d6880; }
+#siege-sheet :is(.sg-arms, .sg-kit) button { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-content: start; align-items: center; gap: 2px 8px; min-height: 66px; padding: 8px 10px; text-align: left; }
+:is(.sg-arms, .sg-kit) canvas { width: 40px; height: 40px; image-rendering: pixelated; } :is(.sg-arms, .sg-kit) span { font-size: 18px; line-height: 1.2; color: #ffe5a9; } :is(.sg-arms, .sg-kit) small { grid-column: 1 / -1; line-height: 1.35; word-break: auto-phrase; }
+.sg-kit em { font-style: normal; font-size: 13px; color: #a8e8ff; }
+.sg-kit b { position: absolute; left: -5px; top: -7px; width: 24px; line-height: 24px; text-align: center; font-weight: 400; color: #331816; background: var(--gold); } .sg-kit b:empty { display: none; }
+#siege-sheet .sg-arms [data-shut=true] { filter: saturate(.4) brightness(.75); }
+#siege-sheet[data-kind=arms] h3 { margin: 4px 0 0; } #siege-sheet[data-kind=arms] .sg-count { font-size: 15px; color: #a8e8ff; }
+#siege-sheet[data-kind=arms] .sg-go { position: sticky; bottom: 0; z-index: 2; }
+@media (min-width: 760px) and (min-height: 540px) { .sg-kit { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 559px) { .sg-row:is(.sg-arms, .sg-kit) { grid-template-columns: repeat(2, minmax(0, 1fr)); } #siege-sheet :is(.sg-arms, .sg-kit) button { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 6px; } :is(.sg-arms, .sg-kit) canvas { width: 30px; height: 30px; } :is(.sg-arms, .sg-kit) span { font-size: 15px; } }
+/* With a finger the skills lie in an arc around the roll. */
+@media (pointer: coarse) { #siege .sg-arts { display: contents; } #siege .sg-arts[hidden] { display: none; } #siege .sg-arts button { position: absolute; z-index: 3; right: calc(var(--ax) + env(safe-area-inset-right)); bottom: calc(var(--ay) + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; overflow: hidden; } .sg-arts canvas { width: 44px; height: 44px; } .sg-arts kbd { display: none; } .sg-arts :nth-child(1) { --ax: 180px; --ay: 146px; } .sg-arts :nth-child(2) { --ax: 160px; --ay: 218px; } .sg-arts :nth-child(3) { --ax: 92px; --ay: 252px; } }
 @media (max-width: 559px), (max-width: 759px) and (min-height: 540px) { #siege .sg-evade { right: 64px; bottom: calc(222px + env(safe-area-inset-bottom)); } }
 @media (max-height: 539px) and (min-width: 560px) { #siege .sg-evade { right: 62px; bottom: 76px; width: 78px; height: 78px; } }
 /* One more button on the left edge than before: a match against the CPU shows seven. */

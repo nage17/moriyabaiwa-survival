@@ -13,16 +13,16 @@ const siegeGame=(()=>{
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
-  let bag={wins:{},pairs:{},best:{},taught:false,look:null,rest:5};
+  let bag={wins:{},pairs:{},best:{},taught:false,look:null,rest:5,skills:[...F.usual]};
   // Nights held are remembered apart for every length of the preparation.
   const mark=(map,hard,rest)=>map+hard+(S.restOf(rest)===5?"":"-"+rest);
   try{
     const v=JSON.parse(localStorage.getItem(saveKey))||{};
     bag.look=[0,1,2].includes(v.look)?v.look:null;for(const id in siegeAI.levels){bag.wins[id]=Math.max(0,Math.floor(Number(v.wins?.[id])||0));bag.pairs[id]=Math.max(0,Math.floor(Number(v.pairs?.[id])||0))}
     for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)for(const r of S.rests){const k=mark(m,h,r);bag.best[k]=Math.max(0,Math.floor(Number(v.best?.[k])||0))}
-    bag.taught=!!v.trained;bag.rest=S.restOf(v.rest);bag.weapon=F.weapons[v.weapon]?v.weapon:"";
+    bag.taught=!!v.trained;bag.rest=S.restOf(v.rest);bag.weapon=F.weapons[v.weapon]?v.weapon:"";bag.skills=F.cleanSkills(v.skills);
   }catch{}
-  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,rest:bag.rest,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught,weapon:bag.weapon||undefined}))}catch{}};
+  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,rest:bag.rest,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught,weapon:bag.weapon||undefined,skills:bag.skills}))}catch{}};
   const kept=()=>{try{const t=localStorage.getItem(yardKey);return t?S.load(t):null}catch{return null}};
   const keep=s=>{try{s?localStorage.setItem(yardKey,S.save(s)):localStorage.removeItem(yardKey)}catch{}};
   const padOn=()=>typeof gamepad!=="undefined"&&gamepad.on,touch=()=>matchMedia("(pointer: coarse)").matches;
@@ -68,6 +68,8 @@ const siegeGame=(()=>{
     side2.append(study,fight,gather,mate,supply,aim,spy,call);
     // While the foreman is out a finger steers on the map; the roll has a button of its own.
     const evade=push("","sg-evade",()=>{});evade.append(make("b","","回避"));evade.hidden=true;evade.addEventListener("pointerdown",e=>{e.preventDefault();roll()});
+    // The three skills: a key each, or a button each around the roll.
+    const arts=make("div","sg-arts");arts.hidden=true;for(let n=0;n<F.slots;n++){const b=push("","",()=>{});b.append(make("i"),make("kbd","",String(n+1)),make("b"));b.addEventListener("pointerdown",e=>{e.preventDefault();unleash(n)});arts.append(b)}
     const stick=make("div","sg-stick");stick.append(make("i"));stick.hidden=true;stick.setAttribute("aria-hidden","true");
     const alarms=make("div","sg-alarms");alarms.setAttribute("role","group");alarms.setAttribute("aria-label","困っている施設");
     // Bottom middle: everything that can be built, in four groups
@@ -87,13 +89,13 @@ const siegeGame=(()=>{
     const board=make("div","sg-desk");board.hidden=true;board.setAttribute("role","group");board.setAttribute("aria-label","出撃の準備");
     pact.hidden=true;pact.setAttribute("role","group");pact.setAttribute("aria-label","味方と助け合う");
     const notice=make("p","sg-notice"),flag=make("p","sg-flag","停止中　建設と強化はできます");notice.setAttribute("role","status");const versus=make("div","sg-versus");notice.hidden=flag.hidden=versus.hidden=true;
-    root.append(view,stock,alarms,top,corner,side2,speeds,stop,flag,dock,plot,board,pact,versus,notice,stick,evade);A.then(()=>draw());
+    root.append(view,stock,alarms,top,corner,side2,speeds,stop,flag,dock,plot,board,pact,versus,notice,stick,evade,arts);A.then(()=>draw());
     const sheet=make("dialog");sheet.id="siege-sheet";
     document.body.append(root,sheet);
     root.addEventListener("cancel",e=>{e.preventDefault();if(match&&!sheet.open)back()});
     sheet.addEventListener("cancel",e=>{e.preventDefault();sheet.escape?.()});
     sheet.addEventListener("click",e=>{if(e.target===sheet&&sheet.light)sheet.escape?.()});
-    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,span,squad,alarms,tabs,speeds,speed,fast,map,m:map.getContext("2d"),study,fight,evade,stick,aim,spy,gather,reserve,board,mate,pact,call,keys,rack,info,title,text,drop,plot,notice,flag,dock,versus};
+    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,span,squad,alarms,tabs,speeds,speed,fast,map,m:map.getContext("2d"),study,fight,evade,arts,stick,aim,spy,gather,reserve,board,mate,pact,call,keys,rack,info,title,text,drop,plot,notice,flag,dock,versus};
     new ResizeObserver(fit).observe(root);
     bindPointer(view);bindMap(map);turn(shelf);return dom;
   }
@@ -225,7 +227,7 @@ const siegeGame=(()=>{
     const my=yards.find(y=>y.seat===seat);
     match={yards,my,me:my.s,seed:my.s.seed,level,solo,net,host,pair,who,rows:solo||yard?N:N*2,start:performance.now(),steps:0,sentPic:0,heard:performance.now(),watched:!!pair,done:false,speed:1};
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
-    my.s.hero=net?null:F.clean(my.s.hero);if(my.s.hero&&bag.weapon)my.s.hero.w=bag.weapon;stickAt=null;d.stick.hidden=true;
+    my.s.hero=F.clean(my.s.hero);my.s.hero.skills=[...bag.skills];F.arm(my.s,bag.weapon);stickAt=null;d.stick.hidden=true;
     cur=my.s.g.core;aimed=false;chosen=-1;leaf="call";desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;ranges=false;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
     d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*3;d.map.height=match.rows*3;d.squad.dataset.v="";
     for(const [box,team] of [[d.me,0],[d.foe,1]])box.rows.forEach((r,n)=>{r.y=yards.filter(y=>y.team===team).sort((a,b)=>a.oy-b.oy)[n];r.r.hidden=!r.y;if(r.y)r.p.setAttribute("aria-label",r.y.name+"の本部の体力")});
@@ -276,7 +278,7 @@ const siegeGame=(()=>{
     const dt=Math.min(.1,(now-last)/1000);weary(now-last);last=now;
     if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;advance()}soft=clamp(clock/S.STEP,0,1)}
     if(match?.net)soft=clamp((now-match.start)/1000/S.STEP-match.steps,0,1);
-    if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3)}
+    if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3);F.glide(y.s,dt)}
     if(!match)return;
     glide(dt);if(fighting()&&!waiting())follow(dt);else if(held.size&&!waiting()){goal=null;const v=dt*700*dpr/cam.z;for(const k of held)if(moves[k]){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
     drift(dt);if(now-hudAt>90||dom.told!==tool+chosen){hudAt=now;dom.low=dom.dock.offsetHeight;dom.told=tool+chosen;hud(now)}else place();draw(now/1000);requestAnimationFrame(loop);
@@ -331,13 +333,13 @@ const siegeGame=(()=>{
     const m=match;
     for(const y of m.yards){
       if(y.kind==="net")continue;const s=y.s,mine=y.kind==="me";
-      for(const [e,v] of s.events.splice(0)){
+      for(const [e,v,more] of s.events.splice(0)){
         siegeSound.hear(e,v,s,p=>ear(y,p),mine);
         if(e==="launch")siegeMusic.launch(m.me.t,mine);
         if(e==="cross"){const t=target(y);if(t){if(t.kind==="net")siegeNet.send({t:"force",s:t.seat,f:v},m.host?t.seat:-1);else{S.receive(t.s,S.cleanForce(v));if(t===m.my)play("drums");if(t===m.my&&v.k==="chief")say("敵のおにぎり部長が橋を渡ってくる",3)}}}
         else if(e==="fall"){play("fall");fallen(y.seat);if(!match||m.over)return}
         else if(!mine)continue;
-        else if(e==="hero")news(v,s);
+        else if(e==="hero")news(v,s,more);
         else if(e==="summon"){if(!m.first){m.first=true;if(!m.net)say("召喚した敵は待機中。左の「出撃」"+(touch()||padOn()?"":"（B）")+"で出撃の準備",4)}}
         else if(e==="ready"){if(s.b[v]?.k==="camp"&&!m.net&&S.count(s,"camp")===1)say("召喚炉が完成。"+(touch()?"タップ":"クリック")+"して、召喚する敵を注文しよう",4)}
         else if(e==="launch"){play("cable");say(v.n+"体が"+bridgesOf(v.gates)+"へ出撃！",2.6)}
@@ -386,7 +388,9 @@ const siegeGame=(()=>{
   function rematch(){const m=match;if(m?.net&&m.host&&m.meAgain&&siegeNet.guests.length&&siegeNet.guests.every(n=>m.agree?.has(n))){m.meAgain=false;m.agree=null;siegeNet.deal()}}
 
   // ---- Panels ------------------------------------------------------------
-  const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",camp1:"camp",camp2:"poison",camp3:"chief"};
+  const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",camp1:"camp",camp2:"poison",camp3:"chief"},arms={arm1:"sword",arm2:"bow",arm3:"hammer",arm4:"sickle"};
+  // A picture of the main game, copied so that it can stand in several places.
+  const copied=c=>{const n=make("canvas");n.width=c.width;n.height=c.height;n.getContext("2d").drawImage(c,0,0);n.setAttribute("aria-hidden","true");return n};
   function research(first=""){
     if(!match||match.done||waiting()||match.me.over)return;const s=match.me,list=make("div","sg-tree");centre(core());
     const points=make("p","sg-points");
@@ -396,9 +400,9 @@ const siegeGame=(()=>{
       for(const name of rows){
         const row=make("div","sg-line");row.append(make("h3","",name));
         for(const v of S.studies.filter(v=>v.row===name)){
-          const n=S.rank(s,v.id),most=S.steps(v.id).length,done=n>=most,can=S.ready(s,v.id),cost=S.fee(s,v.id),b=push("","tool",()=>{if(S.learn(s,v.id)){drain();show(v.id)}});b.dataset.id=v.id;b.dataset.state=done?"done":can?s.rp>=cost?"go":"wait":"shut";
+          const n=S.rank(s,v.id),most=S.steps(v.id).length,done=n>=most,can=S.ready(s,v.id),cost=S.fee(s,v.id),b=push("","tool",()=>{if(S.learn(s,v.id)){if(arms[v.id]){bag.weapon=arms[v.id];F.arm(s,bag.weapon);store()}drain();show(v.id)}});b.dataset.id=v.id;b.dataset.state=done?"done":can?s.rp>=cost?"go":"wait":"shut";
           const title=make("b","",v.name);if(most>1){const pips=make("span","sg-pips");pips.setAttribute("aria-label",n+"/"+most+"段階");for(let k=0;k<most;k++)pips.append(make("i",k<n?"on":""));title.append(pips)}
-          b.append(picture(badge[v.id]||"rp"),title,make("small","",v.note),make("em","",done?"✓ 完了":!can?"「"+S.study[v.from]?.name+"」の後":s.rp>=cost?"研究する　"+cost+"点":cost+"点（あと"+Math.ceil(cost-s.rp)+"）"));b.disabled=b.dataset.state!=="go";row.append(b)}
+          b.append(arms[v.id]?copied(F.blade(arms[v.id])):picture(badge[v.id]||"rp"),title,make("small","",v.note),make("em","",done?"✓ 完了":!can?"「"+S.study[v.from]?.name+"」の後":s.rp>=cost?"研究する　"+cost+"点":cost+"点（あと"+Math.ceil(cost-s.rp)+"）"));b.disabled=b.dataset.state!=="go";row.append(b)}
         list.append(row)}
       if(focus)(list.querySelector("[data-id="+focus+"][data-state=go]")||list.querySelector("[data-state=go]")||dom.sheet.querySelector(".sg-close"))?.focus();
     };
@@ -439,7 +443,8 @@ const siegeGame=(()=>{
     for(const [a,b] of [
       ["準備期間","始める前に、0分・5分・10分から選ぶ。その間は、夜の敵も相手の召喚も来ない。0分では、始まってすぐに出撃でき、26秒で最初の夜が来る。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
       ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。5夜ごとに、おにぎり部長が来る。"],
-      ...(match?.net?[]:[["出陣","左の「出陣」かTキーで、工区長が自分で戦場に出る。武器は4種類で、近くの敵を自動で攻撃する。赤い円は敵の攻撃。円が黄色く光った時に回避すると、3秒間強くなる。倒れると次の夜まで戻れない。出陣中も、施設の建設と強化はできる。"]]),
+      ["出陣","左の「出陣」かTキーで、工区長が自分の工区の戦場に出る。武器は1つだけ持てる。はじめは拳で、研究の「出陣」の列で剣、弓、槌、鎌を解禁する。武器の攻撃は自動。赤い円は敵の攻撃で、円が黄色く光った時に回避すると、3秒間強くなる。倒れると次の夜まで戻れない。出陣中も、施設の建設と強化はできる。"],
+      ["出陣の技","10種類の技から3つを選んで出る。好きな時に使え、使うと、技ごとの時間がたつまで次を使えない。"+(padOn()?"ボタンは"+gamepad.arts.join("、")+"。":touch()?"右下の3つのボタンで使う。":"1、2、3のキーで使う。")],
       ["掘る","ジェム採掘機は、鉱脈の上下左右に、くっつけて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["置ける場所","施設を選ぶと、置けるマスが緑、置けないマスが赤になる。岩や木は、上に建てると片付く。置けないのは、川、鉱脈、ほかの施設の上、いちばん端の列、索道の範囲の外だけ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
@@ -828,30 +833,50 @@ const siegeGame=(()=>{
   // ---- The foreman in the field -------------------------------------------
   const fighting=()=>!!match&&!match.done&&!!match.me.hero?.out;
   let stickAt=null;
+  // The controller belongs to the foreman, not to the cursor.
+  const afield=()=>fighting()&&!!match.speed&&!desk&&!aiding&&!flagging&&!tool&&chosen<0;
   const walks={ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0],KeyW:[0,-1],KeyD:[1,0],KeyS:[0,1],KeyA:[-1,0]};
   function steer(){
-    let x=0,y=0;for(const k of held)if(walks[k]){x+=walks[k][0];y+=walks[k][1]}
+    let x=0,y=0;if(waiting())return {x,y};for(const k of held)if(walks[k]){x+=walks[k][0];y+=walks[k][1]}
     if(stickAt){x+=stickAt.x;y+=stickAt.y}if(padOn()){x+=gamepad.lean.x;y+=gamepad.lean.y}
     const n=Math.max(1,Math.hypot(x,y));return {x:x/n,y:y/n};
   }
   function roll(){if(!fighting()||waiting()||!match.speed)return;const d=steer();if(F.dodge(match.me,d.x,d.y))drain()}
+  function unleash(n){if(!fighting()||waiting()||!match.speed)return;if(F.cast(match.me,n,steer()))drain();else play("deny",{loud:.5})}
   function follow(dt){const h=match.me.hero,x=(h.px+(h.x-h.px)*soft)*Z+H,y=(h.py+(h.y-h.py)*soft+match.my.oy)*Z+H,k=1-Math.exp(-dt*9);goal=goal&&{...goal,wx:x,wy:y,px:dom.view.width/2,py:dom.view.height/2};cam.x+=(x-cam.x)*k;cam.y+=(y-cam.y)*k;hold()}
-  // The button: go out, come back, or (by day) choose a weapon and wait for the night.
+  const fists=()=>padOn()?"スティックで移動、"+gamepad.ok+"で回避、"+gamepad.arts.join("・")+"で技":touch()?"なぞって移動、右下で回避と技":"WASDで移動、スペースで回避、1・2・3で技";
+  function sally(){const s=match.me,h=s.hero;select("");choose(-1);if(!F.enter(s))say(h.wait>0?"あと"+Math.ceil(h.wait)+"秒で出陣できる":"今は出陣できない",1.8);drain()}
+  // The button: go out, come back, or choose the weapon and the skills. Once chosen, the next nights go without the panel.
   function muscle(){
-    if(!match||match.done||waiting()||match.me.over||!match.me.hero)return;const s=match.me,h=s.hero;
+    if(!match||match.done||waiting()||match.me.over||!match.me.hero)return;const s=match.me,h=s.hero,later=!(s.phase==="night"||s.foes.length);
     if(h.out){h.ready=false;F.leave(s);drain();return}
-    if(h.down){say("工区長は手当て中。次の夜に出陣できる",2);play("deny");return}
-    const list=make("div","sg-row two sg-arms"),later=!(s.phase==="night"||s.foes.length),mark=()=>[...list.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===h.w)));
-    for(const [id,w] of Object.entries(F.weapons)){const b=push("","tool",()=>{h.w=bag.weapon=id;store();mark();play("pick")});b.dataset.id=id;b.append(make("span","",w.name),make("small","",w.note));list.append(b)}
-    mark();
-    const go=push(later?h.ready?"この武器で、次の夜も出陣する":"次の夜から出陣する":"出陣する","primary",()=>{shut();if(later){h.ready=true;say("夜になったら出陣する",2.4);play("cable")}else{select("");choose(-1);if(!F.enter(s))say(h.wait>0?"あと"+Math.ceil(h.wait)+"秒で出陣できる":"今は出陣できない",1.8);drain()}},true);
-    const how=padOn()?"スティックで移動、"+gamepad.ok+"で回避。":touch()?"地図を指でなぞって移動、右下のボタンで回避。":"WASDか矢印キーで移動、スペースで回避。";
-    panel({title:"工区長の出陣",tag:"武器を選ぶ",kind:"menu",light:true,escape:shut,body:[list,make("p","","近くの敵には自動で攻撃する。"+how+"\n赤い円は敵の攻撃。円が黄色く光った時に回避すると「ジャスト回避」。3秒間、攻撃が強くなり、まわりの敵が遅くなる。\n倒れると、次の夜まで戻れない。"),go,...(later&&h.ready?[push("出陣をやめる","tool",()=>{h.ready=false;shut();say("次の夜は出陣しない",1.8)})]:[]),push("戻る","tool",shut)]});
+    if(h.down&&!later){say("工区長は手当て中。次の夜に出陣できる",2);play("deny");return}
+    if(!later&&match.geared){sally();return}
+    const list=make("div","sg-row sg-arms"),kit=make("div","sg-row sg-kit"),count=make("small","sg-count");
+    const mark=()=>{
+      for(const b of list.children)b.setAttribute("aria-pressed",String(b.dataset.id===h.w));
+      for(const b of kit.children){const n=h.skills.indexOf(b.dataset.id);b.setAttribute("aria-pressed",String(n>=0));put(b.lastChild,"textContent",n<0?"":String(n+1))}
+      put(count,"textContent",h.skills.length+" / "+F.slots);go.disabled=h.skills.length<F.slots;put(go,"textContent",go.disabled?"技をあと"+(F.slots-h.skills.length)+"つ選ぶ":later?h.ready?"この装備で、次の夜も出陣する":"次の夜から出陣する":"出陣する");
+    };
+    for(const [id,w] of Object.entries(F.weapons)){
+      const own=F.owns(s,id),b=push("","tool",()=>{if(!own){shut();research(w.study);return}h.w=bag.weapon=id;store();mark();play("pick")});b.dataset.id=id;b.dataset.shut=String(!own);
+      b.append(copied(F.blade(id)),make("span","",w.name),make("small","",own?w.note:"研究で解禁（"+S.study[w.study].cost+"点）"));list.append(b);
+    }
+    for(const [id,k] of Object.entries(F.skills)){
+      const b=push("","tool",()=>{const n=h.skills.indexOf(id);if(n>=0)h.skills.splice(n,1);else if(h.skills.length<F.slots)h.skills.push(id);else{say("技は3つまで。外したい技を先に押す",1.8);play("deny");return}if(h.skills.length===F.slots){bag.skills=[...h.skills];store()}mark();play("pick")});b.dataset.id=id;
+      b.append(copied(F.tile(id)),make("span","",k.name),make("small","",k.note),make("em","",k.wait+"秒"),make("b"));kit.append(b);
+    }
+    const leaveIt=()=>{if(h.skills.length<F.slots)h.skills=[...bag.skills];shut()};
+    const go=push("出陣する","primary sg-go",()=>{shut();match.geared=true;if(later){h.ready=true;say("夜になったら出陣する",2.4);play("cable")}else sally()},true);
+    const head=(text,more)=>{const n=make("h3","",text);if(more)n.append(more);return n};mark();
+    panel({title:"工区長の出陣",tag:match.net?"オンライン中は時間が止まりません":"",kind:"arms",light:true,escape:leaveIt,body:[head("武器　1つ持つ"),list,head("技　3つ選ぶ　",count),kit,make("p","","武器の攻撃は自動、技は自分で使う。"+fists()+"。\n赤い円は敵の攻撃。円が黄色く光った時に回避すると、3秒間強くなる。倒れると次の夜まで戻れない。"),go,...(later&&h.ready?[push("出陣をやめる","tool",()=>{h.ready=false;leaveIt();say("次の夜は出陣しない",1.8)})]:[]),push("戻る","tool",leaveIt)]});
   }
-  function news(v,s){
+  function news(v,s,more){
     const h=s.hero;
-    if(v==="out"){if(match.speed>1)setSpeed(1);select("");choose(-1);sortie(false);held.clear();goal=null;play("start");if(!match.fought){match.fought=true;say((padOn()?"スティックで移動、"+gamepad.ok+"で回避":touch()?"なぞって移動、右下で回避":"WASDで移動、スペースで回避")+"。攻撃は自動",4.5)}}
-    else if(v==="hit")play({sword:"rapid",bow:"gun",hammer:"heavy",sickle:"frost"}[h.w],{loud:1.5});
+    if(v==="out"){if(match.speed>1)setSpeed(1);select("");choose(-1);sortie(false);held.clear();goal=null;play("start");if(!match.fought){match.fought=true;say(fists()+"。攻撃は自動",5)}}
+    else if(v==="skill"){const id=more;play({rush:"rapid",ball:"heavy",dogs:"cable",rail:"tesla",frost:"frost",phoenix:"burst",bombs:"cannon",orbit:"ready",siren:"horn",ration:"ready"}[id]||"ready",{loud:1.7,rate:id==="dogs"?1.5:1});say(F.skills[id].name+"！",.9)}
+    else if(v==="zap")play("tesla",{loud:1.2});
+    else if(v==="hit")play({fist:"rapid",sword:"rapid",bow:"gun",hammer:"heavy",sickle:"frost"}[h.w],{loud:1.5});
     else if(v==="roll"){if(typeof sample==="function")sample("evade",.14,.1);else play("cable",{rate:1.6})}
     else if(v==="just"){if(typeof sample==="function")sample("evade",.24,.1);play("ready",{rate:1.5,loud:1.6});say("ジャスト回避！",1)}
     else if(v==="hurt")play("strike",{rate:1.4,loud:.7});
@@ -873,7 +898,8 @@ const siegeGame=(()=>{
     if(!match||e.ctrlKey||e.metaKey||e.altKey)return;
     e.stopPropagation();const code=e.code;
     if(!e.isTrusted){
-      if(fighting()&&match.speed&&!desk&&chosen<0){if(code==="Space")roll();else if(code==="Escape")pause();e.preventDefault();return}
+      if(code==="KeyT"){muscle();e.preventDefault();return}
+      if(afield()){if(code==="Space")roll();else if(code==="Escape")pause();else if(code.startsWith("Digit"))unleash(code.slice(-1)-1);e.preventDefault();return}
       // A controller steers a cursor instead of the view, and walks through the panel of a chosen building.
       if(flagging){
         // The signal follows the stick, over every yard.
@@ -900,6 +926,7 @@ const siegeGame=(()=>{
     if(fighting()&&match.speed&&!desk){
       if(walks[code]){e.preventDefault();held.add(code);return}
       if(code==="Space"||code==="ShiftLeft"||code==="ShiftRight"){e.preventDefault();if(!e.repeat)roll();return}
+      if(/^(Digit|Numpad)[123]$/.test(code)){e.preventDefault();if(!e.repeat)unleash(code.slice(-1)-1);return}
     }
     if(moves[code]){e.preventDefault();held.add(code)}
     else if(code==="Space"){e.preventDefault();if(!e.repeat&&!match.net)setSpeed(match.speed?0:match.was||1)}
@@ -972,7 +999,7 @@ const siegeGame=(()=>{
     const st=d.stat;put(st.ore.n,"textContent",s.free?"∞":short(s.ore));put(st.ore.more,"textContent",s.income?"+"+Math.round(s.income)+"/秒":"");put(st.rice.n,"textContent",short(s.rice));
     put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1))*S.support(s,b).work:0),0))+"/秒");
     d.speed.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");d.aim.setAttribute("aria-pressed",String(ranges));
-    const h=s.hero;d.fight.hidden=!h;d.evade.hidden=!h?.out||!touch()||padOn();if(h){const word=h.out?"戻る":h.down?"手当て中":"出陣";put(d.fight.children[1],"textContent",word);d.fight.setAttribute("aria-pressed",String(h.out||h.ready));d.fight.classList.toggle("ready",!h.out&&!h.down&&(s.phase==="night"||s.foes.some(o=>o.sent)));d.root.dataset.fight=String(h.out);d.evade.classList.toggle("rest",h.rollCd>0)}else d.root.dataset.fight="false";
+    const h=s.hero;d.fight.hidden=!h;d.evade.hidden=!h?.out||!touch()||padOn();if(h){const word=h.out?"戻る":h.down?"手当て中":"出陣";put(d.fight.children[1],"textContent",word);d.fight.setAttribute("aria-pressed",String(h.out||h.ready));d.fight.classList.toggle("ready",!h.out&&!h.down&&(s.phase==="night"||s.foes.some(o=>o.sent)));d.root.dataset.fight=String(h.out);d.evade.classList.toggle("rest",h.rollCd>0);d.arts.hidden=!h.out;if(h.out)[...d.arts.children].forEach((b,n)=>{const id=h.skills[n],k=F.skills[id],left=Math.max(0,h.rest[id]||0);if(b.dataset.id!==id){b.dataset.id=id;b.firstChild.replaceChildren(copied(F.tile(id)));b.title=k.name;b.setAttribute("aria-label",k.name)}b.style.setProperty("--k",(left/k.wait*100).toFixed(1)+"%");b.dataset.rest=String(left>0);put(b.children[1],"textContent",padOn()?gamepad.arts[n]:String(n+1));put(b.lastChild,"textContent",left>0?String(Math.ceil(left)):"")})}else d.root.dataset.fight="false";
     d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.gather.hidden=match.solo;d.spy.hidden=match.solo||!!h?.out;d.mate.hidden=!match.pair;if(match.pair){d.mate.setAttribute("aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){d.gather.setAttribute("aria-pressed",String(desk));put(d.reserve,"textContent",s.stock.length?String(s.stock.length):"");d.gather.classList.toggle("ready",!S.prep(s)&&S.room(s)>0&&S.stocked(s)>=S.room(s));d.gather.classList.toggle("set",!!s.sortie);if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
       const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=S.small.includes(o.type)?"small":o.type;n[k]=(n[k]||0)+1}
@@ -1233,7 +1260,7 @@ const siegeGame=(()=>{
       zone(g,s,served(s),"#6cdcff",0);
       if(kind.on){const c=Math.floor(time*3)%2?"#fff6bd":"#eda236";for(const i of p.lumps)if(sight(X(i)*Z,Y(i)*Z))frame(g,X(i)*Z,Y(i)*Z,S.crew(s,i)>=4?"#8f8990":c,.25)}
     }
-    const near=s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z)),boss=mine&&s.hero?.out?s.hero:null;
+    const near=s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z)),boss=s.hero?.out&&!s.over?s.hero:null;
     const pace=S.haste(s)*S.STEP*soft,on=(c,a,b)=>Math.min(1,c.t+pace/Math.max(1,S.gap(a,b)));
     if(close)for(const c of s.crates){
       const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)],post=i=>net.link.has(i);if(post(a)&&post(b))continue;
@@ -1264,7 +1291,7 @@ const siegeGame=(()=>{
     }]);
     row.sort((a,b)=>a[0]-b[0]);for(const [,fn] of row)fn();
     // The foreman walks the ropeways over the roofs, so nothing ever hides them or the ground about to be struck.
-    if(boss){F.ground(g,s,time);F.body(g,s,time,soft,glow)}
+    if(boss){if(mine){boss.who=typeof siegeAvatar!=="undefined"?siegeAvatar.mine||0:0;F.ground(g,s,time)}F.body(g,s,time,soft,glow,team,mine)}
     for(const [a,p] of net.link)if(p>=0)beam(g,a,p,time);
     if(close)for(const c of s.crates){const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)];if(!net.link.has(a)||!net.link.has(b))continue;const top=i=>i===coreAt?122:50,q=on(c,a,b),x=(X(a)+(X(b)-X(a))*q)*Z+H,y=(Y(a)+(Y(b)-Y(a))*q)*Z+H-top(a)+(top(a)-top(b))*q;if(sight(x,y))parcel(g,x,y,c.kind)}
     if(ranges&&mine){zone(g,s,served(s),"#6cdcff",0);for(const [k,c] of [["cannon","#ffa32e"],["gun","#ffdb5c"],["tesla","#86d8fb"],["laser","#ff7a54"],["lamp","#fff6bd"],["shield","#8cf3d0"]]){const list=s.b.filter(b=>b?.k===k&&!b.raise).map(b=>[b.i,S.reach(s,b)]);if(list.length)zone(g,s,list,c,.07)}}
@@ -1279,7 +1306,7 @@ const siegeGame=(()=>{
       A.shine(g,x,y,26,"#ff8b3a",.8);g.fillStyle=ink;g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle="#ffd873";g.beginPath();g.arc(x-1,y-1,5.5,0,7);g.fill();g.fillStyle="#fffbd0";g.fillRect(x-4,y-5,4,4);glow(x,y,70,"#ff9a40",.8);if(often(40))throwBit(x+o.ox*Z,y+o.oy*Z,0,-10,.35,"#ffa84c",4);
     }
     for(const e of s.fx)if(e.t>=0)effect(g,e,o,glow);
-    if(o.fell<Infinity||s.mirror){for(const e of s.fx)if(o.kind==="net"||o.fell<Infinity)e.t+=dt;s.fx=s.fx.filter(e=>e.t<.75)}
+    if(o.fell<Infinity||s.mirror){for(const e of s.fx)if(o.kind==="net"||o.fell<Infinity)e.t+=dt;s.fx=s.fx.filter(e=>e.t<(e.life||.75))}
     if(!s.free&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.drawImage(boss?lantern(clouds(s),boss,HT):clouds(s),0,0,WD,HT);g.imageSmoothingEnabled=soft}
     g.restore();
   }
@@ -1354,7 +1381,7 @@ const siegeGame=(()=>{
   const spot=i=>{const r=dom.view.getBoundingClientRect(),[ox,oy]=origin();return [r.left+((X(i)*Z+H)*cam.z+ox)/dpr,r.top+(((Y(i)+myTop())*Z+H)*cam.z+oy)/dpr]};
 
   document.getElementById("siege-open")?.addEventListener("click",()=>{siegeSound.load();siegeMusic.load();lobby()});
-  if(typeof gamepad!=="undefined")gamepad.register?.(()=>!!match&&!match.done&&!dom.sheet.open&&![...document.querySelectorAll("dialog[open]")].some(d=>d!==dom.root));
+  if(typeof gamepad!=="undefined")gamepad.register?.(()=>!!match&&!match.done&&!dom.sheet.open&&![...document.querySelectorAll("dialog[open]")].some(d=>d!==dom.root)&&(afield()?"field":true));
   return {allies,speak,plant,hand,get aiding(){return aiding},get flagging(){return flagging},setLook,lobby,setup,begin,leave,select,visit,research,sortie,depart,get plan(){return plan},get desk(){return desk},centre,cam,cellAt,get tool(){return tool},get cursor(){return cur},get chosen(){return chosen},
-    get match(){return match},roll,muscle,spot,draw,choose};
+    get match(){return match},roll,unleash,muscle,spot,draw,choose};
 })();
