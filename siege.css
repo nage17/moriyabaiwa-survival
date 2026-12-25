@@ -560,3 +560,25 @@
 @media (pointer: coarse) { #siege .sg-souls { right: calc(24px + env(safe-area-inset-right)); bottom: calc(340px + env(safe-area-inset-bottom)); } #siege .sg-souls button { width: 64px; height: 64px; } .sg-souls canvas { width: 58px; height: 58px; } .sg-souls kbd { display: none; } }
 @media (pointer: coarse) and (max-width: 559px), (pointer: coarse) and (max-width: 759px) and (min-height: 540px) { #siege .sg-souls { right: calc(6px + env(safe-area-inset-right)); bottom: calc(456px + env(safe-area-inset-bottom)); flex-direction: column; gap: 6px; } #siege .sg-souls button { width: 58px; height: 58px; } .sg-souls canvas { width: 52px; height: 52px; } }
 @media (pointer: coarse) and (max-height: 539px) and (min-width: 560px) { #siege .sg-souls { right: calc(236px + env(safe-area-inset-right)); bottom: calc(104px + env(safe-area-inset-bottom)); flex-direction: column; gap: 8px; } #siege .sg-souls button { width: 58px; height: 58px; } .sg-souls canvas { width: 52px; height: 52px; } }
+/* Bosses: the menu of their building, and the news of a summons that everybody sees. */
+.sg-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin: 0 0 4px; }
+#siege .sg-ways button { min-height: 34px; padding: 2px 4px; font-size: 13px; } #siege .sg-ways button[aria-pressed=true] { background: #1f5a68; border-color: #8cf3d0; }
+.sg-boss { margin: 0; font-size: 13px; line-height: 1.35; } .sg-lair progress { width: 100%; height: 8px; accent-color: #d070ff; } .sg-lair .sg-role { margin: 0; font-size: 13px; }
+.sg-lair .sg-units button { grid-template-columns: 28px minmax(0, 1fr) !important; } .sg-lair .sg-units canvas { width: 28px; height: 32px; } .sg-lair .sg-units small { grid-column: 1 / -1; } .sg-lair .sg-units b { font-size: 12px; } #siege .sg-lair .sg-study { position: sticky; bottom: 0; }
+.sg-show { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 18px; pointer-events: none; animation: sg-show 2.6s both; }
+.sg-show[hidden] { display: none; }
+.sg-show::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 132px; transform: translateY(-50%); background: linear-gradient(90deg, #100f1900, #170d26f2 22%, #170d26f2 78%, #100f1900); border-block: 3px solid #a166e8; }
+.sg-show[data-foe=true]::before { border-color: #ff4d3d; }
+.sg-show > * { position: relative; } .sg-show canvas { height: 116px; width: auto; max-width: 30vw; object-fit: contain; animation: sg-loom .5s both; }
+.sg-show p { margin: 0; display: grid; gap: 2px; max-width: 62vw; } .sg-show b { font-weight: 400; font-size: clamp(18px, 3.4vw, 32px); line-height: 1.2; color: #fff9e6; } .sg-show small { font-size: 15px; color: #ffd667; }
+.sg-show[data-last=true] { animation-duration: 4s; background: radial-gradient(circle, #2a083c30, #0a0216c8); }
+.sg-show[data-last=true]::before { height: 196px; border-color: #ff70f0; box-shadow: 0 0 60px #c040ff; }
+.sg-show[data-last=true]::after { content: ""; position: absolute; inset: 0; background: #e8a0ff; animation: sg-flash 1.1s both; }
+.sg-show[data-last=true] canvas { height: 180px; animation-duration: 1.4s; } .sg-show[data-last=true] small:first-child { font-size: 19px; color: #ff9cf4; letter-spacing: .14em; }
+#siege.sg-doom .sg-view { animation: sg-quake .16s 7 alternate; }
+@keyframes sg-show { 0%, 100% { opacity: 0; } 9%, 86% { opacity: 1; } }
+@keyframes sg-loom { from { transform: scale(1.7); filter: brightness(0); } to { transform: none; filter: none; } }
+@keyframes sg-flash { 0% { opacity: 0; } 12% { opacity: .5; } 100% { opacity: 0; } }
+@keyframes sg-quake { from { transform: translate(-4px, 2px); } to { transform: translate(4px, -3px); } }
+@media (max-height: 539px) { .sg-show canvas { height: 84px; } .sg-show::before { height: 100px; } .sg-show[data-last=true] canvas { height: 120px; } .sg-show[data-last=true]::before { height: 136px; } }
+@media (prefers-reduced-motion: reduce) { #siege.sg-doom .sg-view, .sg-show canvas, .sg-show[data-last=true]::after { animation: none; } .sg-show[data-last=true]::after { display: none; } }

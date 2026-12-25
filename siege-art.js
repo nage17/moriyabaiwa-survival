@@ -285,8 +285,35 @@ const siegeArt=(()=>{
   const face24=a=>((Math.round(-a*12/Math.PI)%24)+24)%24;
   const level=(n,col)=>make("lv"+n+col,String(n).length*8+2,14,g=>{g.imageSmoothingEnabled=false;const c=number(n,col);g.drawImage(c,0,0,c.width*2,c.height*2)});
   function rank(g,x,y,lv){const c=level(lv,lv>=S.maxLevel?"#ffd667":lv>=7?"#ffe6a0":"#ffffff");g.drawImage(c,Math.round(x-c.width/2),y+17)}
+  // The bosses' gate: a ring of gold between four black pillars, on a round dais. Painted here, not in the atlas. It stands on [46,62].
+  function shrine(team,lv){
+    const t=tier(lv),m=teams[team];
+    return sheet("altar"+team+t,92,106,e=>{
+      e.ball("iron",46,82,38,17,{dim:.12});e.ball(t>1?"gold":"steel",46,78,35,15,{dim:t>1?.2:.1});e.ball("iron",46,77,31,12.6,{dim:.1});e.ball("violet",46,77,25,9.4,{dim:.24});
+      for(let n=0;n<12;n++){const a=n*Math.PI/6;e.px(46+Math.cos(a)*28,77+Math.sin(a)*11,"gold",4)}
+      const pillar=(x,y,h)=>{e.slab("iron",[x-5,y,x-4,y-h+6,x,y-h,x+4,y-h+6,x+5,y],{base:.42,seam:true});e.line(x-2,y-h+7,x-2,y-4,"iron",4);e.box(m,x-3,y-h+12,6,13,{base:.6});e.px(x,y-h+17,"gold",5);e.ball("violet",x,y-h-3,3,4,{seam:true});e.box(t?"gold":"steel",x-6,y-3,12,5,{base:.55})};
+      pillar(17,70,38);pillar(75,70,38);
+      e.ring("iron",46,46,28,19,{seam:true});e.ring("gold",46,46,25.6,21.4);for(let n=0;n<8;n++){const a=n*Math.PI/4+.39;e.ball(n%2?m:"violet",46+Math.cos(a)*23.5,46+Math.sin(a)*23.5,2.6)}
+      e.slab("bone",[24,31,14,20,15,8,21,17,31,24],{base:.6,seam:true});e.slab("bone",[68,31,78,20,77,8,71,17,61,24],{base:.6,seam:true});
+      e.star(t>1?"gold":m,46,17,t?12:10,{base:.62,seam:true});e.px(46,17,"gold",5);
+      pillar(10,90,t?34:28);pillar(82,90,t?34:28);if(t)for(const x of [30,62])e.flame(x,86,.8,"violet");
+    });
+  }
+  // The mouth of the gate turns behind the ring; it burns red while a rite is under way.
+  function gateway(g,s,b,x,y,team,time){
+    const hot=s.boss?.left>0,rest=!hot&&(s.boss||s.bossWait>0),c=shrine(team,b.lv);
+    g.save();g.beginPath();g.arc(x,y-16,20,0,7);g.clip();g.fillStyle="#0d0618";g.fillRect(x-22,y-38,44,44);
+    if(!rest)for(let n=0;n<3;n++){g.globalAlpha=.75;g.strokeStyle=hot?["#ff4d3d","#ffb040","#ffe8b0"][n]:["#6c3ab0","#a166e8","#e6c8ff"][n];g.lineWidth=7-n*2;const a=time*(hot?7:1.6)+n*2.1;g.beginPath();for(let k=0;k<14;k++){const q=a+k*.36,r=19-k*1.3;g.lineTo(x+Math.cos(q)*r,y-16+Math.sin(q)*r)}g.stroke()}
+    g.restore();g.globalAlpha=1;g.drawImage(c,x-46,y-62);
+    if(b.flash>0){g.globalCompositeOperation="lighter";g.globalAlpha=.35;g.drawImage(c,x-46,y-62);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
+    if(hot){g.globalCompositeOperation="lighter";shine(g,x,y-16,58+10*Math.sin(time*9),"#ff5a30",.7);g.globalCompositeOperation="source-over"}
+  }
   function building(g,s,b,team,time){
     const x=S.X(b.i)*Z+H,y=S.Y(b.i)*Z+H+4,k=b.k,live=!b.raise&&!!(b.work>0||b.busy>0||s.mirror);
+    if(k==="altar"){
+      if(!b.raise){gateway(g,s,b,x,y,team,time);rank(g,x,y+12,b.lv);return}
+      const c=shrine(team,1),h=Math.max(2,Math.round(106*(1-b.raise/b.span)));g.globalAlpha=.28;g.drawImage(c,x-46,y-62);g.globalAlpha=1;g.drawImage(c,0,106-h,92,h,x-46,y+44-h,92,h);return;
+    }
     if(b.raise){
       // Scaffolding fills from the ground up.
       const a=map[look(k,team,1)],h=Math.max(2,Math.round(a[3]*(1-b.raise/b.span)));if(!ready)return;
@@ -316,7 +343,9 @@ const siegeArt=(()=>{
 
   // ---- The small fry of the main game ------------------------------------
   // Their sealed faces are used only when the gate has already opened them in memory.
-  const sealed={yopi:"yopinaga",izumi:"izumi",fuse:"fuse",claw:"leftFuse",poison:"poison",water:"water",rice:"onigiri",chief:"captain"};
+  const sealed={yopi:"yopinaga",izumi:"izumi",fuse:"fuse",claw:"leftFuse",poison:"poison",water:"water",rice:"onigiri",chief:"captain",dragon:"dragon",myth:"myth",tank:"tank",master:"master",intelli:"intelli",rocks:"rock0",fusion:"fusion",legend:"legend",naito:"naito"};
+  // The part of a picture that holds the figure, where the rest of it is empty.
+  const cuts={legend:[123,123,254,254]},auras={dragon:"#8ef060",myth:"#6cb4ff",tank:"#ff993e",master:"#ff6a49",intelli:"#ffe07a",rocks:"#6ceaff",fusion:"#bc86ff",legend:"#ffcb56",naito:"#d060ff"};
   const face=k=>typeof enemyArt!=="undefined"&&enemyArt[sealed[k]]||null;
   // The shadow, and the ring of those who were summoned. x and y: where the feet stand.
   function footing(g,x,y,h,ring){
@@ -330,13 +359,26 @@ const siegeArt=(()=>{
     const d=S.troops[f.type],air=f.air>0?Math.sin((1-f.air/.35)*Math.PI)*30:0,x=fx*Z+H,y=fy*Z+H,walk=f.step*7,hop=Math.abs(Math.sin(walk))*3.4+air,h=46*d.size,art=face(f.type),foot=y+h*.36,lv=f.lv||0;
     // Those who were summoned stand on a ring of their side's colour, and a high level burns.
     g.imageSmoothingEnabled=true;footing(g,x,foot-2,h,f.sent?glow[team]:"");
-    if(lv>=4&&!plain){const c=lv>=7?"#ff7a2a":"#b060ff";g.globalCompositeOperation="lighter";shine(g,x,foot-h*.5,h*(.8+.08*Math.sin(time*7+f.id)),c,.5);g.globalCompositeOperation="source-over";g.fillStyle=lv>=7?"#ffd060":"#dcb2ff";for(let n=0;n<(lv>=7?5:3);n++){const t=(time*1.3+n*.37+f.id*.13)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x+Math.sin(n*2.4+f.id)*h*.4),Math.round(foot-t*h*1.2),3,3)}g.globalAlpha=1}
+    if(d.boss){g.globalCompositeOperation="lighter";shine(g,x,foot-h*.45,h*(1.05+.07*Math.sin(time*4)),auras[f.type],.42);g.globalCompositeOperation="source-over"}
+    else if(lv>=4&&!plain){const c=lv>=7?"#ff7a2a":"#b060ff";g.globalCompositeOperation="lighter";shine(g,x,foot-h*.5,h*(.8+.08*Math.sin(time*7+f.id)),c,.5);g.globalCompositeOperation="source-over";g.fillStyle=lv>=7?"#ffd060":"#dcb2ff";for(let n=0;n<(lv>=7?5:3);n++){const t=(time*1.3+n*.37+f.id*.13)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x+Math.sin(n*2.4+f.id)*h*.4),Math.round(foot-t*h*1.2),3,3)}g.globalAlpha=1}
     if(f.cry==="guard"){g.strokeStyle="#bfe6ff";g.lineWidth=3;g.globalAlpha=.75;g.beginPath();g.ellipse(x,foot-h*.5,h*.52,h*.66,0,0,7);g.stroke();g.globalAlpha=1}
     else if(f.cry==="charge")for(let n=0;n<3;n++){g.globalAlpha=.75-n*.2;g.fillStyle=n?"#ff8a50":"#ffe08a";const q=Math.round(((time*2.5+n*.37+f.id*.2)%1)*h*.5);g.fillRect(Math.round(x-h*.72+n*h*.68),Math.round(foot-h*.25-q),5,Math.round(h*.4))}
     g.globalAlpha=1;const veiled=f.cry==="smoke"&&!(f.veil<=0);if(veiled)g.globalAlpha=.5;
     g.save();g.translate(x,foot-hop);g.rotate(Math.sin(walk)*.07);if(!air){const q=Math.sin(walk*2)*.035;g.scale(1+q,1-q)}
     let tall=h*1.35;
-    if(art){
+    const swing=f.cast?Math.max(0,1-f.cast.t/f.cast.marks[0].T):0;
+    // The warrior is the same figure that the foreman can be possessed by.
+    if(f.type==="legend"&&!plain&&typeof siegeSpirit!=="undefined"&&siegeSpirit.figure(g,"legend",{x:0,foot:0,a:f.dir?Math.atan2(f.dir[1],f.dir[0]):Math.PI/2,time,step:f.step,swing,size:1.4,keep:f.keep??={}})!==false)tall=h*1.45;
+    else if(art&&d.boss){
+      // Wide figures are held to the same room as tall ones. The dragon looks left in its picture.
+      const pair=f.type==="rocks"&&enemyArt.rock1?[enemyArt.rock1,art]:[art];g.imageSmoothingEnabled=true;
+      for(const [n,p] of pair.entries()){
+        const c=p.crop||cuts[f.type]||[0,0,p.image.width,p.image.height],k=Math.min(tall/c[3],h*1.7/c[2])*(pair.length>1?.78:1),w=c[2]*k,v=c[3]*k,ox=pair.length>1?(n?-.34:.36)*h:0;
+        if(f.hit>0&&typeof flashSprite==="function")p.hit??=flashSprite(p.image,"#fff9e480");
+        g.save();g.translate(ox,pair.length>1?-n*4:0);if(f.type==="dragon"&&(f.dir?f.dir[0]>0:f.X>f.x+.02))g.scale(-1,1);g.drawImage(f.hit>0&&p.hit||p.image,c[0],c[1],c[2],c[3],-w/2,-v,w,v);g.restore();if(pair.length<2)tall=v;
+      }
+    }else if(d.boss){const name="foe_chief"+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):putFlash(g,name,0,-4,auras[f.type]);tall=h*1.15
+    }else if(art){
       const c=art.crop||[0,0,art.image.width,art.image.height],w=tall*c[2]/c[3];g.imageSmoothingEnabled=true;
       if(f.hit>0&&typeof flashSprite==="function")art.hit??=flashSprite(art.image,"#fff9e480");
       g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);
@@ -344,7 +386,7 @@ const siegeArt=(()=>{
     g.restore();g.imageSmoothingEnabled=false;g.globalAlpha=1;
     if(veiled)for(let n=0;n<(plain?2:4);n++){const a=time*1.1+n*1.7+f.id;g.globalAlpha=.42;g.fillStyle=n%2?"#c9c4d6":"#8f8aa2";g.beginPath();g.arc(x+Math.cos(a)*h*.32,foot-h*.4+Math.sin(a*1.3)*h*.3,h*.27,0,7);g.fill();g.globalAlpha=1}
     if(f.ice>0||f.slow>0){g.globalAlpha=f.ice>0?.55:.3;g.fillStyle="#86d8fb";g.beginPath();g.ellipse(x,foot-2,h*.46,h*.2,0,0,7);g.fill();if(f.ice>0){g.fillRect(x-h*.3,foot-h,h*.6,h*.9)}g.globalAlpha=1}
-    if(f.hp<f.max||lv>0){const w=Math.max(24,h*.8),t=Math.round(foot-tall-10);if(f.hp<f.max){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-1),t,w+2,6);g.fillStyle=f.sent?glow[team]:"#ffd36b";g.fillRect(Math.round(x-w/2),t+1,Math.ceil(w*f.hp/f.max),4)}
+    if(f.hp<f.max||lv>0){const w=Math.max(24,h*.8),t=Math.round(foot-tall-10);if(f.hp<f.max&&d.boss){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-2),t-3,w+4,11);g.fillStyle=auras[f.type];g.fillRect(Math.round(x-w/2),t-1,Math.ceil(w*f.hp/f.max),7)}else if(f.hp<f.max){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-1),t,w+2,6);g.fillStyle=f.sent?glow[team]:"#ffd36b";g.fillRect(Math.round(x-w/2),t+1,Math.ceil(w*f.hp/f.max),4)}
       if(lv>1&&!plain){const c=level(lv,"#e2b4ff");g.drawImage(c,Math.round(x-c.width/2),t-14)}}
   }
 
@@ -358,9 +400,10 @@ const siegeArt=(()=>{
       const a=map[name],top=gun?a[5]-56:a[5]-88,w=gun?88:80,h=gun?88:104;c.width=w;c.height=h;
       then(()=>{const g=c.getContext("2d"),x=w/2,y=a[5]-top;put(g,name,x,y);if(gun)put(g,kind+"T"+tag[team]+shape+".21",x,y+turrets[kind]);c.painted?.forEach(fn=>fn())});return c;
     }
+    if(k==="altar")return make("iconaltar"+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,1),0,0)});
     const troop=faceOf(k),art=troop&&face(troop);
-    if(art){const c=art.crop||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
-    const name=troop?"foe_"+troop+"0":gems[k]||(k==="core"?"core"+tag[team]+"0":map[k+tag[team]+"0"]?k+tag[team]+"0":map[k+tag[team]+"0.0"]?k+tag[team]+"0.0":"");
+    if(art){const c=art.crop||cuts[troop]||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
+    const name=troop?"foe_"+(S.troops[troop].boss?"chief":troop)+"0":gems[k]||(k==="core"?"core"+tag[team]+"0":map[k+tag[team]+"0"]?k+tag[team]+"0":map[k+tag[team]+"0.0"]?k+tag[team]+"0.0":"");
     if(name){
       const key="icon"+name;let c=cache.get(key);if(c)return c;c=document.createElement("canvas");cache.set(key,c);
       const a=map[name],[l,t,w,h]=troop?[a[4]-20,a[5]-46,42,50]:k==="core"?[a[4]-94,a[5]-146,190,236]:k==="ore"?[a[4]-36,a[5]-52,74,72]:[a[4]-34,a[5]-62,72,84];c.width=w;c.height=h;
@@ -379,5 +422,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready)(src.painted||=[]).push(draw);return c}
-  return {Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {auras,Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();

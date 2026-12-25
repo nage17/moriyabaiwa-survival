@@ -13,9 +13,9 @@ const siegeAI=(()=>{
   const opening=["mine","mine","quarry","shells","cannon","mine","lab","paddy","cannon","camp"];
   // A study named twice is taken to its second step at that point, and so on.
   const paths=[
-    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","school","sift","repair","optics","electro","camp2","body","rope","load","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","cannon3","powder","laser2","slug","sift","optics","dig","shield","load","cannon4","body","rush","soul","tesla3","powder","depot","hull","laser3","load","body","wall2","powder","cannon4","sift","cheap","coregun"],
-    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","school","dig","sift","camp2","body","optics","load","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","body","load","slug","sift","soul","laser3","powder","depot","hull","grid","powder","cannon4","load","body","cheap","coregun"],
-    ["cannon1","dig","camp1","cannon2","signal","powder","arms","school","sift","camp2","body","dig","optics","load","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","optics","dig","wall2","slug","cannon4","body","load","powder","sift","soul","powder","depot","load","cannon4","body","cheap","coregun"]
+    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","school","sift","repair","optics","electro","camp2","boss1","body","rope","load","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","boss2","cannon3","powder","laser2","slug","sift","optics","dig","shield","load","cannon4","body","rush","soul","tesla3","powder","boss3","depot","hull","laser3","load","body","wall2","powder","cannon4","sift","cheap","boss4","boss5","coregun"],
+    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","school","dig","sift","camp2","boss1","body","optics","load","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","boss2","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","body","load","slug","sift","soul","laser3","powder","boss3","boss4","depot","hull","grid","powder","cannon4","load","body","cheap","coregun"],
+    ["cannon1","dig","camp1","cannon2","signal","powder","arms","school","sift","camp2","boss1","body","dig","optics","load","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","boss2","optics","dig","wall2","slug","cannon4","body","load","powder","sift","soul","powder","boss3","boss4","depot","load","cannon4","body","cheap","coregun"]
   ];
   function create(level,seed,{path,solo=false}={}){
     const roll=S.dice(seed*7+3);
@@ -70,7 +70,7 @@ const siegeAI=(()=>{
   const road=(b,ai)=>E.at(b,"base")<E.trees[b.k].base.length?"base":E.at(b,"b")||!E.at(b,"a")&&(b.i*7+ai.path.length+ai.bent)%2?"b":"a";
   function need(s,ai){
     const p=S.nightPlan(s);let hp=0;for(const k in p.list)hp+=p.list[k]*S.troops[k==="small"?"yopi":k].hp*(k==="chief"?.7:1)*p.vigor;
-    if(!s.solo)hp=hp*.7+(s.rivals||[]).reduce((v,r)=>v+r.b.reduce((n,b)=>n+(b?.k==="camp"?420*S.brood(b.lv)*S.heat(r):0),0)+Math.min(40,r.stock.length)*35*S.heat(r),0)+300*S.heat(s);
+    if(!s.solo)hp=hp*.7+(s.rivals||[]).reduce((v,r)=>v+r.b.reduce((n,b)=>n+(b?.k==="camp"?420*S.brood(b.lv)*S.heat(r):0),0)+Math.min(40,r.stock.length)*35*S.heat(r),0)+300*S.heat(s)+(s.rivals||[]).reduce((v,r)=>v+(r.boss?S.troops[r.boss.type].hp*.6:S.altar(r)?500:0)*S.heat(r),0);
     return hp/17*ai.guard*(s.heed?.until>s.t?1.35:1);
   }
   function wish(s,ai){
@@ -104,7 +104,7 @@ const siegeAI=(()=>{
     const add=(g,w)=>{if(g)list.push({...g,w})},up=(k,w)=>{const b=ups(k);if(b)list.push({up:b.i,w:w*60/S.upgradePrice(s,b)})};
     if(have.mine<16)add(get("mine"),3*ai.dig);up("mine",4*ai.dig);up("lab",1.6);if(s.lv<S.maxLevel)list.push({up:s.g.core,w:1.8*60/S.upgradePrice(s,S.centre(s))});up("paddy",.5);
     if(have.paddy<3)add(get("paddy"),.6);
-    if(!s.solo){if(have.camp<(s.tall?6:4))add(get("camp"),1.4*ai.army);up("camp",3*ai.army)}
+    if(!s.solo){if(have.camp<(s.tall?6:4))add(get("camp"),1.4*ai.army);up("camp",3*ai.army);if(!have.altar)add(get("altar"),4);else up("altar",1.4*ai.army)}
     up("cannon",.8);up("gun",.8);up("tesla",1);up("laser",1.2);
     if(ai.level!=="easy"){
       const b=s.b.filter(b=>b&&worth[b.k]&&!b.raise&&b.lv>2&&!E.next(b,road(b,ai)).shut&&E.next(b,road(b,ai)).step).sort((a,b)=>b.lv+threat(s,b.i)*.3-a.lv-threat(s,a.i)*.3)[0];
@@ -145,12 +145,21 @@ const siegeAI=(()=>{
     const cry=cries[ai.roll()<.5?0:1+ai.roll(2)],rich=s.rice>=S.cryPrice(cry,have+chief)+(ai.power?S.powers.feast.rice*.6:0);
     S.launch(s,{gates:list.slice(0,two?2:1).map(v=>v[1]),form,cry:rich&&s.night>(hard?1:3)?cry:"none"});
   }
+  // A boss: the strongest it can pay for, over the bridge that is held the thinnest. It saves up for one now and then.
+  function loose(s,ai,rival){
+    if(!rival||s.boss||s.bossWait>0||S.prep(s)||s.halt>s.t||!S.altar(s)||s.hp<s.max*.35)return;
+    const can=S.lair.filter(k=>S.canBoss(s,k)),best=can.filter(k=>!S.bossBar(s,k)).pop();if(!best){ai.vow=null;return}
+    // Waiting a little may bring a greater one within reach.
+    const top=S.bosses[can[can.length-1]].ore;ai.vow??=s.t;if(S.bosses[best].ore<top*.8&&s.t-ai.vow<(ai.level==="hard"?20:35))return;
+    ai.vow=null;const same=can.filter(k=>!S.bossBar(s,k)&&S.bosses[k].need===S.bosses[best].need),pick=best==="naito"?best:same[ai.roll(same.length)];
+    const way=s.spans.map((r,n)=>[guard(rival,r)+Math.abs(r-s.g.cy)*4+ai.roll()*90,n]).sort((a,b)=>a[0]-b[0])[0][1];S.callBoss(s,pick,ai.level==="easy"?-1:way);
+  }
   function think(s,ai,rival,dt){
     if(s.over)return;ai.wait-=dt;if(ai.wait>0)return;
     ai.wait=ai.pace*(.7+.6*ai.roll());ai.n++;if(ai.roll()<ai.slip)return;
     const seen={},id=ai.path.find(id=>(seen[id]=(seen[id]||0)+1)>S.rank(s,id)&&S.ready(s,id));if(id&&s.rp>=S.fee(s,id))S.learn(s,id);
     if(ai.n%(ai.level==="hard"?6:3)===0)muster(s,ai,rival);
-    if(!s.solo)strike(s,ai,rival);
+    if(!s.solo){strike(s,ai,rival);loose(s,ai,rival)}
     if(ai.power){
       if(s.hp<s.max*.55&&s.rice>=S.powers.feast.rice)S.use(s,"feast");
       if(s.rice>=S.powers.raid.rice+(s.hp<s.max*.7?S.powers.feast.rice:0)&&!s.cool.raid){
