@@ -1117,11 +1117,14 @@ const siegeGame=(()=>{
       g.save();g.translate(x+Math.cos(a)*b*5*z,y+Math.sin(a)*b*5*z);g.rotate(a);g.scale(z,z);for(const [c,o] of [[ink,2.5],["#7a1420",0]]){g.fillStyle=c;g.beginPath();g.moveTo(11+o*1.5,0);g.lineTo(-8-o,-9-o);g.lineTo(-4-o*.3,0);g.lineTo(-8-o,9+o);g.fill()}g.fillStyle="#ff4d3d";g.beginPath();g.moveTo(10,0);g.lineTo(-7,-8);g.lineTo(-4,0);g.fill();g.fillStyle="#d8303a";g.beginPath();g.moveTo(10,0);g.lineTo(-7,8);g.lineTo(-4,0);g.fill();g.restore();
     }
   }
+  // What a building reaches right now, evolutions and studies included. The works a ropeway tower helps are framed.
+  function area(g,s,b,i){
+    const post=b.k==="core"||b.k==="relay",r=post?S.span(s,b):S.reach(s,b);if(r)zone(g,s,[[i,r]],post?"#6cdcff":"#ffc45c");
+    if(b.k==="relay"&&!b.raise){const e=E.of(b);for(const c of S.covered(s,b)){const on=S.kinds[c.k].on?e.dig:e.work;if(on)frame(g,X(c.i)*Z,Y(c.i)*Z,S.kinds[c.k].on?"#ec7cf0":"#ffc940",-.06)}}
+  }
   function ghost(g,s,time){
     const blink=Math.floor(time*4)%2,b=picked();
-    if(b){const x=X(chosen)*Z,y=Y(chosen)*Z,hq=b.k==="core",r=hq||b.k==="relay"?S.span(s,b):S.reach(s,b);if(r)zone(g,s,[[chosen,r]],hq||b.k==="relay"?"#6cdcff":"#ffc45c");frame(g,x,y,blink?"#fff":"#8cf3d0",hq?1:0)}
-    // Everything this tower helps is framed while it is chosen.
-    if(b?.k==="relay"&&!b.raise){const e=E.of(b);for(const c of S.covered(s,b)){const on=S.kinds[c.k].on?e.dig:e.work;if(on)frame(g,X(c.i)*Z,Y(c.i)*Z,S.kinds[c.k].on?"#ec7cf0":"#ffc940",-.06)}}
+    if(b){const x=X(chosen)*Z,y=Y(chosen)*Z,hq=b.k==="core";area(g,s,b,chosen);frame(g,x,y,blink?"#fff":"#8cf3d0",hq?1:0)}
     // The arrow over the chosen building: gold when another press would raise it.
     if(b&&b.k!=="relay"&&!b.raise&&b.lv<S.maxLevel){
       const can=s.ore>=S.upgradePrice(s,b),x=X(chosen)*Z+H,y=Y(chosen)*Z-(b.k==="core"?150:44)-(can?Math.round(Math.abs(Math.sin(time*4))*5):0);
@@ -1129,6 +1132,8 @@ const siegeGame=(()=>{
     }
     if(!aimed||cur<0)return;const x=X(cur)*Z,y=Y(cur)*Z;
     if(tool==="raid"){const ok=s.free||s.rice>=S.powers.raid.rice&&!s.cool.raid;zone(g,s,[[cur,1.5]],ok?"#ff7a54":"#8f8990");frame(g,x,y,ok?"#ffd667":"#8f8990");return}
+    // Pointing at a building is enough to see its range.
+    const under=s.g.inCore(cur)?core():cur,seen=under===core()?S.centre(s):s.b[cur];if(seen&&under!==chosen)area(g,s,seen,under);
     if(s.g.inCore(cur)){if(!b)frame(g,S.C*Z,s.g.cy*Z,blink?"#fff":"#8cf3d0",1);return}
     if(!tool||s.b[cur]){if(s.b[cur]||tool)frame(g,x,y,blink?"#fff":"#8cf3d0");return}
     const at=S.kinds[tool]?.on?S.vein(s,tool,cur):-1,p=S.plan(s,tool,cur),good=p.ok||p.cost>0,c=p.ok?"#ffdb5c":"#8f8990";
