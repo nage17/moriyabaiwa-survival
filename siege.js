@@ -4,7 +4,7 @@
 const siege=(()=>{
   const E=siegeEvo;
   // A yard is 33 plots wide. Solo and 2-on-2 yards are 33 deep; in a 1-on-1 it is twice as deep.
-  const N=33,C=16,BANK=4,STEP=1/20,coreHp=1000,maxLevel=10;
+  const N=33,C=16,BANK=4,STEP=1/20,coreHp=1000,maxLevel=50;
   const at=(x,y)=>y*N+x,X=i=>i%N,Y=i=>Math.floor(i/N),lands={};
   function land(h){
     if(lands[h])return lands[h];
@@ -306,7 +306,9 @@ const siege=(()=>{
   const thrift=s=>has(s,"rush")?.88:1;
   // more: how many of the kind are planned before this one.
   const price=(s,k,more=0)=>s.free?0:Math.round(kinds[k].cost*thrift(s)*(k==="mine"?1+.05*(count(s,"mine")+more):k==="lab"?1+count(s,"lab")+more:k==="camp"?1+.5*(count(s,"camp")+more):1));
-  const upgradePrice=(s,b)=>s.free?0:b.k==="core"?Math.round(160*1.75**(b.lv-1)*thrift(s)*(1-.07*rank(s,"norm"))):Math.round(kinds[b.k].cost*.85*1.62**(b.lv-1)*thrift(s)*(1-.07*rank(s,"norm")));
+  // The first five steps grow steeply. From there on the climb is gentler, so that levels 10, 20 and 30 come within a match.
+  const climb=(k,lv)=>{const a=Math.min(lv,5)-1,b=Math.max(0,lv-5);return k==="core"?160*1.75**a*1.2**b:kinds[k].cost*.85*1.62**a*1.15**b};
+  const upgradePrice=(s,b)=>s.free?0:Math.round(climb(b.k,b.lv)*thrift(s)*(1-.07*rank(s,"norm")));
   // What a level is worth: strength of a shot, output of a works, and vigour of whatever is summoned.
   const might=lv=>1+.6*(lv-1),brood=lv=>1+.45*(lv-1);
   const digging=s=>1+.2*rank(s,"dig");
@@ -438,7 +440,7 @@ const siege=(()=>{
     }
     const b=s.b[i];if(!b||b.raise||b.lv>=maxLevel||b.k==="relay")return false;
     const cost=upgradePrice(s,b);if(s.ore<cost)return false;
-    s.ore-=cost;b.lv++;const was=b.max;b.max=sturdy(s,b.k,b.lv);b.hp+=b.max-was;s.fx.push({k:"rise",x:X(i),y:Y(i),t:0});s.events.push(["upgrade",i]);return true;
+    s.ore-=cost;b.lv++;const was=b.max;b.max=sturdy(s,b.k,b.lv);b.hp+=b.max-was;s.fx.push({k:"rise",x:X(i),y:Y(i),t:0,...(b.lv%10?{}:{evo:true})});s.events.push(["upgrade",i],...(b.lv%10?[]:[["sound",{cue:"evolve",i}]]));return true;
   }
   // Raise every building of a kind, lowest first, as far as the stock goes.
   function upgradeAll(s,k,limit=maxLevel){
@@ -470,7 +472,7 @@ const siege=(()=>{
     return done;
   }
   function upgradeMax(s,i){let n=0;while(upgrade(s,i))n++;return n}
-  const invested=(s,b)=>{let v=kinds[b.k].cost;for(let n=1;n<b.lv;n++)v+=kinds[b.k].cost*.85*1.62**(n-1);v+=E.spent(b);return s.free?0:v*thrift(s)};
+  const invested=(s,b)=>{let v=kinds[b.k].cost;for(let n=1;n<b.lv;n++)v+=climb(b.k,n);v+=E.spent(b);return s.free?0:v*thrift(s)};
   const refund=(s,b)=>Math.floor(invested(s,b)*.6*b.hp/b.max);
   function sell(s,i){const b=s.b[i];if(!b)return 0;const v=refund(s,b);s.ore+=v;s.b[i]=null;s.rev++;s.events.push(["sell",i]);return v}
   const ready=(s,id)=>{const v=study[id];return !!v&&rank(s,id)<steps(id).length&&!(v.duel&&s.solo)&&(!v.from||has(s,v.from))};
@@ -514,7 +516,7 @@ const siege=(()=>{
     s.foes.push({id:s.next++,type,hp,max:hp,x:X(gate)+off,y:Y(gate)-off,lane:off*.9,cell:gate,slow:0,ice:0,hit:0,vigor,sent,step:chance(s)});
   }
   // ---- Furnaces, the stock and sorties ------------------------------------
-  const camps=s=>{const list=[];for(const i of sites(s)){const b=s.b[i];if(b?.k==="camp"&&!b.raise)list.push(b)}return list},room=s=>Math.floor(camps(s).reduce((n,b)=>n+6+2*b.lv,0)*(1+.25*rank(s,"depot"))*(prep(s)?.5:1));
+  const camps=s=>{const list=[];for(const i of sites(s)){const b=s.b[i];if(b?.k==="camp"&&!b.raise)list.push(b)}return list},room=s=>Math.floor(camps(s).reduce((n,b)=>n+6+2*Math.min(b.lv,10),0)*(1+.25*rank(s,"depot"))*(prep(s)?.5:1));
   // Only half of it during the quiet first day, so that no match is decided by the first squad.
   const stocked=(s,k)=>s.stock.reduce((n,o)=>n+(k?o.k===k:o.k!=="chief"),0);
   const canCall=(s,u)=>!!recruits[u]&&(!recruits[u].need||has(s,recruits[u].need));
@@ -533,7 +535,7 @@ const siege=(()=>{
   }
   // ---- Bosses -------------------------------------------------------------
   // s.boss is set from the first moment of the rite until the boss has fallen in the other yard: {type, left (seconds of the rite), gate, at (the seat it went to)}.
-  const altar=s=>{for(const i of sites(s))if(s.b[i]?.k==="altar")return s.b[i];return null},calm=(s,lv)=>(1-.04*(lv-1))*(1-.15*rank(s,"boss5"));
+  const altar=s=>{for(const i of sites(s))if(s.b[i]?.k==="altar")return s.b[i];return null},calm=(s,lv)=>(1-.04*(Math.min(lv,10)-1))*.985**Math.max(0,lv-10)*(1-.15*rank(s,"boss5"));
   const canBoss=(s,type)=>Object.hasOwn(bosses,type)&&(!!s.free||has(s,bosses[type].need));
   // What stands in the way of a boss: "" for nothing.
   function bossBar(s,type){
@@ -941,7 +943,7 @@ const siege=(()=>{
     for(const q of old)if(s.fx.length<60&&!s.omens.some(v=>Math.abs(v.x-q.x)+Math.abs(v.y-q.y)<.1))s.fx.push({k:"slam",x:q.x,y:q.y,r:q.r,tint:q.tint,t:0});
     siegeHero.mirror(s,p.a);s.rev++;return s;
   }
-  const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:"",w:whole(o?.w,0,3)});
+  const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,400),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:"",w:whole(o?.w,0,3)});
 
   return {bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,wound,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,forecast,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};

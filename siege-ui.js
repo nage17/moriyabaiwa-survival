@@ -668,7 +668,7 @@ const siegeGame=(()=>{
   }
   // Evolutions: one shared line, then two roads. Only the steps that can come next are offered.
   let whole=false;
-  const faceOf=b=>{const n=E.at(b,"a"),m=E.at(b,"b");return b.k==="relay"?n+m?"relay:"+n+m:"relay":n||m?b.k+":"+(n?"a"+n:"b"+m):b.k};
+  const faceOf=b=>{const n=E.at(b,"a"),m=E.at(b,"b");return b.k==="relay"?n+m?"relay:"+n+m:"relay":(n||m?b.k+":"+(n?"a"+n:"b"+m):b.k)+(b.lv>=10?"@"+Math.floor(b.lv/10):"")};
   function growth(p,b){
     const t=E.trees[b.k],box=make("section","sg-evo"),top=make("div","sg-evo-top"),all=push("同じ種類も","tool",()=>{whole=!whole;menu()}),way=r=>r==="base"?t.base:t[r].steps,nodes=[];p.evo=[];
     all.title="同じ段階の施設を、まとめて進化させる";all.setAttribute("aria-pressed",String(whole));

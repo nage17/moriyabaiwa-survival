@@ -2,7 +2,7 @@
 // 工区対抗戦: all pictures. A plot is 64 dots wide. Sprites come from siege-atlas.webp (see siege-atlas.js);
 // the ground is laid from its textures in blocks, and light is painted over everything at the end.
 const siegeArt=(()=>{
-  const Z=64,H=32,B=24,BLOCK=8,cache=new Map(),{ramps,ink,easel}=pixelKit,S=siege,{N}=S,map=siegeAtlas;
+  const Z=64,H=32,B=24,BLOCK=8,cache=new Map(),{ramps,ink,easel}=pixelKit,S=siege,{N}=S,map={...siegeAtlas,...siegeRanks};
   const teams=["red","blue"],glow=["#ff8a5c","#8fe4f2"],tag=["r","b"];
   const make=(key,w,h,fn)=>{let c=cache.get(key);if(!c){c=document.createElement("canvas");c.width=w;c.height=h;fn(c.getContext("2d"),c);cache.set(key,c)}return c};
   function sheet(key,w,h,paint){return make(key,w,h,g=>{const e=easel(w,h);paint(e);e.print(g)})}
@@ -12,7 +12,13 @@ const siegeArt=(()=>{
   // Drawn from a canvas, the sheet costs a tenth of what the file itself does.
   file.onload=()=>{image.width=file.naturalWidth;image.height=file.naturalHeight;image.getContext("2d").drawImage(file,0,0);half.width=image.width/2;half.height=image.height/2;const q=half.getContext("2d");q.imageSmoothingQuality="high";q.drawImage(file,0,0,half.width,half.height);ready=true;for(const fn of queue.splice(0))fn()};
   const load=()=>{if(!file.src)file.src="siege-atlas.webp?v=3"},then=fn=>{load();ready?fn():queue.push(fn)};
-  function put(g,name,x,y,k=1){const a=map[name];if(!a||!ready)return;if(small)g.drawImage(half,a[0]/2,a[1]/2,a[2]/2,a[3]/2,x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k);else g.drawImage(image,a[0],a[1],a[2],a[3],x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k)}
+  // The looks of level 10 and up lie on a sheet of their own, which is fetched when the first building comes near them.
+  const crown=new Image(),crowns=document.createElement("canvas"),crownsHalf=document.createElement("canvas"),waiting=[];let crowned=false;
+  crown.onload=()=>{for(const [c,k] of [[crowns,1],[crownsHalf,2]]){c.width=crown.naturalWidth/k;c.height=crown.naturalHeight/k;const q=c.getContext("2d");q.imageSmoothingQuality="high";q.drawImage(crown,0,0,c.width,c.height)}crowned=true;for(const fn of waiting.splice(0))fn()};
+  crown.onerror=()=>setTimeout(()=>{if(!crowned)crown.src="siege-ranks.webp?v=1&t="+Date.now()},4000);
+  const fetchCrowns=fn=>{if(!crown.src)crown.src="siege-ranks.webp?v=1";if(fn)crowned?fn():waiting.push(fn)};
+  function put(g,name,x,y,k=1){const a=map[name];if(!a||!ready)return;const top=siegeRanks[name];if(top&&!crowned)return;const image=top?crowns:sheets[0],half=top?crownsHalf:sheets[1];if(small)g.drawImage(half,a[0]/2,a[1]/2,a[2]/2,a[3]/2,x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k);else g.drawImage(image,a[0],a[1],a[2],a[3],x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k)}
+  const sheets=[image,half];
   // Seen from far away, half the dots are enough.
   const far=(v,z)=>{small=v;if(z)fine=2**Math.ceil(Math.log2(z)-.01)};
   // Screen dots per world dot, rounded up to a power of two: what the small copies below are made for.
@@ -278,8 +284,24 @@ const siegeArt=(()=>{
   const shine=(g,x,y,r,c,a=1)=>{g.globalAlpha=a;g.drawImage(beam(c),x-r,y-r,r*2,r*2);g.globalAlpha=1};
 
   // ---- Buildings ---------------------------------------------------------
-  const tier=lv=>lv>=7?2:lv>=4?1:0,turrets={cannon:-4,gun:-4,laser:-4},spins={mine:7,quarry:11,coal:6};
-  function look(k,team,lv,time=0,live=false){return k+tag[team]+(k==="relay"?0:tier(lv))+(spins[k]?"."+(live?Math.floor(time*spins[k])%3:0):"")}
+  const tier=lv=>lv>=10?2+Math.min(5,Math.floor(lv/10)):lv>=7?2:lv>=4?1:0,shown=lv=>{if(lv>=8)fetchCrowns();return crowned?tier(lv):Math.min(2,tier(lv))},turrets={cannon:-4,gun:-4,laser:-4},spins={mine:7,quarry:11,coal:6};
+  function look(k,team,lv,time=0,live=false){return k+tag[team]+(k==="relay"?0:shown(lv))+(spins[k]?"."+(live?Math.floor(time*spins[k])%3:0):"")}
+  // From level 10 on the plinth is higher, and the bright metal of a gun is that of its rank. Per look: dots that the gun is lifted, and the seven tones.
+  const lifts=[0,0,0,4,4,8,8,12],metal={gold:"32131a 662a1a 9c4f1e d08328 f2b140 ffd873 fff8c8",steel:"14182a 262f4a 3f5070 607a98 8fa9bd c3d6de f4fff4"};
+  const tones=[,,,"08202c 0f4048 1a6a6c 2a9c92 50cbb4 98f2d8 ecfff4","140a2e 2c1656 502a8c 7e48c2 b07ae8 dcb2ff faecff","1c0e12 3a1618 6e2418 b8401c f0701c ffb044 ffeaa0","4c5a78 74869e 9db0be c2d2d6 dfeae6 f2faf2 ffffff","5a2408 a04c10 e08a1c ffb830 ffd85c fff0a0 ffffff"];
+  const shades=t=>t.split(" ").map(c=>parseInt(c,16));let sealedSheet=false;
+  function gun(name,n){
+    if(n<3||!ready||sealedSheet)return null;
+    return make("gun"+name+"/"+n,map[name][2],map[name][3],(g,c)=>{
+      g.drawImage(single(name),0,0);let d;
+      // Opened from a folder, the browser keeps the dots to itself; the gun then stays as it is.
+      try{d=g.getImageData(0,0,c.width,c.height)}catch{sealedSheet=true;return}
+      const to=shades(tones[n]),swap=new Map();for(const m of ["steel","gold"])if(m==="gold"||/[ab]1\./.test(name))shades(metal[m]).forEach((v,i)=>swap.set(v,to[i]));
+      const p=d.data;for(let i=0;i<p.length;i+=4){const v=swap.get(p[i]<<16|p[i+1]<<8|p[i+2]);if(v!=null&&p[i+3]===255){p[i]=v>>16;p[i+1]=v>>8&255;p[i+2]=v&255}}
+      g.putImageData(d,0,0);
+    });
+  }
+  function putGun(g,name,n,x,y){const c=gun(name,n),a=map[name];c?g.drawImage(c,x-a[4],y-a[5]):put(g,name,x,y)}
   // A weapon on one of the two roads carries another gun; a ropeway tower carries what it was given.
   const form=b=>{const a=siegeEvo.at(b,"a"),c=siegeEvo.at(b,"b");return b.k==="relay"?a+c?""+a+c:"":a?"a"+a:c?"b"+c:""};
   const face24=a=>((Math.round(-a*12/Math.PI)%24)+24)%24;
@@ -287,16 +309,16 @@ const siegeArt=(()=>{
   function rank(g,x,y,lv){const c=level(lv,lv>=S.maxLevel?"#ffd667":lv>=7?"#ffe6a0":"#ffffff");g.drawImage(c,Math.round(x-c.width/2),y+17)}
   // The bosses' gate: a ring of gold between four black pillars, on a round dais. Painted here, not in the atlas. It stands on [46,62].
   function shrine(team,lv){
-    const t=tier(lv),m=teams[team];
+    const t=tier(lv),m=teams[team],n=Math.max(0,t-2),gold=["gold","aqua","violet","fire","bone","gold"][n],lamp=["violet","aqua","violet","fire","aqua","gold"][n],post=n===4?"bone":"iron",up=n*2;
     return sheet("altar"+team+t,92,106,e=>{
-      e.ball("iron",46,82,38,17,{dim:.12});e.ball(t>1?"gold":"steel",46,78,35,15,{dim:t>1?.2:.1});e.ball("iron",46,77,31,12.6,{dim:.1});e.ball("violet",46,77,25,9.4,{dim:.24});
-      for(let n=0;n<12;n++){const a=n*Math.PI/6;e.px(46+Math.cos(a)*28,77+Math.sin(a)*11,"gold",4)}
-      const pillar=(x,y,h)=>{e.slab("iron",[x-5,y,x-4,y-h+6,x,y-h,x+4,y-h+6,x+5,y],{base:.42,seam:true});e.line(x-2,y-h+7,x-2,y-4,"iron",4);e.box(m,x-3,y-h+12,6,13,{base:.6});e.px(x,y-h+17,"gold",5);e.ball("violet",x,y-h-3,3,4,{seam:true});e.box(t?"gold":"steel",x-6,y-3,12,5,{base:.55})};
-      pillar(17,70,38);pillar(75,70,38);
-      e.ring("iron",46,46,28,19,{seam:true});e.ring("gold",46,46,25.6,21.4);for(let n=0;n<8;n++){const a=n*Math.PI/4+.39;e.ball(n%2?m:"violet",46+Math.cos(a)*23.5,46+Math.sin(a)*23.5,2.6)}
+      e.ball("iron",46,82,38,17,{dim:.12});e.ball(t>1?gold:"steel",46,78,35,15,{dim:t>1?.2:.1});e.ball("iron",46,77,31,12.6,{dim:.1});e.ball("violet",46,77,25,9.4,{dim:.24});
+      for(let n=0;n<12;n++){const a=n*Math.PI/6;e.px(46+Math.cos(a)*28,77+Math.sin(a)*11,gold,4)}
+      const pillar=(x,y,h)=>{e.slab(post,[x-5,y,x-4,y-h+6,x,y-h,x+4,y-h+6,x+5,y],{base:.42,seam:true});e.line(x-2,y-h+7,x-2,y-4,"iron",4);e.box(m,x-3,y-h+12,6,13,{base:.6});e.px(x,y-h+17,gold,5);e.ball(lamp,x,y-h-3,3+n*.3,4+n*.5,{seam:true});e.box(t?gold:"steel",x-6,y-3,12,5,{base:.55})};
+      pillar(17,70,38+up);pillar(75,70,38+up);
+      e.ring("iron",46,46,28,19,{seam:true});e.ring(gold,46,46,25.6,21.4);for(let n=0;n<8;n++){const a=n*Math.PI/4+.39;e.ball(n%2?m:lamp,46+Math.cos(a)*23.5,46+Math.sin(a)*23.5,2.6)}
       e.slab("bone",[24,31,14,20,15,8,21,17,31,24],{base:.6,seam:true});e.slab("bone",[68,31,78,20,77,8,71,17,61,24],{base:.6,seam:true});
-      e.star(t>1?"gold":m,46,17,t?12:10,{base:.62,seam:true});e.px(46,17,"gold",5);
-      pillar(10,90,t?34:28);pillar(82,90,t?34:28);if(t)for(const x of [30,62])e.flame(x,86,.8,"violet");
+      e.star(t>1?gold:m,46,17,t?12:10,{base:.62,seam:true});e.px(46,17,gold,5);
+      pillar(10,90,t?34+up:28);pillar(82,90,t?34+up:28);if(t)for(const x of [30,62])e.flame(x,86,.8+n*.08,lamp);if(n>1)for(const x of [26,66])e.slab(lamp,[x-3,14,x,3-(n>3?2:0),x+3,14,x,18],{base:.7,seam:true});if(n>2)for(const x of [38,46,54])e.star(gold,x,94,n>4?6:4,{base:.7,seam:true})
     });
   }
   // The mouth of the gate turns behind the ring; it burns red while a rite is under way.
@@ -320,21 +342,21 @@ const siegeArt=(()=>{
       g.globalAlpha=.28;put(g,look(k,team,1),x,y);g.globalAlpha=1;g.drawImage(image,a[0],a[1]+a[3]-h,a[2],h,x-a[4],y-a[5]+a[3]-h,a[2],h);
       g.fillStyle="#3c1c1a";for(const v of [-25,0,24])g.fillRect(x+v,y-42,3,62);for(const v of [-38,-18,2])g.fillRect(x-26,y+v,53,3);g.fillStyle="#e0a14c";for(const v of [-25,0,24])g.fillRect(x+v,y-42,1,62);for(const v of [-38,-18,2])g.fillRect(x-26,y+v,53,1);return;
     }
-    const shape=form(b),name=shape&&turrets[k]==null?k+tag[team]+shape:look(k,team,b.lv,time+b.i,live);
+    const shape=form(b),n=k==="relay"?0:shown(b.lv),lift=lifts[n],name=shape&&turrets[k]==null?k+tag[team]+shape+(n>2?"."+n:""):look(k,team,b.lv,time+b.i,live);
     b.flash>0?putFlash(g,name,x,y):put(g,name,x,y);
-    if(k==="camp"){const f=Math.floor(time*(b.busy>0||s.mirror?14:6)+b.i)%8;put(g,"swirl"+f,x,y-20)}
+    if(k==="camp"){const f=Math.floor(time*(b.busy>0||s.mirror?14:6)+b.i)%8;put(g,"swirl"+f,x,y-20-lift)}
     if(turrets[k]!=null){
       // The gun jumps back when it fires.
       const a=b.aim??0,kick=(shape?Math.max(0,b.fire||0)*60:k==="cannon"?Math.max(0,b.cd-.85)*22:k==="gun"?Math.max(0,b.cd-.1)*30:0)*(b.ammo>0||k==="laser"?1:0);
-      put(g,k+"T"+tag[team]+(shape||tier(b.lv))+"."+face24(a),Math.round(x-Math.cos(a)*kick),Math.round(y+turrets[k]-Math.sin(a)*kick));
-      if(b.fire>0&&k!=="laser"){const r=k==="cannon"?48:40;g.save();g.translate(x+Math.cos(a)*r,y-21+Math.sin(a)*r);g.rotate(a);put(g,"muzzle"+Math.min(2,Math.floor((.12-b.fire)*25)),0,0,k==="cannon"?1.2:.7);g.restore()}
+      putGun(g,k+"T"+tag[team]+(shape||Math.min(2,n))+"."+face24(a),n,Math.round(x-Math.cos(a)*kick),Math.round(y+turrets[k]-lift-Math.sin(a)*kick));
+      if(b.fire>0&&k!=="laser"){const r=k==="cannon"?48:40;g.save();g.translate(x+Math.cos(a)*r,y-21-lift+Math.sin(a)*r);g.rotate(a);put(g,"muzzle"+Math.min(2,Math.floor((.12-b.fire)*25)),0,0,k==="cannon"?1.2:.7);g.restore()}
     }
     if(b.sick>0){g.fillStyle="#b4e070";for(let n=0;n<4;n++){const t=(time*1.4+n/4)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x-18+n*11),Math.round(y-t*34),5,5)}g.globalAlpha=1}
     if(b.guard>0){g.globalAlpha=.5;putFlash(g,name,x,y,"#8cf3d0");g.globalAlpha=1}
     if(!S.flat(k)&&k!=="relay"&&!small)rank(g,x,y,b.lv);
   }
   function core(g,s,team,time){
-    const x=S.C*Z+H,y=s.g.cy*Z+H+2,name="core"+tag[team]+tier(s.lv);put(g,name,x,y);if(s.coreFlash>0){g.globalAlpha=.3+.2*Math.sin(time*14);putFlash(g,name,x,y,"#ff8a6a");g.globalAlpha=1}
+    const x=S.C*Z+H,y=s.g.cy*Z+H+2,name="core"+tag[team]+shown(s.lv);put(g,name,x,y);if(s.coreFlash>0){g.globalAlpha=.3+.2*Math.sin(time*14);putFlash(g,name,x,y,"#ff8a6a");g.globalAlpha=1}
   }
 
   // The level stands under the building.
@@ -394,13 +416,19 @@ const siegeArt=(()=>{
   const gems={ore:"lump_ore0"},faceOf=k=>S.recruits[k]?.icon||(S.troops[k]?k:"");
   // Fills a canvas now, or as soon as the atlas has arrived.
   function icon(k,team=0){
+    // "cannon@3", "cannon:a1@3": the look of level 30.
+    if(k.includes("@")&&!k.startsWith("altar")){
+      const [,kind,shape="",lv]=k.match(/^(\w+)(?::(\w+))?@(\d)$/),n=2+ +lv,key="icon"+k+team;let c=cache.get(key);if(c)return c;c=document.createElement("canvas");cache.set(key,c);
+      const name=kind+tag[team]+(shape&&turrets[kind]==null?shape+"."+n:n+(spins[kind]?".0":"")),big=kind==="core";c.width=big?190:80;c.height=big?262:128;
+      then(()=>fetchCrowns(()=>{const g=c.getContext("2d"),x=big?94:40,y=big?172:108,was=small;small=false;put(g,name,x,y);if(turrets[kind]!=null){const t=kind+"T"+tag[team]+(shape||2);putGun(g,t+(shape?".21":".3"),n,x,y+turrets[kind]-lifts[n])}small=was;c.done=true;c.painted?.forEach(fn=>fn())}));return c;
+    }
     // "cannon:a1": an evolved form.
     if(k.includes(":")){
       const [kind,shape]=k.split(":"),gun=turrets[kind]!=null,name=gun?kind+tag[team]+"1":kind+tag[team]+shape,key="icon"+k+team;let c=cache.get(key);if(c)return c;c=document.createElement("canvas");cache.set(key,c);
       const a=map[name],top=gun?a[5]-56:a[5]-88,w=gun?88:80,h=gun?88:104;c.width=w;c.height=h;
       then(()=>{const g=c.getContext("2d"),x=w/2,y=a[5]-top;put(g,name,x,y);if(gun)put(g,kind+"T"+tag[team]+shape+".21",x,y+turrets[kind]);c.painted?.forEach(fn=>fn())});return c;
     }
-    if(k==="altar")return make("iconaltar"+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,1),0,0)});
+    if(k.startsWith("altar"))return make("icon"+k+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,+k.split("@")[1]*10||1),0,0)});
     const troop=faceOf(k),art=troop&&face(troop);
     if(art){const c=art.crop||cuts[troop]||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
     const name=troop?"foe_"+(S.troops[troop].boss?"chief":troop)+"0":gems[k]||(k==="core"?"core"+tag[team]+"0":map[k+tag[team]+"0"]?k+tag[team]+"0":map[k+tag[team]+"0.0"]?k+tag[team]+"0.0":"");
@@ -421,6 +449,6 @@ const siegeArt=(()=>{
     });
   }
   // A copy for the page. It is filled again when the atlas arrives.
-  function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready)(src.painted||=[]).push(draw);return c}
+  function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!k.startsWith("altar")&&!src.done)(src.painted||=[]).push(draw);return c}
   return {auras,Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();
