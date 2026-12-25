@@ -796,13 +796,15 @@ const siegeGame=(()=>{
     if(on)say(padOn()?"撤去する範囲の、角を2つ選ぶ":touch()?"撤去する施設を、なぞって囲む":"撤去する施設を、ドラッグで囲む",2.4);
   }
   // The buttons that go with the tool in hand, beside its name.
+  let lifted=-1e4;
   function extras(){
     const m=dom.more,l=box?.ready?lot():null,own=!!S.kinds[tool],key=[tool,mass,clearing,!!l,l&&[...l.kinds].join(),[...skip].join(),bag.tap].join("|");
     // The number on the button moves with the gems; the button itself stays, so that no press gets lost.
     const word=l&&l.list.length+(clearing?"基を撤去":"基を置く");if(m.key===key){if(l){put(m.go.firstChild,"textContent",word);m.go.disabled=!l.list.length}return}m.key=key;m.replaceChildren();
-    const add=(text,fn,cls="tool",key="")=>{let done=0;const run=()=>{if(b.disabled||performance.now()-done<400)return;done=performance.now();fn();b.blur()},b=push("",cls,run);if(text)b.append(make("span","",text));
+    const add=(text,fn,cls="tool",key="")=>{const run=()=>{if(b.disabled)return;fn();b.blur()},b=push("",cls,()=>{if(performance.now()-lifted>400)run()});if(text)b.append(make("span","",text));
       // A finger counts when it lifts: right after a stroke on the map the browser may hold the click back.
-      b.addEventListener("pointerup",e=>{const r=b.getBoundingClientRect();if(e.pointerType!=="mouse"&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)run()});if(key)b.append(make("kbd","",key));m.append(b);return b};
+      // The click that follows is dropped, even when it lands on the button that has replaced this one.
+      b.addEventListener("pointerup",e=>{const r=b.getBoundingClientRect();if(e.pointerType!=="mouse"&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){lifted=performance.now();run()}});if(key)b.append(make("kbd","",key));m.append(b);return b};
     if(clearing&&l){
       if(l.kinds.size>1)for(const [k,n] of l.kinds){const b=add("",()=>{if(!skip.delete(k))skip.add(k);play("tap")},"tool sg-kind");b.append(picture(k),make("b","",String(n)));b.setAttribute("aria-label",S.kinds[k].name+" "+n+"基を撤去する");b.setAttribute("aria-pressed",String(!skip.has(k)))}
       m.go=add(word,confirmBox,"primary sg-out","Enter");m.go.disabled=!l.list.length;
