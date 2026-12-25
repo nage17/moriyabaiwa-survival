@@ -4,7 +4,7 @@ const siegeNet=(()=>{
   const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   // Seats 0 and 1 are the host's side (upper and lower), 2 and 3 the other side. A 1-on-1 uses 0 and 2.
   let peer=null,line=null,host=false,pair=false,playing=false,timer=0,on={},guests=new Map(),ready=new Set(),level="normal";
-  const seats=()=>pair?[1,2,3]:[2],who=()=>[0,1,2,3].map(n=>n===0||guests.has(n)?1:0);
+  const seats=()=>pair?[1,2,3]:[2],who=()=>[0,1,2,3].map(n=>n===0||guests.get(n)?.open?1:0);
   // Everybody's name and title, seat by seat. Seats played by the machine have none.
   const tags=()=>[0,1,2,3].map(n=>n===0?medals.tag():guests.get(n)?.tag||null);
   const names=list=>[0,1,2,3].map(n=>Array.isArray(list)&&list[n]?medals.clean(list[n]):null);
@@ -27,7 +27,7 @@ const siegeNet=(()=>{
     const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode("siege"+code)]);
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
     if(on!==handlers)return;
-    const room="soviet-siege-12-"+hash.slice(0,32),proof=hash.slice(32);
+    const room="soviet-siege-13-"+hash.slice(0,32),proof=hash.slice(32);
     const mine=peer=new Peer(host?room:undefined,{secure:true,...siegeNet.options});
     const live=()=>peer===mine,fail=why=>{if(live())close(why)};
     const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>fail("接続できません。コードやネットワークを確認してください。"),25000)};
@@ -55,24 +55,31 @@ const siegeNet=(()=>{
         if(!playing){tell();return}
         ready.add(n);if(pair)on.gone(n);else close("相手との接続が切れました。");
       };
-      c.on("open",()=>{if(!live())return;if(pair)tell();else deal()});c.on("close",gone);c.on("error",gone);
+      c.on("open",()=>{if(!live())return;tell()});c.on("close",gone);c.on("error",gone);
       c.on("data",m=>{
         const n=seat();if(!live()||n<0||!m||typeof m!=="object")return;
         if(m.t==="seat"&&!playing&&pair){const list=seats(),next=[1,2].map(k=>list[(list.indexOf(n)+k)%3]).find(k=>!guests.has(k));if(next!=null){guests.delete(n);guests.set(next,c);tell()}}
+        else if(m.t==="tag"&&!playing){c.tag=medals.clean(m.tag);tell()}
         else if(m.t==="ready"){ready.add(n);begin()}
         else if(playing)on.message(m,n);
       });
     });
   }
   // Everyone in the waiting room sees who sits where.
-  function tell(){for(const [n,c] of guests)post(c,{t:"room",who:who(),seat:n,pair,rest:on.rest(),tags:tags()});on.room?.(who(),0,pair,tags(),on.rest())}
-  // The host picks the ground for every round. Empty seats are played by the machine.
+  function tell(){if(!host||playing)return;for(const [n,c] of guests)post(c,{t:"room",who:who(),seat:n,pair,rest:on.rest(),tags:tags()});on.room?.(who(),0,pair,tags(),on.rest())}
+  // A new name or title, while everybody is still waiting.
+  function retag(){if(!peer||playing)return;if(host)tell();else send({t:"tag",tag:medals.tag()})}
+  document.addEventListener("close",e=>{if(e.target.id==="pass")retag()},true);
+  // The host starts every round and picks its ground. In a 2-on-2 the machine plays the empty seats.
   let dealt=null;
   function deal(strength=level){
+    // Somebody who is still on the way in is left out.
+    for(const [n,c] of guests)if(!c.open){guests.delete(n);c.close()}
+    if(!host||dealt||!pair&&!guests.size)return;
     level=strength;playing=true;ready.clear();dealt={seed:1+Math.floor(Math.random()*9e8),pair,who:who(),level,rest:on.rest(),tags:tags()};
     for(const [n,c] of guests)post(c,{t:"go",seat:n,...dealt});
     clearTimeout(timer);timer=setTimeout(()=>begin(true),5000);begin();
   }
   function begin(force=false){if(!dealt||!force&&[...guests.keys()].some(n=>!ready.has(n)))return;clearTimeout(timer);const d=dealt;dealt=null;on.start({...d,seat:0})}
-  return {open,close,send,deal,tell:()=>{if(host&&pair&&!playing)tell()},options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
+  return {open,close,send,deal,tell,retag,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
 })();

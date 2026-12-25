@@ -154,6 +154,42 @@ const siegeGame=(()=>{
     for(const n of S.rests){const b=push(n+"分","tool",()=>{bag.rest=n;store();show();then?.()});b.dataset.id=n;b.setAttribute("aria-pressed",String(n===bag.rest));row.append(b)}
     return row;
   }
+  // How much is drawn: the same row in the menu of a match and before it.
+  const looks=["低","中","高"],usual=()=>bag.look??(touch()?1:2);
+  function quality(){
+    const row=make("div","sg-row sg-look"),mark=()=>[...row.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===(match?look:usual()))));
+    row.setAttribute("role","group");row.setAttribute("aria-label","画質");
+    looks.forEach((t,n)=>{const b=push("","tool",()=>{setLook(n);mark()});b.append(make("span","",t),make("small","",["いちばん軽い","光と影あり","すべて表示"][n]));b.setAttribute("aria-label","画質"+t);row.append(b)});mark();
+    return row;
+  }
+  // What a player sets for themselves before a match. The lobby and the waiting room both show it.
+  function gear(){const box=make("div","sg-own");box.append(make("h3","","画質（自分の画面だけ）"),quality());return box}
+  // The waiting room. Everybody gathers here and the match begins when the host says so.
+  function hall(host,two,code){
+    const seats=make("div","sg-seats"),state=make("p","sg-state"),rules=make("div","sg-own"),pace=make("b"),out=()=>{siegeNet.close();lobby()};
+    state.setAttribute("role","status");seats.dataset.pair=String(two);
+    const key=make("div","sg-code"),copy=push("コピー","tool",()=>{const done=ok=>{copy.textContent=ok?"コピー済み":"できません";setTimeout(()=>{copy.textContent="コピー"},1600)};if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>done(true),()=>done(false));else done(false)});
+    key.append(make("small","","部屋コード"),make("output","",code),copy);
+    const start=push("開始","primary sg-go",()=>{start.disabled=true;state.textContent="始めています…";siegeNet.deal(pickCpu)}),level=make("div","sg-row"),strength=make("h3","","空いた席のCPUの強さ");
+    if(host){
+      const mark=()=>[...level.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickCpu)));
+      for(const [id,t] of [["easy","新米"],["normal","熟練"],["hard","鬼"]]){const b=push(t,"tool",()=>{pickCpu=id;mark()});b.dataset.id=id;level.append(b)}
+      mark();rules.append(make("h3","","準備時間"),quiet(siegeNet.tell));if(two)rules.append(strength,level);
+    }else{const line=make("p","sg-pace");line.append("準備時間　",pace);rules.append(line);if(two)rules.append(push("席をかえる","tool",()=>siegeNet.send({t:"seat"})))}
+    const own=gear();own.prepend(medals.plate());
+    panel({title:two?"2対2の待合室":"1対1の待合室",tag:host?"コードを友だちに伝えて、そろったら開始":"部屋の主が開始すると始まります",kind:"room",escape:out,body:[key,seats,state,rules,own,...(host?[start]:[]),push("部屋を出る","tool",out)]});
+    let had=1;
+    return (who,seat,tags=[],rest=bag.rest)=>{
+      const list=two?[0,2,1,3]:[0,2],here=list.filter(n=>who[n]).length;
+      seats.replaceChildren(...list.map(n=>{
+        const b=make("div","sg-seat");b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.dataset.empty=String(!who[n]);
+        b.append(make("small","",(n>>1?"青組":"赤組")+(two?n&1?"・下":"・上":"")+(n===seat?"・あなた":n?"":"・部屋の主")),who[n]?medals.badge(tags[n],"名前なし"):make("span","sg-vacant",two?"参加待ち（CPU）":"参加待ち"));return b;
+      }));
+      const full=here===list.length;pace.textContent=rest+"分";start.disabled=here<2;start.textContent=two&&!full&&here>1?"開始（空いた席はCPU）":"開始";strength.hidden=level.hidden=full;
+      state.dataset.full=String(host&&full);state.textContent=!host?"部屋の主が開始するのを待っています。":full?"全員そろいました。「開始」で始まります。":here<2?"参加を待っています…　"+here+" / "+list.length+"人":"あと"+(list.length-here)+"人入れます。今のまま始めると、空いた席はCPUが戦います。";
+      if(here>had)play("ready");had=here;
+    };
+  }
   function lobby(message=""){
     screen();
     const away=()=>{siegeNet.close();shut();document.getElementById("siege-open")?.focus()};
@@ -170,33 +206,24 @@ const siegeGame=(()=>{
     const net=make("section");net.append(head("relay","オンライン対戦","部屋コードを友だちに伝えて始める"));
     const code=make("input");code.placeholder="8桁の部屋コード";code.maxLength=8;code.autocomplete="off";code.setAttribute("aria-label","部屋コード");code.setAttribute("autocapitalize","characters");
     const status=make("p","sg-status",message);status.setAttribute("role","status");
-    const room=push("1対1の部屋を作る","tool",()=>link(true,false)),room2=push("2対2の部屋を作る","tool",()=>link(true,true)),join=push("参加する","tool",()=>link(false)),field=make("div","sg-row two net"),wait=make("div","sg-wait");wait.hidden=true;field.append(room,room2,code,join);const calm=make("h3","","準備時間（部屋の主が決める）"),pace=quiet(()=>siegeNet.tell());net.append(medals.plate(),calm,pace,field,status,wait);
-    const lock=on=>{for(const b of [room,room2,join])b.disabled=on},all=[room,room2,join];
+    const room=push("1対1の部屋を作る","tool",()=>link(true,false)),room2=push("2対2の部屋を作る","tool",()=>link(true,true)),join=push("参加する","tool",()=>link(false)),field=make("div","sg-row two net");field.append(room,room2,code,join);
+    net.append(medals.plate(),field,status);
+    const lock=on=>{for(const b of [room,room2,join])b.disabled=on};let place=null;
     const handlers={
-      code:text=>{status.replaceChildren(handlers.two?"このコードを友だちに伝えてください。最大4人で遊べます。":"このコードを相手に伝えてください。参加すると始まります。",make("output","",text));if(handlers.two)handlers.room([1,0,0,0],0,true)},
-      // Who sits where, before a 2-on-2 begins.
-      room:(who,seat,two,tags=[],rest=bag.rest)=>{
-        if(!two||match)return;const first=wait.hidden;wait.hidden=false;wait.replaceChildren();
-        const grid=make("div","sg-seats");
-        for(const n of [0,2,1,3]){const b=make("div");b.append(who[n]?medals.badge(tags[n],n===seat?"あなた":n?"友だち":"部屋の主"):"CPU");b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.prepend(make("small","",(n>>1?"青組":"赤組")+(n&1?"・下":"・上")));grid.append(b)}
-        wait.append(grid);
-        calm.hidden=pace.hidden=!!seat;
-        if(seat){wait.append(make("p","","準備時間は"+rest+"分です。"),push("席をかえる","tool",()=>siegeNet.send({t:"seat"})),make("p","","部屋の主が始めるのを待っています。"));if(first)net.scrollIntoView({block:"end"});return}
-        const lv=make("div","sg-row"),mark=()=>[...lv.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickCpu)));
-        for(const [id,t] of [["easy","CPUは新米"],["normal","熟練"],["hard","鬼"]]){const b=push(t,"tool",()=>{pickCpu=id;mark()});b.dataset.id=id;lv.append(b)}
-        mark();wait.append(lv,push(who.every(Boolean)?"始める":"始める（空席はCPU）","primary",()=>siegeNet.deal(pickCpu)));if(first)net.scrollIntoView({block:"end"});
-      },
+      code:text=>{place=hall(true,handlers.two,text);siegeNet.tell()},
+      room:(who,seat,two,tags,rest)=>{if(!match)(place||=hall(false,two,code.value.trim().toUpperCase()))(who,seat,tags,rest)},
       rest:()=>bag.rest,
       start:go=>begin({...go,net:true}),
       message:hear,gone:seat=>fallen(seat,true),
-      lost:why=>{if(match?.net)cut(why);else{lock(false);wait.hidden=true;calm.hidden=pace.hidden=false;status.textContent=why}}
+      lost:why=>{if(match?.net)cut(why);else if(place)lobby(why);else{lock(false);status.textContent=why}}
     };
     function link(host,two){
-      lock(true);wait.hidden=true;handlers.two=two;status.textContent="接続しています…";
+      lock(true);handlers.two=two;status.textContent="接続しています…";
       siegeNet.open(host,code.value,handlers,two).catch(()=>{siegeNet.close();lock(false);status.textContent="接続できませんでした。"});
     }
     code.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();link(false)}};
-    panel({title:"工区対抗戦",tag:"掘って、つないで、守って、攻め込む",kind:"lobby",escape:away,body:[solo,cpu,net,push("閉じる","tool sg-shut",away)]});
+    panel({title:"工区対抗戦",tag:"掘って、つないで、守って、攻め込む",kind:"lobby",escape:away,body:[solo,cpu,net,gear(),push("閉じる","tool sg-shut",away)]});
+    if(message)status.scrollIntoView({block:"center"});
   }
   function setup(){
     const maps=make("div","sg-maps"),hard=make("div","sg-row"),best=make("p","sg-best");
@@ -227,7 +254,7 @@ const siegeGame=(()=>{
     if(d.sheet.open)shut();
     if(!d.root.open)d.root.showModal();
     document.activeElement?.blur?.();
-    look=bag.look??(touch()?1:2);tired=0;siege.live=true;siegeMusic.reset();if(typeof syncMusic==="function")syncMusic();
+    look=usual();tired=0;siege.live=true;siegeMusic.reset();if(typeof syncMusic==="function")syncMusic();
     select("");fit();centre(cur);say(yard?"第"+my.s.night+"夜から再開":net?"対戦開始":solo?free?"自由建設":S.maps[my.s.style].name+"の防衛、開始":siegeAI.levels[level].name+(pair?"2人との2対2、開始":"との勝負、開始"),3);play("start");
     d.versus.hidden=!net;if(net){d.versus.replaceChildren(faces(0),make("strong","","対"),faces(1));match.greet=setTimeout(()=>{d.versus.hidden=true},6000)}
     clearInterval(match.beat);if(net)match.beat=setInterval(online,50);
@@ -257,7 +284,6 @@ const siegeGame=(()=>{
   // The yard moves in twenty steps a second; pictures in between show each walker on its way from one step to the next.
   const between=(f,k)=>{const o=f["p"+k];return o==null||Math.abs(f[k]-o)>1?f[k]:o+(f[k]-o)*soft};
   // Picture quality: 0 light, 1 middle, 2 full.
-  const looks=["低","中","高"];
   function setLook(n,keepIt=true){look=n;if(keepIt){bag.look=n;store()}if(dom?.root.open)fit()}
   // A machine that cannot keep up is told, once, where the lighter picture is.
   function weary(ms){
@@ -412,8 +438,7 @@ const siegeGame=(()=>{
     panel({title:"生産の一覧",tag:dry?"弾か電力が切れた塔　"+dry+"基":"",kind:"ledger",light:true,escape:shut,body:[list,push("戻る","primary",shut,true)]});
   }
   function lookRow(){
-    const row=make("div","sg-row sg-look"),mark=()=>[...row.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===look)));
-    looks.forEach((t,n)=>{const b=push("","tool",()=>{setLook(n);mark()});b.append(make("span","",t),make("small","",["いちばん軽い","光と影あり","すべて表示"][n]));b.setAttribute("aria-label","画質"+t);row.append(b)});mark();
+    const row=quality();
     const box=make("div","sg-stack");box.append(make("h3","","画質"),row);return box;
   }
   function pause(){
