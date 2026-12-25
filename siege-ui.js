@@ -499,45 +499,13 @@ const siegeGame=(()=>{
   const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",sift:"mine",terrace:"paddy",works:"shells",grid:"power",loot:"ore",school:"lab",load:"gun",thrifty:"rounds",slug:"rice",norm:"gear",thorn:"wall",dawn:"feast",coregun:"core",raid2:"raid",cannon4:"cannon",laser3:"laser",spikes2:"spikes",lamp2:"lamp",hero1:"core",hero2:"relay",hero3:"rp",body:"rice",swift:"claw",depot:"camp",cheap:"ore",boss1:"altar",boss2:"master",boss3:"fusion",boss4:"naito",boss5:"altar",camp1:"camp",camp2:"poison",camp3:"chief"},arms={arm1:"sword",arm2:"bow",arm3:"hammer",arm4:"sickle"};
   // A picture of the main game, copied so that it can stand in several places.
   const copied=c=>{const n=make("canvas");n.width=c.width;n.height=c.height;n.getContext("2d").drawImage(c,0,0);n.setAttribute("aria-hidden","true");return n};
-  // A row in the order it is studied: every study is followed by those that need it.
-  const lineage=(list,from="")=>list.filter(v=>from?v.from===from:!v.from||!list.some(o=>o.id===v.from)).flatMap(v=>[v,...lineage(list,v.id)]);
+  const portraitOf=id=>id==="hero1"||id==="hero2"?siegeAvatar.portrait(siegeAvatar.mine,0):arms[id]?copied(F.blade(arms[id])):id==="spirit1"||id==="spirit3"?copied(siegeSpirit.icon("legend")):id==="spirit2"?copied(siegeSpirit.icon("polar")):picture(badge[id]||"rp");
+  // The chart itself is drawn by siege-lab.js. first: the study a locked building waits for.
   function research(first=""){
-    if(!match||match.done||waiting()||match.me.over)return;const s=match.me,list=make("div","sg-tree"),tabs=make("div","sg-branches"),points=make("p","sg-points"),head=make("div","sg-studytop");centre(core());
-    const all=S.studies.filter(v=>!(v.duel&&s.solo)),rows=[...new Set(all.map(v=>v.row))],small=innerWidth<760||innerHeight<540;head.append(points,tabs);
-    const state=v=>S.rank(s,v.id)>=S.steps(v.id).length?"done":!S.ready(s,v.id)?"shut":s.free||s.rp>=S.fee(s,v.id)?"go":"wait",ready=row=>all.filter(v=>(!row||v.row===row)&&state(v)==="go").length;
-    if(first)branch=study(first)?.row||"";else if(branch&&branch!=="now"&&!rows.includes(branch))branch="";if(!first&&small&&!branch)branch=rows.find(ready)||rows[0];
-    function study(id){return all.find(v=>v.id===id)}
-    const pages=[["","すべて"],["now","今できる"],...rows.map(r=>[r,r])];
-    const turnTo=(id,find="")=>{branch=id;show();dom.sheet.scrollTop=0;if(find)seek(find)};
-    for(const [n,[id,text]] of pages.entries()){const b=push(text,"tool",()=>{play("tap");turnTo(id)});b.dataset.id=id;b.append(make("i"));if(n<9)b.append(make("kbd","",String(n+1)));tabs.append(b)}
-    const seek=id=>{const b=list.querySelector("[data-id="+id+"]");b?.classList.add("seek");b?.scrollIntoView({block:"center"});if(b)b.focus({preventScroll:true})};
-    const card=v=>{
-      const n=S.rank(s,v.id),most=S.steps(v.id).length,st=state(v),cost=S.fee(s,v.id),b=push("","tool",()=>{
-        // A locked study leads to the one it waits for.
-        if(st==="shut"){let to=study(v.from);while(to&&state(to)==="shut"&&to.from)to=study(to.from);if(to){play("tap");turnTo(branch===""?"":to.row,to.id)}return}
-        if(S.learn(s,v.id)){if(arms[v.id]){bag.weapon=arms[v.id];F.arm(s,bag.weapon);store()}drain();show(v.id)}else play("deny")});
-      b.dataset.id=v.id;b.dataset.state=st;
-      const title=make("b","",v.name);if(most>1){const pips=make("span","sg-pips");pips.setAttribute("aria-label",n+"/"+most+"段階");for(let k=0;k<most;k++)pips.append(make("i",k<n?"on":""));title.append(pips)}
-      b.append(arms[v.id]?copied(F.blade(arms[v.id])):v.id==="spirit1"||v.id==="spirit3"?copied(siegeSpirit.icon("legend")):v.id==="spirit2"?copied(siegeSpirit.icon("polar")):picture(badge[v.id]||"rp"),title,make("small","",v.note),make("em","",st==="done"?"✓ 完了":st==="shut"?"先に「"+study(v.from)?.name+"」":st==="go"?"研究する　"+cost+"点":cost+"点（あと"+Math.ceil(cost-s.rp)+"）"));return b;
-    };
-    let sign="";const signNow=()=>all.map(state).join()+Object.values(s.done).join(),count=()=>{
-      put(num,"textContent",s.free?"∞":String(Math.floor(s.rp)));put(rate,"textContent",(s.free?"":"+"+fine(S.rates(s)[2][1])+"/秒")+(S.count(s,"lab")?"":"　研究所を建てると速くたまる"));
-      for(const v of all)if(state(v)==="wait"){const e=list.querySelector("[data-id="+v.id+"] em");if(e)put(e,"textContent",S.fee(s,v.id)+"点（あと"+Math.ceil(S.fee(s,v.id)-s.rp)+"）")}};
-    const num=make("b"),rate=make("small");points.append(picture("rp"),num,rate);
-    const show=focus=>{
-      const at=dom.sheet.scrollTop,was=focus||(list.contains(document.activeElement)?document.activeElement.dataset.id:"");sign=signNow();list.replaceChildren();list.dataset.one=String(!!branch);
-      for(const b of tabs.children){const n=ready(b.dataset.id==="now"?"":b.dataset.id);const on=b.dataset.id===branch;b.setAttribute("aria-pressed",String(on));put(b.children[0],"textContent",n?String(n):"");if(on&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollLeft=b.offsetLeft-tabs.offsetLeft-60}
-      for(const name of rows){
-        const some=lineage(all.filter(v=>v.row===name)).filter(v=>branch!=="now"||state(v)==="go"||v.id===focus);if(!some.length||branch&&branch!=="now"&&branch!==name)continue;
-        const row=make("div","sg-line"),cards=make("div");row.append(make("h3","",name),cards);cards.append(...some.map((v,n)=>{const b=card(v);if(n&&v.from===some[n-1].id)b.dataset.after="";return b}));list.append(row)}
-      if(!list.children.length)list.append(make("p","sg-none","今の研究点でできる研究はありません。「すべて」で、必要な点数を見られます。"));
-      count();dom.sheet.scrollTop=at;if(was)(list.querySelector("[data-id="+was+"]")||list.querySelector("[data-state=go]")||tabs.children[0]).focus({preventScroll:true});
-    };
-    const close=push("戻る","primary sg-close",shut,!first);show();
-    panel({title:"中央研究室",tag:match.net?"オンライン中は時間が止まりません":"",kind:"study",light:true,escape:shut,body:[head,list,close]});if(small)show();dom.sheet.pages=n=>tabs.children[n]?.click();
-    if(first)seek(first);
-    // Online the points keep coming in while the panel is open.
-    const beat=setInterval(()=>{if(!list.isConnected||!dom.sheet.open||!match)return clearInterval(beat);if(sign!==signNow())show();else count()},400);
+    if(!match||match.done||waiting()||match.me.over)return;const s=match.me;centre(core());
+    const lab=siegeLab.open({S,s,make,push,put,picture,copied,fine,play,shut,first,net:match.net,icon:portraitOf,pad:padOn,alive:()=>!!match&&dom.sheet.open,
+      learn:v=>{if(!S.learn(s,v.id))return false;if(arms[v.id]){bag.weapon=arms[v.id];F.arm(s,bag.weapon);store()}drain();return true}});
+    panel({title:"中央研究室",kind:"study",escape:shut,body:lab.body});Object.assign(dom.sheet,{pages:lab.pages,steer:lab.steer,nearer:lab.zoom});lab.start();
   }
   const fine=v=>v%1===0?String(v):v>=100?String(Math.round(v)):v>=10?v.toFixed(1):v.toFixed(2);
   const signed=v=>Math.abs(v)<.05?"±0":(v>0?"+":"−")+tenth(Math.abs(v)),tenth=v=>v>=100?String(Math.round(v)):v.toFixed(1);
@@ -1244,7 +1212,9 @@ const siegeGame=(()=>{
     if(dom.sheet.open){
       // Panels: arrows walk through the buttons. Everything else stays native.
       if(e.target instanceof HTMLInputElement&&e.code!=="ArrowDown"&&e.code!=="ArrowUp"){e.stopPropagation();return}
-      if(moves[e.code]&&e.isTrusted){
+      if(dom.sheet.dataset.kind==="study"&&moves[e.code]&&e.isTrusted){dom.sheet.steer(...moves[e.code]);e.preventDefault()}
+      else if(dom.sheet.dataset.kind==="study"&&/^(Equal|Semicolon|NumpadAdd|Minus|NumpadSubtract)$/.test(e.code)&&!e.ctrlKey)dom.sheet.nearer(/Minus|Subtract/.test(e.code)?.8:1.25);
+      else if(moves[e.code]&&e.isTrusted){
         const list=[...dom.sheet.querySelectorAll("button:not(:disabled),input")].filter(n=>n.offsetParent),n=list.indexOf(document.activeElement),[x,y]=moves[e.code];
         list[(n+(x+y>0?1:list.length-1)+list.length)%list.length]?.focus();e.preventDefault();
       }else if(e.code==="KeyG"&&dom.sheet.dataset.kind==="study"&&!e.repeat)shut();

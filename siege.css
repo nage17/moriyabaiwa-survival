@@ -52,7 +52,6 @@
 .sg-notice { top: calc(112px + env(safe-area-inset-top)); font-size: 18px; z-index: 2; }
 .sg-flag { top: calc(154px + env(safe-area-inset-top)); font-size: 14px; }
 .sg-flag[data-kind=look] { border-color: #5fc3d6; color: #a8e8ef; }
-
 .sg-dock { left: 50%; bottom: 0; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 160px); display: grid; justify-items: center; gap: 6px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
 .sg-dock > * { pointer-events: auto; }
 .sg-info { display: flex; align-items: center; gap: 2px 12px; max-width: 100%; min-height: 38px; padding: 3px 6px 3px 12px; background: #17141fe0; border-bottom: 3px solid var(--gold); font-size: 16px; line-height: 1.4; }
@@ -102,9 +101,7 @@
 .sg-units b { font-weight: 400; font-size: 13px; line-height: 1.25; }
 .sg-units small { grid-column: 2; font-size: 11.5px; line-height: 1.25; color: #ddd0c8; }
 #siege .sg-units button[aria-pressed=true] { background: #1f5a68; border-color: #8cf3d0; }
-
 #siege-sheet { width: min(96vw, 560px); max-height: 94dvh; margin: auto; overflow: auto; color: var(--cream); border: 20px solid; border-image: url("ui-frame.png") 12/20px; background: var(--plate); padding: 0; image-rendering: pixelated; }
-#siege-sheet[data-kind=study] { width: min(97vw, 1060px); }
 @media (min-width: 1000px) and (min-height: 540px) {
   #siege-sheet[data-kind=lobby] { width: min(96vw, 1080px); } #siege-sheet[data-kind=lobby][open] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #siege-sheet[data-kind=lobby] > :is(header, .sg-shut) { grid-column: 1 / -1; } #siege-sheet[data-kind=lobby] > section { align-content: start; border-top: 4px solid var(--c); }
@@ -145,24 +142,6 @@
 #siege-sheet input::placeholder { color: #a5989a; text-transform: none; font-size: 14px; }
 .sg-status:empty { display: none; }
 .sg-stack { display: grid; gap: 9px; }
-.sg-tree { display: grid; gap: 8px; }
-.sg-line { display: grid; grid-template-columns: 78px repeat(6, minmax(0, 1fr)); gap: 7px; align-items: stretch; padding: 6px 8px; background: var(--well); }
-.sg-line h3 { align-self: center; }
-#siege-sheet .sg-line button { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 3px 6px; padding: 6px 8px; text-align: left; }
-.sg-line button canvas { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; } .sg-line button b { align-self: center; } .sg-line button :is(small, em) { grid-column: 1 / -1; }
-#siege-sheet .sg-line .seek { outline: 3px solid #8cf3d0; outline-offset: 2px; }
-#siege-sheet .sg-points { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #14323a; border: 2px solid #38b7a5; }
-.sg-points canvas { width: 28px; height: 28px; image-rendering: pixelated; } .sg-points b { font-weight: 400; font-size: 26px; line-height: 1; color: #8cf3d0; } .sg-points small { font-size: 14px; color: #cfe6ea; }
-.sg-line b { font-weight: 400; font-size: 16px; line-height: 1.3; color: #ffe5a9; }
-.sg-line small { line-height: 1.35; word-break: auto-phrase; }
-.sg-line em { font-style: normal; font-size: 13px; color: var(--gold); }
-#siege-sheet .sg-line [data-state=done] { filter: none; background: #1f4d33; border-color: #6fb54a; }
-.sg-line [data-state=done] em { color: #b4e070; }
-#siege-sheet .sg-line [data-state=go] { border-color: #ffca70; background: #5d3423; }
-#siege-sheet .sg-line [data-state=wait] { filter: none; } .sg-line [data-state=wait] em { color: #ff9d8a; } .sg-line [data-state=shut] em { color: #cfc4c0; }
-#siege-sheet .sg-line [data-state=go] em { justify-self: stretch; padding: 1px 6px; text-align: center; color: #331816; background: var(--gold); text-shadow: none; }
-#siege-sheet .sg-line [data-state=shut] { filter: saturate(.4) brightness(.72); }
-#siege-sheet .sg-close { position: sticky; bottom: 0; }
 .sg-ledger { display: grid; gap: 6px; }
 .sg-ledger > div { display: grid; grid-template-columns: 38px 4em 1fr auto; align-items: center; gap: 2px 10px; padding: 6px 10px; background: var(--well); font-size: 14px; }
 .sg-ledger small { grid-column: 2 / -1; }
@@ -184,8 +163,6 @@
 #siege-open b { display: block; font-weight: 400; font-size: 21px; line-height: 1.25; color: #ffe5a9; }
 #siege-open small { font-size: 13px; line-height: 1.35; color: #cfe6ea; }
 #siege-open em { font-style: normal; font-size: 13px; padding: 1px 7px; color: #331816; background: var(--gold); border: 2px solid var(--night); }
-
-
 @media (pointer: coarse) { #siege kbd { display: none; } }
 /* Narrower desks */
 @media (max-width: 1180px) and (min-width: 760px) { .sg-dock { max-width: calc(100vw - 150px); } .sg-tools { gap: 6px; } .sg-group { padding: 0 2px 2px; } .sg-group > div { gap: 2px; } .sg-tools button { width: 56px; height: 62px; } .sg-tools canvas { height: 28px; } .sg-tools b { font-size: 12px; } .sg-top { grid-template-columns: 170px auto 170px; } }
@@ -203,7 +180,6 @@
   .sg-acts { gap: 5px; } #siege .sg-acts button { min-height: 40px; padding: 2px; font-size: 13px; word-break: keep-all; } #siege .sg-acts .primary { font-size: 17px; }
   .sg-notice { top: calc(252px + env(safe-area-inset-top)); font-size: 16px; } .sg-flag { top: calc(290px + env(safe-area-inset-top)); font-size: 13px; }
   .sg-info { order: -1; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; min-height: 0; margin: 0; padding: 3px 5px 3px 9px; font-size: 13px; } .sg-info > span { grid-row: 2; } .sg-info .tool { grid-area: 1 / 2 / 3 / 3; }
-  .sg-line { grid-template-columns: minmax(0, 1fr); } #siege-sheet .sg-line button { grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; } #siege-sheet .sg-line button em { grid-area: 1 / 3; } .sg-line button small { grid-row: 2; }
   .sg-ledger > div { grid-template-columns: 34px auto 1fr; } .sg-ledger progress { grid-column: 2 / -1; } .sg-ledger i { grid-column: 2 / -1; } .sg-ledger canvas { grid-row: span 3; } 
 }
 /* Phones on their side */
@@ -276,7 +252,6 @@
 /* Room for three troops in a row, so the furnace's menu ends above the rack. */
 @media (min-width: 760px) and (min-height: 540px) { .sg-plot[data-leaf=call] { width: 404px; } #siege .sg-plot[data-leaf=call] .sg-units button { grid-template-columns: 26px minmax(0, 1fr); column-gap: 5px; } .sg-plot[data-leaf=call] .sg-units canvas { width: 26px; height: 26px; } .sg-plot[data-leaf=call] .sg-units { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sg-plot[data-leaf=call] .sg-opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Studies on a middling screen: three in a row under their heading. */
-@media (min-width: 760px) and (max-width: 1040px), (min-width: 560px) and (max-height: 539px) { .sg-line { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sg-line h3 { grid-column: 1 / -1; } }
 /* Short phones: everything at the sides moves closer together. */
 @media (max-width: 759px) and (min-height: 540px) and (max-height: 760px) { #siege .sg-chip { height: 42px; } .sg-chip canvas { width: 23px; height: 23px; } }
 /* The foreman in the field */
@@ -302,7 +277,6 @@
 #siege-sheet[data-kind=arms] .sg-go { position: sticky; bottom: 0; z-index: 2; }
 @media (min-width: 760px) and (min-height: 540px) { #siege-sheet[data-kind=arms] { width: min(980px, calc(100vw - 32px)); max-width: none; } .sg-row:is(.sg-arms, .sg-kit) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* A line with more studies than columns goes on under the first one, not under its name. */
-@media (min-width: 1041px) and (min-height: 540px) { .sg-line:has(button:nth-of-type(7)) h3 { grid-row: 1 / span 2; } }
 @media (max-width: 559px) { .sg-row:is(.sg-arms, .sg-kit) { grid-template-columns: repeat(2, minmax(0, 1fr)); } #siege-sheet :is(.sg-arms, .sg-kit) button { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 6px; } :is(.sg-arms, .sg-kit) canvas { width: 30px; height: 30px; } :is(.sg-arms, .sg-kit) span { font-size: 15px; } }
 @media (pointer: fine) { #siege .sg-arts { right: calc(92px + env(safe-area-inset-right)); bottom: 236px; } }
 /* With a finger the skills lie in an arc around the roll. */
@@ -423,30 +397,10 @@
   #siege .sg-speed { top: auto; bottom: 8px; } .sg-alarms { margin-right: 50px; } .sg-info .sg-more { flex-wrap: nowrap; } #siege .sg-more button { min-height: 34px; padding: 2px 7px; }
 }
 @media (max-width: 759px) and (min-height: 540px) and (max-height: 760px) { #siege .sg-stock :is(b, i, small) { line-height: 17px; } .sg-stock canvas { height: 16px; } }
-/* Studies: branches on top that stay in sight, and as many cards in a row as fit. */
-.sg-studytop { position: sticky; top: 0; z-index: 2; display: grid; gap: 6px; padding-bottom: 6px; background: var(--plate); }
-#siege-sheet .sg-studytop .sg-points { position: static; }
-.sg-branches { display: flex; flex-wrap: wrap; gap: 5px; }
-#siege-sheet .sg-branches button { position: relative; flex: 1 0 auto; min-height: 40px; padding: 2px 12px; font-size: 15px; }
-#siege-sheet .sg-branches button[aria-pressed=true] { color: #331816; background: var(--gold); border-color: #fff8c8; text-shadow: none; }
-.sg-branches i { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 4px; font-style: normal; font-size: 13px; line-height: 18px; color: #0e2a22; background: #8dffb0; text-shadow: none; } .sg-branches i:empty { display: none; }
-#siege-sheet .sg-branches kbd { position: absolute; right: 2px; top: -6px; min-width: 15px; padding: 1px 3px; font: inherit; font-size: 10px; line-height: 1.1; color: #1d2138; background: #fff9e6; text-shadow: none; }
-#siege-sheet .sg-line { grid-template-columns: 78px minmax(0, 1fr); } .sg-line > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
-#siege-sheet .sg-line h3 { grid-row: auto; grid-column: auto; }
-.sg-tree[data-one=true] .sg-line { grid-template-columns: minmax(0, 1fr) !important; } .sg-tree[data-one=true] .sg-line > div { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
-#siege-sheet .sg-line button { position: relative; }
-.sg-line [data-after]::before { content: ""; position: absolute; left: -9px; top: 50%; border: 6px solid transparent; border-left-color: var(--gold); border-right: 0; transform: translateY(-50%); }
-#siege-sheet .sg-line [data-state=done] { cursor: default; } .sg-none { padding: 14px; text-align: center; }
 .sg-ledger > div { grid-template-columns: 38px 4em 1fr auto; } .sg-ledger em { font-style: normal; font-size: 17px; color: #8dffb0; } .sg-ledger [data-short=true] em { color: #ff8b78; }
-@media (max-width: 1040px), (max-height: 539px) { #siege-sheet .sg-line { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 759px), (max-height: 539px) {
-  #siege-sheet .sg-branches { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #siege-sheet .sg-branches kbd { display: none; } #siege-sheet .sg-branches button { padding: 2px 10px; }
   .sg-ledger > div { grid-template-columns: 34px auto 1fr auto; } .sg-ledger progress { grid-column: 2 / -1; } .sg-ledger i { grid-column: 2 / -1; }
 }
-@media (max-width: 559px) { .sg-line > div, .sg-tree[data-one=true] .sg-line > div { grid-template-columns: minmax(0, 1fr); } .sg-line [data-after]::before { left: 12px; top: -7px; border: 6px solid transparent; border-top-color: var(--gold); border-bottom: 0; transform: none; } }
-@media (pointer: coarse) { #siege-sheet .sg-branches kbd { display: none; } }
-/* Little height: the title goes, so that the studies get the room. */
-@media (max-height: 539px) { #siege-sheet[data-kind=study] > header { display: none; } #siege-sheet[data-kind=study] { gap: 6px; } .sg-studytop { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .sg-studytop .sg-points small { display: none; } #siege-sheet .sg-studytop .sg-points { padding: 4px 8px; } #siege-sheet[data-kind=study] .sg-close { min-height: 34px; padding: 0; } }
 /* ---- Laid out as in the game this mode looks up to ----
    Top right gems, points and the map; top left the other goods; bottom left what is done to a building; bottom middle the rack. */
 .sg-stock { left: calc(var(--gap) + env(safe-area-inset-left)); top: calc(var(--gap) + env(safe-area-inset-top)); }
