@@ -159,7 +159,7 @@ const siege=(()=>{
   }
   const edge=(side,k,h)=>[at(k,0),at(N-1,k),at(k,h-1),at(0,k)][side];
   // The bridges over the river: the same rows for both banks.
-  function bridges(seed,h){const roll=dice(seed*13+7);return h>N?[11+roll(5),31+roll(5),51+roll(5)]:[7+roll(4),23+roll(4)]}
+  function bridges(seed,h){const roll=dice(seed*13+7);return h>N?[5,18,32,45,58].map(r=>r+roll(4)):[5,15,25].map(r=>r+roll(3))}
   // Which way the night comes from, and with what. Same seed, same nights for both sides.
   function nightPlan(s,n=s.night){
     // The sides open one after another and stay open, so a defence is never wasted.
@@ -173,7 +173,7 @@ const siege=(()=>{
     });
     // The same order as a sortie: small fry, then the ones with tricks, then onigiri, then their chief.
     const push=1+late*.16,deep=s.solo?1.03**(n-1)*1.018**(Math.max(0,n-8)**2):1.22**late,some=(from,k)=>n<from?0:Math.round((1+(n-from)*k)*push);
-    return {gates,vigor:h.hp*h.grow**(n-1)*deep,list:{small:Math.round((4+n*2)*push),claw:some(2,.8),poison:some(3,.6),rice:some(4,.9),water:some(6,.6),chief:n%5?0:1+Math.floor(n/15)+Math.floor(late/4)}};
+    return {gates,vigor:h.hp*h.grow**(n-1)*deep,list:{small:Math.round((8+n*2)*push),claw:some(2,.8),poison:some(3,.6),rice:some(4,.9),water:some(6,.6),chief:n%5?0:1+Math.floor(n/15)+Math.floor(late/4)}};
   }
   // Where the other side comes off its bridges.
   const landings=s=>s.spans.map(r=>at(s.flip?0:N-1,r));
@@ -182,7 +182,9 @@ const siege=(()=>{
     for(let n=0;n<line.length;n++)for(const a of around[line[n]])if(!seen[a]&&!blocked(map[a])){seen[a]=1;line.push(a)}
     return seen.map(v=>1-v);
   }
-  const nightLength=35,dayLength=n=>n===1?60:26;
+  const nightLength=35,dayLength=n=>n===1?240:26;
+  // The first day is long and quiet: nobody attacks, from outside or over the river.
+  const prep=s=>s.night===1&&s.phase==="day"&&!s.free;
 
   // tall: twice as deep. side: 1 the upper half of a pair, 2 the lower half.
   function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false,tall=false,side=0}={}){
@@ -322,13 +324,18 @@ const siege=(()=>{
     const cost=flood(s,Array.from({length:s.g.cells},(_,i)=>i).filter(s.g.inCore),b=>solid(b)?2+b.max/130:0,true);
     s.way={rev:s.rev,cost};return cost;
   }
-  // The way out to the nearest bridge. Its own side steps around the works where it can.
-  function road(s){
-    if(s.road?.rev===s.rev)return s.road.cost;
-    const cost=flood(s,landings(s),b=>solid(b)?5:0,false);s.road={rev:s.rev,cost};return cost;
+  // The way out over one bridge, or over the nearest (-1). Its own side steps around the works where it can.
+  function road(s,gate=-1){
+    if(s.road?.rev!==s.rev)s.road={rev:s.rev,ways:{}};
+    return s.road.ways[gate]||=flood(s,landings(s).filter((_,n)=>gate<0||n===gate),b=>solid(b)?5:0,false);
+  }
+  // Which bridge a furnace sends over: one furnace, or all of them (-1). Those still on this bank turn as well.
+  function sendBy(s,i,gate){
+    gate=s.spans[gate]==null?-1:gate;for(const b of s.b)if(b?.k==="camp"&&(i<0||b.i===i))b.gate=gate;
+    for(const o of s.out)if(i<0||o.from===i)o.gate=gate;
   }
   function flood(s,from,toll,home){
-    const {cells,around,inCore}=s.g,cost=new Float32Array(cells).fill(1e9),heap=[];
+    const {cells,around,inCore}=s.g,cost=new Float64Array(cells).fill(1e9),heap=[];
     const push=(v,i)=>{let n=heap.push([v,i])-1;while(n){const p=n-1>>1;if(heap[p][0]<=heap[n][0])break;[heap[p],heap[n]]=[heap[n],heap[p]];n=p}};
     const pop=()=>{const top=heap[0],end=heap.pop();if(heap.length){heap[0]=end;for(let n=0;;){let c=2*n+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[n][0]<=heap[c][0])break;[heap[c],heap[n]]=[heap[n],heap[c]];n=c}}return top};
     for(const i of from){cost[i]=0;push(0,i)}
@@ -350,10 +357,10 @@ const siege=(()=>{
   // One enemy steps out of a furnace, walks to a bridge and crosses it.
   function summon(s,b,type,vigor){
     const door=s.g.around[b.i].find(a=>!blocked(s.map[a])&&!solid(s.b[a])&&!s.g.inCore(a))??b.i;
-    s.out.push({id:s.next++,type,x:X(b.i),y:Y(b.i)+.3,cell:door,lane:chance(s)*.6-.3,lv:b.lv,vigor,step:chance(s)});s.events.push(["summon",b.i]);
+    s.out.push({id:s.next++,type,x:X(b.i),y:Y(b.i)+.3,cell:door,lane:chance(s)*.6-.3,lv:b.lv,vigor,step:chance(s),from:b.i,gate:b.gate??-1});s.events.push(["summon",b.i]);
   }
   function leaveBy(s,o,dt){
-    const cost=road(s),way=cost[o.cell],pace=troops[o.type].speed*1.2;o.step+=dt*pace;
+    const cost=road(s,o.gate),way=cost[o.cell],pace=troops[o.type].speed*1.2;o.step+=dt*pace;
     const gx=X(o.cell)+o.lane,gy=Y(o.cell)+o.lane,far=Math.hypot(gx-o.x,gy-o.y),m=pace*dt;
     if(far>m){o.x+=(gx-o.x)*m/far;o.y+=(gy-o.y)*m/far;return}
     if(s.hold&&way<2.5+o.id%5){o.step-=dt*pace;return}
@@ -393,9 +400,15 @@ const siege=(()=>{
     b.cd-=dt*(b.lit?1.25:1)*(b.sick>0?.5:1);if(b.cd>0)return;
     const d=kinds[b.k],x=X(b.i),y=Y(b.i),r=reach(s,b),strong=might(b.lv)*bonus(s,b.k);
     if(d.ammo&&b.ammo<=0)return;
-    const near=s.foes.filter(o=>!o.dead&&off(o,x,y)<=r);if(!near.length){b.cd=.1;return}
+    const rr=r*r,near=s.foes.filter(o=>{const a=o.x-x,b=o.y-y;return a*a+b*b<=rr&&!o.dead});if(!near.length){b.cd=.1;return}
     if(b.k==="cannon"){
-      let best,score=-1;for(const o of near){const n=near.reduce((v,q)=>v+(off(q,o.x,o.y)<1),0)-off(o,C,s.g.cy)*.05;if(n>score){score=n;best=o}}
+      // Neighbours within one plot can only stand in the nine squares around.
+      const box=new Map(),key=(x,y)=>(Math.floor(y)+2)*64+Math.floor(x)+2;for(const o of near){const k=key(o.x,o.y),l=box.get(k);l?l.push(o):box.set(k,[o])}
+      let best,score=-1;for(const o of near){
+        let n=-off(o,C,s.g.cy)*.05;
+        for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const l=box.get(key(o.x+u,o.y+v));if(l)for(const q of l)n+=off(q,o.x,o.y)<1}
+        if(n>score){score=n;best=o}
+      }
       b.cd=1.15;b.ammo--;b.fire=.12;b.aim=Math.atan2(best.y-y,best.x-x);
       const lead=.4*troops[best.type].speed*(best.slow>0?.5:1),way=best.dir||[0,0];
       s.shells.push({x,y,tx:best.x+way[0]*lead,ty:best.y+way[1]*lead,t:0,time:.45,damage:26*strong*(has(s,"cannon2")?1.4:1),r:.85,split:has(s,"cannon3")});
@@ -438,7 +451,7 @@ const siege=(()=>{
     if(!linked(s,b.i))return;
     b.cd-=dt*(b.sick>0?.5:1);const speed=b.k==="camp"?calling(b.lv)*(b.sick>0?.5:1):f(b.lv),dig=digging(s),coreAt=s.g.core;
     if(b.k==="camp"){
-      const u=recruits[b.unit];
+      if(prep(s))return;const u=recruits[b.unit];
       if(b.busy>0){b.busy-=dt*speed/(has(s,"camp1")?.7:1);if(b.busy<=0){b.busy=0;b.turn=(b.turn||0)+1;b.work=.6;s.fx.push({k:"call",x:X(b.i),y:Y(b.i),t:0});summon(s,b,b.busyUnit==="small"?small[b.turn%3]:b.busyUnit,brood(b.lv)*heat(s))}}
       else if(!b.halt&&b.rice>=u.rice&&s.ore>=u.ore){s.ore-=u.ore;b.rice-=u.rice;b.busy=u.time;b.busyUnit=b.unit}
       return;
@@ -627,6 +640,6 @@ const siege=(()=>{
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,80),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel)});
 
-  return {N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
+  return {prep,sendBy,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

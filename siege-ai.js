@@ -8,7 +8,7 @@ const siegeAI=(()=>{
   const levels={
     easy:{name:"新米の工区長",pace:4.2,slip:.35,guard:.8,army:.6,dig:1,power:false},
     normal:{name:"熟練の工区長",pace:2.6,slip:.15,guard:1,army:.9,dig:1,power:true},
-    hard:{name:"鬼の工区長",pace:.7,slip:0,guard:1.3,army:.9,dig:1,purse:40,grow:.4,power:true}
+    hard:{name:"鬼の工区長",pace:.7,slip:0,guard:2,army:.9,dig:1,purse:40,grow:.8,power:true}
   };
   const opening=["mine","mine","quarry","shells","cannon","mine","lab","paddy","cannon","camp"];
   const paths=[
@@ -105,7 +105,12 @@ const siegeAI=(()=>{
     if(!rival)return;const n=k=>S.count(rival,k);
     const v={small:3-n("cannon")*.12-n("tesla")*.4,claw:2.2+n("cannon")*.1+n("wall")*.05-n("tesla")*.4,rice:2+n("gun")*.5-n("laser")*.9,poison:2.4+n("laser")*.4+n("tesla")*.3,water:2.6+n("wall")*.1+n("tesla")*.3};
     const can=S.party.filter(k=>!S.recruits[k].need||S.has(s,S.recruits[k].need)).sort((a,b)=>v[b]-v[a]);let k=0;
-    for(const b of s.b)if(b?.k==="camp"){b.unit=ai.level==="easy"||s.night<3?"small":can[k++%Math.min(3,can.length)];b.halt=s.ore<60&&s.phase==="night"}
+    if(ai.level!=="easy"&&s.night!==ai.sent){
+      // Over the bridge whose far side is held by the fewest guns.
+      ai.sent=s.night;const guard=s.spans.map((r,n)=>[rival.b.reduce((v,b)=>v+(b&&worth[b.k]?worth[b.k]*(1+.6*(b.lv-1))*Math.max(0,1-Math.abs(Y(b.i)-(r+rival.g.cy)/2)/9):0),0)+Math.abs(r-s.g.cy)*4+ai.roll()*(ai.level==="hard"?20:120),n]).sort((a,b)=>a[0]-b[0]);
+      S.sendBy(s,-1,guard[0][1]);
+    }
+    for(const b of s.b)if(b?.k==="camp"){b.gate??=s.b.find(c=>c?.k==="camp"&&c.gate!=null)?.gate??-1;b.unit=ai.level==="easy"||s.night<3?"small":can[k++%Math.min(3,can.length)];b.halt=s.ore<60&&s.phase==="night"}
   }
   function think(s,ai,rival,dt){
     if(s.over)return;ai.wait-=dt;if(ai.wait>0)return;

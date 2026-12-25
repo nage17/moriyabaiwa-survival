@@ -8,18 +8,18 @@ const siegeGame=(()=>{
   const put=(n,k,v)=>{if(n[k]!==v)n[k]=v};
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   // tool: what the next press builds ("" = nothing). chosen: the building whose panel is open.
-  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=false,last=0,clock=0,noticeUntil=0,held=new Set(),dpr=1,hudAt=0;
+  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=false,last=0,clock=0,noticeUntil=0,look=2,goal=null,held=new Set(),dpr=1,hudAt=0,soft=1,tired=0;
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
-  let bag={wins:{},pairs:{},best:{},taught:false};
+  let bag={wins:{},pairs:{},best:{},taught:false,look:null};
   try{
     const v=JSON.parse(localStorage.getItem(saveKey))||{};
-    for(const id in siegeAI.levels){bag.wins[id]=Math.max(0,Math.floor(Number(v.wins?.[id])||0));bag.pairs[id]=Math.max(0,Math.floor(Number(v.pairs?.[id])||0))}
+    bag.look=[0,1,2].includes(v.look)?v.look:null;for(const id in siegeAI.levels){bag.wins[id]=Math.max(0,Math.floor(Number(v.wins?.[id])||0));bag.pairs[id]=Math.max(0,Math.floor(Number(v.pairs?.[id])||0))}
     for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)bag.best[m+h]=Math.max(0,Math.floor(Number(v.best?.[m+h])||0));
     bag.taught=!!v.trained;
   }catch{}
-  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught}))}catch{}};
+  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught}))}catch{}};
   const kept=()=>{try{const t=localStorage.getItem(yardKey);return t?S.load(t):null}catch{return null}};
   const keep=s=>{try{s?localStorage.setItem(yardKey,S.save(s)):localStorage.removeItem(yardKey)}catch{}};
   const padOn=()=>typeof gamepad!=="undefined"&&gamepad.on,touch=()=>matchMedia("(pointer: coarse)").matches;
@@ -85,9 +85,9 @@ const siegeGame=(()=>{
     if(!dom?.root.open)return;
     const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;
     // Beyond two dots per point, or on a very large screen, more dots cost a lot and show nothing.
-    dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,Math.sqrt(4.2e6/(w*h))));
+    const old=dpr,[most,dots]=[[1,1.5e6],[1.5,2.6e6],[2,4.2e6]][look];dpr=Math.min(window.devicePixelRatio||1,most,Math.max(look?1:.75,Math.sqrt(dots/(w*h))));if(old!==dpr&&!cam.fresh)cam.fresh=cam.z*Z/old;
     dom.view.width=Math.round(w*dpr);dom.view.height=Math.round(h*dpr);
-    if(!steps().includes(cam.z)||cam.fresh){const want=Math.min(w,h)<560?44:64;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
+    if(!steps().includes(cam.z)||cam.fresh){const want=cam.fresh>1?cam.fresh:Math.min(w,h)<560?44:64;goal=null;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
     hold();draw();
   }
   // Keep the yard in sight, with some slack so nothing hides behind the dock.
@@ -96,9 +96,14 @@ const siegeGame=(()=>{
     const [a,b]=pad(w/2,90/cam.z*dpr,wide()),[c,d]=pad(h/2,Math.min((dom.plot.hidden||roomy()?200:430)/cam.z*dpr,h*(dom.plot.hidden||roomy()?.36:.48)),tall());cam.x=clamp(cam.x,a,b);cam.y=clamp(cam.y,c,d);
   }
   function zoom(dir,cx,cy){
-    if(!dom)return;const list=steps(),n=clamp(list.indexOf(cam.z)+dir,0,list.length-1),z=list[n]??cam.z;if(z===cam.z)return;
+    if(!dom)return;const list=steps(),from=goal?.z??cam.z,n=clamp(list.indexOf(from)+dir,0,list.length-1),z=list[n]??from;if(z===from)return;
     const w=dom.view.width,h=dom.view.height,px=cx==null?w/2:cx*dpr,py=cy==null?h/2:cy*dpr,wx=cam.x+(px-w/2)/cam.z,wy=cam.y+(py-h/2)/cam.z;
-    cam.z=z;cam.x=wx-(px-w/2)/z;cam.y=wy-(py-h/2)/z;hold();
+    goal={z,wx,wy,px,py};
+  }
+  // The picture glides to its new size instead of jumping, and the plot under the pointer stays where it is.
+  function glide(dt){
+    if(!goal)return;const {z,wx,wy,px,py}=goal,k=1-Math.exp(-dt*16);cam.z=Math.abs(cam.z/z-1)<.012?z:cam.z*Math.pow(z/cam.z,k);
+    cam.x=wx-(px-dom.view.width/2)/cam.z;cam.y=wy-(py-dom.view.height/2)/cam.z;hold();if(cam.z===z)goal=null;
   }
   const origin=()=>[Math.round(dom.view.width/2-cam.x*cam.z),Math.round(dom.view.height/2-cam.y*cam.z)];
   function pointAt(x,y){const r=dom.view.getBoundingClientRect(),[ox,oy]=origin();return [((x-r.left)*dpr-ox)/cam.z/Z,((y-r.top)*dpr-oy)/cam.z/Z-myTop()]}
@@ -114,7 +119,8 @@ const siegeGame=(()=>{
     }
     return best===i&&Math.abs(px-cx)<1.5&&py<cy&&py>cy-2.4?s.g.core:best;
   }
-  function centre(i,soft){const x=X(i)*Z+H,y=(Y(i)+myTop())*Z+H;if(soft){
+  function bridgeAt(x,y){const [a,b]=pointAt(x,y),s=match.me;return match.solo||s.over||a<N-.3||a>FAR+.3?-1:s.spans.findIndex(r=>Math.abs(b-r-.4)<1.2)}
+  function centre(i,soft){goal=null;const x=X(i)*Z+H,y=(Y(i)+myTop())*Z+H;if(soft){
       // Follow a cursor only when it nears the edge.
       const w=dom.view.width/cam.z*.3,h=dom.view.height/cam.z*.24;cam.x=clamp(cam.x,x-w,x+w);cam.y=clamp(cam.y,y-h,y+h)}else{cam.x=x;cam.y=y}hold()}
 
@@ -199,7 +205,7 @@ const siegeGame=(()=>{
     if(d.sheet.open)shut();
     if(!d.root.open)d.root.showModal();
     document.activeElement?.blur?.();
-    siege.live=true;if(typeof syncMusic==="function")syncMusic();
+    look=bag.look??(touch()?1:2);tired=0;siege.live=true;if(typeof syncMusic==="function")syncMusic();
     select("");fit();centre(cur);say(yard?"第"+my.s.night+"夜から再開":net?"対戦開始":solo?free?"自由建設":S.maps[my.s.style].name+"の防衛、開始":siegeAI.levels[level].name+(pair?"2人との2対2、開始":"との勝負、開始"),3);play("open",.16);
     clearInterval(match.beat);if(net)match.beat=setInterval(online,50);
     requestAnimationFrame(loop);
@@ -220,18 +226,29 @@ const siegeGame=(()=>{
   const target=y=>{const list=match.yards.filter(o=>o.team!==y.team&&o.fell===Infinity);return list.find(o=>o.oy===y.oy)||list[0]};
   function advance(){
     const m=match;
-    for(const y of m.yards){if(y.kind==="net"||y.fell<Infinity)continue;if(y.ai)siegeAI.think(y.s,y.ai,target(y)?.s,S.STEP);S.step(y.s)}
+    for(const y of m.yards){if(y.kind==="net"||y.fell<Infinity)continue;if(y.ai)siegeAI.think(y.s,y.ai,target(y)?.s,S.STEP);for(const f of y.s.foes){f.px=f.x;f.py=f.y}for(const f of y.s.out){f.px=f.x;f.py=f.y}S.step(y.s)}
     drain();
+  }
+  // The yard moves in twenty steps a second; pictures in between show each walker on its way from one step to the next.
+  const between=(f,k)=>{const o=f["p"+k];return o==null||Math.abs(f[k]-o)>1?f[k]:o+(f[k]-o)*soft};
+  // Picture quality: 0 light, 1 middle, 2 full.
+  const looks=["低","中","高"];
+  function setLook(n,keepIt=true){look=n;if(keepIt){bag.look=n;store()}if(dom?.root.open)fit()}
+  // A machine that cannot keep up is told, once, where the lighter picture is.
+  function weary(ms){
+    if(match.done||document.hidden||dom.sheet.open||bag.look!=null&&look===0||tired<0)return;
+    tired=ms>30?tired+1:Math.max(0,tired-2);if(tired>150){tired=-1;say(padOn()?"カクつく時は、メニューの「画質」を下げてください":"カクつく時は、右下のメニューで「画質」を下げられます",6)}
   }
   function loop(now){
     if(!match)return;
     // Fast screens would draw every picture twice, and nothing moves behind an open panel.
     if(now-last<(dom.sheet.open?120:11)){requestAnimationFrame(loop);return}
-    const dt=Math.min(.1,(now-last)/1000);last=now;
-    if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;advance()}}
+    const dt=Math.min(.1,(now-last)/1000);weary(now-last);last=now;
+    if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;advance()}soft=clamp(clock/S.STEP,0,1)}
+    if(match?.net)soft=clamp((now-match.start)/1000/S.STEP-match.steps,0,1);
     if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3)}
     if(!match)return;
-    if(held.size&&!waiting()){const v=dt*700*dpr/cam.z;for(const k of held){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
+    glide(dt);if(held.size&&!waiting()){goal=null;const v=dt*700*dpr/cam.z;for(const k of held){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
     drift(dt);if(now-hudAt>90||dom.told!==tool+chosen){hudAt=now;dom.low=dom.dock.offsetHeight;dom.told=tool+chosen;hud(now)}else place();draw(now/1000);requestAnimationFrame(loop);
   }
   // Online, both yards follow the wall clock, even in a tab that is not in front.
@@ -369,12 +386,18 @@ const siegeGame=(()=>{
     const dry=s.b.filter(b=>b&&!b.raise&&(S.kinds[b.k].ammo&&b.ammo<=0||b.dry)).length;
     panel({title:"生産の一覧",tag:dry?"弾か電力が切れた塔　"+dry+"基":"",kind:"ledger",light:true,escape:shut,body:[list,push("戻る","primary",shut,true)]});
   }
+  function lookRow(){
+    const row=make("div","sg-row sg-look"),mark=()=>[...row.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===look)));
+    looks.forEach((t,n)=>{const b=push("","tool",()=>{setLook(n);mark()});b.append(make("span","",t),make("small","",["いちばん軽い","光と影あり","すべて表示"][n]));b.setAttribute("aria-label","画質"+t);row.append(b)});mark();
+    const box=make("div","sg-stack");box.append(make("h3","","画質"),row);return box;
+  }
   function pause(){
     if(!match||match.done||waiting())return;
     const s=match.me,list=make("div","sg-stack");
     list.append(push("再開","primary",shut,true),push("遊び方","tool",()=>help()));
-    if(padOn()){list.append(push("研究","tool",()=>{shut();research()}));if(!match.solo)list.append(push("相手の拠点を見る","tool",()=>{shut();visit()}),push(match.me.hold?"集めた敵を出撃させる":"召喚した敵を橋の手前に集める","tool",()=>{shut();rally()}));else if(s.phase==="day")list.append(push("夜を呼ぶ","tool",()=>{shut();S.hurry(s)}))}
+    if(padOn()){list.append(push("研究","tool",()=>{shut();research()}));if(!match.solo)list.append(push("相手の拠点を見る","tool",()=>{shut();visit()}),push(match.me.hold?"集めた敵を出撃させる":"召喚した敵を橋の手前に集める","tool",()=>{shut();rally()}));else if(s.phase==="day")list.append(push("夜を呼ぶ","tool",()=>{shut();early()}))}
     if(typeof openSettings==="function")list.append(push("設定","tool",openSettings));
+    list.append(lookRow());
     if(match.solo)list.append(push("保存して、タイトルへ戻る","tool",()=>{keep(s);leave()}));
     list.append(push(match.net?"降参して退出":match.solo?"この防衛をやめる":"やめる","tool",()=>{
       panel({title:match?.net?"降参しますか":"やめますか",kind:"menu",escape:()=>{shut();pause()},body:[make("p","",match?.net?"相手の勝ちになります。":match?.solo?"続きのデータは消えます。最高記録は残ります。":"この対戦は保存されません。"),push("続ける","primary",shut,true),push(match?.net?"降参する":"タイトルへ戻る","tool",()=>{if(match?.solo)keep(null);leave()})]})}));
@@ -383,13 +406,14 @@ const siegeGame=(()=>{
   function help(){
     const list=make("dl","sg-help"),duel=!match?.solo;
     for(const [a,b] of [
+      ["準備期間","最初の4分間は、夜の敵も相手の召喚も来ない。採掘と守りを整える。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
       ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。5夜ごとに、おにぎり部長が来る。"],
       ["掘る","ジェム採掘機は、鉱脈の上下左右に1マス空けて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
       ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
       ["強化","施設をクリックすると強化メニューが出る。同じ施設をもう一度クリックすると、その場で1段階上がる。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
       ["研究","中央の本部をクリックして行う。新しい塔や力を解禁できる。"],
-      ...(duel?[["攻める","召喚炉を建てて、召喚する敵を選ぶ。敵は一番近い橋を渡り、相手の拠点へ攻め込む。橋の手前に集めて、まとめて出撃もできる。"]]:[]),
+      ...(duel?[["攻める","召喚炉を建てて、召喚する敵を選ぶ。出す橋は、召喚炉のメニューか、地図の橋を押して選ぶ。守りの薄い橋を狙ったり、手前に集めて一度に出撃したりできる。"]]:[]),
       ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップで場所を決め、もう一度タップで建てる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"Q・W・E・Rで施設の組を選び、同じキーで次の施設へ。クリックで建て、右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、Aで強化、Sで上げられるだけ、Dで同じ種類をすべて、Xで段階をそろえる、Deleteで撤去。Gで研究、Bで集結と出撃、Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
       list.append(make("dt","",a),make("dd","",b))}
     panel({title:"遊び方",kind:"menu",escape:()=>{shut();pause()},body:[list,push("戻る","primary",()=>{shut();pause()},true)]});
@@ -416,7 +440,10 @@ const siegeGame=(()=>{
       for(const u of S.party){const t=S.recruits[u],shut=t.need&&!S.has(s,t.need),o=push("","tool",()=>{b.unit=u;b.halt=false;play("click",.1);menu()});
         o.setAttribute("aria-pressed",String(b.unit===u&&!b.halt));o.disabled=!!shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+t.ore+"・米"+t.rice));row.append(o)}
       const halt=push("","tool",()=>{b.halt=!b.halt;menu()});halt.setAttribute("aria-pressed",String(!!b.halt));halt.append(make("b","","召喚を休む"));row.append(halt);
-      p.append(make("p","sg-note",S.recruits[b.unit].note),row);
+      const way=make("div","sg-gates"),gate=b.gate??-1;way.setAttribute("role","group");way.setAttribute("aria-label","出す橋");way.append(make("b","","出す橋"));
+      [-1,...s.spans.keys()].forEach(n=>{const o=push(n<0?"近い":String(n+1),"tool",()=>send(n));o.setAttribute("aria-pressed",String(n===gate));o.setAttribute("aria-label",n<0?"近い橋":bridgeName(n));way.append(o)});
+      way.append(push("全炉に","tool",()=>send(gate,true)));
+      p.append(make("p","sg-note",S.recruits[b.unit].note),row,way);
     }
     const table=make("dl","sg-stats"),top=b.lv>=S.maxLevel;
     for(const [what,now,next] of S.stats(s,b)){const v=make("dd","",fine(now));if(!top)v.append(make("i","","→"),make("em","",fine(next)));table.append(make("dt","",what),v)}
@@ -427,13 +454,13 @@ const siegeGame=(()=>{
     if(!hq)p.acts.out=act("撤去","Del",()=>scrap(),"tool sg-out");
     p.append(acts);p.life=life;refresh();if(at>=0)chosenButtons()[at]?.focus();
   }
-  const signOf=b=>[b.k,b.lv,b.unit,b.halt,!!b.raise,Object.keys(match.me.done).length].join();
+  const signOf=b=>[b.k,b.lv,b.unit,b.gate,S.prep(match.me),b.halt,!!b.raise,Object.keys(match.me.done).length].join();
   function refresh(){
     const p=dom.plot,s=match.me,b=picked();if(!b||match.done){if(chosen>=0)choose(-1);return}
     if(p.sign!==signOf(b)){menu();return}
     const hq=b.k==="core",k=S.kinds[b.k]||{},a=p.acts,price=v=>v<Infinity?"ジェム "+short(v):"";
     put(p.life,"value",b.hp/b.max);
-    const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+(b.halt?"・休止中":b.busy>0?"・召喚中":b.rice<S.recruits[b.unit].rice?"・米が届くのを待っている":""):hq?"研究点 "+Math.floor(s.rp):b.k==="relay"?"荷を運ぶ範囲を広げる":"";
+    const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+(S.prep(s)?"・準備期間が終わると召喚を始める":b.halt?"・休止中":b.busy>0?"・召喚中":b.rice<S.recruits[b.unit].rice?"・米が届くのを待っている":""):hq?"研究点 "+Math.floor(s.rp):b.k==="relay"?"荷を運ぶ範囲を広げる":"";
     put(p.load,"textContent",[b.raise?"建設中":"耐久 "+Math.ceil(b.hp)+"/"+b.max,load,hq||S.linked(s,b.i)?"":"範囲外で止まっている"].filter(Boolean).join("　"));
     if(a.up){
       const cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k&&!c.raise),low=mates.reduce((v,c)=>c.lv<S.maxLevel?Math.min(v,S.upgradePrice(s,c)):v,Infinity),under=mates.filter(c=>c.lv<b.lv).reduce((v,c)=>Math.min(v,S.upgradePrice(s,c)),Infinity);
@@ -457,7 +484,15 @@ const siegeGame=(()=>{
     const s=match.me,b=picked();if(!b||b.k==="relay")return;const p=b.lv<S.maxLevel?S.upgradePrice(s,b):0;
     if(b.raise)say("建設中です",1.4);else if(!p)say("最大レベルです",1.4);else if(s.ore<p){say("強化にはジェムが"+p+"必要です",1.6);play("fail",.05)}else raise();
   }
-  function rally(){const s=match?.me;if(!s||match.solo||match.done||waiting())return;s.hold=!s.hold;play("rail",.1);say(s.hold?"召喚した敵を橋の手前に集める":(s.out.length?s.out.length+"体が":"")+"出撃！",2)}
+  // Night now. During the quiet first day this ends it for everybody.
+  function early(){for(const y of S.prep(match.me)?match.yards:[match.my])S.hurry(y.s)}
+  // Send the summoned over one bridge: from the chosen furnace, or from all of them.
+  function send(gate,all=false){
+    const s=match.me,b=picked(),one=b?.k==="camp"&&!all;if(match.solo||match.done||s.over)return;if(!one&&!S.count(s,"camp")){say("召喚炉を建てると、この橋から攻め込める",2);return}
+    S.sendBy(s,one?b.i:-1,gate);play("rail",.1);say((one?"この召喚炉":"すべての召喚炉")+"の行き先："+(gate<0?"近い橋":bridgeName(gate)),1.8);if(b?.k==="camp")menu();
+  }
+  const bridgeName=n=>"橋"+(n+1);
+  function rally(){const s=match?.me;if(!s||match.solo||match.done||waiting())return;s.hold=!s.hold;play("rail",.1);say(s.hold?"召喚した敵を、行き先の橋の手前に集める":(s.out.length?s.out.length+"体が":"")+"出撃！",2)}
   function raiseMax(){if(chosen<0||!match||match.done||chosen===core()||match.me.b[chosen]?.k==="relay")return;const n=S.upgradeMax(match.me,chosen);if(n)drain()}
   function raiseAll(even=false){const b=match?.me.b[chosen];if(!b||match.done||b.k==="relay")return;const n=S.upgradeAll(match.me,b.k,even?b.lv:S.maxLevel);if(n){drain();say(S.kinds[b.k].name+"を合わせて"+n+"段階強化",1.8)}}
   function scrap(){if(chosen<0||!match||match.done||chosen===core())return;S.sell(match.me,chosen);drain();choose(-1)}
@@ -502,7 +537,7 @@ const siegeGame=(()=>{
     const spread=()=>{const [a,b]=[...down.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])},middle=()=>{const [a,b]=[...down.values()];return [(a[0]+b[0])/2,(a[1]+b[1])/2]};
     v.addEventListener("pointermove",e=>{
       if(!match||waiting())return;const i=down.has(e.pointerId)?cellAt(e.clientX,e.clientY):pick(e.clientX,e.clientY);
-      if(!down.has(e.pointerId)){if(e.pointerType==="mouse"){cur=i;aimed=i>=0;v.style.cursor=!tool&&i>=0&&(match.me.b[i]||match.me.g.inCore(i))?"pointer":""}return}
+      if(!down.has(e.pointerId)){if(e.pointerType==="mouse"){cur=i;aimed=i>=0;v.style.cursor=!tool&&(i>=0?match.me.b[i]||match.me.g.inCore(i):bridgeAt(e.clientX,e.clientY)>=0)?"pointer":""}return}
       const was=down.get(e.pointerId),mid=down.size===2&&middle();down.set(e.pointerId,[e.clientX,e.clientY]);
       if(down.size===2){
         const now=spread(),m=middle(),r=v.getBoundingClientRect();cam.x-=(m[0]-mid[0])*dpr/cam.z;cam.y-=(m[1]-mid[1])*dpr/cam.z;hold();
@@ -517,11 +552,11 @@ const siegeGame=(()=>{
         if(i>=0){let x=X(cur),y=Y(cur);for(let n=0;n<80&&S.at(x,y)!==i;n++){const dx=X(i)-x,dy=Y(i)-y;if(Math.abs(dx)>=Math.abs(dy))x+=Math.sign(dx);else y+=Math.sign(dy);act(S.at(x,y),true)}cur=i}
         aimed=true;return;
       }
-      stroke.moved=true;cam.x-=(e.clientX-was[0])*dpr/cam.z;cam.y-=(e.clientY-was[1])*dpr/cam.z;hold();
+      goal=null;stroke.moved=true;cam.x-=(e.clientX-was[0])*dpr/cam.z;cam.y-=(e.clientY-was[1])*dpr/cam.z;hold();
       if(!stroke.mouse)aimed=false;
     });
     const up=(e,cancel)=>{
-      down.delete(e.pointerId);if(down.size)return;const p=stroke;stroke=null;if(!p||cancel||!match||waiting()||p.moved||p.two)return;
+      down.delete(e.pointerId);if(down.size)return;const p=stroke;stroke=null;if(!p||cancel||!match||waiting()||p.moved||p.two)return;const over=!button&&!tool&&bridgeAt(e.clientX,e.clientY);if(over>=0&&over!==false){send(over);return}
       if(button===2){if(tool)select("");else if(chosen>=0)choose(-1);return}
       if(button)return;
       const b=match.me.b[p.first]||p.first>=0&&match.me.g.inCore(p.first);
@@ -595,7 +630,7 @@ const siegeGame=(()=>{
     else if(code==="KeyO")ranges=!ranges;
     else if(code==="KeyF")faster();
     else if(code==="KeyV")visit();
-    else if(code==="KeyN"){if(!match.net&&!match.done)S.hurry(match.me)}
+    else if(code==="KeyN"){if(!match.net&&!match.done)early()}
     else if(code==="KeyH")centre(core());
     else if(code==="KeyB")rally();
     else if(code==="KeyA")raise();
@@ -630,12 +665,12 @@ const siegeGame=(()=>{
     if(!d.notice.hidden&&now>noticeUntil)d.notice.hidden=true;
     for(const box of [d.me,d.foe])for(const {y,b,v,p,r} of box.rows)if(y){put(p,"max",y.s.max);put(p,"value",y.s.hp);put(b,"textContent",match.solo?"本部":match.pair&&y===match.my?"あなた":y.name);put(v,"textContent",y.fell<Infinity?"陥落":Math.ceil(y.s.hp/y.s.max*100)+"%");r.dataset.hit=y.s.coreFlash>0}
     const left=Math.max(0,Math.ceil(s.timer));
-    put(d.night,"textContent","第"+s.night+"夜");put(d.timer,"textContent",s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
+    const calm=S.prep(s);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
     d.root.dataset.phase=s.phase;d.root.dataset.soon=s.phase==="day"&&left<=5&&!s.free;
     const st=d.stat;put(st.ore.n,"textContent",s.free?"∞":short(s.ore));put(st.ore.more,"textContent",s.income?"+"+Math.round(s.income)+"/秒":"");put(st.rice.n,"textContent",short(s.rice));
     put(st.rp.n,"textContent",s.free?"∞":short(s.rp));put(st.power.n,"textContent",Math.floor(s.power)+"/"+Math.round(S.store(s)));st.power.box.hidden=!S.has(s,"electro")&&!s.free;put(st.rp.more,"textContent",s.free?"":"+"+fine(.4*(1+.5*(s.lv-1))+s.b.reduce((v,b)=>v+(b?.k==="lab"&&!b.raise?.8*(1+.45*(b.lv-1)):0),0))+"/秒");
     d.speed.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");d.aim.setAttribute("aria-pressed",String(ranges));
-    d.call.hidden=match.net||s.phase!=="day";d.spy.hidden=d.gather.hidden=match.solo;d.gather.setAttribute("aria-pressed",String(!!s.hold));d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
+    d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.spy.hidden=d.gather.hidden=match.solo;d.gather.setAttribute("aria-pressed",String(!!s.hold));d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
       const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=S.small.includes(o.type)?"small":o.type;n[k]=(n[k]||0)+1}
       const text=JSON.stringify(n);
@@ -666,6 +701,7 @@ const siegeGame=(()=>{
         else if(p?.ok&&(padOn()||touch()))line=padOn()?gamepad.ok+"で建てる":"もう一度タップで建てる";
       }else title+="　米 "+k.rice;
     }else if(b){}
+    else if(aimed&&s.b[cur]&&!padOn()&&!touch()){const o=s.b[cur];title=S.kinds[o.k].name+(o.k==="relay"?"":"　Lv."+o.lv);line=S.stats(s,o).slice(0,3).map(([w,v])=>w+" "+fine(v)).join("　")||S.kinds[o.k].note}
     else if(hint){title="次は「"+S.kinds[hint[0]].name+"」";line=hint[1]}
     d.info.hidden=!title;put(d.title,"textContent",title);put(d.text,"textContent",line);d.drop.hidden=!tool;
     d.flag.hidden=match.speed!==0;
@@ -721,8 +757,9 @@ const siegeGame=(()=>{
 
   // ---- Loose bits: smoke, sparks, splinters. World dots, thrown away when they die.
   const bits=[];
-  function throwBit(x,y,u,v,life,c,z=4,fall=0){if(bits.length<420)bits.push({x,y,u,v,life,t:0,c,z,fall})}
-  function puff(x,y,k=1){if(bits.length<420)bits.push({x,y,u:10+Math.random()*12,v:-26-Math.random()*12,life:1.9,t:0,smoke:true,z:k})}
+  const room=()=>cam.z<.4?0:[0,180,420][look];
+  function throwBit(x,y,u,v,life,c,z=4,fall=0){if(bits.length<room())bits.push({x,y,u,v,life,t:0,c,z,fall})}
+  function puff(x,y,k=1){if(bits.length<room())bits.push({x,y,u:10+Math.random()*12,v:-26-Math.random()*12,life:1.9,t:0,smoke:true,z:k})}
   function drift(dt){for(const b of bits){b.t+=dt;b.x+=b.u*dt;b.y+=b.v*dt;b.v+=b.fall*dt}for(let n=bits.length-1;n>=0;n--)if(bits[n].t>=bits[n].life){bits[n]=bits[bits.length-1];bits.pop()}}
   function burst(y,x,v){for(let n=0;n<70;n++){const a=Math.random()*6.283,q=80+Math.random()*320;throwBit((y.ox+x)*Z+H,(y.oy+v)*Z+H-30,Math.cos(a)*q,Math.sin(a)*q*.7-120,.7+Math.random(),["#ffd873","#ff7a2a","#8e97aa","#3f3a4c"][n%4],4+n%5,420)}for(let n=0;n<8;n++)y.s.fx.push({k:"boom",x:x+Math.random()*3-1.5,y:v+Math.random()*3-1.5,r:1.5,t:-n*.05})}
 
@@ -734,7 +771,7 @@ const siegeGame=(()=>{
   const dusk=s=>s.phase!=="night"?0:s.mirror?1:Math.min(1,(S.nightLength-s.timer)/2.5,Math.max(0,s.timer)/2.5);
   function draw(time=performance.now()/1000){
     if(!match||!dom)return;
-    const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;
+    const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=6;A.far(z<=.55);
     g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);g.imageSmoothingEnabled=z%1!==0;
     const at=(x,y)=>{g.setTransform(z,0,0,z,ox+x*Z*z,oy+y*Z*z);return [-ox/z-x*Z,-oy/z-y*Z,W/z,V/z]};
     if(!match.solo){const v=at(N,0);if(v[0]<BANK*Z&&v[0]+v[2]>0)A.river(g,match.rows,match.yards.filter(y=>!y.team).flatMap(y=>y.s.spans.map(r=>r+y.oy)),v[1],v[1]+v[3])}
@@ -742,7 +779,9 @@ const siegeGame=(()=>{
     if(match.pair){at(0,0);for(const x0 of [0,FAR])for(let x=0;x<N;x++)A.put(g,x%4?"link0":"wall"+(x0?"b":"r")+"1",(x0+x)*Z+H,N*Z+(x%4?0:4))}
     at(0,0);if(!match.solo)crossing(g,time);
     for(const b of bits){const a=1-b.t/b.life;if(b.smoke)A.put(g,"puff"+Math.min(7,Math.floor(b.t/b.life*8)),b.x,b.y,b.z);else{g.globalAlpha=Math.min(1,a*2);g.fillStyle=b.c;g.fillRect(Math.round(b.x),Math.round(b.y),b.z,b.z)}}g.globalAlpha=1;
-    glowing(g,time,W,V,ox,oy);
+    if(look)glowing(g,time,W,V,ox,oy);
+    else{const n=dusk(match.me);if(n){g.setTransform(1,0,0,1,0,0);g.globalAlpha=.42*n;g.fillStyle="#1c2466";g.fillRect(0,0,W,V);g.globalAlpha=1}}
+    signs(g,time);A.far(false);ahead();
     const s=match.me,v=at(0,match.my.oy);
     if(!s.free&&!s.over&&(s.phase==="day"||s.timer>S.nightLength-5)&&cam.x<FAR*Z)gates(g,s,time,...v);
     if(!match.done&&!s.over)ghost(g,s,time);
@@ -755,9 +794,19 @@ const siegeGame=(()=>{
     const soft=g.imageSmoothingEnabled;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.globalCompositeOperation="hard-light";g.drawImage(shade,0,0,w*q,h*q);
     g.globalCompositeOperation="source-over";g.imageSmoothingEnabled=soft;
   }
+  // A numbered board at the player's end of every bridge. Gold: a furnace sends over it.
+  function signs(g,time){
+    if(match.solo||match.me.over)return;const s=match.me,z=cam.z,[ox,oy]=origin(),k=Math.max(1,Math.round(15*dpr/9)),camps=s.b.filter(b=>b?.k==="camp"),b=picked();
+    g.setTransform(1,0,0,1,0,0);
+    s.spans.forEach((r,n)=>{
+      const x=Math.round(ox+(N+.55)*Z*z),y=Math.round(oy+(match.my.oy+r+.5)*Z*z-(z>.5?46*z:0)),used=camps.some(c=>c.gate===n),mine=b?.k==="camp"&&b.gate===n,w=9*k;if(x<-60||x>dom.view.width+60||y<-60||y>dom.view.height+60)return;
+      g.fillStyle=ink;g.fillRect(x-w/2-k,y-w/2-k,w+2*k,w+2*k);g.fillStyle=mine&&Math.floor(time*3)%2?"#fff":used?"#ffc940":"#8b93a8";g.fillRect(x-w/2,y-w/2,w,w);g.fillStyle=used?"#6b2016":"#272c3f";g.fillRect(x-w/2+k,y-w/2+k,w-2*k,w-2*k);
+      g.fillStyle=used?"#ffe9a0":"#fff9e6";[...["010110010010111","111001111100111","111001111001111","101101111001001","111100111001111"][n]].forEach((v,i)=>{if(v==="1")g.fillRect(x-w/2+(3+i%3)*k,y-w/2+(2+Math.floor(i/3))*k,k,k)});
+    });
+  }
   // Those on the bridges, in the coordinates of the whole map.
   function crossing(g,time){
-    for(const y of match.yards)for(const o of y.s.ferry){const k=o.t/o.span,x=y.team?N+BANK*k:N+BANK*(1-k);A.foe(g,{...o,x:x-.5,y:y.oy+o.row+o.lane*.7,step:time*S.troops[o.type].speed+o.lane*9,hp:1,max:1,sent:true,id:o.lane*99|0},1-y.team,time)}
+    for(const y of match.yards)for(const o of y.s.ferry){const k=Math.min(1,(o.t+(o.span>1?soft*S.STEP:0))/o.span),x=y.team?N+BANK*k:N+BANK*(1-k);A.foe(g,{...o,x:x-.5,y:y.oy+o.row+o.lane*.7,step:time*S.troops[o.type].speed+o.lane*9,hp:1,max:1,sent:true,id:o.lane*99|0},1-y.team,time,x-.5,y.oy+o.row+o.lane*.7,cam.z<.55)}
   }
   // The soil with its pipes, rails and wall links, in blocks. A block is painted again only when what lies on it changes.
   function works(o){
@@ -772,25 +821,35 @@ const siegeGame=(()=>{
     }
     return o.works={rev:s.rev,list:s.b,key,lines,rails,links};
   }
+  // One block of the ground at a level of detail: all the dots, a half or a quarter. Far views need many blocks, so they get small ones.
+  let spare=0;
+  const detail=()=>{const z=cam.z;return z>.55?1:z>.27?.5:.25},most={1:26,.5:90,.25:220};
   function slab(o,bx,by){
-    const s=o.s,L=A.BLOCK*Z,w=works(o),soil=A.block(s,bx,by),slabs=o.slabs||=new Map(),n=by*99+bx,x0=bx*L,y0=by*L;if(!soil)return null;
+    const q=detail(),s=o.s,L=A.BLOCK*Z,w=works(o),all=o.slabs||={1:new Map(),.5:new Map(),.25:new Map()},slabs=all[q],n=by*99+bx,x0=bx*L,y0=by*L;
     let c=slabs.get(n);if(c?.works===w.key)return c;
+    // New soil takes a while to lay: only so much of it in one picture, and the rest a moment later.
+    let soil=A.soilAt(s,bx,by,q,false);if(!soil){if(spare<=0)return c||null;const t=performance.now();soil=A.soilAt(s,bx,by,q);spare-=performance.now()-t;if(!soil)return c||null}
     const near=(x,y,u,v)=>Math.max(x,u)>x0-60&&Math.min(x,u)<x0+L+60&&Math.max(y,v)>y0-60&&Math.min(y,v)<y0+L+60;
     const lines=w.lines.filter(p=>p.list.some(([x,y],k)=>k&&near(x,y,...p.list[k-1]))),rails=w.rails.filter(r=>near(...r)),links=w.links.filter(l=>near(l[1],l[2],l[1],l[2])),key=JSON.stringify([lines.map(p=>p.list),rails,links]);
     if(c?.key===key){c.works=w.key;return c}
-    if(!c){if(slabs.size>23){const old=slabs.keys().next().value;c=slabs.get(old);slabs.delete(old)}else{c=make("canvas");c.width=c.height=L}slabs.set(n,c)}
+    if(!c){if(slabs.size>=most[q]){const old=slabs.keys().next().value;c=slabs.get(old);slabs.delete(old)}else{c=make("canvas");c.width=c.height=L*q}}else slabs.delete(n);slabs.set(n,c);
     c.works=w.key;c.key=key;const g=c.getContext("2d",{alpha:false});g.setTransform(1,0,0,1,0,0);g.drawImage(soil,0,0);if(o.team){g.globalAlpha=.1;g.fillStyle="#4030c0";g.fillRect(0,0,L,L);g.globalAlpha=1}
-    g.translate(-x0,-y0);
+    g.scale(q,q);g.translate(-x0,-y0);
     for(const [t,col,dy] of [[22,"#06050e60",4],[20,"#0d0e17",0],[16,"#2c3458",0],[12,"#46558a",-1],[5,"#8098c8",-3],[3,"#1c2240",4]])for(const p of lines)duct(g,p,t,col,dy);
     for(const p of lines)collars(g,p);for(const r of rails)A.track(g,...r);for(const l of links)A.put(g,...l);
     return c;
   }
+  // Between pictures, the soil nobody has looked at yet is laid ahead of time, so that moving and shrinking the view never waits.
+  function ahead(){
+    if(!match||spare<=0)return;const n=A.BLOCK;
+    for(const y of match.yards)for(let by=0;by*n<y.s.g.h;by++)for(let bx=0;bx*n<N;bx++)if(!A.soilAt(y.s,bx,by,.25,false)){const t=performance.now();A.soilAt(y.s,bx,by,.25);spare-=performance.now()-t;if(spare<=0)return}
+  }
   // One yard, in its own coordinates. view: the part of it on the screen.
   function yard(g,o,time,[vx,vy,vw,vh]){
-    const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-90,y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,dt=Math.min(.1,Math.max(0,time-(o.drawn||time)));o.drawn=time;
+    const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-90,y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,tiny=cam.z<.55||!look,close=cam.z>.4,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,dt=Math.min(.1,Math.max(0,time-(o.drawn||time)));o.drawn=time;
     const glow=(x,y,r,c,a)=>light(x+o.ox*Z,y+o.oy*Z,r,c,a),often=n=>Math.random()<n*dt&&(match.speed>0);
     g.save();g.beginPath();g.rect(0,0,WD,HT);g.clip();
-    const L=A.BLOCK*Z;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c)g.drawImage(c,bx*L,by*L)}
+    const L=A.BLOCK*Z;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c)g.drawImage(c,bx*L,by*L,L,L);else{g.fillStyle=["#3c5038","#a0b2c4","#5a4742"][s.style];g.fillRect(bx*L,by*L,L,L)}}
     const net=S.network(s),kind=mine&&S.kinds[tool],coreAt=s.g.core,cells=s.g.cells;
     // Scorched earth fades slowly.
     const marks=o.marks||=[];for(const m of marks){m.t+=dt;g.globalAlpha=.2*Math.max(0,1-m.t/14);g.fillStyle="#0a0810";g.beginPath();g.ellipse(m.x,m.y,m.r,m.r*.7,0,0,7);g.fill()}g.globalAlpha=1;while(marks.length&&(marks[0].t>14||marks.length>40))marks.shift();
@@ -804,9 +863,10 @@ const siegeGame=(()=>{
         else if(S.fits(s,tool,i)){g.fillStyle="#8dffb03c";g.fillRect(X(i)*Z+4,Y(i)*Z+4,56,56);frame(g,X(i)*Z,Y(i)*Z,"#8dffb0")}}}
     }
     const near=s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z));
-    for(const c of s.crates){
+    const pace=(S.has(s,"rope")?10:6.5)*S.STEP*soft,on=(c,a,b)=>Math.min(1,c.t+pace/Math.max(1,S.gap(a,b)));
+    if(close)for(const c of s.crates){
       const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)],post=i=>net.link.has(i);if(post(a)&&post(b))continue;
-      const [x,y]=post(a)?along(pipe(b,a),1-c.t):along(pipe(a,b),c.t);if(sight(x,y))parcel(g,x,y,c.kind);
+      const [x,y]=post(a)?along(pipe(b,a),1-on(c,a,b)):along(pipe(a,b),on(c,a,b));if(sight(x,y))parcel(g,x,y,c.kind);
     }
     for(const b of near)if(S.kinds[b.k].on&&!b.raise&&b.work>0){const v=S.vein(s,b.k,b.i);if(v>=0){const t=clamp(1-b.work/.5,0,1),x=(X(v)+(X(b.i)-X(v))*t)*Z+H,y=(Y(v)+(Y(b.i)-Y(v))*t)*Z+H;parcel(g,x,y,{mine:"ore",quarry:"stone",coal:"coal",paddy:"rice"}[b.k],1.5)}}
     // Buildings and walkers stand in one row order, so nobody walks on a roof.
@@ -824,8 +884,8 @@ const siegeGame=(()=>{
       // Out of shells or current, or cut off: a blinking lamp.
       if(mine&&Math.floor(time*3)%2&&(S.kinds[b.k].ammo&&b.ammo<=0||b.dry||!S.flat(b.k)&&net.hook[b.i]<0)){g.fillStyle=ink;g.fillRect(x-10,y-66,20,22);g.fillStyle="#ff4d3d";g.fillRect(x-8,y-64,16,18);g.fillStyle="#fff";g.fillRect(x-2,y-61,4,8);g.fillRect(x-2,y-51,4,3)}
     }]);
-    for(const f of s.foes)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{A.foe(g,f,1-team,time);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
-    for(const f of s.out)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{A.foe(g,{...f,hp:1,max:1,sent:true},team,time);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
+    for(const f of s.foes)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{A.foe(g,f,1-team,time,between(f,"x"),between(f,"y"),tiny);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
+    for(const f of s.out)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{f.hp=f.max=1;f.sent=true;A.foe(g,f,team,time,between(f,"x"),between(f,"y"),tiny);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
     if(sight(S.C*Z,s.g.cy*Z)||sight(S.C*Z,s.g.cy*Z-160)||sight(S.C*Z,s.g.cy*Z+100))row.push([s.g.cy*Z+H+84,()=>{
       const x=S.C*Z+H,y=s.g.cy*Z+H;if(o.fell<Infinity){g.globalAlpha=.75;A.core(g,s,team,time);g.globalAlpha=.55;g.fillStyle="#0a0810";g.fillRect(x-92,y-150,184,240);g.globalAlpha=1;if(often(9))puff(x+o.ox*Z+Math.random()*150-75,y+o.oy*Z-Math.random()*90,1.5);glow(x,y,190,"#ff5a20",.5+.3*Math.random());return}
       A.core(g,s,team,time);glow(x,y+20,250,team?"#8fd0ff":"#ffc080",.95);glow(x,y-112,90,team?"#60c8ff":"#ff5040",.8+.2*Math.sin(time*2));for(const q of [-68,68])glow(x+q,y+20,80,"#ffc050",.6);
@@ -833,12 +893,12 @@ const siegeGame=(()=>{
     }]);
     row.sort((a,b)=>a[0]-b[0]);for(const [,fn] of row)fn();
     for(const [a,p] of net.link)if(p>=0)beam(g,a,p,time);
-    for(const c of s.crates){const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)];if(!net.link.has(a)||!net.link.has(b))continue;const top=i=>i===coreAt?122:50,x=(X(a)+(X(b)-X(a))*c.t)*Z+H,y=(Y(a)+(Y(b)-Y(a))*c.t)*Z+H-top(a)+(top(a)-top(b))*c.t;if(sight(x,y))parcel(g,x,y,c.kind)}
+    if(close)for(const c of s.crates){const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)];if(!net.link.has(a)||!net.link.has(b))continue;const top=i=>i===coreAt?122:50,q=on(c,a,b),x=(X(a)+(X(b)-X(a))*q)*Z+H,y=(Y(a)+(Y(b)-Y(a))*q)*Z+H-top(a)+(top(a)-top(b))*q;if(sight(x,y))parcel(g,x,y,c.kind)}
     if(ranges&&mine)for(const b of s.b)if(b&&S.kinds[b.k].range&&!b.raise)ring(g,X(b.i)*Z+H,Y(b.i)*Z+H,S.reach(s,b)*Z,{cannon:"#ffa32e",gun:"#ffdb5c",tesla:"#86d8fb",laser:"#ff7a54",lamp:"#fff6bd",shield:"#8cf3d0"}[b.k],36);
     for(const b of near)if(b.k==="shield"&&!b.raise&&(s.power>0||s.mirror)){
       const x=X(b.i)*Z+H,y=Y(b.i)*Z+H,r=S.reach(s,b)*Z;g.globalCompositeOperation="lighter";g.globalAlpha=b.work>0?.24:.07;g.fillStyle="#3ccbb0";g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=b.work>0?.9:.35;g.strokeStyle="#8cf3d0";g.lineWidth=3;g.setLineDash([18,10]);g.lineDashOffset=-time*24;g.stroke();g.setLineDash([]);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
     for(const q of s.shells){
-      if(q.t<0)continue;const k=q.t/q.time,x=(q.x+(q.tx-q.x)*k)*Z+H,y=(q.y+(q.ty-q.y)*k)*Z+H-20*(1-k)-Math.sin(k*Math.PI)*(q.raid?0:56);
+      if(q.t<0)continue;const k=Math.min(1,(q.t+soft*S.STEP)/q.time),x=(q.x+(q.tx-q.x)*k)*Z+H,y=(q.y+(q.ty-q.y)*k)*Z+H-20*(1-k)-Math.sin(k*Math.PI)*(q.raid?0:56);
       ring(g,q.tx*Z+H,q.ty*Z+H,q.r*Z,"#ff8b5a",14);g.fillStyle="#06050e60";g.beginPath();g.ellipse((q.x+(q.tx-q.x)*k)*Z+H,(q.y+(q.ty-q.y)*k)*Z+H,8,5,0,0,7);g.fill();
       A.shine(g,x,y,26,"#ff8b3a",.8);g.fillStyle=ink;g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle="#ffd873";g.beginPath();g.arc(x-1,y-1,5.5,0,7);g.fill();g.fillStyle="#fffbd0";g.fillRect(x-4,y-5,4,4);glow(x,y,70,"#ff9a40",.8);if(often(40))throwBit(x+o.ox*Z,y+o.oy*Z,0,-10,.35,"#ffa84c",4);
     }
@@ -897,6 +957,6 @@ const siegeGame=(()=>{
 
   document.getElementById("siege-open")?.addEventListener("click",()=>lobby());
   if(typeof gamepad!=="undefined")gamepad.register?.(()=>!!match&&!match.done&&!dom.sheet.open&&![...document.querySelectorAll("dialog[open]")].some(d=>d!==dom.root));
-  return {lobby,setup,begin,leave,select,visit,research,rally,centre,cam,cellAt,get tool(){return tool},get cursor(){return cur},get chosen(){return chosen},
+  return {setLook,lobby,setup,begin,leave,select,visit,research,rally,centre,cam,cellAt,get tool(){return tool},get cursor(){return cur},get chosen(){return chosen},
     get match(){return match},spot,draw,choose};
 })();
