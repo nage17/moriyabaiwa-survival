@@ -10,7 +10,7 @@ const siegeGame=(()=>{
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   // tool: what the next press builds ("" = nothing). chosen: the building whose panel is open.
   // lane: the group of the rack whose number keys are live. wand: a kind of upgrade that goes to every building pressed.
-  let lane="",wand="",tell=false,turnStudy=0;
+  let lane="",wand="",tell=false,unfold=false,turnStudy=0;
   let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=0,last=0,clock=0,noticeUntil=0,look=2,goal=null,desk=false,plan=null,bulk=false,shelf="W",aiding=false,page="say",flagging="",mass=false,clearing=false,box=null,branch="",held=new Set(),dpr=1,hudAt=0,soft=1,tired=0;
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
@@ -70,9 +70,9 @@ const siegeGame=(()=>{
     const play1=(r,x)=>{for(let n=0;n<8;n++)r(x+n,4+n,2,16-n*2)},arrow=(r,x,y)=>{for(let n=0;n<6;n++)r(x+5-n,y+n,2+n*2,1);r(x+4,y+6,4,9)};
     const words=(r,x,y,rows)=>rows.forEach((row,j)=>[...row].forEach((c,i)=>{if(c==="#")r(x+i,y+j,1,1)}));
     // Bottom left: what can be done to the chosen building, or, with none chosen, to every building pressed next.
-    const glyph={M:"#.########.##.#",A:".#.#.#####.##.#",X:"#.##.#.#.#.##.#",L:"#..#..#..#..###",E:"####..##.#..###",Q:"####.##.####..#"},spell=(r,x,y,w)=>[...w].forEach((c,n)=>words(r,x+n*4,y,glyph[c].match(/.../g)));
+    const glyph={M:"#.########.##.#",A:".#.#.#####.##.#",X:"#.##.#.#.#.##.#",L:"#..#..#..#..###",E:"####..##.#..###",Q:"####.##.####..#","+":"....#.###.#....","1":".#.##..#..#.###","0":"####.##.##.####"},spell=(r,x,y,w)=>[...w].forEach((c,n)=>words(r,x+n*4,y,glyph[c].match(/.../g)));
     const pad=make("div","sg-pad"),doing={};pad.setAttribute("role","group");pad.setAttribute("aria-label","強化と撤去");
-    for(const [id,name,label,key,draw] of [["up","強化","1段階強化","A",r=>arrow(r,6,4)],["most","最大まで","ジェムの足りるだけ強化","S",r=>{arrow(r,0,6);spell(r,12,2,"MAX")}],["all","同じ種類","同じ種類をすべて強化","D",r=>{arrow(r,0,6);spell(r,12,2,"ALL")}],["even","そろえる","同じ種類の段階をそろえる","X",r=>{arrow(r,0,6);spell(r,14,2,"EQ")}],["out","撤去","撤去","Del",r=>{r(5,6,14,2);r(9,3,6,2);r(6,9,12,12)}]]){
+    for(const [id,name,label,key,draw] of [["up","強化","1段階強化","A",r=>arrow(r,6,4)],["most","10段階","10段階まで続けて強化","S",r=>{arrow(r,0,6);spell(r,12,2,"+10")}],["all","同じ種類","同じ種類をすべて1段階強化","D",r=>{arrow(r,0,6);spell(r,12,2,"ALL")}],["even","そろえる","同じ種類の段階をそろえる","X",r=>{arrow(r,0,6);spell(r,14,2,"EQ")}],["out","撤去","撤去","Del",r=>{r(5,6,14,2);r(9,3,6,2);r(6,9,12,12)}]]){
       const b=doing[id]=chip(sign(draw),name,label,key,()=>wave(id));b.dataset.id=id;b.cost=make("i");b.append(b.cost);pad.append(b)}
     const speeds=make("div","sg-speed"),speed=[chip(sign(r=>{r(6,4,4,16);r(14,4,4,16)}),"停止","一時停止","Space",()=>setSpeed(match?.speed?0:match?.was||1)),chip(sign(r=>play1(r,8)),"等速","普通の速さ","",()=>setSpeed(1)),chip(sign(r=>{play1(r,3);play1(r,12)}),"早送り","早送り","F",()=>faster())];
     const fast=make("b","sg-times");speed[2].append(fast);speeds.append(...speed);
@@ -571,7 +571,7 @@ const siegeGame=(()=>{
         ["出撃","左の「出撃」か、地図の橋を押すと、出撃の準備が開く。出す敵と数、橋、隊形を選ぶ。橋は2つ以上選べて、敵は均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」から開く。Yキーは物資、Uキーは連絡。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。連絡では、スタンプ、地図の場所を指す合図、文字のチャット、マイクが使える（チャットとマイクは味方が人の時）。どれも相手の組には届かない。CPUの味方もスタンプと合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
         ["ボス","研究の「ボス」の列で、ボス召喚施設を解禁する。施設を1つ建て、ボスと橋を選んで召喚する。儀式のあと、ボスが相手の工区へ攻め込む。召喚できるのは1体ずつで、倒されるまで次は呼べない。倒されたあとも、待ち時間がある。ボスの技は、地面の円が満ちた時に当たる。施設のレベルを上げると、ボスが強くなり、待ち時間が短くなる。"],
         ["号令","米を使って、その出撃だけを強くする。突撃は速く、鉄の隊列は傷が減り、煙幕は渡ってすぐの間、塔に狙われない。夜に合わせた出撃を予約すると、相手が夜の敵と戦う時に攻め込める。"]]:[]),
-      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップして建てる。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。Q・W・E・Rで組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。Wの後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、AかEで強化、SかRで上げられるだけ、Uで進化、Dで同じ種類をすべて、Xで段階をそろえる、Deleteで撤去。施設にカーソルを合わせるだけでも、A・S・D・X・Deleteが使える。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Uで味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、Yで物資、Mでマイク、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
+      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップして建てる。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。Q・W・E・Rで組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。Wの後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、AかEで強化、Rで強化メニュー、Sで10段階、Uで進化、Dで同じ種類をすべて1段階、Xで段階をそろえる、Deleteで撤去。施設にカーソルを合わせるだけでも、A・S・D・X・Deleteが使える。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Uで味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、Yで物資、Mでマイク、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
       list.append(make("dt","",a),make("dd","",b))}
     panel({title:"遊び方",kind:"menu",escape:()=>{shut();pause()},body:[list,push("戻る","primary",()=>{shut();pause()},true)]});
   }
@@ -580,12 +580,18 @@ const siegeGame=(()=>{
   const picked=()=>chosen<0||!match?null:chosen===core()?S.centre(match.me):match.me.b[chosen];
   function choose(i){
     if(i>=0&&desk)sortie(false);if(i>=0&&aiding)allies(false);
-    if(i>=0&&match.me.g.inCore(i))i=core();if(i!==chosen)tell=false;chosen=i;if(i>=0)lane=wand="";const p=dom.plot,b=picked();p.replaceChildren();p.hidden=!b;p.sign="";if(!b){chosen=-1;dom.root.dataset.chosen="false";for(const o of Object.values(dom.doing)){o.disabled=false;o.cost.textContent=""}return}
-    dom.root.dataset.chosen="true";menu();
+    if(i>=0&&match.me.g.inCore(i))i=core();if(i!==chosen)tell=unfold=false;chosen=i;if(i>=0)lane=wand="";const p=dom.plot,b=picked();p.replaceChildren();p.hidden=!b;p.sign="";if(!b){chosen=-1;dom.root.dataset.chosen="false";for(const o of Object.values(dom.doing)){o.disabled=false;o.cost.textContent=""}return}
+    dom.root.dataset.chosen="true";menu();stand();
+  }
+  // The other half of the plate at the left: what a level is worth, ten levels at once, and one level for all of the kind.
+  function spread(on=!unfold){const b=picked();if(!b||b.k==="relay")return;unfold=on;play("tap");menu();stand()}
+  function stand(){
+    const p=dom.plot;
     // The view slides until the building stands clear between the name above and the plates below.
     const [,y]=spot(chosen),low=(roomy()||innerWidth>=560&&innerHeight<540?p.plates:p.head).getBoundingClientRect().top-56,high=roomy()?p.head.getBoundingClientRect().bottom+44:innerHeight*.24,to=high>low?(high+low)/2:clamp(y,high,low);
     if(Math.abs(y-to)>2){goal=null;cam.y+=(y-to)*dpr/cam.z;hold()}
   }
+  const worth={core:"本部の研究点、体力、砲の威力が上がる。",mine:"採掘が速くなる。数字は、1秒あたりに増えるジェムの量。",paddy:"収穫が速くなる。数字は、1秒あたりに増える米の量。",quarry:"切り出しが速くなる。数字は、1秒あたりの石の量。",coal:"採掘が速くなる。数字は、1秒あたりの石炭の量。",shells:"砲弾を速く作る。数字は、石が足りている時の1秒あたりの量。",rounds:"銃弾を速く作る。数字は、石と石炭が足りている時の1秒あたりの量。",power:"発電が速くなり、ためられる電力も増える。",lab:"研究が速くなる。数字は、1秒あたりに増える研究点。",cannon:"砲弾の威力が上がる。",gun:"銃弾の威力が上がる。",tesla:"電撃の威力が上がる。",laser:"熱線の威力が上がる。",camp:"召喚する敵が強くなり、召喚も速くなる。",lamp:"照らす範囲が広がる。",shield:"守る範囲が広がり、受け止める力も増える。"};
   // Rebuilt only when something on it changes; the numbers that move are filled in by refresh().
   // Above: the name and the health. Below left: what it does, and its next level. Below right: the way it grows.
   function menu(){
@@ -594,23 +600,27 @@ const siegeGame=(()=>{
     const head=p.head=make("header"),bar=make("div","sg-name"),life=make("div","sg-life"),meter=make("progress"),ask=push("?","sg-ask",()=>{tell=!tell;play("tap");menu()}),close=push("×","sg-close",()=>choose(-1));
     meter.max=1;meter.setAttribute("aria-label","耐久");ask.setAttribute("aria-label","説明");ask.setAttribute("aria-pressed",String(tell));close.setAttribute("aria-label","閉じる");p.life=meter;p.hp=make("span");life.append(meter,p.hp);
     const name=make("h3","",E.title(b)||k.name);if(!fixed)name.append(make("b",top?"top":"","Lv."+b.lv));
+    // Every button that does the same thing, on the plates and on the pad, is filled in by refresh().
+    p.acts={up:[],most:[],all:[],even:[],out:[]};
+    if(!hq){const out=push("","sg-scrap",()=>scrap()),mark=dom.doing.out.querySelector("canvas");out.setAttribute("aria-label","撤去");out.title="撤去";out.cost=make("i");out.append(copied(mark),out.cost,make("kbd","","Del"));bar.append(out);p.acts.out.push(out)}
     bar.append(picture(faceOf(b)),name,ask,close);head.append(bar,life);if(tell)head.append(make("p","sg-role",k.note));
-    const plates=p.plates=make("div","sg-plates"),base=make("section","sg-base"),table=make("dl","sg-stats");
-    for(const [what,now,next] of S.stats(s,b)){const v=make("dd","",fine(now));if(!top&&fine(now)!==fine(next))v.append(make("i","","→"),make("em","",fine(next)));table.append(make("dt","",what),v)}
-    p.load=make("p","sg-note");const facts=make("div");facts.append(table,p.load);base.append(facts);
-    p.acts={};
+    const plates=p.plates=make("div","sg-plates"),side=make("div","sg-raise"),base=make("section","sg-base"),facts=make("div"),row=make("dl","sg-now"),stats=S.stats(s,b);
+    for(const [what,now] of stats){const d=make("div");d.append(make("dt","",what),make("dd","",fine(now)));row.append(d)}
+    p.load=make("p","sg-note");facts.append(row,p.load);base.append(facts);
     if(!fixed){
-      const up=p.acts.up=push("","primary sg-up",()=>raise());up.cost=make("b");up.append(make("span","",top?"最大レベル":"強化"));if(!top)up.append(picture("ore"),up.cost,make("kbd","","E"));base.append(up);
-      if(!hq&&!top){const most=p.acts.most=push("","tool sg-most",()=>raiseMax());most.cost=make("b");most.setAttribute("aria-label","ジェムの足りるだけ強化");most.title="ジェムの足りるだけ強化";most.append(make("span","","最大まで"),most.cost,make("kbd","","R"));base.append(most)}
+      const up=push("","primary sg-up",()=>raise()),fold=push("","tool sg-fold",()=>spread());up.cost=make("b");up.setAttribute("aria-label","1段階強化");if(top)up.append(make("span","","最大"));else up.append(picture("ore"),up.cost,make("kbd","","E"));p.acts.up.push(up);
+      fold.setAttribute("aria-label","強化のメニュー");fold.setAttribute("aria-expanded",String(unfold));fold.append(make("u"),make("kbd","","R"));base.append(up,fold);
+      if(unfold){
+        const box=make("section","sg-fan"),cap=make("div","sg-cap"),shut=push("×","sg-close",()=>spread(false)),table=make("dl","sg-stats");shut.setAttribute("aria-label","メニューを閉じる");cap.append(make("h4","",(stats[0]?.[0]||"強化").replace("/秒","の速さ")),shut);
+        for(const [what,now,next] of stats)if(!top&&fine(now)!==fine(next)){const v=make("dd","",fine(now));v.append(make("i","","→"),make("em","",fine(next)));table.append(make("dt","",what),v)}
+        box.append(cap,make("p","",worth[b.k]||"強化すると、丈夫になり、働きも良くなる。"));if(table.children.length)box.append(table);
+        const act=(id,label,fn)=>{const n=push("","primary sg-lift",fn);n.word=make("span","",label);n.partly=make("small");n.cost=make("b");n.append(n.word,n.partly,picture("ore"),n.cost);p.acts[id].push(n);box.append(n)};
+        act("most","レベルアップ+10",()=>raiseMax());if(!hq)act("all","すべてレベルアップ",()=>raiseAll());if(!hq&&!roomy())act("even","同じ種類の段階をそろえる",()=>raiseAll(true));side.append(box);
+      }
     }
-    // On a desk the rest is on the pad at the bottom left; a small screen has it here.
-    if(roomy()){for(const [id,o] of Object.entries(dom.doing)){o.cost.textContent="";o.disabled=id==="out"?hq:fixed||hq&&id!=="up"}if(!fixed&&!hq){p.acts.all=dom.doing.all;p.acts.even=dom.doing.even}if(!hq)p.acts.out=dom.doing.out}
-    else if(!hq){
-      const acts=make("div","sg-acts"),act=(label,fn,cls="tool")=>{const n=push("",cls,fn);n.cost=make("i");n.append(make("span","",label),n.cost);acts.append(n);return n};
-      if(!fixed){p.acts.all=act("同じ種類すべて",()=>raiseAll());p.acts.even=act("段階をそろえる",()=>raiseAll(true))}
-      p.acts.out=act("撤去",()=>scrap(),"tool sg-out");base.append(acts);
-    }
-    plates.append(base);const more=hq?advice(p):b.k==="camp"?summons(p,b):b.k==="altar"?lairs(p):E.trees[b.k]?growth(p,b):null;if(more)plates.append(more);
+    if(roomy())for(const [id,o] of Object.entries(dom.doing)){o.cost.textContent="";o.disabled=id==="out"?hq:fixed||hq&&(id==="all"||id==="even");if(!o.disabled)p.acts[id].push(o)}
+    side.append(base);plates.dataset.open=String(unfold&&!fixed);
+    plates.append(side);const more=hq?advice(p):b.k==="camp"?summons(p,b):b.k==="altar"?lairs(p):E.trees[b.k]?growth(p,b):null;if(more)plates.append(more);
     p.append(head,plates);refresh();if(at>=0)chosenButtons()[at]?.focus();
   }
   // What a furnace is to call: the troops, the line of orders, and how it goes on.
@@ -692,7 +702,7 @@ const siegeGame=(()=>{
     else{const n=whole?S.evolveAll(s,chosen,road):+S.evolve(s,chosen,road);drain();say(step.name+(n>1?"　"+n+"基を進化":"に進化"),2);menu();return}
     play("deny");
   }
-  const signOf=b=>[b.k,b.evo,whole,roomy(),tell,b.k==="core"&&turnStudy,b.lv,b.unit,b.loop,bulk,b.k==="camp"&&S.count(match.me,"camp")>1,!!b.raise,Object.values(match.me.done).join(""),b.k==="altar"&&wanted+exit].join();
+  const signOf=b=>[b.k,b.evo,whole,roomy(),tell,unfold,b.k==="core"&&turnStudy,b.lv,b.unit,b.loop,bulk,b.k==="camp"&&S.count(match.me,"camp")>1,!!b.raise,Object.values(match.me.done).join(""),b.k==="altar"&&wanted+exit].join();
   function refresh(){
     const p=dom.plot,s=match.me,b=picked();if(!b||match.done){if(chosen>=0)choose(-1);return}
     if(p.sign!==signOf(b)){menu();return}
@@ -700,20 +710,22 @@ const siegeGame=(()=>{
     put(p.life,"value",b.hp/b.max);put(p.hp,"textContent",Math.ceil(b.hp)+" / "+b.max);
     const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+({order:"・注文を待っている",full:"・ストックがいっぱい",rice:"・米が届くのを待っている",ore:"・ジェムが足りない"}[S.idle(s,b)]||"・召喚中"):hq?"":b.k==="relay"?"荷を運ぶ範囲を広げる":"",aid=hq?null:S.support(s,b),helped=aid&&Math.max(aid.dig*!!k.on,aid.work*!k.on);
     put(p.load,"textContent",[b.raise?"建設中":"",load,hq||S.linked(s,b.i)?"":"範囲外で止まっている",helped>1?"索道塔の支援 +"+Math.round(helped*100-100)+"%":""].filter(Boolean).join("　"));
-    if(a.up){
-      const cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k);
-      put(a.up.cost,"textContent",price(cost));a.up.disabled=!(s.ore>=cost);
-      // What a press spends now and how many steps that buys. Evening out shows the whole bill.
-      const show=(o,r,done,whole)=>{if(!o)return;o.disabled=!r.n;o.classList.toggle("short",!r.n&&!!r.all);put(o.cost,"textContent",!r.all?done:whole?short(r.n?r.cost:r.total):r.n?"+"+r.n+"　"+short(r.cost):short(r.next))};
-      if(!hq){show(a.most,S.forecast(s,[b]),"");show(a.all,S.forecast(s,mates),"最大");show(a.even,S.forecast(s,mates,b.lv),"済み",true)}
-      if(roomy()){dom.doing.up.disabled=a.up.disabled;if(!hq)dom.doing.most.disabled=a.most?a.most.disabled:true}
+    if(b.k!=="relay"){
+      const each=(id,fn)=>{for(const o of a[id])fn(o,o.dataset.id===id)},cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k);
+      each("up",(o,pad)=>{if(!pad)put(o.cost,"textContent",price(cost));o.disabled=!(s.ore>=cost)});
+      // The whole bill, and a word when the gems pay only for a part of it.
+      const show=(id,r,done)=>each(id,(o,pad)=>{o.disabled=!r.n;put(o.cost,"textContent",r.all?short(r.total):pad?"":done);if(!pad)put(o.partly,"textContent",r.n&&r.n<r.all?"一部だけできます（"+(id==="most"?"+"+r.n:r.n+(id==="all"?"基":"段階"))+"　"+short(r.cost)+"）":"")});
+      show("most",S.forecast(s,[b],Math.min(S.maxLevel,b.lv+10)),b.raise?"建設中":"最大");show("all",round(s,mates),"最大");show("even",S.forecast(s,mates,b.lv),"済み");
     }
     if(p.learn){const f=S.fee(s,p.learn.id);put(p.learn.cost,"textContent",s.free?"0":s.rp>=f?String(f):Math.floor(s.rp)+" / "+f);p.learn.o.classList.toggle("short",!s.free&&s.rp<f)}
     for(const {o,cost,road,step,shut} of p.evo||[]){const v=S.evolvePrice(s,b,road),n=whole&&step?s.b.filter(c=>c?.k===b.k&&!c.raise&&E.at(c,road)===E.at(b,road)&&!E.next(c,road).shut).length:1;put(cost,"textContent",!step?"完了":n>1?price(v*n)+"・"+n+"基":price(v));o.classList.toggle("short",s.ore<v);o.disabled=!step||!!shut||!!b.raise||s.ore<v}
-    if(a.out)put(a.out.cost,"textContent","+"+S.refund(s,b));
+    for(const o of a.out)put(o.cost,"textContent","+"+short(S.refund(s,b)));
     if(p.queue)orders(p,s,b);if(p.lair)lairNow(p,s);
   }
   const roomy=()=>innerWidth>=760&&innerHeight>=540;
+  // One level for every building of a kind, the lowest first: how many the gems reach, and the bill.
+  const turnOf=list=>list.filter(b=>!b.raise&&b.lv<S.maxLevel).sort((a,b)=>a.lv-b.lv);
+  const round=(s,list)=>{const r={n:0,cost:0,all:0,total:0};for(const b of turnOf(list)){r.all++;r.total+=S.upgradePrice(s,b);if(r.total<=s.ore){r.n++;r.cost=r.total}}return r};
   // The keys work on the building whose menu is open, or else on the one under the pointer.
   const under=()=>!match||match.done?-1:chosen>=0?chosen:!aimed||cur<0||tool||clearing||flagging?-1:match.me.g.inCore(cur)?core():match.me.b[cur]?cur:-1;
   function raise(){const i=under();if(i<0)return;if(S.upgrade(match.me,i))drain();else if(chosen<0){play("deny");say(match.me.b[i]?.k==="relay"?"索道塔は、クリックして進化させる":(match.me.b[i]||S.centre(match.me)).lv>=S.maxLevel?"最大レベルです":match.me.b[i]?.raise?"建設中です":"ジェムが足りません",1.4)}}
@@ -797,8 +809,11 @@ const siegeGame=(()=>{
     else{s.sortie=orderOf(s);play("cable");say("次の夜が来たら、"+(s.sortie.pick?"選んだ敵":"その時のストック全員")+"が"+bridgesOf(plan.gates)+"へ出撃する",3.4);plan.want={}}
     muster();
   }
-  function raiseMax(){const i=under();if(i<0||i===core()||match.me.b[i]?.k==="relay")return;if(S.upgradeMax(match.me,i))drain()}
-  function raiseAll(even=false){const b=match?.me.b[under()];if(!b||b.k==="relay")return;const n=S.upgradeAll(match.me,b.k,even?b.lv:S.maxLevel);if(n){drain();say(S.kinds[b.k].name+"を合わせて"+n+"段階強化",1.8)}}
+  function raiseMax(){const i=under();if(i<0||match.me.b[i]?.k==="relay")return;let n=0;while(n<10&&S.upgrade(match.me,i))n++;if(n){drain();if(n>1)say(n+"段階強化",1.4)}}
+  function raiseAll(even=false){
+    const s=match?.me,b=s?.b[under()];if(!b||b.k==="relay")return;let n=0;if(even)n=S.upgradeAll(s,b.k,b.lv);else for(const o of turnOf(s.b.filter(o=>o?.k===b.k)))if(S.upgrade(s,o.i))n++;else break;
+    if(n){drain();say(S.kinds[b.k].name+"を合わせて"+n+"段階強化",1.8)}
+  }
   function scrap(){const i=under();if(i<0||i===core())return;S.sell(match.me,i);drain();if(chosen>=0)choose(-1)}
 
   const deeds={up:()=>raise(),most:()=>raiseMax(),all:()=>raiseAll(),even:()=>raiseAll(true),out:()=>scrap()};
@@ -1069,7 +1084,7 @@ const siegeGame=(()=>{
     if(p.ok)drain();
     else if(!quiet){say(p.why+(p.cost?"（"+p.cost+"必要）":""),1.6);play("deny")}
   }
-  const back=()=>{if(box)box=null;else if(clearing)sweep(false);else if(tool||flagging||wand||lane)select("");else if(aiding)allies(false);else if(desk)sortie(false);else if(chosen>=0)choose(-1);else pause()};
+  const back=()=>{if(box)box=null;else if(clearing)sweep(false);else if(tool||flagging||wand||lane)select("");else if(aiding)allies(false);else if(desk)sortie(false);else if(chosen>=0&&unfold)spread(false);else if(chosen>=0)choose(-1);else pause()};
 
   const chosenButtons=()=>{const own=!aiding&&!desk,list=[...(aiding?dom.pact:desk?dom.board:dom.plot).querySelectorAll("button:not(:disabled):not(.sg-close)"),...(own&&roomy()?dom.pad.querySelectorAll("button:not(:disabled)"):[])],n=list.findIndex(b=>b.matches(".sg-acts .primary, .sg-up"));return n>0?[list[n],...list.filter((_,i)=>i!==n)]:list};
   function bindPointer(v){
@@ -1242,7 +1257,7 @@ const siegeGame=(()=>{
         const list=chosenButtons(),n=list.indexOf(document.activeElement);
         if(moves[code])list[(n+(moves[code][0]+moves[code][1]>0?1:n<0?0:list.length-1)+list.length)%list.length]?.focus();
         else if(code==="Space"){const b=list[Math.max(0,n)],at=Math.max(0,n);b?.click();if(desk||aiding||chosen>=0)chosenButtons()[at]?.focus()}
-        else if(code==="Escape")aiding?allies(false):desk?sortie(false):choose(-1);else if(code==="KeyQ"||code==="KeyE"){choose(-1);allies(false);select(tools[0]);aimed=true}
+        else if(code==="Escape")aiding?allies(false):desk?sortie(false):unfold?spread(false):choose(-1);else if(code==="KeyQ"||code==="KeyE"){choose(-1);allies(false);select(tools[0]);aimed=true}
         e.preventDefault();return;
       }
       if(moves[code]){const from=cur<0?core():cur,x=X(from)+moves[code][0],y=Y(from)+moves[code][1];if(match.me.g.inside(x,y)){cur=S.at(x,y);aimed=true;centre(cur,true)}}
@@ -1264,7 +1279,7 @@ const siegeGame=(()=>{
     else if(e.repeat)return;
     // With a building chosen E, R and U belong to its plates.
     else if(chosen>=0&&code==="KeyE")raise();
-    else if(chosen>=0&&code==="KeyR")raiseMax();
+    else if(chosen>=0&&code==="KeyR")spread();
     else if(chosen>=0&&code==="KeyU"&&(dom.plot.learn||dom.plot.evo?.length)){const p=dom.plot;if(p.learn)p.learn.o.click();else if(p.evo.length>1)say("進化の道を、1か2で選ぶ",1.6);else evolve(p.evo[0].road)}
     else if(S.groups[code.slice(3)]&&code.length===4)reachIn(code.slice(3));
     else if(lane&&!aiding&&/^(Digit|Numpad)[1-8]$/.test(code))take(code.slice(-1)-1);
@@ -1367,7 +1382,7 @@ const siegeGame=(()=>{
     let title="",line="";if(chosen>=0)refresh();const b=picked();
     const peek=over&&over!==tool?over:"",show=peek||tool;
     if(flagging){title="「"+M.signals[flagging].name+"」";line=padOn()?"スティックで場所を選び、"+gamepad.ok+"で伝える":"伝えたい場所を"+(touch()?"タップ":"クリック")+"。右上の全体図でもよい"}
-    else if(wand){title={up:"続けて強化",most:"最大まで強化",all:"同じ種類をすべて強化",even:"段階をそろえる"}[wand];const o=aimed&&cur>=0&&(s.b[cur]||s.g.inCore(cur)&&S.centre(s));line=o&&o.k!=="relay"?(S.kinds[o.k]?.name||"中央本部")+"　Lv."+o.lv+(o.raise||o.lv>=S.maxLevel?"":"　次は"+short(S.upgradePrice(s,o))):"強化する施設を"+(touch()?"タップ":"クリック")}
+    else if(wand){title={up:"続けて強化",most:"10段階ずつ強化",all:"同じ種類をすべて1段階強化",even:"段階をそろえる"}[wand];const o=aimed&&cur>=0&&(s.b[cur]||s.g.inCore(cur)&&S.centre(s));line=o&&o.k!=="relay"?(S.kinds[o.k]?.name||"中央本部")+"　Lv."+o.lv+(o.raise||o.lv>=S.maxLevel?"":"　次は"+short(S.upgradePrice(s,o))):"強化する施設を"+(touch()?"タップ":"クリック")}
     else if(clearing){
       const l=box&&lot();title="まとめて撤去";line=l?.list.length?"ジェム +"+short(refunds(l))+"が戻る":box?.ready?"残すものだけになっている":padOn()?"角を2つ選ぶ":(touch()?"なぞって":"ドラッグで")+"施設を囲む";
     }else if(box&&!peek){

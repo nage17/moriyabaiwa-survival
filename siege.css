@@ -543,7 +543,7 @@
   #siege .sg-main { gap: 3px; } .sg-main > span { grid-template-columns: 17px auto auto; column-gap: 3px; min-width: 70px; padding: 0 4px 0 2px; } .sg-main canvas { width: 17px; height: 17px; } .sg-main b { font-size: 15px; } .sg-main small { font-size: 11px; } .sg-main i { font-size: 10px; }
   .sg-right { gap: 3px; } .sg-map { height: 66px; } .sg-left { top: 122px; }
   #siege[data-chosen=true] :is(.sg-dock, .sg-gear, .sg-speed, .sg-left) { visibility: hidden; }
-  .sg-plot header { top: 60px; width: min(300px, 42vw); gap: 2px; } .sg-name { grid-template-columns: 30px minmax(0, 1fr) 34px 34px; padding: 0 4px; } .sg-name canvas { width: 30px; height: 30px; } .sg-name h3 { font-size: 15px; } .sg-name h3 b { font-size: 15px; } .sg-life progress { height: 14px; } .sg-life span { font-size: 12px; line-height: 14px; }
+  .sg-plot header { top: 60px; width: min(300px, 42vw); gap: 2px; } .sg-name { grid-template-columns: 30px minmax(0, 1fr) 34px 34px; padding: 0 4px; } .sg-name canvas { width: 30px; height: 30px; } .sg-name h3 { font-size: 14px; gap: 6px; white-space: nowrap; } .sg-name h3 b { font-size: 14px; } .sg-life progress { height: 14px; } .sg-life span { font-size: 12px; line-height: 14px; }
   #siege[data-pair=true] .sg-plot header { top: 84px; }
   .sg-plates { bottom: 5px; width: calc(100vw - 10px); gap: 5px; } .sg-base, .sg-evo, .sg-call { max-height: calc(100dvh - 130px); padding: 5px 6px; gap: 4px; } .sg-base { flex: 0 1 330px; flex-wrap: wrap; } .sg-base > div:first-child { flex: 1 1 110px; min-width: 0; } .sg-base .sg-acts { flex: 1 0 100%; grid-template-columns: repeat(3, 1fr); } #siege .sg-base > button { min-width: 78px; min-height: 48px; padding: 2px 6px; } #siege .sg-base > .sg-most { min-width: 66px; }
   .sg-evo, .sg-call { flex: 0 1 380px; width: auto; } #siege .sg-road { min-height: 46px; }
@@ -582,3 +582,29 @@
 @keyframes sg-quake { from { transform: translate(-4px, 2px); } to { transform: translate(4px, -3px); } }
 @media (max-height: 539px) { .sg-show canvas { height: 84px; } .sg-show::before { height: 100px; } .sg-show[data-last=true] canvas { height: 120px; } .sg-show[data-last=true]::before { height: 136px; } }
 @media (prefers-reduced-motion: reduce) { #siege.sg-doom .sg-view, .sg-show canvas, .sg-show[data-last=true]::after { animation: none; } .sg-show[data-last=true]::after { display: none; } }
+/* The plate at the left: the main figures and the price of a level, and a menu that unfolds above it. */
+.sg-raise { position: relative; }
+.sg-now { display: flex; gap: 4px 16px; margin: 0; } .sg-now dt { font-size: 13px; line-height: 1.3; color: #e6e9ee; white-space: nowrap; } .sg-now dd { margin: 0; font-size: 21px; line-height: 1.2; color: #a4f05a; white-space: nowrap; }
+.sg-base > div:first-child { max-width: none !important; }
+#siege .sg-base > .sg-up { grid-template-columns: auto auto; min-width: 118px; min-height: 52px; } #siege .sg-base > .sg-fold { min-width: 46px; min-height: 52px; padding: 0; color: #fffbe8; background: #8796a8; border-color: #d5dde6; }
+.sg-fold u { width: 15px; height: 15px; margin-top: 7px; border: solid #fffbe8; border-width: 5px 0 0 5px; transform: rotate(45deg); } .sg-fold[aria-expanded=true] u { margin-top: -7px; transform: rotate(225deg); }
+.sg-fan { position: absolute; z-index: 1; right: 0; bottom: calc(100% + 14px); display: grid; gap: 8px; width: max(100%, 350px); max-height: calc(100dvh - 330px); overflow: auto; padding: 9px 12px 12px; background: #3a475afa; border: 2px solid var(--night); box-shadow: inset 2px 2px #62758f, inset -2px -2px #232c3b, 0 4px #0008; scrollbar-width: thin; }
+.sg-plates[data-open=true] .sg-raise::before { content: ""; position: absolute; z-index: 2; right: 22px; top: -15px; border: 13px solid transparent; border-top-color: #3a475a; border-bottom: 0; }
+.sg-cap { display: flex; align-items: center; justify-content: space-between; } .sg-fan h4 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.3; color: #fffbe8; } .sg-fan > p { margin: 0; font-size: 13px; line-height: 1.45; color: #dfe4ea; word-break: auto-phrase; }
+#siege .sg-fan .sg-close { width: 34px; min-height: 34px; padding: 0; font-size: 26px; line-height: 1; color: #ff5a68; background: none; border: 0; box-shadow: none; }
+#siege .sg-lift { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 6px; min-height: 52px; padding: 5px 12px; text-align: left; } .sg-lift span { font-size: 17px; line-height: 1.3; } .sg-lift small { grid-column: 1; grid-row: 2; font-size: 12px; line-height: 1.3; color: #ffe1dc; } .sg-lift small:empty { display: none; } .sg-lift canvas { grid-column: 2; grid-row: 1 / span 2; width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; } .sg-lift b { grid-column: 3; grid-row: 1 / span 2; font-size: 20px; font-weight: 400; }
+#siege .sg-name { grid-template-columns: auto 44px minmax(0, 1fr) 32px 32px; } #siege .sg-name:not(:has(.sg-scrap)) { grid-template-columns: 44px minmax(0, 1fr) 32px 32px; }
+#siege .sg-name .sg-scrap { position: relative; display: grid; justify-items: center; align-content: center; width: 48px; min-height: 44px; color: #ff8b78; background: none; border: 0; } .sg-name .sg-scrap canvas { width: 24px; height: 24px; } .sg-scrap i { font-style: normal; font-size: 11px; line-height: 1; } #siege .sg-scrap kbd { inset: -3px -4px auto auto; text-shadow: none; }
+@media (max-width: 1180px) and (min-width: 760px) { .sg-now { gap: 4px 9px; } .sg-now dt { font-size: 12px; } .sg-now dd { font-size: 17px; } #siege .sg-base > .sg-up { min-width: 92px; } #siege .sg-base > .sg-fold { min-width: 40px; } }
+/* Little room: the open menu takes the place of the plate at the right. */
+@media (max-width: 759px), (max-height: 539px) {
+  .sg-fan { position: static; width: auto; max-height: 48dvh; gap: 6px; padding: 6px 9px 8px; } .sg-plates[data-open=true] > section { display: none; } .sg-plates[data-open=true] .sg-raise::before { display: none; }
+  #siege .sg-name { grid-template-columns: 42px 38px minmax(0, 1fr) 36px 36px; } #siege .sg-name:not(:has(.sg-scrap)) { grid-template-columns: 38px minmax(0, 1fr) 36px 36px; } #siege .sg-name .sg-scrap { width: 42px; }
+  .sg-raise { display: grid; gap: 4px; } .sg-now { flex-wrap: wrap; gap: 2px 12px; } .sg-now dt { font-size: 12px; } .sg-now dd { font-size: 18px; } #siege .sg-base { flex-wrap: nowrap; } #siege .sg-lift { min-height: 46px; padding: 3px 10px; } .sg-lift span { font-size: 16px; }
+}
+@media (max-height: 539px) and (min-width: 560px) {
+  .sg-raise { flex: 0 1 350px; min-width: 0; } .sg-plates[data-open=true] .sg-raise { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; } .sg-plates[data-open=true] .sg-fan { order: 2; max-height: calc(100dvh - 125px); }
+  .sg-fan { gap: 4px; padding: 4px 9px 6px; } .sg-fan h4 { font-size: 17px; } .sg-fan > p { font-size: 11px; } #siege .sg-fan .sg-close { min-height: 28px; font-size: 22px; } #siege .sg-lift { min-height: 40px; padding: 1px 10px; } .sg-lift span { font-size: 15px; line-height: 1.2; } .sg-lift small { font-size: 11px; line-height: 1.2; }
+  #siege[data-pair=true] .sg-plates[data-open=true] .sg-fan { max-height: calc(100dvh - 150px); }
+  #siege .sg-name { grid-template-columns: 38px 30px minmax(0, 1fr) 34px 34px; } #siege .sg-name:not(:has(.sg-scrap)) { grid-template-columns: 30px minmax(0, 1fr) 34px 34px; } #siege .sg-name .sg-scrap { width: 38px; min-height: 34px; } .sg-name .sg-scrap canvas { width: 20px; height: 20px; }
+}
