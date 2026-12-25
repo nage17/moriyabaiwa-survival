@@ -169,7 +169,7 @@ const siegeGame=(()=>{
     return row;
   }
   // What a player sets for themselves before a match. The lobby and the waiting room both show it.
-  function gear(){const box=make("div","sg-own");box.append(make("h3","","画質（自分の画面だけ）"),quality());return box}
+  function gear(){const box=make("div","sg-own");box.append(make("h3","","司令官アバター"),siegeAvatar.picker(),make("h3","","画質（自分の画面だけ）"),quality());return box}
   // The waiting room. Everybody gathers here and the match begins when the host says so.
   function hall(host,two,code){
     const seats=make("div","sg-seats"),state=make("p","sg-state"),rules=make("div","sg-own"),pace=make("b"),out=()=>{siegeNet.close();lobby()};
@@ -189,7 +189,7 @@ const siegeGame=(()=>{
       const list=two?[0,2,1,3]:[0,2],here=list.filter(n=>who[n]).length;
       seats.replaceChildren(...list.map(n=>{
         const b=make("div","sg-seat");b.dataset.side=n>>1;b.dataset.me=String(n===seat);b.dataset.empty=String(!who[n]);
-        b.append(make("small","",(n>>1?"青組":"赤組")+(two?n&1?"・下":"・上":"")+(n===seat?"・あなた":n?"":"・部屋の主")),who[n]?medals.badge(tags[n],"名前なし"):make("span","sg-vacant",two?"参加待ち（CPU）":"参加待ち"));return b;
+        b.append(make("small","",(n>>1?"青組":"赤組")+(two?n&1?"・下":"・上":"")+(n===seat?"・あなた":n?"":"・部屋の主")),...(who[n]?[siegeAvatar.portrait(tags[n]?.avatar,n>>1)]:[]),who[n]?medals.badge(tags[n],"名前なし"):make("span","sg-vacant",two?"参加待ち（CPU）":"参加待ち"));return b;
       }));
       const full=here===list.length;pace.textContent=rest+"分";start.disabled=here<2;start.textContent=two&&!full&&here>1?"開始（空いた席はCPU）":"開始";strength.hidden=level.hidden=full;
       state.dataset.full=String(host&&full);state.textContent=!host?"部屋の主が開始するのを待っています。":full?"全員そろいました。「開始」で始まります。":here<2?"参加を待っています…　"+here+" / "+list.length+"人":"あと"+(list.length-here)+"人入れます。今のまま始めると、空いた席はCPUが戦います。";
@@ -268,7 +268,7 @@ const siegeGame=(()=>{
     requestAnimationFrame(loop);
   }
   // Both sides with their names and titles, before an online match and after it.
-  function faces(team){const n=make("div");n.dataset.side=team;for(const y of match.yards.filter(y=>y.team===team))n.append(medals.badge(y.tag,y.kind==="cpu"||match.net&&!match.host&&!match.who[y.seat]?"CPU":y.name));return n}
+  function faces(team){const n=make("div");n.dataset.side=team;for(const y of match.yards.filter(y=>y.team===team)){if(y.tag)n.append(siegeAvatar.portrait(y.tag.avatar,team));n.append(medals.badge(y.tag,y.kind==="cpu"||match.net&&!match.host&&!match.who[y.seat]?"CPU":y.name))}return n}
   function leave(){
     if(match){clearInterval(match.beat);clearTimeout(match.ending);clearTimeout(match.greet);match.done=true}
     if(match?.net){siegeNet.send({t:"quit"});siegeNet.close()}
