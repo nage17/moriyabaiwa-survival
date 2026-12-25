@@ -178,6 +178,11 @@ function drawLegendArmor(e){
 function drawLegend(e){
   const c=e.cast,up=e.enraged;
   if(c && c.kind!=="break")drawDuel(e,c);
+  legendFigure(e);
+}
+// The knight alone, without the marks of a duel.
+function legendFigure(e){
+  const c=e.cast,up=e.enraged;
   const face=legendDirection(e);
   ctx.save();ctx.translate(e.x,e.y);
   if(c && c.age<c.wind && face!=="back"){

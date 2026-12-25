@@ -549,3 +549,14 @@
   .sg-evo, .sg-call { flex: 0 1 380px; width: auto; } #siege .sg-road { min-height: 46px; }
   #siege[data-chosen=true] .sg-notice { top: 34%; }
 }
+/* The spirits: beside the skills, larger, and lit while one of them is in the body. */
+#siege .sg-souls { z-index: 3; right: calc(92px + env(safe-area-inset-right)); bottom: 322px; display: flex; gap: 10px; }
+#siege .sg-souls[hidden], #siege .sg-souls button[hidden] { display: none; }
+#siege .sg-souls button { position: relative; width: 84px; height: 84px; min-height: 0; padding: 0; background: #3a1020f0; border: 3px solid #ff5a5a; touch-action: none; }
+.sg-souls i { position: absolute; inset: 0; display: grid; place-content: center; } .sg-souls canvas { width: 78px; height: 78px; }
+.sg-souls button::after { content: ""; position: absolute; inset: 0; height: var(--k, 0%); background: #08070fc8; }
+.sg-souls [data-on=true]::after { background: #ffcf5c50; } #siege .sg-souls [data-on=true] { border-color: #ffe678; box-shadow: 0 0 0 3px #ff5a5a; } #siege .sg-souls [data-rest=true] { border-color: #6d6880; }
+#siege .sg-souls kbd { left: -9px; right: auto; top: -11px; min-width: 22px; text-align: center; z-index: 1; } .sg-souls b { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; font-weight: 400; font-size: 28px; color: #fff; } .sg-souls span { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; font-size: 13px; line-height: 17px; text-align: center; color: #ffe5a9; background: #17141fd0; }
+@media (pointer: coarse) { #siege .sg-souls { right: calc(24px + env(safe-area-inset-right)); bottom: calc(340px + env(safe-area-inset-bottom)); } #siege .sg-souls button { width: 64px; height: 64px; } .sg-souls canvas { width: 58px; height: 58px; } .sg-souls kbd { display: none; } }
+@media (pointer: coarse) and (max-width: 559px), (pointer: coarse) and (max-width: 759px) and (min-height: 540px) { #siege .sg-souls { right: calc(6px + env(safe-area-inset-right)); bottom: calc(456px + env(safe-area-inset-bottom)); flex-direction: column; gap: 6px; } #siege .sg-souls button { width: 58px; height: 58px; } .sg-souls canvas { width: 52px; height: 52px; } }
+@media (pointer: coarse) and (max-height: 539px) and (min-width: 560px) { #siege .sg-souls { right: calc(236px + env(safe-area-inset-right)); bottom: calc(104px + env(safe-area-inset-bottom)); flex-direction: column; gap: 8px; } #siege .sg-souls button { width: 58px; height: 58px; } .sg-souls canvas { width: 52px; height: 52px; } }

@@ -352,8 +352,10 @@ const gamepad=(()=>{
  // Somebody is walking there: the stick is read through "lean", the face buttons are three skills and the roll.
  function field(){
    hold([]);repeat=null;
-   if([confirmIndex(),4,5,6,7].some(i=>fresh.has(i)))tap("Space");
+   if([confirmIndex(),6,7].some(i=>fresh.has(i)))tap("Space");
    arts().forEach((i,n)=>{if(fresh.has(i))tap("Digit"+(n+1))});
+   if(fresh.has(4))tap("Digit4");
+   if(fresh.has(5))tap("Digit5");
    if(fresh.has(9))tap("Escape");
    if(fresh.has(8))tap("KeyT");
  }
@@ -424,7 +426,7 @@ const gamepad=(()=>{
    const label=()=>{b.textContent="決定ボタン "+okName()};
    label();return [b];
  }
- return {get on(){return on},get lean(){return lean},get ok(){return okName()},get arts(){return arts().map(i=>names().face[i])},ask,controls,setting,
+ return {get on(){return on},get lean(){return lean},get ok(){return okName()},get arts(){return arts().map(i=>names().face[i])},get souls(){return names().side.slice(0,2)},ask,controls,setting,
    // register(fn): while fn() is true, the pad types keys for that screen. See board(), and field() for fn() === "field".
    register(wants){boards.push(wants)}};
 })();

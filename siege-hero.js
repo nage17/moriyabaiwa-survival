@@ -31,7 +31,11 @@ const siegeHero=(()=>{
   const blows={yopi:[.62,.7,8,1.15],izumi:[.62,.7,8,1.15],fuse:[.62,.7,8,1.15],claw:[.5,.75,12,1.3],rice:[.8,.95,17,1.35],poison:[1,.85,10,4.4],water:[1.05,.95,13,4.8],chief:[1.25,2,34,3]};
   const far=new Set(["poison","water"]);
 
-  const create=(weapon="fist")=>({x:C,y:0,px:C,py:0,w:Object.hasOwn(weapons,weapon)?weapon:"fist",skills:[...usual],rest:{},acts:[],orbit:0,siren:0,log:[],serial:0,who:0,ready:false,out:false,down:false,hp:100,max:100,cd:0,wait:0,roll:0,rollCd:0,safe:0,hurt:0,just:0,rx:0,ry:1,fx:0,fy:1,step:0,marks:[],kills:0,phase:""});
+  // siege-spirit.js joins in once it has loaded: what the foreman does while a warlord of the main game is in the body.
+  let spirit=null;const join=v=>{spirit=v;Object.assign(goes,v.goes);kindsOf.push(...v.kinds)};
+  const huge=o=>o.type==="chief"||!!S.troops[o.type].boss;
+
+  const create=(weapon="fist")=>({x:C,y:0,px:C,py:0,w:Object.hasOwn(weapons,weapon)?weapon:"fist",skills:[...usual],form:"",left:0,full:1,tired:0,dash:null,rest:{},acts:[],orbit:0,siren:0,log:[],serial:0,who:0,ready:false,out:false,down:false,hp:100,max:100,cd:0,wait:0,roll:0,rollCd:0,safe:0,hurt:0,just:0,rx:0,ry:1,fx:0,fy:1,step:0,marks:[],kills:0,phase:""});
   // A yard that was saved in the middle of a fight starts with the foreman indoors.
   const clean=h=>{const n=create(h?.w);n.ready=!!h?.ready;return n};
   const owns=(s,k)=>Object.hasOwn(weapons,k)&&(!weapons[k].study||S.has(s,weapons[k].study));
@@ -44,7 +48,7 @@ const siegeHero=(()=>{
   const can=s=>!s.over&&!s.hero.down&&s.hero.wait<=0&&(s.phase==="night"||s.foes.length>0);
 
   // Every picture of the foreman goes through here, so the other machines can be shown the same.
-  function show(s,e){e={t:0,...e};s.fx.push(e);const h=s.hero;h.log.push([++h.serial,e,s.t]);if(h.log.length>14)h.log.shift()}
+  function show(s,e){e={t:0,...e};s.fx.push(e);const h=s.hero;h.log.push([++h.serial,e,s.t]);if(h.log.length>20)h.log.shift()}
 
   function enter(s){
     const h=s.hero;if(h.out||!can(s))return false;
@@ -54,7 +58,7 @@ const siegeHero=(()=>{
     s.fx.push({k:"call",x:h.x,y:h.y,t:0});s.events.push(["hero","out"]);return true;
   }
   function leave(s,why="back"){
-    const h=s.hero;if(!h.out)return;h.out=false;h.marks=[];h.acts=[];h.orbit=h.siren=h.roll=0;h.rush=null;if(why==="back")h.wait=4;s.events.push(["hero",why]);
+    const h=s.hero;if(!h.out)return;if(h.form)spirit.release(s,true);h.out=false;h.dash=null;h.marks=[];h.acts=[];h.orbit=h.siren=h.roll=0;h.rush=null;if(why==="back")h.wait=4;s.events.push(["hero",why]);
   }
   function dodge(s,dx,dy){
     const h=s.hero;if(!h.out||h.roll>0||h.rollCd>0)return false;
@@ -74,6 +78,7 @@ const siegeHero=(()=>{
   }
   const force=s=>might(s)*(s.hero.just>0?1.4:1);
   function strike(s){
+    if(s.hero.form)return spirit.strike(s);
     const h=s.hero,w=weapons[h.w],near=[];
     for(const o of s.foes)if(!o.dead){const d=Math.hypot(o.x-h.x,o.y-h.y);if(d<w.reach+S.troops[o.type].size*.3)near.push([d,o])}
     if(!near.length){h.cd=.08;return}
@@ -81,7 +86,7 @@ const siegeHero=(()=>{
     h.cd=w.rest;h.fx=u;h.fy=v;h.swing=.18;
     if(h.w==="sword"||h.w==="fist"){for(const [d,o] of near)if(d<.5||(u*(o.x-h.x)+v*(o.y-h.y))/d>.25)S.wound(s,o,damage,w.pierce)}
     else if(h.w==="bow"){let left=4;for(const [d,o] of near){const dx=o.x-h.x,dy=o.y-h.y;if(left&&u*dx+v*dy>0&&Math.abs(u*dy-v*dx)<.45+S.troops[o.type].size*.15){left--;S.wound(s,o,damage,w.pierce)}}}
-    else if(h.w==="hammer"){const x=h.x+u*Math.min(1.1,near[0][0]),y=h.y+v*Math.min(1.1,near[0][0]);for(const o of s.foes)if(!o.dead&&Math.hypot(o.x-x,o.y-y)<1.55){S.wound(s,o,damage,w.pierce);o.slow=Math.max(o.slow,1.1);if(o.type!=="chief")o.ice=Math.max(o.ice,.35)}show(s,{k:"heroQuake",x,y,r:1.55,gold:h.just>0})}
+    else if(h.w==="hammer"){const x=h.x+u*Math.min(1.1,near[0][0]),y=h.y+v*Math.min(1.1,near[0][0]);for(const o of s.foes)if(!o.dead&&Math.hypot(o.x-x,o.y-y)<1.55){S.wound(s,o,damage,w.pierce);o.slow=Math.max(o.slow,1.1);if(!huge(o))o.ice=Math.max(o.ice,.35)}show(s,{k:"heroQuake",x,y,r:1.55,gold:h.just>0})}
     else for(const [,o] of near)S.wound(s,o,damage,w.pierce);
     const fell=s.tally.killed-before;h.kills+=fell;if(h.w==="sickle")h.hp=Math.min(h.max,h.hp+fell*1.5);
     if(h.w!=="hammer")show(s,{k:{sword:"heroCut",fist:"heroFist",bow:"heroShaft"}[h.w]||"heroReap",x:h.x,y:h.y,a,r:w.reach,gold:h.just>0,flip:h.odd=!h.odd});
@@ -104,6 +109,7 @@ const siegeHero=(()=>{
   }
   // steer: where the player is heading, for the skills that move.
   function cast(s,n,steer={x:0,y:0}){
+    if(s.hero?.form)return s.hero.out&&!s.over&&spirit.cast(s,n,steer);
     const h=s.hero,id=h?.skills[n];if(!h?.out||s.over||!id||h.rest[id]>0||id==="rush"&&h.roll>0)return false;
     const at={x:h.x,y:h.y};h.rest[id]=skills[id].wait*(1-.12*S.rank(s,"hero3"));
     if(id==="rush"){
@@ -115,7 +121,7 @@ const siegeHero=(()=>{
     else if(id==="frost"){
       show(s,{k:"heroFrost",...at,r:3.2,life:.8});
       const near=living(s).filter(o=>reachOf(o,h.x,h.y)<5.5).sort((a,b)=>reachOf(a,h.x,h.y)-reachOf(b,h.x,h.y));
-      for(const o of near)if(reachOf(o,h.x,h.y)<3.2){o.slow=Math.max(o.slow,3.5);if(o.type!=="chief")o.ice=Math.max(o.ice,1.4);hit(s,o,34)}
+      for(const o of near)if(reachOf(o,h.x,h.y)<3.2){o.slow=Math.max(o.slow,3.5);if(!huge(o))o.ice=Math.max(o.ice,1.4);hit(s,o,34)}
       h.acts.push({k:id,t:0,n:0,list:near.slice(0,6).map(o=>o.id)});
     }else if(id==="phoenix"){h.hp=Math.min(h.max,h.hp+h.max*.2);h.acts.push({k:id,t:0,n:0,...at})}
     else if(id==="bombs"){const list=living(s).filter(o=>reachOf(o,h.x,h.y)<8.5).sort((a,b)=>b.hp-a.hp).slice(0,5).map(o=>({id:o.id,x:o.x,y:o.y}));h.acts.push({k:id,t:0,n:0,list})}
@@ -140,7 +146,7 @@ const siegeHero=(()=>{
       for(const o of living(s))if(!q.seen.includes(o.id)&&reachOf(o,q.x,q.y)<.85){
         q.seen.push(o.id);hit(s,o,34);o.slow=Math.max(o.slow,.8);
         // Pushed back, but never into a rock, a building or out of the yard.
-        if(o.type!=="chief"&&!o.dead&&!(o.air>0))for(let n=0;n<4;n++){const x=o.x+u*.3,y=o.y+v*.3,a=Math.round(x),b=Math.round(y);if(!open(s,x,y)||s.b[S.at(a,b)]&&s.b[S.at(a,b)].k!=="spikes")break;o.x=x;o.y=y;o.cell=S.at(a,b)}
+        if(!huge(o)&&!o.dead&&!(o.air>0))for(let n=0;n<4;n++){const x=o.x+u*.3,y=o.y+v*.3,a=Math.round(x),b=Math.round(y);if(!open(s,x,y)||s.b[S.at(a,b)]&&s.b[S.at(a,b)].k!=="spikes")break;o.x=x;o.y=y;o.cell=S.at(a,b)}
       }
       return q.t>.75;
     },
@@ -174,30 +180,37 @@ const siegeHero=(()=>{
   };
   function carry(s,dt){
     const h=s.hero;
-    for(const k in h.rest)if(h.rest[k]>0)h.rest[k]-=dt;if(!h.out)return;
+    for(const k in h.rest)if(h.rest[k]>0)h.rest[k]-=dt;spirit?.tick(s,dt);if(!h.out)return;
     if(h.siren>0){h.siren-=dt;for(const b of s.b)if(b&&S.towers.includes(b.k)&&b.cd>0&&Math.hypot(X(b.i)-h.x,Y(b.i)-h.y)<=6)b.cd-=dt*.6}
     if(h.orbit>0)h.orbit-=dt;
     if(h.rush){for(const o of living(s))if(!h.rush.includes(o.id)&&reachOf(o,h.x,h.y)<1.1){h.rush.push(o.id);hit(s,o,46)}if(h.roll<=0)h.rush=null}
     const list=h.acts;h.acts=[];for(const q of list){q.t+=dt;if(!goes[q.k](s,q,dt)&&h.out)h.acts.push(q)}
   }
 
+  // One blow lands on the foreman, unless a roll, a skill or the last blow still protects them. True when it ended the fight or the possession.
+  function harm(s,amount){
+    const h=s.hero;if(!h?.out||h.safe>0||h.orbit>0||h.hurt>0)return false;
+    h.hp-=amount*S.hardness[s.hard].grow**((s.night-1)*.35)*(h.form?spirit.shield:1);h.hurt=blowRest;s.events.push(["hero","hurt"]);
+    if(h.hp>0)return false;
+    // A possessed body that gives out only throws the spirit off.
+    if(h.form){h.hp=h.max*.35;h.marks=[];spirit.release(s);return true}
+    h.hp=0;h.down=true;s.fx.push({k:"wreck",x:h.x,y:h.y,t:0});leave(s,"down");return true;
+  }
   // Enemies beside the foreman raise their arm: the marked ground is struck when the mark runs out.
   function threaten(s,dt){
     const h=s.hero,here=new Map(s.foes.filter(o=>!o.dead).map(o=>[o.id,o]));
     h.marks=h.marks.filter(m=>here.has(m.id));let near=0,cast=0;for(const m of h.marks)m.far?cast++:near++;
     for(const o of here.values()){
-      if(o.ice>0||near>=4&&!far.has(o.type)&&o.type!=="chief"||cast>=3&&far.has(o.type))continue;
-      const [wind,r,hurt,from]=blows[o.type],d=Math.hypot(o.x-h.x,o.y-h.y);if(d>from||(o.arm||0)>s.t)continue;
+      if(o.ice>0||near>=4&&!far.has(o.type)&&!huge(o)||cast>=3&&far.has(o.type))continue;
+      const [wind,r,hurt,from]=blows[o.type]||blows.chief,d=Math.hypot(o.x-h.x,o.y-h.y);if(d>from||(o.arm||0)>s.t)continue;
       const cast_=far.has(o.type);o.arm=s.t+wind+1.1+(o.id%7)*.15;
-      const own=o.type==="chief",k=own?0:cast_?1:Math.min(1,.8/Math.max(.01,d));
+      const own=huge(o),k=own?0:cast_?1:Math.min(1,.8/Math.max(.01,d));
       h.marks.push({id:o.id,x:o.x+(h.x-o.x)*k,y:o.y+(h.y-o.y)*k,r,t:wind,T:wind,hurt,far:cast_,own});cast_?cast++:near++;
     }
     for(const m of h.marks){
       if(m.own){const o=here.get(m.id);m.x=o.x;m.y=o.y}
       m.t-=dt;if(m.t>0)continue;s.fx.push({k:"heroBlow",x:m.x,y:m.y,r:m.r,t:0});
-      if(h.safe>0||h.orbit>0||h.hurt>0||Math.hypot(m.x-h.x,m.y-h.y)>m.r+.12)continue;
-      h.hp-=m.hurt*S.hardness[s.hard].grow**((s.night-1)*.35);h.hurt=blowRest;s.events.push(["hero","hurt"]);
-      if(h.hp<=0){h.hp=0;h.down=true;s.fx.push({k:"wreck",x:h.x,y:h.y,t:0});leave(s,"down");return}
+      if(Math.hypot(m.x-h.x,m.y-h.y)<=m.r+.12&&harm(s,m.hurt))return;
     }
     h.marks=h.marks.filter(m=>m.t>0);
   }
@@ -209,31 +222,31 @@ const siegeHero=(()=>{
     if(h.wait>0)h.wait-=dt;carry(s,dt);if(s.over){h.out=false;return}if(!h.out)return;
     if(s.phase==="day"&&!s.foes.length&&!s.spawns.length){leave(s,"dawn");return}
     for(const k of ["rollCd","safe","hurt","just","swing"])if(h[k]>0)h[k]-=dt;
-    if(h.roll>0){h.roll-=dt;const v=(h.rush?19:roll.speed)*dt;slide(s,h.rx*v,h.ry*v)}
-    else{const n=Math.hypot(steer.x,steer.y);if(n>.05){const k=pace*(1+.15*S.rank(s,"hero2"))/Math.max(1,n);slide(s,steer.x*k*dt,steer.y*k*dt);h.fx=steer.x/n;h.fy=steer.y/n;h.step+=dt*pace*Math.min(1,n)}else h.step=0}
+    if(h.roll>0){h.roll-=dt;const v=(h.dash?h.dash.v:h.rush?19:roll.speed)*dt;slide(s,h.rx*v,h.ry*v)}
+    else{const n=Math.hypot(steer.x,steer.y);if(n>.05){const k=pace*(1+.15*S.rank(s,"hero2"))*(h.form?spirit.forms[h.form].pace:1)/Math.max(1,n);slide(s,steer.x*k*dt,steer.y*k*dt);h.fx=steer.x/n;h.fy=steer.y/n;h.step+=dt*pace*Math.min(1,n)}else h.step=0}
     h.cd-=dt;if(h.cd<=0&&h.roll<=0)strike(s);
     threaten(s,dt);
   }
 
   // ---- What the other machines are shown -----------------------------------
-  const arms=Object.keys(weapons),kindsOf=["heroCut","heroFist","heroShaft","heroReap","heroQuake","heroRoll","heroJust","heroRush","heroDog","heroRail","heroFrost","heroBolt","heroFlame","heroBall","heroSiren","heroFeed","boom"];
+  const arms=Object.keys(weapons),shapes=["","legend","polar"],kindsOf=["heroCut","heroFist","heroShaft","heroReap","heroQuake","heroRoll","heroJust","heroRush","heroDog","heroRail","heroFrost","heroBolt","heroFlame","heroBall","heroSiren","heroFeed","boom"];
   const num=(v,lo,hi)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):lo,whole=(v,lo,hi)=>Math.round(num(v,lo,hi)),r2=n=>Math.round((n||0)*100)/100;
   // Drawn as if the yard lay on the left bank, like the rest of the picture.
   function picture(s){
     const h=s.hero;if(!h)return 0;const f=s.flip,x=v=>r2(f?N-1-v:v),d=v=>r2(f?-v:v);
     return [h.out?1:0,x(h.x),r2(h.y),d(h.fx),r2(h.fy),arms.indexOf(h.w),Math.ceil(20*h.hp/h.max),h.who,h.step?1:0,h.orbit>0?1:0,h.siren>0?1:0,h.just>0?1:0,
-      h.log.filter(v=>s.t-v[2]<1).slice(-10).map(([n,e])=>[n,kindsOf.indexOf(e.k),x(e.x),r2(e.y),e.k==="heroBall"?x(e.X):d(e.X),r2(e.Y),r2(f?Math.PI-(e.a||0):e.a),r2(e.r),e.gold?1:0,r2(e.life)])];
+      h.log.filter(v=>s.t-v[2]<1).slice(-16).map(([n,e])=>[n,kindsOf.indexOf(e.k),x(e.x),r2(e.y),e.k==="heroBall"?x(e.X):d(e.X),r2(e.Y),r2(f?Math.PI-(e.a||0):e.a),r2(e.r),e.gold?1:0,r2(e.life),e.flip?1:0]),shapes.indexOf(h.form),h.form?r2(h.left/h.full):0];
   }
   // Numbers from another machine: every one of them is held to its range, and names come from the lists above.
   function mirror(s,p){
     if(!Array.isArray(p)){s.hero=null;return}
     const f=s.flip,top=s.g.h,x=v=>{v=num(v,-1,N);return f?N-1-v:v},d=v=>{v=num(v,-1,1);return f?-v:v},old=s.hero,h=old||Object.assign(create(),{mirror:true,seen:-1}),was=h.out;
     h.out=!!p[0];h.X=x(p[1]);h.Y=num(p[2],-1,top);if(!was||!h.out||Math.hypot(h.X-h.x,h.Y-h.y)>4){h.x=h.px=h.X;h.y=h.py=h.Y}
-    h.fx=d(p[3]);h.fy=num(p[4],-1,1);h.w=arms[whole(p[5],0,arms.length-1)];h.max=20;h.hp=whole(p[6],0,20);h.who=whole(p[7],0,3);h.walks=!!p[8];h.orbit=p[9]?1:0;h.siren=p[10]?1:0;h.just=p[11]?1:0;
-    for(const e of Array.isArray(p[12])?p[12].slice(0,10):[]){
+    h.fx=d(p[3]);h.fy=num(p[4],-1,1);h.w=arms[whole(p[5],0,arms.length-1)];h.max=20;h.hp=whole(p[6],0,20);h.who=whole(p[7],0,3);h.walks=!!p[8];h.orbit=p[9]?1:0;h.siren=p[10]?1:0;h.just=p[11]?1:0;h.form=shapes[whole(p[13],0,2)];h.left=num(p[14],0,1);h.full=1;
+    for(const e of Array.isArray(p[12])?p[12].slice(0,16):[]){
       if(!Array.isArray(e))continue;const n=whole(e[0],0,1e9);if(n<=h.seen)continue;h.seen=n;
       const k=kindsOf[whole(e[1],0,kindsOf.length-1)],a=num(e[6],-10,10);
-      if(s.fx.length<60)s.fx.push({k,x:x(e[2]),y:num(e[3],-1,top),X:k==="heroBall"?x(e[4]):d(e[4]),Y:k==="heroBall"?num(e[5],-1,top):num(e[5],-1,1),a:f?Math.PI-a:a,r:num(e[7],0,7),gold:!!e[8],life:num(e[9],0,1)||.5,t:0});
+      if(s.fx.length<60)s.fx.push({k,x:x(e[2]),y:num(e[3],-1,top),X:k==="heroBall"?x(e[4]):d(e[4]),Y:k==="heroBall"?num(e[5],-1,top):num(e[5],-1,1),a:f?Math.PI-a:a,r:num(e[7],0,9),gold:!!e[8],flip:!!e[10],life:num(e[9],0,1.1)||.5,t:0});
     }
     s.hero=h;
   }
@@ -270,7 +283,7 @@ const siegeHero=(()=>{
     if(h.hurt>0&&Math.floor(time*20)%2)g.globalAlpha=.55;
     const face=Math.abs(h.fx)>Math.abs(h.fy)*1.1?h.fx<0?"left":"right":h.fy<0?"back":"front";
     // The commander the player chose; the figures below stand in while that picture is still loading.
-    const drawn=typeof siegeAvatar!=="undefined"&&siegeAvatar.walk(g,h.who,{x,foot,face,step:h.step,hurt:h.hurt>.4,team})!==false;
+    const soul=!!h.form&&spirit?.body(g,h,x,foot,Math.atan2(h.fy,h.fx),time),drawn=soul||typeof siegeAvatar!=="undefined"&&siegeAvatar.walk(g,h.who,{x,foot,face,step:h.step,hurt:h.hurt>.4,team})!==false;
     if(!drawn&&typeof enemyArt!=="undefined"&&enemyArt.player?.image&&typeof drawHeroBody==="function"){
       const main=ctx;g.save();g.translate(x,y-8);g.scale(1.6,1.6);ctx=g;
       try{drawHeroBody({x:0,y:0,face,walkPhase:h.step*3.2%tau,flash:h.hurt>.4?.1:0})}finally{ctx=main;g.restore()}
@@ -278,19 +291,20 @@ const siegeHero=(()=>{
       const c=paintDoll(),bob=h.step?Math.abs(Math.sin(h.step*4))*4:0,k=3.4;g.save();g.translate(x,foot-bob);g.rotate(h.step?Math.sin(h.step*4)*.06:0);if(h.fx<-.1)g.scale(-1,1);g.imageSmoothingEnabled=false;g.drawImage(c,-7*k,-rows.length*k,14*k,rows.length*k);g.restore();
     }
     // The one weapon in hand, swung with every blow.
-    const side=h.fx<-.1?-1:1,swing=h.swing>0?(h.swing/.18-.5)*2.4:0;stamp(g,blade(h.w),x+side*24,foot-22-(h.swing>0?6:0),h.w==="fist"?22:36,side<0?Math.PI-(-.35+swing):-.35+swing,side<0);
+    if(!soul){const side=h.fx<-.1?-1:1,swing=h.swing>0?(h.swing/.18-.5)*2.4:0;stamp(g,blade(h.w),x+side*24,foot-22-(h.swing>0?6:0),h.w==="fist"?22:36,side<0?Math.PI-(-.35+swing):-.35+swing,side<0)}
     g.globalAlpha=1;
     if(h.orbit>0){
       const r=2.05*Z;g.save();g.globalCompositeOperation="lighter";g.globalAlpha=.13;g.fillStyle="#92ffc6";g.beginPath();g.arc(x,y,r,0,tau);g.fill();g.globalAlpha=.8;g.strokeStyle="#92ffc6";g.lineWidth=4;g.stroke();g.restore();
       for(let n=0;n<5;n++){const a=time*2.6+n*tau/5;stamp(g,skillTile("halo",false,true),x+Math.cos(a)*r,y+Math.sin(a)*r,34);glow(x+Math.cos(a)*r,y+Math.sin(a)*r,70,"#92ffc6",.8)}
     }
-    const w=62,t=Math.round(foot-88);g.fillStyle="#100f1e";g.fillRect(x-w/2-2,t-2,w+4,15);g.fillStyle=h.hp<h.max*.35?"#ff4d3d":"#6fe07a";g.fillRect(x-w/2,t,Math.ceil(w*h.hp/h.max),7);
+    const w=62,t=Math.round(foot-(soul?132:88));g.fillStyle="#100f1e";g.fillRect(x-w/2-2,t-2,w+4,15);g.fillStyle=h.hp<h.max*.35?"#ff4d3d":"#6fe07a";g.fillRect(x-w/2,t,Math.ceil(w*h.hp/h.max),7);
     if(mine)g.fillStyle=h.rollCd>0?"#6d6880":"#7ff5ff",g.fillRect(x-w/2,t+8,Math.ceil(w*(1-Math.max(0,h.rollCd)/roll.rest)),3);
+    if(h.form)spirit.clock(g,h,x,t+13,w);
     glow(x,y-10,150,spare?"#ffd060":"#ffe9c8",spare?.9:.5);
   }
   // Returns true when the effect was one of the foreman's.
   function effect(g,e,o,glow){
-    if(!e.k.startsWith("hero"))return false;
+    if(!e.k.startsWith("hero"))return !!spirit?.effect(g,e,o,glow);
     const x=e.x*Z+H,y=e.y*Z+H,main=e.gold?"#ffd24a":"#bff4ff",hot=e.gold?"#fffbd0":"#ffffff",add=fn=>{g.save();g.globalCompositeOperation="lighter";fn();g.restore()},a=Math.max(0,1-e.t/.26);
     if(e.k==="heroCut"||e.k==="heroReap"||e.k==="heroFist"){
       if(!a)return true;const all=e.k==="heroReap",r=e.r*Z*.86,span=all?tau*.94:e.k==="heroFist"?1.3:2.5,turn=(1-a)*(all?3:.9)*(e.flip?-1:1);
@@ -342,5 +356,5 @@ const siegeHero=(()=>{
       g.globalAlpha=q;stamp(g,tile(feed?"ration":"siren"),x,y-70-40*k,72);g.globalAlpha=1;glow(x,y,240,c,q);
     }
   }
-  return {weapons,skills,slots,usual,cleanSkills,owns,arm,cast,tile,blade,picture,mirror,glide,create,clean,enter,leave,can,dodge,step,ground,body,effect,roll,might};
+  return {harm,join,tools:{hit,show,slide,living,reachOf,crowd,facing},get spirit(){return spirit},artsOf:h=>h.form?spirit.forms[h.form].arts:h.skills,art:id=>skills[id]||spirit.arts[id],icon:id=>skills[id]?tile(id):spirit.icon(id),weapons,skills,slots,usual,cleanSkills,owns,arm,cast,tile,blade,picture,mirror,glide,create,clean,enter,leave,can,dodge,step,ground,body,effect,roll,might};
 })();
