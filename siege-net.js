@@ -1,17 +1,21 @@
 "use strict";
-// 工区対抗戦: two players. Each machine runs its own yard; only squads and small pictures travel.
+// 工区対抗戦: online play. The host is the middle of a star; every player runs their own yard and only squads and small pictures travel.
 const siegeNet=(()=>{
   const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let peer=null,conn=null,host=false,timer=0,on={};
+  // Seats 0 and 1 are the host's side (upper and lower), 2 and 3 the other side. A 1-on-1 uses 0 and 2.
+  let peer=null,line=null,host=false,pair=false,playing=false,timer=0,on={},guests=new Map(),ready=new Set(),level="normal";
+  const seats=()=>pair?[1,2,3]:[2],who=()=>[0,1,2,3].map(n=>n===0||guests.has(n)?1:0);
   function close(why=""){
     const old=peer,had=on;clearTimeout(timer);
-    peer=null;conn=null;on={};old?.destroy();
+    peer=null;line=null;on={};guests=new Map();ready.clear();playing=false;old?.destroy();
     if(old&&why)had.lost?.(why);
   }
-  function send(data){if(conn?.open)conn.send(data)}
-  // on: {code(text), start(seed), message(data), lost(reason)}
-  async function open(asHost,code,handlers){
-    close();host=asHost;on=handlers;
+  const post=(c,data)=>{if(c?.open)c.send(data)};
+  // The host reaches one seat, or everybody but one; a guest only ever talks to the host.
+  function send(data,to=-1,but=-1){if(!host)post(line,data);else for(const [n,c] of guests)if((to<0||n===to)&&n!==but)post(c,data)}
+  // on: {code(text), room(who,seat,pair), start({seed,pair,seat,who,level}), message(data,seat), gone(seat), lost(reason)}
+  async function open(asHost,code,handlers,two=false){
+    close();host=asHost;on=handlers;pair=host&&two;
     if(host)code=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n%32]).join("");
     code=String(code||"").trim().toUpperCase();
     if(code.length!==8||![...code].every(c=>alphabet.includes(c)))return handlers.lost("8桁の部屋コードを確認してください。");
@@ -20,32 +24,52 @@ const siegeNet=(()=>{
     const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode("siege"+code)]);
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
     if(on!==handlers)return;
-    const room="soviet-siege-3-"+hash.slice(0,32),proof=hash.slice(32);
+    const room="soviet-siege-4-"+hash.slice(0,32),proof=hash.slice(32);
     const mine=peer=new Peer(host?room:undefined,{secure:true,...siegeNet.options});
     const live=()=>peer===mine,fail=why=>{if(live())close(why)};
     const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>fail("接続できません。コードやネットワークを確認してください。"),25000)};
     wait();
-    mine.on("error",e=>{if(e.type==="peer-unavailable")fail("部屋が見つかりません。コードを確認してください。");else if(!conn?.open)fail("接続エラー。別の回線で再度お試しください。")});
-    const bind=c=>{
-      conn=c;
-      c.on("close",()=>fail("相手との接続が切れました。"));c.on("error",()=>fail("相手との接続が切れました。"));
-      c.on("data",m=>{
-        if(!live()||!m||typeof m!=="object")return;
-        if(m.t==="go"&&!host&&Number.isInteger(m.seed)&&m.seed>0&&m.seed<1e9){clearTimeout(timer);send({t:"ready"});on.start(m.seed)}
-        else if(m.t==="ready"&&host&&siegeNet.seed){clearTimeout(timer);const s=siegeNet.seed;siegeNet.seed=0;on.start(s)}
-        else on.message(m);
-      });
-    };
+    mine.on("error",e=>{if(e.type==="peer-unavailable")fail("部屋が見つかりません。コードを確認してください。");else if(!line?.open&&!guests.size)fail("接続エラー。別の回線で再度お試しください。")});
     mine.on("open",()=>{
       if(!live())return;
-      if(host){clearTimeout(timer);on.code(code)}else bind(mine.connect(room,{metadata:{proof},serialization:"binary",reliable:true}));
+      if(host){clearTimeout(timer);on.code(code);return}
+      const c=line=mine.connect(room,{metadata:{proof},serialization:"binary",reliable:true}),cut=()=>fail(playing?"相手との接続が切れました。":"接続が切れました。部屋が満員か、もう始まっています。");
+      c.on("close",cut);c.on("error",cut);
+      c.on("data",m=>{
+        if(!live()||!m||typeof m!=="object")return;
+        const list=Array.isArray(m.who)?[0,1,2,3].map(n=>m.who[n]?1:0):null,seat=[1,2,3].includes(m.seat)?m.seat:2;
+        if(m.t==="room"&&list){clearTimeout(timer);on.room(list,seat,!!m.pair)}
+        else if(m.t==="go"&&list&&Number.isInteger(m.seed)&&m.seed>0&&m.seed<1e9){clearTimeout(timer);playing=true;send({t:"ready"});on.start({seed:m.seed,pair:!!m.pair,seat,who:list,level:siegeAI.levels[m.level]?m.level:"normal"})}
+        else if(playing)on.message(m,Number.isInteger(m.s)&&m.s>=0&&m.s<4?m.s:0);
+      });
     });
     mine.on("connection",c=>{
-      if(!host||conn||c.metadata?.proof!==proof||!live()){c.close();return}
-      bind(c);wait();c.on("open",()=>{if(live())deal()});
+      const free=seats().find(n=>!guests.has(n));
+      if(!host||free==null||playing||c.metadata?.proof!==proof||!live()){c.close();return}
+      guests.set(free,c);const seat=()=>[...guests].find(([,g])=>g===c)?.[0]??-1;
+      const gone=()=>{
+        const n=seat();if(!live()||n<0)return;guests.delete(n);
+        if(!playing){tell();return}
+        ready.add(n);if(pair)on.gone(n);else close("相手との接続が切れました。");
+      };
+      c.on("open",()=>{if(!live())return;if(pair)tell();else deal()});c.on("close",gone);c.on("error",gone);
+      c.on("data",m=>{
+        const n=seat();if(!live()||n<0||!m||typeof m!=="object")return;
+        if(m.t==="seat"&&!playing&&pair){const list=seats(),next=[1,2].map(k=>list[(list.indexOf(n)+k)%3]).find(k=>!guests.has(k));if(next!=null){guests.delete(n);guests.set(next,c);tell()}}
+        else if(m.t==="ready"){ready.add(n);begin()}
+        else if(playing)on.message(m,n);
+      });
     });
   }
-  // The host picks the ground for every round.
-  function deal(){siegeNet.seed=1+Math.floor(Math.random()*9e8);send({t:"go",seed:siegeNet.seed})}
-  return {open,close,send,deal,seed:0,options:{},get host(){return host},get linked(){return !!conn?.open}};
+  // Everyone in the waiting room sees who sits where.
+  function tell(){for(const [n,c] of guests)post(c,{t:"room",who:who(),seat:n,pair});on.room?.(who(),0,pair)}
+  // The host picks the ground for every round. Empty seats are played by the machine.
+  let dealt=null;
+  function deal(strength=level){
+    level=strength;playing=true;ready.clear();dealt={seed:1+Math.floor(Math.random()*9e8),pair,who:who(),level};
+    for(const [n,c] of guests)post(c,{t:"go",seat:n,...dealt});
+    clearTimeout(timer);timer=setTimeout(()=>begin(true),5000);begin();
+  }
+  function begin(force=false){if(!dealt||!force&&[...guests.keys()].some(n=>!ready.has(n)))return;clearTimeout(timer);const d=dealt;dealt=null;on.start({...d,seat:0})}
+  return {open,close,send,deal,options:{},get host(){return host},get guests(){return [...guests.keys()]},get linked(){return host?guests.size>0:!!line?.open}};
 })();
