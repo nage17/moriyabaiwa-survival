@@ -54,7 +54,8 @@ const medals=(()=>{
   // Names travel to other people's screens: no control or direction marks, no stacks of accents, ten letters at most.
   const tidy=s=>[...String(s??"").slice(0,200).normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu,"").replace(/(\p{M})\p{M}+/gu,"$1").replace(/\s+/g," ").trim()].slice(0,longest).join("").trim();
   const clean=t=>t&&typeof t==="object"?{name:tidy(typeof t.name==="string"?t.name:""),title:typeof t.title==="string"&&byId.has(t.title)?t.title:"",avatar:siegeAvatar.valid(t.avatar)}:{name:"",title:"",avatar:0};
-  const tag=()=>({name:me.name,title:me.got[me.title]?me.title:"",avatar:siegeAvatar.mine});
+  // The commander is only asked for when somebody else is to see it: that answer needs the whole game to be loaded.
+  const plain=()=>({name:me.name,title:me.got[me.title]?me.title:""}),tag=()=>({...plain(),avatar:siegeAvatar.mine});
   const save=()=>{try{localStorage.setItem(key,JSON.stringify(me));return true}catch{return false}};
   {
     const v=read(key);me.name=tidy(typeof v.name==="string"?v.name:"");
@@ -107,18 +108,18 @@ const medals=(()=>{
   // What the others see. cls: extra look.
   function badge(t,fallback="",cls=""){const n=make("span","id-tag "+cls);if(t?.title)n.append(make("small","",titleOf(t.title)));n.append(make("b","",t?.name||fallback));return n}
   function plate(){const n=make("div","id-plate"),b=make("button","tool","変更");b.type="button";b.onclick=()=>open(b);n.append(make("div"),b);fill(n);return n}
-  function fill(n){n.firstChild.replaceChildren(make("small","","相手に見える名前と称号"),badge(tag(),"名前なし"))}
+  function fill(n){n.firstChild.replaceChildren(make("small","","相手に見える名前と称号"),badge(plain(),"名前なし"))}
   let box=null,body=null,card=null;
   function show(){
     document.querySelectorAll(".id-plate").forEach(fill);
-    if(card){card.querySelector("span").replaceChildren(badge(tag(),"名前を決める"));card.querySelector("em").textContent=won()+" / "+all.length}
+    if(card){card.querySelector("span").replaceChildren(badge(plain(),"名前を決める"));card.querySelector("em").textContent=won()+" / "+all.length}
     if(box?.open)list();
   }
   function wear(id){me.title=id;save();show();playTone(620,.09)}
   function list(){
     const at=box.contains(document.activeElement)?document.activeElement.dataset?.id:null;
-    box.querySelector(".pass-look").replaceChildren(badge(tag(),"名前なし"));box.querySelector("output").textContent=won()+" / "+all.length;
-    body.replaceChildren();const now=tag().title,choice=(id,parts)=>{const b=make("button","medal");b.type="button";b.dataset.id=id;b.append(...parts);return b};
+    box.querySelector(".pass-look").replaceChildren(badge(plain(),"名前なし"));box.querySelector("output").textContent=won()+" / "+all.length;
+    body.replaceChildren();const now=plain().title,choice=(id,parts)=>{const b=make("button","medal");b.type="button";b.dataset.id=id;b.append(...parts);return b};
     const none=choice("",[make("b","","称号を着けない")]);none.dataset.got="true";none.setAttribute("aria-pressed",String(!now));none.onclick=()=>wear("");body.append(none);
     for(const [group,rows] of groups){
       body.append(make("h3","",group));const grid=make("div","medal-grid");

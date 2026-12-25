@@ -14,7 +14,8 @@ const siegeAvatar=(()=>{
   try{const v=JSON.parse(localStorage.getItem(key));if(v)me={pick:valid(v.pick),all:v.all===true}}catch{}
   function valid(n){return Number.isInteger(n)&&n>=0&&n<4?n:0}
   function save(){try{localStorage.setItem(key,JSON.stringify(me));return true}catch{return false}}
-  const open=n=>me.all||people[valid(n)].ready();
+  // The proofs live in files that load later; until then only the first commander is certain.
+  const open=n=>{if(me.all)return true;try{return !!people[valid(n)].ready()}catch{return false}};
 
   // ---- Pictures ----------------------------------------------------------
   const waiting=[];
