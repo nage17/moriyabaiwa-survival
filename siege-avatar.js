@@ -4,9 +4,9 @@
 const siegeAvatar=(()=>{
   const key="soviet-avatar-1",W=64,H=84,FOOT=78,PW=80,PH=88,make=(tag,cls="",text="")=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
   const people=[
-    {name:"マルハダカ",how:"はじめから使える",ready:()=>true,src:"avatar-maru.png"},
-    {name:"笹見もも",how:"ステージモードを第16面までクリア",ready:()=>clearedOps>=operations.length,src:"avatar-momo.png"},
-    {name:"レーニン",how:"時間制のハード15分をクリア",ready:()=>protocolOpen||!!medals.state.got.seal,src:"avatar-lenin.png"},
+    {name:"マルハダカ",how:"はじめから使える",ready:()=>true,src:"avatar-maru.png?v=2"},
+    {name:"笹見もも",how:"ステージモードを第16面までクリア",ready:()=>clearedOps>=operations.length,src:"avatar-momo.png?v=2"},
+    {name:"レーニン",how:"時間制のハード15分をクリア",ready:()=>protocolOpen||!!medals.state.got.seal,src:"avatar-lenin.png?v=2"},
     // This picture is sealed like the photograph it follows, and opens only after entry.
     {name:"技術顧問",how:"ステージモードを完全クリア",ready:()=>saga.won,src:""}
   ];
@@ -35,7 +35,7 @@ const siegeAvatar=(()=>{
     if(hurt)art=p.hit||=flashSprite(p.image,"#fff0dcb8");
     g.save();g.translate(Math.round(x),Math.round(foot)-(pose?1:0));if(face==="left")g.scale(-1,1);
     // Whole pixels stay sharp; a view from afar is smoothed so that it does not flicker.
-    g.imageSmoothingEnabled=Math.abs(g.getTransform().a)<1;
+    g.imageSmoothingEnabled=Math.abs(g.getTransform().a)<.75;
     g.drawImage(art,col*W,(team?1:0)*H,W,H,-W/2,-FOOT,W,H);g.restore();return true;
   }
   // A new canvas with head and shoulders. It is filled when the picture arrives.

@@ -286,7 +286,7 @@ const siegeHero=(()=>{
     }
     const w=62,t=Math.round(foot-88);g.fillStyle="#100f1e";g.fillRect(x-w/2-2,t-2,w+4,15);g.fillStyle=h.hp<h.max*.35?"#ff4d3d":"#6fe07a";g.fillRect(x-w/2,t,Math.ceil(w*h.hp/h.max),7);
     if(mine)g.fillStyle=h.rollCd>0?"#6d6880":"#7ff5ff",g.fillRect(x-w/2,t+8,Math.ceil(w*(1-Math.max(0,h.rollCd)/roll.rest)),3);
-    glow(x,y-10,150,spare?"#ffd060":"#a8e8ff",.9);
+    glow(x,y-10,150,spare?"#ffd060":"#ffe9c8",spare?.9:.5);
   }
   // Returns true when the effect was one of the foreman's.
   function effect(g,e,o,glow){
