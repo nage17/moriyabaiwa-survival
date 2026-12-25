@@ -74,41 +74,43 @@ const yopippi=(()=>{
   function cast(k,d,q,p,a,hot,add){
     q.facing=cos(a)<0?-1:1;
     const mouth={x:q.x+q.facing*22,y:q.y-24},b=atan2(p.y-mouth.y,p.x-mouth.x);
+    // Every art but the last comes with a thin aimed spray, twice on floor 15.
+    if(k!==6)for(let v=0;v<(vault.level(run.op)>=13?2:1);v++)for(let i=-2;i<=2;i++)add("spore",mouth,1.25+v*.55,2.6,11,9,{a:b+i*.24+v*.12,speed:310});
     if(k===0){
       add("cone",mouth,.85,.75,0,0,{a:b,half:.62,len:375});
-      for(let v=0;v<(hot?4:3);v++)for(let i=-3;i<=3;i++)add("mist",mouth,.85+v*.17,1.5+.1*v,14,12,{a:b+i*.17+(v%2?.085:0),speed:640});
+      for(let v=0;v<(hot?4:3);v++)for(let i=-3;i<=3;i++)add("mist",mouth,.85+v*.17,1.5+.1*v,14,10,{a:b+i*.17+(v%2?.085:0),speed:640});
       d.cd=2.9
     }
     if(k===1){
-      for(let i=0;i<(hot?9:7);i++)add("pool",i?inside(at(p,b+i*2.4,60+i*23)):p,.95+i*.1,2.7,46,11);
+      for(let i=0;i<(hot?9:7);i++)add("pool",i?inside(at(p,b+i*2.4,60+i*23)):p,.95+i*.1,2.7,46,10);
       d.cd=2.8
     }
     if(k===2){
       for(let v=0;v<(hot?3:2);v++){
         const gap=b+(v%2?.75:-.75);
-        for(let i=2;i<19;i++)add("spore",mouth,.8+v*.7,3.2,12,12,{a:gap+i*tau/20,speed:215})
+        for(let i=2;i<19;i++)add("spore",mouth,.8+v*.7,3.2,12,11,{a:gap+i*tau/20,speed:215})
       }
       d.cd=2.9
     }
     if(k===3){
-      add("dash",q,hot?.65:.8,.54,36,20,{speed:hot?1040:900,style:5});
+      add("dash",q,hot?.65:.8,.54,36,18,{speed:hot?1040:900,style:5});
       d.cd=2.4
     }
     if(k===4){
       // The beam starts to one side and passes over where the hero stood.
       const s=d.next%4<2?1:-1;
-      for(const o of hot?[0,PI]:[0])add("sweep",mouth,1,1.9,23,15,{a:b+o-s*.95,spin:s,len:620});
+      for(const o of hot?[0,PI]:[0])add("sweep",mouth,1,1.9,23,14,{a:b+o-s*.95,spin:s,len:620});
       d.cd=3.6
     }
     if(k===5){
-      for(let i=0;i<(hot?9:7);i++)add("pod",i?inside(at(p,random()*tau,80+random()*190)):p,1.35+i*.13,.34,60,17,{fx:mouth.x,fy:mouth.y});
+      for(let i=0;i<(hot?9:7);i++)add("pod",i?inside(at(p,random()*tau,80+random()*190)):p,1.35+i*.13,.34,60,15,{fx:mouth.x,fy:mouth.y});
       d.cd=3.2
     }
     if(k===6){
       const turn=random()*tau,rooms=[0,1].map(i=>({...inside(at(p,turn+i*PI*.8,150+i*60)),r:hot?72:84}));
       // Clean air means clean: nothing already lying there may hurt.
       for(const f of d.fx)if(["pool","pod","mist"].includes(f.kind)&&rooms.some(s=>hypot(f.x-s.x,f.y-s.y)<s.r+f.r))f.left=true,f.life=0,f.t=9;
-      add("smog",p,2.3,.55,0,25,{rooms,shape:true});
+      add("smog",p,2.3,.55,0,24,{rooms,shape:true});
       d.cd=4.2
     }
   }
@@ -116,8 +118,8 @@ const yopippi=(()=>{
     if(f.t<0)return;
     if(f.kind==="mist"){f.speed*=1-min(.9,1.7*dt);f.r=min(38,14+26*f.t)}
     if(f.kind==="sweep")f.a+=f.spin*dt;
-    if(f.kind==="dash"&&f.style===5&&!(f.leak>f.t)){f.leak=f.t+.08;d.fx.push({kind:"pool",x:f.x,y:f.y,t:0,life:2.3,r:28,power:11})}
-    if(f.kind==="pod"&&f.t>=f.life&&!f.left){f.left=true;d.fx.push({kind:"pool",x:f.x,y:f.y,t:0,life:1.7,r:36,power:11})}
+    if(f.kind==="dash"&&f.style===5&&!(f.leak>f.t)){f.leak=f.t+.08;d.fx.push({kind:"pool",x:f.x,y:f.y,t:0,life:2.3,r:28,power:9})}
+    if(f.kind==="pod"&&f.t>=f.life&&!f.left){f.left=true;d.fx.push({kind:"pool",x:f.x,y:f.y,t:0,life:1.7,r:36,power:9})}
   }
   // Fog fills the hall. Only the two clean circles are spared.
   const touch=(f,p)=>f.rooms.every(s=>hypot(p.x-s.x,p.y-s.y)>s.r);
