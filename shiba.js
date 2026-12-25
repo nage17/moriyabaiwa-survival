@@ -7,6 +7,7 @@ const shibaPack=(()=>{
   function load(){
     if(loaded)return;
     loaded=true;
+    if(typeof shibaGif==="undefined"){loadLocal("shiba-frames.js").then(()=>{loaded=false;load()},()=>{loaded=false});return}
     const header=shibaGif[0].slice(0,-4),tail=atob(shibaGif[0].slice(-4));
     shibaGif.slice(1).forEach((block,i)=>{
       const img=new Image();
@@ -107,7 +108,6 @@ const shibaPack=(()=>{
   }
   return {icon,tick,draw,launch,load}
 })();
-shibaPack.load();
 
 // Eight frames of a stepped flame wake and a compressed bow shock.
 const shibaWake=(()=>{

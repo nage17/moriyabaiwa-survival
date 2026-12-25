@@ -233,9 +233,18 @@ const siege=(()=>{
     return Object.assign(s,{stock:[],lining:[],sortie:null,g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
   }
 
+  // The plots with something on them, in order. Most of a yard is empty, and the clock asks many times in one step.
+  // Whoever goes through them still looks at s.b, because a building can fall on the way.
+  const built=new WeakMap();
+  function sites(s){
+    let v=built.get(s);if(v?.rev===s.rev&&v.list===s.b)return v.at;
+    const at=[];for(let i=0;i<s.b.length;i++)if(s.b[i])at.push(i);
+    built.set(s,{rev:s.rev,list:s.b,at});return at;
+  }
+
   // ---- Prices and strength -----------------------------------------------
   const rank=(s,id)=>+s.done[id]||0,has=(s,id)=>rank(s,id)>0,steps=id=>[].concat(study[id].cost),fee=(s,id)=>steps(id)[rank(s,id)]??Infinity,
-    count=(s,k)=>s.b.reduce((n,b)=>n+(b?.k===k),0);
+    count=(s,k)=>{let n=0;for(const i of sites(s))if(s.b[i]?.k===k)n++;return n};
   function open(s,k){const d=kinds[k];return !(d.duel&&s.solo)&&(!!s.free||(!d.need||has(s,d.need))&&(!d.any||d.any.some(id=>has(s,id))))}
   const thrift=s=>has(s,"rush")?.88:1;
   const price=(s,k)=>s.free?0:Math.round(kinds[k].cost*thrift(s)*(k==="mine"?1+.05*count(s,"mine"):k==="lab"?1+count(s,"lab"):k==="camp"?1+.5*count(s,"camp"):1));
@@ -442,7 +451,7 @@ const siege=(()=>{
     s.foes.push({id:s.next++,type,hp,max:hp,x:X(gate)+off,y:Y(gate)-off,lane:off*.9,cell:gate,slow:0,ice:0,hit:0,vigor,sent,step:chance(s)});
   }
   // ---- Furnaces, the stock and sorties ------------------------------------
-  const camps=s=>s.b.filter(b=>b?.k==="camp"&&!b.raise),room=s=>Math.floor(camps(s).reduce((n,b)=>n+6+2*b.lv,0)*(prep(s)?.5:1));
+  const camps=s=>{const list=[];for(const i of sites(s)){const b=s.b[i];if(b?.k==="camp"&&!b.raise)list.push(b)}return list},room=s=>Math.floor(camps(s).reduce((n,b)=>n+6+2*b.lv,0)*(prep(s)?.5:1));
   // Only half of it during the quiet first day, so that no match is decided by the first squad.
   const stocked=(s,k)=>s.stock.reduce((n,o)=>n+(k?o.k===k:o.k!=="chief"),0);
   const canCall=(s,u)=>!!recruits[u]&&(!recruits[u].need||has(s,recruits[u].need));
@@ -520,9 +529,9 @@ const siege=(()=>{
   }
   function harm(s,b,n){
     // A shield pays for the blow with electricity.
-    if(b.k!=="shield"||s.power>0)for(const g of s.b)if(g?.k==="shield"&&!g.raise&&s.power>0&&covers(g.i,b.i,reach(s,g))){
+    if(b.k!=="shield"||s.power>0)for(const at of sites(s)){const g=s.b[at];if(g?.k==="shield"&&!g.raise&&s.power>0&&covers(g.i,b.i,reach(s,g))){
       const strong=4*f(g.lv),used=Math.min(s.power,n/strong);s.power-=used;n-=used*strong;g.work=.2;if(n<=0){b.guard=.15;return}
-    }
+    }}
     b.hp-=n;b.flash=.12;
     if(b.hp<=0&&s.b[b.i]===b){if(rank(s,"repair")>1&&!b.raise)s.ore+=Math.floor(invested(s,b)*.5);s.b[b.i]=null;s.rev++;s.fx.push({k:"wreck",x:X(b.i),y:Y(b.i),t:0});s.events.push(["lost",b.k])}
   }
@@ -629,7 +638,7 @@ const siege=(()=>{
     return [["ore",sum("mine",2.1*bonus(s,"mine"))*dig,0],["rice",sum("paddy",1/3)*dig,0],["stone",sum("quarry",1/2.2)*dig,sum("shells",1/1.4)+sum("rounds",1/1.4)],["coal",sum("coal",1/2.4)*dig,sum("rounds",1/1.4)+sum("power",1/1.9)],
       ["shell",shell,use("cannon",1/1.15)],["round",round,use("gun",1/.22)],["volt",sum("power",16/1.9),use("tesla",2.6)+use("laser",1.1/.25)]];
   }
-  const store=s=>80+s.b.reduce((v,b)=>v+(b?.k==="power"&&!b.raise?60*f(b.lv):0),0);
+  const store=s=>{let v=0;for(const i of sites(s)){const b=s.b[i];if(b?.k==="power"&&!b.raise)v+=60*f(b.lv)}return 80+v};
   function drop(s,c,lost){
     const to=c.path[c.path.length-1],b=s.b[to];
     if(s.g.inCore(to)){if(lost)return;if(c.kind==="ore"){s.ore+=c.value;s.gain+=c.value}else if(c.kind==="rice")s.rice=Math.min(300,s.rice+c.value);return}
@@ -648,7 +657,7 @@ const siege=(()=>{
     let to=-1;for(const a of around[i])if(cost[a]<(to<0?1e9:cost[to]))to=a;
     if(to<0)return;
     if(d.cast){
-      let best,far=d.cast;for(const b of s.b)if(solid(b)){const g=off(o,X(b.i),Y(b.i));if(g<far){far=g;best=b}}
+      let best,far=d.cast;for(const n of sites(s)){const b=s.b[n];if(solid(b)){const g=off(o,X(n),Y(n));if(g<far){far=g;best=b}}}
       if(best){
         o.charge=(o.charge||0)+dt;if(o.charge<1.7)return;
         o.charge=0;
@@ -726,9 +735,9 @@ const siege=(()=>{
     if(s.out.length)gather(s);for(const o of s.out)leaveBy(s,o,dt);
     s.out=s.out.filter(o=>!o.gone);s.rp+=.4*f(s.lv)*dt;
     const by={cannon:[],gun:[],shells:[],rounds:[],power:[],camp:[]},mend=has(s,"repair"),lamps=[];
-    for(const b of s.b)if(b){by[b.k]?.push(b);if(b.k==="lamp"&&!b.raise)lamps.push(b)}
-    for(const b of s.b){
-      if(!b)continue;if(b.flash>0)b.flash-=dt;if(b.sick>0)b.sick-=dt;if(b.guard>0)b.guard-=dt;if(b.work>0)b.work-=dt;if(b.fire>0)b.fire-=dt;
+    const all=sites(s);for(const n of all){const b=s.b[n];if(!b)continue;by[b.k]?.push(b);if(b.k==="lamp"&&!b.raise)lamps.push(b)}
+    for(const n of all){
+      const b=s.b[n];if(!b)continue;if(b.flash>0)b.flash-=dt;if(b.sick>0)b.sick-=dt;if(b.guard>0)b.guard-=dt;if(b.work>0)b.work-=dt;if(b.fire>0)b.fire-=dt;
       if(b.raise){b.raise-=dt;if(b.raise<=0){b.raise=0;s.rev++;s.fx.push({k:"dust",x:X(b.i),y:Y(b.i),t:0});s.events.push(["ready",b.i])}continue}
       if(mend&&b.hp<b.max)b.hp=Math.min(b.max,b.hp+b.max*.008*dt);
       if(flat(b.k)||b.k==="relay"||b.k==="lamp"||b.k==="shield")continue;

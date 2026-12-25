@@ -25,6 +25,7 @@ const crypt=(()=>{
  };
  function load(){
    if(frames.size)return;eight.load();
+   if(typeof cryptArt==="undefined"){loadLocal("crypt-art.js?v=1").then(load,()=>{});return}
    for(const [key,src] of Object.entries(cryptArt)){const im=new Image();im.src=src;frames.set(Number(key),im)}
  }
  // A short burst gets through in full. Sustained attacks meet the seal

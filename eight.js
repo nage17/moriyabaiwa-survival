@@ -81,5 +81,5 @@ const eight=(()=>{
    }
    draw(0,0,Math.sin(t*4)*5,220,166);ctx.restore()
  }
- return {unlock,icons:images,init,names,act,body,face:draw,damage,halo,load}
+ return {unlock,receive(faces){eightArt=faces;images.length=0},icons:images,init,names,act,body,face:draw,damage,halo,load}
 })();

@@ -16,7 +16,7 @@ function addLabEnemies(hidden){
 addLabEnemies(false);
 if(localLab)addLabEnemies(true);
 function secretLab(){
-  if(mode!=="intro"||ui.lab.open||protocolPlaying)return;
+  if(mode!=="intro"||ui.lab.open||protocolPlaying||artPack.hold(secretLab))return;
   if(!labAccess){addLabEnemies(true);labAccess=true}
   labDigits="";
   openLab(true);

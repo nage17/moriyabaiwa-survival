@@ -845,6 +845,7 @@ const factories = [
 ];
 let enemyArt = {};
 const gateHash = "03dcf16f2a4f3868d062be71d565ab26594c523f09e56abf4f2d40e56885dae7";
+const artSalt = "n+cQMlEgeH15n+dxV+lkxg==";
 let width, height, scale, run, pointer, audio;
 let mode = "gate";
 let sound = false;
@@ -4363,14 +4364,11 @@ function fromBase64(text) {
   return bytes;
 }
 
-async function unlockEnemyArt(password) {
-  // Format: 16-byte salt, 12-byte IV, AES-GCM ciphertext with authentication tag.
-  const pack = fromBase64(encryptedEnemyArt);
+async function passwordKey(password) {
+  // The salt is the first 16 bytes of enemy-art.js. The pictures' own files hang on this key too.
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: pack.subarray(0, 16), iterations: 310000 },
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: fromBase64(artSalt), iterations: 310000 },
     material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  await readEnemyArt(key, pack);
-  return key;
 }
 
 function flashSprite(source, color) {
@@ -4385,6 +4383,32 @@ function flashSprite(source, color) {
   return canvas;
 }
 
+// Everything the pictures' pack holds, from art-pack.js.
+function receiveArt({art,faces,trident,coop:secret,secrets}) {
+  eight.receive(faces);
+  crypt.trident.src=trident;
+  coop.secret=secret;
+  useArt(art,secrets);
+}
+function receiveTrack(name,url) {
+  if(name==="finale"){if(finaleUrl)URL.revokeObjectURL(finaleUrl);finaleUrl=url}
+  else if(name==="crypt"){if(cryptTrackUrl)URL.revokeObjectURL(cryptTrackUrl);cryptTrackUrl=url}
+  else if(name==="polar"){if(polarUrl)URL.revokeObjectURL(polarUrl);polarUrl=url}
+  else{if(minceUrl)URL.revokeObjectURL(minceUrl);minceUrl=url}
+  syncMusic();
+}
+function useArt(art,secrets) {
+  enemyArt=art;
+  enemyArt.player.hit = flashSprite(enemyArt.player.image, "#fff8e6a8");
+  enemyArt.player.toxic = flashSprite(enemyArt.player.image, "#b7ff688c");
+  prepareFuseCry(secrets);
+  siegeMusic.unlock(secrets);
+  saga.unlock(secrets);
+  yopippi.unlock(secrets);
+  siegeAvatar.unlock(secrets);
+}
+
+// The whole of enemy-art.js at once: the way in when the packs cannot be used.
 async function readEnemyArt(key, pack) {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: pack.subarray(16, 28) }, key, pack.subarray(28));
   const underground=await eight.unlock(key);
@@ -4430,16 +4454,8 @@ async function readEnemyArt(key, pack) {
       URL.revokeObjectURL(url);
     }
   }));
-  enemyArt = Object.fromEntries(entries);
-  enemyArt.player.hit = flashSprite(enemyArt.player.image, "#fff8e6a8");
-  enemyArt.player.toxic = flashSprite(enemyArt.player.image, "#b7ff688c");
-  prepareMusic(key);
+  useArt(Object.fromEntries(entries),angelSecrets);
   prepareAngelTrack(angelSecrets);
-  prepareFuseCry(angelSecrets);
-  siegeMusic.unlock(angelSecrets);
-  saga.unlock(angelSecrets);
-  yopippi.unlock(angelSecrets);
-  siegeAvatar.unlock(angelSecrets);
 }
 
 async function entryStorage(mode, operation) {
@@ -4466,24 +4482,35 @@ function entryStatus(message) {
   ui["entry-status"].hidden = !message;
 }
 
+// The title opens at once. The pictures arrive behind it.
+function admit(key,seed,remembered) {
+  intro();
+  artPack.enter(key,seed,found=>{
+    if(remembered())entryStorage("readwrite",store=>store.put(found,"seed")).catch(()=>{});
+  },async()=>{
+    // The stored key no longer fits the pictures.
+    await entryStorage("readwrite",store=>store.clear()).catch(()=>{});
+    ui["forget-entry"].hidden=true;
+    setMode("gate");
+    ui["gate-error"].textContent="敵画像を開けませんでした。もう一度パスワードを入力してください。";
+    ui["gate-error"].hidden=false;
+  });
+}
 async function restoreEntry() {
+  await titleReady;
   try {
-    const key = await entryStorage("readonly", store => store.get("key"));
-    if (!key) return;
-    try {
-      await readEnemyArt(key, fromBase64(encryptedEnemyArt));
-    } catch {
-      await entryStorage("readwrite", store => store.delete("key"));
-      return;
-    }
+    const [key,seed] = await Promise.all(["key","seed"].map(name=>entryStorage("readonly", store => store.get(name))));
+    if (!key){artPack.eightFile().catch(()=>{});return}
     ui["forget-entry"].hidden = false;
-    intro();
+    admit(key,seed,()=>!ui["forget-entry"].hidden);
   } catch {
     // If local storage is unavailable, manual entry still works.
   } finally {
     ui.enter.disabled = false;
   }
 }
+// The title uses parts of files that come after this one.
+const titleReady=new Promise(done=>addEventListener("DOMContentLoaded",done,{once:true}));
 
 ui["gate-form"].addEventListener("submit", async event => {
   event.preventDefault();
@@ -4502,14 +4529,7 @@ ui["gate-form"].addEventListener("submit", async event => {
       input.select();
       return;
     }
-    let key;
-    try {
-      key = await unlockEnemyArt(password);
-    } catch {
-      ui["gate-error"].textContent = "敵画像を読み込めませんでした。ページを再読み込みしてお試しください。";
-      ui["gate-error"].hidden = false;
-      return;
-    }
+    const key = await passwordKey(password);
     input.value = "";
     entryStatus("");
     if (remember) {
@@ -4520,7 +4540,7 @@ ui["gate-form"].addEventListener("submit", async event => {
         entryStatus("このブラウザでは入場を記憶できませんでした。");
       }
     }
-    intro();
+    admit(key,null,()=>remember&&!ui["forget-entry"].hidden);
   } catch {
     ui["gate-error"].textContent = "パスワードを確認できませんでした。HTTPS またはローカルで開いてください。";
     ui["gate-error"].hidden = false;
@@ -4534,7 +4554,8 @@ ui["forget-entry"].addEventListener("click", async () => {
   forget.disabled = true;
   ui.start.disabled = ui.five.disabled = ui.seven.disabled = ui.fifteen.disabled = ui.endless.disabled = true;
   try {
-    await entryStorage("readwrite", store => store.delete("key"));
+    await entryStorage("readwrite", store => store.clear());
+    artPack.leave();
     clearMusic();
     coop.secret=null;
     enemyArt = {};

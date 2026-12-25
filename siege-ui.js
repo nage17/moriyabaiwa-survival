@@ -1207,7 +1207,12 @@ const siegeGame=(()=>{
   }
   // Everything the ropeway reaches.
   const served=s=>{const {posts}=S.network(s);return posts.map(p=>[p,lit(s,p)])};
-  function ring(g,x,y,r,c,n=20){g.fillStyle=c;for(let i=0;i<n*2;i++){const a=i*Math.PI/n;g.fillRect(Math.round(x+Math.cos(a)*r)-2,Math.round(y+Math.sin(a)*r)-2,4,4)}}
+  const rings=new Map();
+  function ring(g,x,y,r,c,n=20){
+    const key=r.toFixed(1)+c+n,half=Math.ceil(r)+4;let v=rings.get(key);
+    if(!v){v=make("canvas");v.width=v.height=half*2;const q=v.getContext("2d");q.fillStyle=c;for(let i=0;i<n*2;i++){const a=i*Math.PI/n;q.fillRect(Math.round(half+Math.cos(a)*r)-2,Math.round(half+Math.sin(a)*r)-2,4,4)}if(rings.size>60)rings.clear();rings.set(key,v)}
+    g.drawImage(v,Math.round(x)-half,Math.round(y)-half);
+  }
   function streak(g,pts,c,w,a=1){g.globalAlpha=a;g.strokeStyle=c;g.lineWidth=w;g.lineJoin=g.lineCap="round";g.beginPath();pts.forEach(([x,y],n)=>n?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.globalAlpha=1}
   const zigzag=(x,y,u,v,shake)=>{const n=Math.max(2,Math.round(Math.hypot(u-x,v-y)/16));return Array.from({length:n+1},(_,i)=>{const j=i&&i<n?shake:0;return [x+(u-x)*i/n+(Math.random()-.5)*j,y+(v-y)*i/n+(Math.random()-.5)*j]})};
   // Pipes run along the gaps between plots; pillars are joined by a beam of light.
@@ -1244,7 +1249,7 @@ const siegeGame=(()=>{
   const dusk=s=>s.phase!=="night"?0:s.mirror?1:Math.min(1,(S.nightLength-s.timer)/2.5,Math.max(0,s.timer)/2.5);
   function draw(time=performance.now()/1000){
     if(!match||!dom)return;
-    const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=6;A.far(z<=.55);
+    const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=12;A.far(z<=.55,z);
     g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);
     // Beyond the map lies nothing but cloud.
     if(ox>0||oy>0||ox+wide()*z<W||oy+tall()*z<V)A.beyond(g,ox,oy,z,W,V);
@@ -1340,7 +1345,7 @@ const siegeGame=(()=>{
     const q=detail(),s=o.s,L=A.BLOCK*Z,w=works(o),all=o.slabs||={1:new Map(),.5:new Map(),.25:new Map()},slabs=all[q],n=by*99+bx,x0=bx*L,y0=by*L;
     let c=slabs.get(n);if(c?.works===w.key)return c;
     // New soil takes a while to lay: only so much of it in one picture, and the rest a moment later.
-    let soil=A.soilAt(s,bx,by,q,false);if(!soil){if(spare<=0)return c||null;const t=performance.now();soil=A.soilAt(s,bx,by,q);spare-=performance.now()-t;if(!soil)return c||null}
+    let soil=A.soilAt(s,bx,by,q,false);if(!soil){if(spare<=0)return c||null;const t=performance.now();soil=A.soilAt(s,bx,by,q,true,t+spare);spare-=performance.now()-t;if(!soil)return c||null}
     const near=(x,y,u,v)=>Math.max(x,u)>x0-60&&Math.min(x,u)<x0+L+60&&Math.max(y,v)>y0-60&&Math.min(y,v)<y0+L+60;
     const lines=w.lines.filter(p=>p.list.some(([x,y],k)=>k&&near(x,y,...p.list[k-1]))),rails=w.rails.filter(r=>near(...r)),links=w.links.filter(l=>near(l[1],l[2],l[1],l[2])),key=JSON.stringify([lines.map(p=>p.list),rails,links,s.dug.length]);
     if(c?.key===key){c.works=w.key;return c}
@@ -1353,15 +1358,15 @@ const siegeGame=(()=>{
   }
   // Between pictures, the soil nobody has looked at yet is laid ahead of time, so that moving and shrinking the view never waits.
   function ahead(){
-    if(!match||spare<=0)return;const n=A.BLOCK;
-    for(const y of match.yards)for(let by=0;by*n<y.s.g.h;by++)for(let bx=0;bx*n<N;bx++)if(!A.soilAt(y.s,bx,by,.25,false)){const t=performance.now();A.soilAt(y.s,bx,by,.25);spare-=performance.now()-t;if(spare<=0)return}
+    if(!match)return;spare=Math.min(4,spare);if(spare<=0)return;const n=A.BLOCK;
+    for(const y of match.yards)for(let by=0;by*n<y.s.g.h;by++)for(let bx=0;bx*n<N;bx++)if(!A.soilAt(y.s,bx,by,.25,false)){const t=performance.now();A.soilAt(y.s,bx,by,.25,true,t+spare);spare-=performance.now()-t;if(spare<=0)return}
   }
   // One yard, in its own coordinates. view: the part of it on the screen.
   function yard(g,o,time,[vx,vy,vw,vh]){
     const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-90,y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,tiny=cam.z<.55||!look,close=cam.z>.4,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,dt=Math.min(.1,Math.max(0,time-(o.drawn||time)));o.drawn=time;
     const glow=(x,y,r,c,a)=>light(x+o.ox*Z,y+o.oy*Z,r,c,a),often=n=>Math.random()<n*dt&&(match.speed>0);
     g.save();g.beginPath();g.rect(0,0,WD,HT);g.clip();
-    const L=A.BLOCK*Z;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c)g.drawImage(c,bx*L,by*L,L,L);else{g.fillStyle=["#3c5038","#a0b2c4","#5a4742"][s.style];g.fillRect(bx*L,by*L,L,L)}}
+    const L=A.BLOCK*Z;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c)g.drawImage(c,bx*L,by*L,L,L);else{const dim=A.soilAt(s,bx,by,.25,false);if(dim){g.drawImage(dim,bx*L,by*L,L,L);continue}g.fillStyle=["#3c5038","#a0b2c4","#5a4742"][s.style];g.fillRect(bx*L,by*L,L,L)}}
     const net=S.network(s),kind=mine&&S.kinds[tool],coreAt=s.g.core,cells=s.g.cells;
     // Scorched earth fades slowly.
     const marks=o.marks||=[];for(const m of marks){m.t+=dt;g.globalAlpha=.2*Math.max(0,1-m.t/14);g.fillStyle="#0a0810";g.beginPath();g.ellipse(m.x,m.y,m.r,m.r*.7,0,0,7);g.fill()}g.globalAlpha=1;while(marks.length&&(marks[0].t>14||marks.length>40))marks.shift();
@@ -1429,7 +1434,9 @@ const siegeGame=(()=>{
   const cargo={ore:["#8226a4","#ec7cf0","#fff2ff"],rice:["#9c8068","#f7ebc8","#fffdec"],shell:["#8a1a2a","#ff8a62","#ffd0ac"],round:["#7f3a22","#f5bb7e","#ffe8b8"],stone:["#686272","#e0dccc","#ffffff"],coal:["#0e1018","#45506a","#c6d8e8"]};
   // A load on its way from the deposit: first along the column, then along the row, as the rails lie.
   function load(v,i,t){const dx=X(i)-X(v),dy=Y(i)-Y(v),d=(Math.abs(dx)+Math.abs(dy))*t,a=Math.min(d,Math.abs(dy)),b=d-a;return [(X(v)+Math.sign(dx)*b)*Z+H,(Y(v)+Math.sign(dy)*a)*Z+H]}
-  function parcel(g,x,y,kind,k=1){const [a,b,c]=cargo[kind],p=Math.round(x),q=Math.round(y),r=Math.round(6*k);g.fillStyle=ink;g.fillRect(p-r-1,q-r-1,r*2+2,r*2+2);g.fillStyle=a;g.fillRect(p-r,q-r,r*2,r*2);g.fillStyle=b;g.fillRect(p-r,q-r,r*2-2,r*2-3);g.fillStyle=c;g.fillRect(p-r+1,q-r+1,r,2)}
+  const loads=new Map();
+  function parcel(g,x,y,kind,k=1){const r=Math.round(6*k),key=kind+r;let c=loads.get(key);if(!c){c=make("canvas");c.width=c.height=r*2+2;pack(c.getContext("2d"),r+1,r+1,kind,r);loads.set(key,c)}g.drawImage(c,Math.round(x)-r-1,Math.round(y)-r-1)}
+  function pack(g,p,q,kind,r){const [a,b,c]=cargo[kind];g.fillStyle=ink;g.fillRect(p-r-1,q-r-1,r*2+2,r*2+2);g.fillStyle=a;g.fillRect(p-r,q-r,r*2,r*2);g.fillStyle=b;g.fillRect(p-r,q-r,r*2-2,r*2-3);g.fillStyle=c;g.fillRect(p-r+1,q-r+1,r,2)}
   function effect(g,e,o,glow){
     if(F.effect(g,e,o,glow))return;
     const x=e.x*Z+H,y=e.y*Z+H,u=e.X*Z+H,v=e.Y*Z+H-8,add=fn=>{g.globalCompositeOperation="lighter";fn();g.globalCompositeOperation="source-over"},fly=(n,cs,q,z=4,f=300)=>{if(e.lit)return;e.lit=true;for(let i=0;i<n;i++){const a=Math.random()*6.283,w=q*(.4+Math.random());throwBit(x+o.ox*Z,y+o.oy*Z-10,Math.cos(a)*w,Math.sin(a)*w*.7-q*.5,.35+Math.random()*.4,cs[i%cs.length],z,f)}};

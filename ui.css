@@ -267,6 +267,7 @@ progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(-
 #continue-run .primary { background: #395345; color: #ebffd5; font-size: 15px; text-shadow: none; box-shadow: inset 3px 3px #7fae83, inset -3px -3px #20372f, 0 4px var(--night); }
 #continue-run .primary:hover { background: #456957; }
 #save-message { margin: 0; padding: 8px 12px; background: #392222; border-left: 4px solid #dfad64; color: #ffdc92; font-size: 14px; }
+#art-wait { margin: 0; padding: 8px 12px; background: #26303a; border-left: 4px solid #7fb4c9; color: #d9f0f7; font-size: 14px; }
 #protocols { margin: 0; gap: 8px; }
 #protocols .protocol { padding: 7px 2px; font-size: 16px; line-height: 1.2; letter-spacing: 0; }
 #warning-line { margin: 0; min-height: 0; font-size: 13px; line-height: 1.4; }
