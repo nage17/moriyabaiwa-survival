@@ -34,7 +34,7 @@
 <script src="victory.js?v=3" defer></script>
 <script src="protocol.js?v=11" defer></script>
 <script src="polar.js?v=14" defer></script>
-<script src="news.js?v=56" defer></script>
+<script src="news.js?v=57" defer></script>
 <script src="orders.js?v=54" defer></script>
 <script src="research.js?v=20" defer></script>
 <script src="sectors.js?v=11" defer></script>
@@ -86,12 +86,14 @@
 <script src="siege-net.js?v=15" defer></script>
 <script src="arts.js?v=1" defer></script>
 <script src="siege-music.js?v=1" defer></script>
-<script src="medals.js?v=1" defer></script>
-<script src="game.js?v=218" defer></script>
+<script src="avatar-face.js?v=1" defer></script>
+<script src="siege-avatar.js?v=1" defer></script>
+<script src="medals.js?v=2" defer></script>
+<script src="game.js?v=219" defer></script>
 <script src="siege-sound.js?v=2" defer></script>
-<script src="siege-ui.js?v=18" defer></script>
+<script src="siege-ui.js?v=19" defer></script>
 <script src="drill.js?v=8" defer></script>
-<script src="lab.js?v=54" defer></script>
+<script src="lab.js?v=55" defer></script>
 <script src="reel.js?v=1" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -99,7 +101,7 @@
 <link rel="stylesheet" href="ui.css?v=13">
 <link rel="stylesheet" href="lab.css?v=5">
 <link rel="stylesheet" href="gamepad.css?v=1">
-<link rel="stylesheet" href="siege.css?v=14">
+<link rel="stylesheet" href="siege.css?v=15">
 <link rel="stylesheet" href="medals.css?v=1">
 <style>body.atomic .hud-player>progress~*,body.atomic #skill-bar{display:none!important}body.atomic :is(.hud-clock,.hud-score,#incident),body.ascent :is(.topline,#hud,#evade,#incident,#notice){visibility:hidden}</style>
 </head>
@@ -306,6 +308,11 @@
         <div id="seal-state" aria-live="polite"></div>
         <button class="tool" id="seal-switch"></button>
         <button class="tool" id="seal-test">封印解除演出をテスト</button>
+      </fieldset>
+      <fieldset id="lab-avatar">
+        <legend>司令官アバター（工区対抗戦）</legend>
+        <div id="avatar-state" aria-live="polite"></div>
+        <button class="tool" id="avatar-switch" type="button"></button>
       </fieldset>
       <div id="lab-tools"></div>
     </div>

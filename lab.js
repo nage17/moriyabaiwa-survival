@@ -225,6 +225,12 @@ document.getElementById("seal-test").onclick=()=>{
   intro();
   playProtocol(false);
 };
+const avatarSwitch=document.getElementById("avatar-switch");
+function showAvatars(saved=true){
+  document.getElementById("avatar-state").textContent=(siegeAvatar.all?"4人とも開放済み":"条件を満たした司令官だけ使えます")+(saved?"":"（保存できないため今回のみ）");
+  avatarSwitch.textContent=siegeAvatar.all?"条件どおりに戻す":"4人とも開放";
+}
+avatarSwitch.onclick=()=>showAvatars(siegeAvatar.openAll(!siegeAvatar.all));
 let labAllWeapons=false,labUnlocked=false;
 const labTabs=ui["lab-tabs"],labFoot=["lab-reset","lab-start"];
 function labTab(name){
@@ -241,7 +247,7 @@ for(const b of labTabs.children)b.onclick=()=>labTab(b.value);
 function openLab(secret=false){
   labAllWeapons=secret=secret||!!run?.lab?.allWeapons;
   labTabs.hidden=!secret;
-  if(secret){showSealState();labUnlocked=true}
+  if(secret){showSealState();showAvatars();labUnlocked=true}
   const current=run?.lab;
   ui["lab-research"].hidden=!secret;
   ui["lab-rp"].value=current?.rp??1000;

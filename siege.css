@@ -359,3 +359,17 @@
 .sg-state { text-align: center; color: #ffe5a9; } #siege-sheet .sg-state[data-full=true] { color: #8dffb0; } #siege-sheet .sg-pace b { font-weight: 400; font-size: 20px; color: var(--gold); }
 @media (min-width: 700px) { #siege-sheet[data-kind=room][open] { grid-template-columns: 1fr 1fr; } #siege-sheet[data-kind=room] > :not(.sg-own) { grid-column: 1 / -1; } }
 @media (max-width: 559px) { .sg-code { grid-template-columns: 1fr auto; gap: 0 10px; } .sg-code small { grid-column: 1; } .sg-code output { grid-column: 1; font-size: 24px; } .sg-code button { grid-area: 1 / 2 / 3 / 3; } .sg-seat { min-height: 72px; font-size: 17px; } }
+
+/* The four commanders */
+.av-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.av-card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 6px 4px 8px; font: inherit; color: var(--cream); background: var(--steel); border: 2px solid var(--bronze); border-radius: 0; cursor: pointer; }
+.av-card:hover:enabled { background: #554035; }
+.av-card[aria-pressed=true] { background: #692d29; border-color: #ffca70; }
+.av-card:disabled { background: var(--well); border-color: #4a4048; cursor: default; opacity: 1; }
+.av-card b { font-weight: 400; font-size: 16px; line-height: 1.35; color: #ffe5a9; }
+.av-card small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.av-card:disabled b { color: #b9aea4; }
+.av-card[aria-pressed=true] small { color: var(--gold); }
+.av-face { width: 80px; height: 88px; image-rendering: pixelated; }
+.sg-own { container-type: inline-size; }
+@container (max-width: 430px) { .av-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

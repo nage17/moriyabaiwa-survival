@@ -53,8 +53,8 @@ const medals=(()=>{
 
   // Names travel to other people's screens: no control or direction marks, no stacks of accents, ten letters at most.
   const tidy=s=>[...String(s??"").slice(0,200).normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu,"").replace(/(\p{M})\p{M}+/gu,"$1").replace(/\s+/g," ").trim()].slice(0,longest).join("").trim();
-  const clean=t=>t&&typeof t==="object"?{name:tidy(typeof t.name==="string"?t.name:""),title:typeof t.title==="string"&&byId.has(t.title)?t.title:""}:{name:"",title:""};
-  const tag=()=>({name:me.name,title:me.got[me.title]?me.title:""});
+  const clean=t=>t&&typeof t==="object"?{name:tidy(typeof t.name==="string"?t.name:""),title:typeof t.title==="string"&&byId.has(t.title)?t.title:"",avatar:siegeAvatar.valid(t.avatar)}:{name:"",title:"",avatar:0};
+  const tag=()=>({name:me.name,title:me.got[me.title]?me.title:"",avatar:siegeAvatar.mine});
   const save=()=>{try{localStorage.setItem(key,JSON.stringify(me));return true}catch{return false}};
   {
     const v=read(key);me.name=tidy(typeof v.name==="string"?v.name:"");
