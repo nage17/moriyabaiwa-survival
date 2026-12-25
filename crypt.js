@@ -2,8 +2,10 @@
 const crypt=(()=>{
  const names=["二浪受験海洋獣 モズクイズミ","右腕に羽生えてるし右翼かもしれない共産色の巨人","暗黒魔術師「金正恩」","破壊神アドルフ・ヒトラー"];
  const skills=[["モリ投げ","深海潜行","モリ突き"],["通常突進","火炎突進","岩石突進"],tyrant.names[2],tyrant.names[3]];
+ names.push("布施神（ぬのほどこしん）","よぴっぴ");skills.push(eight.names,[...yopippi.names]);
  skills.forEach((list,id)=>{if(deep.arts[id])list.push(...deep.arts[id])});
- names.push("布施神（ぬのほどこしん）");skills.push(eight.names);
+ // Wardens that guard ordinary vaults and learn more on the way down.
+ const local=id=>id<2||id===5;
  const tau=2*Math.PI,aim=(q,p)=>Math.atan2(p.y-q.y,p.x-q.x),pos=(q,a,r)=>({x:q.x+r*Math.cos(a),y:q.y+r*Math.sin(a)});
  // Use the current stage for revisited vaults as well as local guardians.
  const guardianHp=[3300,6000,11000,20000,32000,45000,72000,105000,145000,190000,240000,275000,310000,350000,400000,460000];
@@ -36,17 +38,17 @@ const crypt=(()=>{
  }
  function start(o,d,id){
    load();
-   if(id>=2)spawnEnemy(0,190,0);
+   if(!local(id))spawnEnemy(0,190,0);
    const q=d.boss=run.enemies.at(-1);
-   const hp=id>=2?[1800000,1750000,480000][id-2]:
+   const hp=id===5?yopippi.strength(guardianHp[o.i],o.leg):id>=2?[1800000,1750000,480000][id-2]:
      Math.round(guardianHp[o.i]*(1+.08*o.leg)*[.82,.92][id]);
-   Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36][id],speed:0,name:names[id]}});
+   Object.assign(q,{x:0,y:-92,warden:true,idCrypt:id,hp,maxHp:hp,air:false,hit:0,type:{...q.type,size:[30,34,24,36,,40][id],speed:0,name:names[id]}});
    if(id===2||id===3)Object.assign(q,{opening,exposed:false,recovered:0});
    syncMusic();
    if(id===4)eight.init(q,d);
    if(o.trial?.hot&&o.trial.id===id)q.hp=Math.ceil(q.maxHp*.5)-1;
    Object.assign(d,{fx:[],next:0,cd:1,age:0,transition:0,skill:-1});
-   if(id!==4)announce((id<2?"地下"+(deep.level(o)+1)+"階　":"")+names[id]+(id<2?"　技"+deep.skills(id,o)+"種":"")+(id===2||id===3?"　奥義の直後に結界が崩れる！":""),2);sample("nova")
+   if(id!==4)announce((local(id)?"地下"+(deep.level(o)+1)+"階　":"")+names[id]+(local(id)?"　技"+deep.skills(id,o)+"種":"")+(id===2||id===3?"　奥義の直後に結界が崩れる！":""),2);sample("nova")
  }
  // Each cycle ends in the ultimate, leaving a predictable counter window.
  const rotations={
@@ -56,17 +58,18 @@ const crypt=(()=>{
  function cast(d,q,p){
    const id=q.idCrypt,o=run.op,n=d.next++,count=skills[id].length;
    const order=rotations[id]?.[Math.floor(n/count)%3];
-   const k=d.skill=id<2?deep.order(id,o,n):order?order[n%count]:n%count,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
+   const k=d.skill=local(id)?deep.order(id,o,n):order?order[n%count]:n%count,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
    d.age=0;d.cd=[2.15,hot?1.38:1.7,hot?1.64:1.98,hot?1.92:2.36][id];
-   const add=(kind,at,delay,life,r,power,extra={})=>d.fx.push({kind,x:at.x,y:at.y,t:-delay,delay,life,r,power:id>=2?Math.round(power*(hot?1.95:1.6)):power,a,...extra});
+   const add=(kind,at,delay,life,r,power,extra={})=>d.fx.push({kind,x:at.x,y:at.y,t:-delay,delay,life,r,power:!local(id)?Math.round(power*(hot?1.95:1.6)):power,a,...extra});
    const dash=(kind,delay,speed)=>add("dash",q,delay,.54,33,19,{speed,style:kind,turn:id===1&&hot&&kind===0});
    if(id===0){
      if(!k)for(let i=-1;i<=1;i++)add("fork",q,.6,1.9,14,14,{a:a+i*.32,speed:310});
      if(k===1){q.air=true;add("dive",p,1.55,.33,89,23);d.cd=2.04}
      if(k===2)add("stab",q,.43,.25,18,13,{len:158})
    }else if(id===1&&k<3)dash(k,hot?.5:.65,hot&&k?940:718);
-   if(id<2){
-     if(k>2)deep.cast(id,k,d,q,p,a,hot,add,deep.tier(o));
+   if(id===5)yopippi.cast(k,d,q,p,a,hot,add);
+   if(local(id)){
+     if(k>2&&id<2)deep.cast(id,k,d,q,p,a,hot,add,deep.tier(o));
      // The dive keeps its own clock: the next art waits until the beast is back up.
      if(id||k!==1)d.cd*=deep.tempo(o)*deep.link(o,k)
    }
@@ -80,9 +83,9 @@ const crypt=(()=>{
    if(q.hp<=0){
      if(id===4)playFuseCry();
      if(id===4||(o.trial?!o.trial.chain:!d.hiddenBoss))return true;
-     if(!d.transition){d.fx=[];run.threats=[];d.transition=id===2?2.25:1.1;sample("boom");announce(["封印解除","封印解除","生贄の儀式　破壊神召喚","破壊神消滅"][id],d.transition)}
+     if(!d.transition){d.fx=[];run.threats=[];d.transition=id===2?2.25:1.1;sample("boom");announce(["封印解除","封印解除","生贄の儀式　破壊神召喚","破壊神消滅",,"封印解除"][id],d.transition)}
      d.transition-=dt;
-     if(d.transition<=0){if(id===3)return true;start(o,d,id<2?2:3)}
+     if(d.transition<=0){if(id===3)return true;start(o,d,local(id)?2:3)}
      return false
    }
    d.age+=dt;q.hit-=dt;q.armored=false;
@@ -92,10 +95,13 @@ const crypt=(()=>{
      q.opening=Math.min(opening,q.opening+dt*20000);
    }
    if(id===0&&!q.air&&d.skill!==2&&distance(q,p)>90){const v=pos(q,aim(q,p),dt*83);Object.assign(q,v)}
-   if(id===3&&d.fx.some(f=>f.kind==="lie"&&f.t<0||f.kind==="dash"||f.kind==="crush")){ /* planted attack */ }else if(id!==4&&id>=2&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if(id!==4&&id>=2&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
+   if(id===3&&d.fx.some(f=>f.kind==="lie"&&f.t<0||f.kind==="dash"||f.kind==="crush")){ /* planted attack */ }else if((id===2||id===3)&&distance(p,q)>270&&!d.fx.some(f=>f.kind==="dash")&&d.skill!==(id===2?6:4)){Object.assign(q,pos(q,aim(q,p),dt*(id===2?154:201)))}else if((id===2||id===3)&&d.cd<.52&&d.skill!==(id===2?6:4)){q.x+=Math.sign(p.x-q.x)*dt*52;q.y+=Math.sign(p.y-q.y)*dt*35}
+   // It keeps its distance: close enough to breathe on the hero, never on top of them.
+   if(id===5&&distance(q,p)>190&&!d.fx.some(f=>["dash","sweep","cone"].includes(f.kind)))Object.assign(q,pos(q,aim(q,p),dt*104));
    for(const f of d.fx){
      const {kind:k,r,a}=f;
      f.t+=dt;
+     if(id===5)yopippi.tick(f,d,dt);
      if(id===2||id===3)tyrant.tick(f,d,q,p,dt);
      if(f.t<0){
        if(k==="dive"&&f.t<-.64){f.x=p.x;f.y=p.y}
@@ -131,7 +137,10 @@ const crypt=(()=>{
        }
      }
      const len=f.len?clamp((p.x-f.x)*Math.cos(a)+(p.y-f.y)*Math.sin(a),0,f.len):0;
-     if(f.power&&(f.shape?tyrant.touch(f,p):distance(len?pos(f,a,len):f,p)<=f.r+6)&&hurt(f.power,undefined,p,true)&&k==="stab")p.frost=1.6*(1-(o.stats.control||0))
+     if(f.power&&(f.shape?(id===5?yopippi:tyrant).touch(f,p):distance(len?pos(f,a,len):f,p)<=f.r+6)&&hurt(f.power,undefined,p,true)){
+       if(k==="stab")p.frost=1.6*(1-(o.stats.control||0));
+       if(id===5)yopippi.taint(p,o)
+     }
    }
    d.fx=d.fx.filter(f=>f.t<f.life);
    return false
@@ -140,7 +149,7 @@ const crypt=(()=>{
  function body(q){
    const d=run.op.depth,id=q.idCrypt,k=d.skill,t=d.age;
    if(id===3)return abyss.body(q,d,frames);
-   if(id===4)return eight.body(q);if(q.air)return;
+   if(id===4)return eight.body(q);if(id===5)return yopippi.body(q);if(q.air)return;
    let sheet=id,row=0,col=0;
    if(id>=2){
      sheet=id===2?2:4;col=Math.floor(run.t*6)%5;
@@ -185,7 +194,7 @@ const crypt=(()=>{
      return
    }
    if(!front){
-     if(d.skill>=0)cryptFx.announceArt(d,q,skills[id][d.skill],id<2?deep.skills(id,run.op):0);
+     if(d.skill>=0)cryptFx.announceArt(d,q,skills[id][d.skill],local(id)?deep.skills(id,run.op):0);
      cryptFx.decor(d);cryptFx.gather(d,q)
    }
    for(const f of d.fx){
@@ -193,13 +202,14 @@ const crypt=(()=>{
        if(!front)cryptFx.under(f,d,q);
        if(tyrant.layer(f,front)||tyrant.paint(f,d,q,missile,front)||front)continue;
        abyss.paint(f)
-     }else if(f.kind==="halo"){if(front)cryptFx.halo(f,run.player)}
+     }else if(id===5&&yopippi.paint(f,d,q,front))continue;
+     else if(f.kind==="halo"){if(front)cryptFx.halo(f,run.player)}
      else cryptFx.paint(f,d,q,front,thrown)
    }
  }
  function hud(d){
    const q=d.boss,id=q.idCrypt,seal=id===2||id===3;
-   const rage=(id===1||id===4)&&q.hp<=q.maxHp*.5;
+   const rage=(id===1||id>=4)&&q.hp<=q.maxHp*.5;
    hudValue(ui["boss-name"],"textContent",q.type.name+(rage?"【激昂】":""));
    hudValue(ui["boss-hp"],"max",q.maxHp);
    hudValue(ui["boss-hp"],"value",q.hp);
@@ -212,7 +222,7 @@ const crypt=(()=>{
      hudValue(bar,"value",q.exposed?clamp(d.cd/1.25,0,1):q.opening/opening)
    }
  }
- const portrait=id=>{load();return id===4?eight.icons[0]:frames.get([0,100,200,400][id])};
+ const portrait=id=>{load();return id===5?yopippi.portrait:id===4?eight.icons[0]:frames.get([0,100,200,400][id])};
  return {start,tick,paint,body,hud,load,portrait,names,skills,trident,sealedHit}
 })();
 

@@ -5,8 +5,9 @@
 const deep=(()=>{
   const {sin,cos,floor,max,min,hypot,random,PI}=Math,tau=PI*2;
   const level=o=>vault.level(o),tier=o=>floor(level(o)/3);
-  // Wardens: three old arts, then one more per tier.
+  // Wardens: three old arts, then one more per tier. Yopippi waits on floors 9, 12 and 15.
   const arts=[["潮柱の行列","八方モリ","居残り渦潮","大津波"],["隕石の配給","羽根の嵐","地割れ","火の輪くぐり","革命の鉄槌"]];
+  arts[5]=yopippi.extra;
   const skills=(id,o)=>3+min(tier(o),arts[id].length);
   const tempo=o=>1-.016*level(o);
   // From floor 4 a new art leads straight into an old one, sooner on every tier.

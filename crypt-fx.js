@@ -185,7 +185,7 @@ const cryptFx=(()=>{
   // ---- Wardens ----------------------------------------------------------------
   const front=new Set(["fork","rock","head","slice","quill","ember"]);
   const leads={fork:.7,tide:1,rift:.75};
-  const elements=["water","fire","violet","fire","gold"];
+  const elements=["water","fire","violet","fire","gold","poison"];
   function paint(f,d,q,above,thrown){
     const {kind:k,x,y,a,r,t}=f,warn=t<0,now=run.t;
     let u=warn?clamp(1+t/(f.delay||1),0,1):clamp(t/f.life,0,1);
@@ -229,7 +229,7 @@ const cryptFx=(()=>{
       return true
     }
     if(k==="dash"){
-      const style=f.style,color=["#ff4a5c","#ff7a2a","#e0b070",0,"#ff8ae0"][style]||"#ff6436",art=style===1?"fire":style===2?"stone":style===4?"mutant":"red";
+      const style=f.style,color=["#ff4a5c","#ff7a2a","#e0b070",0,"#ff8ae0","#a9e645"][style]||"#ff6436",art=style===1?"fire":style===2?"stone":style===4?"mutant":style===5?"poison":"red";
       if(warn){
         lane(x,y,a,f.speed*f.life,r,color,u,now);
         // Pawing at the ground before the run.
@@ -417,7 +417,8 @@ const cryptFx=(()=>{
     if(!big||!name)return;
     const c=node.firstChild,face=crypt.portrait(q.idCrypt),g=c.getContext("2d");
     c.width=c.height=72;g.imageSmoothingEnabled=false;
-    if(face?.naturalWidth){const w=face.naturalWidth,h=face.naturalHeight,s=min(w,h*.62);g.drawImage(face,(w-s)/2,h*.04,s,s,0,0,72,72)}
+    if(q.idCrypt===5)g.drawImage(face,0,2,72,68);
+    else if(face?.naturalWidth){const w=face.naturalWidth,h=face.naturalHeight,s=min(w,h*.62);g.drawImage(face,(w-s)/2,h*.04,s,s,0,0,72,72)}
     node.lastChild.textContent=name;node.style.setProperty("--tone",ramp(elements[q.idCrypt])[3]);
     void node.offsetWidth;node.classList.add("on")
   }
@@ -516,5 +517,5 @@ const cryptFx=(()=>{
     let n=0;
     for(const s of run.threats)if(s.life>0&&!(s.delay>0)&&n++<60)comet(s.piercing?"#ff5967":s.kind==="poison"?"poison":"violet",s.x,s.y,Math.atan2(s.vy,s.vx),.95,run.t)
   }
-  return {paint,halo,under,decor,gather,trail,announceArt,hush,hazard,guard,room,shake,rainbow}
+  return {swirl,beam,circle,lane,paint,halo,under,decor,gather,trail,announceArt,hush,hazard,guard,room,shake,rainbow}
 })();

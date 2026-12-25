@@ -10,13 +10,13 @@ const vault=(()=>{
     ["地底溶鉱炉","圧力弁","462a29","ff682c","order","溶岩噴出",1],
     ["深海隔離ドック","排水機","133c49","46e6ed","hold","高圧水流",0],
     ["装甲列車の地下整備廠","制動機","343440","ff7744","touch","装甲列車",1],
-    ["地底に広がる巨大生物の巣","卵嚢","293c29","aafa69","dash","毒胞子",0],
+    ["地底に広がる巨大生物の巣","卵嚢","293c29","aafa69","dash","毒胞子",5],
     ["地下暗号通信局","復号盤","183739","4bf3aa","order","走査光",1],
     ["赤星皇帝の地下宝殿","王印","442136","ffd673","hold","星の裁き",1],
-    ["三竜の地下孵化場","竜卵","342347","ef92ff","dash","竜炎",0],
+    ["三竜の地下孵化場","竜卵","342347","ef92ff","dash","竜炎",5],
     ["無名戦士の地下霊廟","慰霊灯","263445","94bdff","touch","亡霊の行進",0],
     ["冬宮地下の氷晶回廊","氷晶","233558","9eeaff","order","氷槍",1],
-    ["禁断の実験区画","培養槽","362048","ed79ff","dash","変異毒",0],
+    ["禁断の実験区画","培養槽","362048","ed79ff","dash","変異毒",5],
     ["破壊神の封印施設","封印石","401927","ff4858","hold","黒陽の刻印",1]
   ];
   const area=o=>o.site?.target??o.i;
@@ -407,12 +407,12 @@ const vault=(()=>{
           ctx.restore();
           if(distance(p,q)<180)label({x:q.x*.63,y:q.y},"回避で突破　"+boons.list[r.deck[2]].name,-30,gold)
         }
-        put("gate",lock);label(lock,zones[area(o)][6]?"共産色の巨人":"モズクイズミ",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[area(o)]),63)}
+        put("gate",lock);label(lock,zones[area(o)][6]===5?"よぴっぴ":zones[area(o)][6]?"共産色の巨人":"モズクイズミ",39);label(lock,"討伐報酬　"+marchName(regalia.siteIds[area(o)]),63)}
     }else if(d.kind===5){marchArt.drawBeacon(ctx,false,true,run.t);label({x:0,y:0},"大宝物庫　報酬を回収",-102)}
   }
   function goal(o){
     const d=o.depth;
-    return d.kind===-1?(o.site.k===1?"恩恵を選ぶ":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
+    return d.kind===-1?(o.site.k===1?"恩恵を選ぶ":title(o)):d.kind===5?"宝物庫":d.kind===4?["海洋獣","巨人","魔術師","破壊神","布施神","よぴっぴ"][d.boss.idCrypt]+" "+Math.ceil(d.boss.hp/d.boss.maxHp*100)+"%":d.task+" "+d.done+"/3 敵"+run.enemies.length
   }
   function practice(o,p){crypt.load();enter(o,p);begin(o,p,0,true)}
   return {level:area,deviceArt,guardian:i=>zones[i][6],report,story,title,record,site,tick,marks,floor,goal,practice,warden:crypt.body}

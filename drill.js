@@ -129,9 +129,9 @@ const drill=(()=>{
   // Tiles count 17 stages; the last one shares the sixteenth stage's build.
   const spot=(tile,side)=>tile===16?{stage:15,foe:side==="stage"?"road":"oni",phase:"",side}:{stage:tile,foe:side==="stage"?"stage":"boss",phase:"",side};
   // Underground bosses in the order a run meets them, with the stages where each really appears.
-  const wardens=[[0,"モズクイズミ"],[1,"共産色の巨人"],[4,"布施神"],[2,"暗黒魔術師"],[3,"破壊神"]].map(([id,short])=>({
+  const wardens=[[0,"モズクイズミ"],[1,"共産色の巨人"],[5,"よぴっぴ"],[4,"布施神"],[2,"暗黒魔術師"],[3,"破壊神"]].map(([id,short])=>({
     id:"crypt"+id,crypt:id,short,name:crypt.names[id],
-    stages:operations.map((_,i)=>i).filter(i=>id<2?vault.guardian(i)===id:id===4?i>=7:i===15)
+    stages:operations.map((_,i)=>i).filter(i=>id<2||id===5?vault.guardian(i)===id:id===4?i>=7:i===15)
   }));
   const nearest=(warden,stage)=>warden.stages.reduce((a,b)=>Math.abs(b-stage)<Math.abs(a-stage)?b:a);
   function phases(stage,foe){
@@ -152,7 +152,7 @@ const drill=(()=>{
     if(foe.id==="road")state.leg=0;
     if(foe.crypt!=null)state.bag.sites[stage]=2;
     if(foe.id==="mid"){state.leg=1;state.stars=Math.min(1,state.stars)}
-    const trial=foe.crypt==null?null:{id:foe.crypt,hot:phase==="half",chain:!!config.chain&&foe.crypt<3};
+    const trial=foe.crypt==null?null:{id:foe.crypt,hot:phase==="half",chain:!!config.chain&&(foe.crypt<3||foe.crypt===5)};
     launchOperation(stage,weapon,true,state,trial,{...config,foe:foe.id,name:foe.name,since:0});
     const o=run.op,p=run.player;
     if(!whole)run.kills=kills[stage]-(kills[stage-1]||0);

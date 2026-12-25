@@ -4438,6 +4438,7 @@ async function readEnemyArt(key, pack) {
   prepareFuseCry(angelSecrets);
   siegeMusic.unlock(angelSecrets);
   saga.unlock(angelSecrets);
+  yopippi.unlock(angelSecrets);
 }
 
 async function entryStorage(mode, operation) {
