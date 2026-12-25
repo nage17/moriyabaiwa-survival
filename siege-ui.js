@@ -11,7 +11,7 @@ const siegeGame=(()=>{
   // tool: what the next press builds ("" = nothing). chosen: the building whose panel is open.
   // lane: the group of the rack whose number keys are live. wand: a kind of upgrade that goes to every building pressed.
   let lane="",wand="",tell=false,unfold=false,turnStudy=0;
-  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=0,last=0,clock=0,noticeUntil=0,look=2,goal=null,desk=false,plan=null,bulk=false,shelf="W",aiding=false,page="say",flagging="",mass=false,clearing=false,box=null,branch="",held=new Set(),dpr=1,hudAt=0,soft=1,tired=0;
+  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=0,last=0,clock=0,noticeUntil=0,look=2,goal=null,desk=false,plan=null,bulk=false,shelf="W",shopping=false,aiding=false,page="say",flagging="",mass=false,clearing=false,box=null,branch="",held=new Set(),dpr=1,hudAt=0,soft=1,tired=0;
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
@@ -47,6 +47,17 @@ const siegeGame=(()=>{
     if(k==="stone"||k==="coal"){const [a,b,d]=k==="stone"?["#7d7888","#c4c0b8","#f6f3e6"]:["#1c2234","#4a5674","#a9bcd8"];r(k==="coal"?"#8493b0":ink,[7,3,10,18],[3,7,18,14],[5,5,14,16]);r(a,[8,4,8,16],[4,8,16,12],[6,6,12,14]);r(b,[8,5,7,8],[5,9,9,6]);r(d,[9,6,4,2],[6,10,3,2],[15,14,3,2])}
     else if(k==="shell"){r(ink,[8,1,8,22],[6,5,12,18]);r("#d8452f",[9,3,6,5],[7,6,10,9]);r("#ff9a6c",[9,5,2,9]);r("#d9a14a",[7,15,10,3]);r("#8a5a24",[7,18,10,4])}
     else for(const x of [2,9,16]){r(ink,[x,4,6,18]);r("#f5bb7e",[x+1,6,4,6],[x+2,5,2,1]);r("#d9a14a",[x+1,12,4,8]);r("#ffe8b8",[x+1,7,1,12])}
+    return c;
+  }
+  // The four groups on a phone: a pick, a factory, a sword and a set square, like tools on a belt.
+  function crest(key){
+    const c=make("canvas"),g=c.getContext("2d"),r=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};c.width=c.height=24;c.setAttribute("aria-hidden","true");
+    const slant=(col,x,y,n,w)=>{for(let k=0;k<n;k++)r(col,x+k,y-k,w,w)};
+    if(key==="W"){slant(ink,1,20,15,4);slant("#8a5a24",2,20,14,2);slant("#d9a14a",2,20,14,1);
+      r(ink,5,0,13,6);r(ink,15,2,6,6);r(ink,18,5,6,13);r("#aeb9c8",6,1,11,4);r("#aeb9c8",15,3,5,5);r("#aeb9c8",19,7,4,10);r("#f2f6fa",7,1,9,1);r("#f2f6fa",16,3,3,1);r("#6d7a8c",19,14,3,3)}
+    else if(key==="E"){r(ink,15,0,7,14);r("#8b98a8",16,1,5,12);r("#d3dbe4",16,1,2,12);for(const x of [1,6,11])for(let k=0;k<6;k++)r(ink,x-1,7+k,k+2,7);r(ink,0,12,24,11);for(const x of [1,6,11])for(let k=0;k<5;k++)r("#ffd667",x,8+k,k+1,6);r("#f5b52e",1,13,22,9);r("#ffd667",1,13,22,2);for(const x of [3,8,13])r("#7a4a16",x,17,3,3);r("#7a4a16",18,16,4,6)}
+    else if(key==="Q"){slant(ink,7,14,13,5);r(ink,19,0,5,5);slant("#aeb9c8",8,14,13,3);slant("#f7fafc",8,14,13,1);r("#f7fafc",20,1,3,3);slant(ink,0,22,6,3);slant("#8a5a24",1,21,5,2);for(let k=0;k<8;k++)r(ink,3+k,10+k,4,4);for(let k=0;k<8;k++)r("#f5a21e",4+k,11+k,2,2);r("#ffe678",4,11,2,2)}
+    else{for(let k=0;k<20;k++)r(ink,1,1+k,k+4,4);for(let k=0;k<17;k++)r("#ffd667",2,3+k,k+2,2);r("#ffd667",2,19,18,3);for(let k=0;k<6;k++)r(ink,6,11+k,k+2,2);for(let k=0;k<4;k++)r("#30384a",7,13+k,k+1,1);for(const y of [7,11,15])r("#8a5a24",2,y,2,1);slant(ink,12,10,9,4);slant("#e9eef4",13,10,8,2);slant("#ff6657",20,3,2,2)}
     return c;
   }
   const wideStock=()=>bag.wide??(innerWidth>=1000&&innerHeight>=540);
@@ -100,15 +111,17 @@ const siegeGame=(()=>{
     // On a small screen one group shows at a time, and these tabs turn the page.
     const tabs=make("div","sg-tabs");
     for(const [key,list] of Object.entries(S.groups)){
-      const box=make("div","sg-group"),row=make("div"),tab=push("","",()=>{turn(key);play("tap")});box.dataset.key=key;tab.dataset.key=key;tab.append(picture(list[0]),make("span","",shelves[key]));tabs.append(tab);
+      const box=make("div","sg-group"),row=make("div"),tab=push("","",()=>{shop(shopping&&shelf===key?"":key);tab.blur()});box.dataset.key=key;tab.dataset.key=key;tab.append(crest(key),make("span","",shelves[key]),make("i"));tab.setAttribute("aria-label",shelves[key]+"の施設を選ぶ");tabs.append(tab);
       for(const [n,k] of list.entries()){
-        const b=make("button"),cost=make("small"),many=make("i");b.type="button";b.append(picture(k),make("b","",brief[k]||about(k).name),cost,many,make("kbd","",String(n+1)));b.setAttribute("aria-label",about(k).name);b.dataset.k=k;
-        b.onclick=()=>{if(b.dragged){b.dragged=false;return}if(k==="feast")spend(k);else if(S.kinds[k]&&match&&!S.open(match.me,k))research([S.kinds[k].any||S.kinds[k].need].flat()[0]);else{select(tool===k?"":k);play("pick")}};
-        b.onpointerenter=e=>{if(e.pointerType==="mouse")over=k};b.onpointerleave=()=>{if(over===k)over=""};dragOut(b,k);row.append(b);keys.set(k,{b,cost,many})}
-      if(key==="R"){wipe.type="button";wipe.append(sign(r=>{for(let n=0;n<15;n++){r(4+n,4+n,3,3);r(18-n,4+n,3,3)}}),make("b","","撤去"),make("small","","まとめて"));wipe.setAttribute("aria-label","まとめて撤去");wipe.title="囲んだ施設をまとめて撤去（C）";wipe.onclick=()=>{sweep(!clearing);wipe.blur()};
-        rise.type="button";rise.append(sign(r=>arrow(r,6,4)),make("b","","強化"),make("small","","続けて"));rise.setAttribute("aria-label","押した施設を続けて強化");rise.onclick=()=>{wave("up");rise.blur()};row.append(rise,wipe)}
+        const b=make("button"),cost=make("small"),many=make("i"),lock=make("span","sg-lock"),note=make("span","sg-word",about(k).note);b.type="button";note.hidden=true;b.append(picture(k),make("b","",brief[k]||about(k).name),cost,many,make("kbd","",String(n+1)),lock,note,make("u","","?"));
+        if(S.kinds[k])cost.dataset.gem="";b.setAttribute("aria-label",about(k).name);b.dataset.k=k;
+        b.onclick=e=>{if(b.dragged){b.dragged=false;return}if(shopping&&(e.target.localName==="u"||!note.hidden)){note.hidden=!note.hidden;play("tap");return}if(k==="feast"){shop("");spend(k)}else if(S.kinds[k]&&match&&!S.open(match.me,k))research([S.kinds[k].any||S.kinds[k].need].flat()[0]);else{select(tool===k?"":k);play("pick")}};
+        b.onpointerenter=e=>{if(e.pointerType==="mouse")over=k};b.onpointerleave=()=>{if(over===k)over=""};dragOut(b,k);row.append(b);keys.set(k,{b,cost,many,lock})}
+      if(key==="R"){wipe.type="button";wipe.append(sign(r=>{for(let n=0;n<15;n++){r(4+n,4+n,3,3);r(18-n,4+n,3,3)}}),make("b","","撤去"),make("small","","まとめて"));wipe.setAttribute("aria-label","まとめて撤去");wipe.title="囲んだ施設をまとめて撤去（C）";wipe.onclick=()=>{shop("");sweep(!clearing);wipe.blur()};
+        rise.type="button";rise.append(sign(r=>arrow(r,6,4)),make("b","","強化"),make("small","","続けて"));rise.setAttribute("aria-label","押した施設を続けて強化");rise.onclick=()=>{shop("");wave("up");rise.blur()};row.append(rise,wipe)}
       const cap=make("h3","",shelves[key]);cap.append(make("kbd","",key));box.append(row,cap);rack.append(box);
     }
+    const aisle=make("header","sg-aisle");aisle.append(make("h3"),push("×","sg-close",()=>shop("")));aisle.lastChild.setAttribute("aria-label","閉じる");rack.prepend(aisle);
     const more=make("div","sg-more"),info=make("div","sg-info"),title=make("b"),text=make("span"),drop=push("やめる","tool",()=>{select("");choose(-1)}),pact=make("div","sg-desk sg-mate");info.append(title,text,more,drop);
     const plot=make("div","sg-plot");plot.hidden=true;plot.setAttribute("role","group");dock.append(info,tabs,rack);
     const board=make("div","sg-desk");board.hidden=true;board.setAttribute("role","group");board.setAttribute("aria-label","出撃の準備");
@@ -125,7 +138,12 @@ const siegeGame=(()=>{
     new ResizeObserver(fit).observe(root);
     bindPointer(view);bindMap(map);turn(shelf);return dom;
   }
-  function turn(key){shelf=key;for(const b of dom.tabs.children)b.setAttribute("aria-pressed",String(b.dataset.key===key));for(const b of dom.rack.children)b.classList.toggle("open",b.dataset.key===key)}
+  function turn(key){shelf=key;dom.rack.firstChild.firstChild.textContent=shelves[key];for(const b of dom.tabs.children)b.setAttribute("aria-pressed",String(shopping&&b.dataset.key===key));for(const b of dom.rack.children)b.classList.toggle("open",b.dataset.key===key)}
+  // On a phone a group opens over the whole screen, and closes once something has been taken from it.
+  function shop(key){
+    const on=!!key;if(!on&&!shopping)return;if(on){select("");choose(-1);sortie(false);allies(false)}
+    shopping=on;dom.root.dataset.shop=String(on);for(const n of dom.rack.querySelectorAll(".sg-word"))n.hidden=true;turn(key||shelf);dom.rack.scrollTop=0;hudAt=0;play("tap");
+  }
   // Dots always land on whole screen dots, so the steps are whole numbers.
   const steps=()=>[.25,.375,.5,.625,.75,1,1.25,1.5,1.75,2,2.5,3,4].filter(z=>{const cell=z*Z/dpr;return cell>=18&&cell<=162});
   function fit(){
@@ -290,7 +308,7 @@ const siegeGame=(()=>{
     match={yards,my,me:my.s,seed:my.s.seed,level,solo,net,host,pair,who,rows:solo||yard?N:N*2,start:performance.now(),steps:0,sentPic:0,heard:performance.now(),watched:!!pair,done:false,speed:1};
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
     my.s.hero=F.clean(my.s.hero);my.s.hero.skills=[...bag.skills];my.s.hero.who=typeof siegeAvatar==="undefined"?0:siegeAvatar.mine;F.arm(my.s,bag.weapon);stickAt=null;d.stick.hidden=true;
-    cur=my.s.g.core;aimed=false;chosen=-1;wand="";d.root.dataset.chosen="false";desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;match.stamps=new Map();match.said=[];d.talk.replaceChildren();ranges=0;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
+    cur=my.s.g.core;aimed=false;chosen=-1;wand="";shopping=false;d.root.dataset.shop=d.root.dataset.chosen="false";turn(shelf);desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;match.stamps=new Map();match.said=[];d.talk.replaceChildren();ranges=0;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
     d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*3;d.map.height=match.rows*3;d.squad.dataset.v="";
     for(const [box,team] of [[d.me,0],[d.foe,1]])box.rows.forEach((r,n)=>{r.y=yards.filter(y=>y.team===team).sort((a,b)=>a.oy-b.oy)[n];r.r.hidden=!r.y;if(r.y)r.p.setAttribute("aria-label",r.y.name+"の本部の体力")});
     if(d.sheet.open)shut();
@@ -564,14 +582,14 @@ const siegeGame=(()=>{
       ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
       ["強化","施設をクリックすると、上に名前と耐久、下の左に能力と強化、下の右に進化の道筋が出る。同じ施設をもう一度クリックすると、その場で1段階上がる。施設を選ばずに左下の強化ボタンを押すと、その後にクリックした施設を続けて強化できる。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
       ["研究","中央の本部をクリックして行う。新しい塔の解禁、採掘、射程、威力、守り、召喚を伸ばせる。印が並ぶ研究は、続けて何段階も進められる。"],
-      ["まとめて置く、撤去する",(padOn()?"メニューから選び、角を2つ決めて囲む。":touch()?"施設を選んで「囲んで置く」を押し、指でなぞって囲む。地図は2本指で動かす。撤去は「支援」の「撤去」から。":"施設を選び、Shiftを押しながらドラッグして囲む。Zキーか「囲んで置く」で、囲む置き方のままにできる。撤去はCキーか左下の「撤去」から。")+"置ける場所にだけ、ジェムの足りる分まで建つ。採掘機は鉱脈のまわりに、防壁は囲んだ線の上に並ぶ。撤去は、種類ごとに外してから決められる。"],
+      ["まとめて置く、撤去する",(padOn()?"メニューから選び、角を2つ決めて囲む。":touch()?"施設を選んで「囲んで置く」を押し、指でなぞって囲む。地図は2本指で動かす。撤去は、下の「支援」を押して「撤去」から。":"施設を選び、Shiftを押しながらドラッグして囲む。Zキーか「囲んで置く」で、囲む置き方のままにできる。撤去はCキーか左下の「撤去」から。")+"置ける場所にだけ、ジェムの足りる分まで建つ。採掘機は鉱脈のまわりに、防壁は囲んだ線の上に並ぶ。撤去は、種類ごとに外してから決められる。"],
       ["資源の増減","右上にジェムと研究点、左上に米や電力などの、持っている量と1秒ごとの増減が出る。緑のプラスは増え、赤のマイナスは減る。押すと、増える量と使う量も出る。石、石炭、弾は、工場と塔にある合計。弾と電力は、塔が撃ち続けた時の量で計算する。"],
       ["範囲","攻撃や索道の届く範囲は、マス目に沿った円で示す。色の付いたマスが範囲の中。敵は、立っているマスで判定する。左の「射程」かOキーで、すべての範囲を表示する。もう一度押すと「稼働」になり、動いている施設は緑、余って待つ施設は黄、足りずに止まった施設は赤になる。"],
       ...(duel?[["攻める","召喚炉を建て、召喚する敵を注文する。敵はストックにたまり、出撃させるまで待つ。ためられる数は、召喚炉の数とレベルで増える。準備期間にもためられる。"],
         ["出撃","左の「出撃」か、地図の橋を押すと、出撃の準備が開く。出す敵と数、橋、隊形を選ぶ。橋は2つ以上選べて、敵は均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」から開く。Yキーは物資、Uキーは連絡。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。連絡では、スタンプ、地図の場所を指す合図、文字のチャット、マイクが使える（チャットとマイクは味方が人の時）。どれも相手の組には届かない。CPUの味方もスタンプと合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
         ["ボス","研究の「ボス」の列で、ボス召喚施設を解禁する。施設を1つ建て、ボスと橋を選んで召喚する。儀式のあと、ボスが相手の工区へ攻め込む。召喚できるのは1体ずつで、倒されるまで次は呼べない。倒されたあとも、待ち時間がある。ボスの技は、地面の円が満ちた時に当たる。施設のレベルを上げると、ボスが強くなり、待ち時間が短くなる。"],
         ["号令","米を使って、その出撃だけを強くする。突撃は速く、鉄の隊列は傷が減り、煙幕は渡ってすぐの間、塔に狙われない。夜に合わせた出撃を予約すると、相手が夜の敵と戦う時に攻め込める。"]]:[]),
-      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップして建てる。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。Q・W・E・Rで組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。Wの後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、AかEで強化、Rで強化メニュー、Sで10段階、Uで進化、Dで同じ種類をすべて1段階、Xで段階をそろえる、Deleteで撤去。施設にカーソルを合わせるだけでも、A・S・D・X・Deleteが使える。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Uで味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、Yで物資、Mでマイク、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
+      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の絵（採掘、工場、守り、支援）を押すと、施設の一覧が開く。施設を選び、地図をタップして建てる。一覧の「?」で説明が出る。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。Q・W・E・Rで組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。Wの後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、AかEで強化、Rで強化メニュー、Sで10段階、Uで進化、Dで同じ種類をすべて1段階、Xで段階をそろえる、Deleteで撤去。施設にカーソルを合わせるだけでも、A・S・D・X・Deleteが使える。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Uで味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、Yで物資、Mでマイク、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
       list.append(make("dt","",a),make("dd","",b))}
     panel({title:"遊び方",kind:"menu",escape:()=>{shut();pause()},body:[list,push("戻る","primary",()=>{shut();pause()},true)]});
   }
@@ -579,7 +597,7 @@ const siegeGame=(()=>{
   // ---- The menu of a building --------------------------------------------
   const picked=()=>chosen<0||!match?null:chosen===core()?S.centre(match.me):match.me.b[chosen];
   function choose(i){
-    if(i>=0&&desk)sortie(false);if(i>=0&&aiding)allies(false);
+    if(i>=0&&shopping)shop("");if(i>=0&&desk)sortie(false);if(i>=0&&aiding)allies(false);
     if(i>=0&&match.me.g.inCore(i))i=core();if(i!==chosen)tell=unfold=false;chosen=i;if(i>=0)lane=wand="";const p=dom.plot,b=picked();p.replaceChildren();p.hidden=!b;p.sign="";if(!b){chosen=-1;dom.root.dataset.chosen="false";for(const o of Object.values(dom.doing)){o.disabled=false;o.cost.textContent=""}return}
     dom.root.dataset.chosen="true";menu();stand();
   }
@@ -588,7 +606,7 @@ const siegeGame=(()=>{
   function stand(){
     const p=dom.plot;
     // The view slides until the building stands clear between the name above and the plates below.
-    const [,y]=spot(chosen),low=(roomy()||innerWidth>=560&&innerHeight<540?p.plates:p.head).getBoundingClientRect().top-56,high=roomy()?p.head.getBoundingClientRect().bottom+44:innerHeight*.24,to=high>low?(high+low)/2:clamp(y,high,low);
+    const [,y]=spot(chosen),side=innerWidth>=560&&innerHeight<540,low=p.plates.getBoundingClientRect().top-56,high=!side?p.head.getBoundingClientRect().bottom+44:innerHeight*.24,to=high>low?(high+low)/2:clamp(y,high,low);
     if(Math.abs(y-to)>2){goal=null;cam.y+=(y-to)*dpr/cam.z;hold()}
   }
   const worth={core:"本部の研究点、体力、砲の威力が上がる。",mine:"採掘が速くなる。数字は、1秒あたりに増えるジェムの量。",paddy:"収穫が速くなる。数字は、1秒あたりに増える米の量。",quarry:"切り出しが速くなる。数字は、1秒あたりの石の量。",coal:"採掘が速くなる。数字は、1秒あたりの石炭の量。",shells:"砲弾を速く作る。数字は、石が足りている時の1秒あたりの量。",rounds:"銃弾を速く作る。数字は、石と石炭が足りている時の1秒あたりの量。",power:"発電が速くなり、ためられる電力も増える。",lab:"研究が速くなる。数字は、1秒あたりに増える研究点。",cannon:"砲弾の威力が上がる。",gun:"銃弾の威力が上がる。",tesla:"電撃の威力が上がる。",laser:"熱線の威力が上がる。",camp:"召喚する敵が強くなり、召喚も速くなる。",lamp:"照らす範囲が広がる。",shield:"守る範囲が広がり、受け止める力も増える。"};
@@ -659,7 +677,7 @@ const siegeGame=(()=>{
   }
   // A way of growing as dots and lines: done, next, and what lies behind it. nodes: {x, y, state, from, name}.
   function path(nodes){
-    const ns="http://www.w3.org/2000/svg",el=(n,o)=>{const e=document.createElementNS(ns,n);for(const k in o)e.setAttribute(k,o[k]);return e},w=Math.max(...nodes.map(n=>n.x))*28+16,h=Math.max(...nodes.map(n=>n.y))*18+16,at=n=>[n.x*28+8,n.y*18+8];
+    const ns="http://www.w3.org/2000/svg",el=(n,o)=>{const e=document.createElementNS(ns,n);for(const k in o)e.setAttribute(k,o[k]);return e},far=Math.max(...nodes.map(n=>n.x)),step=roomy()||innerHeight<540?28:clamp(Math.floor(Math.min(200,innerWidth-182)/far),28,64),w=far*step+16,h=Math.max(...nodes.map(n=>n.y))*18+16,at=n=>[n.x*step+8,n.y*18+8];
     const svg=el("svg",{viewBox:"0 0 "+w+" "+h,width:w,height:h,class:"sg-path","aria-hidden":"true"});
     for(const n of nodes)if(n.from){const [x,y]=at(n.from),[u,v]=at(n);svg.append(el("path",{d:"M"+x+" "+y+"L"+(u-14)+" "+v+"L"+u+" "+v,"data-state":n.state}))}
     for(const n of nodes){const [x,y]=at(n),c=el("circle",{cx:x,cy:y,r:n.state==="next"?6:5,"data-state":n.state}),t=el("title",{});t.textContent=n.name;c.append(t);svg.append(c)}
@@ -1049,11 +1067,11 @@ const siegeGame=(()=>{
   // ---- Controls ----------------------------------------------------------
   function select(k){
     if(k&&S.kinds[k]&&match&&!S.open(match.me,k)){const v=S.kinds[k];say("研究「"+(v.any||[v.need]).map(id=>S.study[id].name).join("」か「")+"」で解禁",2);play("deny");return}
-    tool=k;flagging=wand="";lane=Object.keys(S.groups).find(g=>S.groups[g].includes(k))||"";aimed=false;clearing=false;box=null;skip.clear();if(!S.kinds[k])mass=false;if(k){choose(-1);sortie(false);allies(false)}
+    if(k&&shopping)shop("");tool=k;flagging=wand="";lane=Object.keys(S.groups).find(g=>S.groups[g].includes(k))||"";aimed=false;clearing=false;box=null;skip.clear();if(!S.kinds[k])mass=false;if(k){choose(-1);sortie(false);allies(false)}
     for(const [id,{b}] of dom.keys)b.setAttribute("aria-pressed",String(id===k));
     if(lane)turn(lane);glow();
   }
-  const glow=()=>{for(const b of dom.rack.children)b.classList.toggle("hot",b.dataset.key===lane)};
+  const glow=()=>{for(const b of dom.rack.children)b.classList.toggle("hot",!!lane&&b.dataset.key===lane)};
   // A letter opens its group, and a number takes the building from it and sets it down where the mouse points.
   // The same letter again walks through the group instead, over what is still locked.
   function reachIn(key){
@@ -1084,7 +1102,7 @@ const siegeGame=(()=>{
     if(p.ok)drain();
     else if(!quiet){say(p.why+(p.cost?"（"+p.cost+"必要）":""),1.6);play("deny")}
   }
-  const back=()=>{if(box)box=null;else if(clearing)sweep(false);else if(tool||flagging||wand||lane)select("");else if(aiding)allies(false);else if(desk)sortie(false);else if(chosen>=0&&unfold)spread(false);else if(chosen>=0)choose(-1);else pause()};
+  const back=()=>{if(shopping)shop("");else if(box)box=null;else if(clearing)sweep(false);else if(tool||flagging||wand||lane)select("");else if(aiding)allies(false);else if(desk)sortie(false);else if(chosen>=0&&unfold)spread(false);else if(chosen>=0)choose(-1);else pause()};
 
   const chosenButtons=()=>{const own=!aiding&&!desk,list=[...(aiding?dom.pact:desk?dom.board:dom.plot).querySelectorAll("button:not(:disabled):not(.sg-close)"),...(own&&roomy()?dom.pad.querySelectorAll("button:not(:disabled)"):[])],n=list.findIndex(b=>b.matches(".sg-acts .primary, .sg-up"));return n>0?[list[n],...list.filter((_,i)=>i!==n)]:list};
   function bindPointer(v){
@@ -1373,12 +1391,14 @@ const siegeGame=(()=>{
     }
     const hint=lesson(s);
     if(hint&&d.hinted!==hint[0]&&!tool){d.hinted=hint[0];turn(Object.keys(S.groups).find(g=>S.groups[g].includes(hint[0])))}
-    for(const [k,{b,cost,many}] of d.keys){
+    for(const [k,{b,cost,many,lock}] of d.keys){
       const p=S.powers[k];let t="",off=false,shut=false;
       if(p){t=s.cool[k]>0?Math.ceil(s.cool[k])+"秒":"米"+p.rice;off=!s.free&&(s.cool[k]>0||s.rice<p.rice)}
       else{const c=S.price(s,k);shut=!S.open(s,k);t=shut?"要研究":String(c);put(many,"textContent",S.count(s,k)||"");off=s.ore<c;b.hidden=shut&&S.kinds[k].duel}
-      put(cost,"textContent",t);b.classList.toggle("off",off);b.classList.toggle("shut",shut);b.classList.toggle("hint",hint?.[0]===k&&tool!==k);
+      if(shut&&(S.kinds[k].any||S.kinds[k].need))put(lock,"textContent","本部で「"+(S.kinds[k].any||[S.kinds[k].need]).map(id=>S.study[id].name).join("」か「")+"」を研究してください");put(cost,"textContent",t);b.classList.toggle("off",off);b.classList.toggle("shut",shut);b.classList.toggle("hint",hint?.[0]===k&&tool!==k);
     }
+    // A dot on a group: something in it can be paid for and has not been built yet.
+    for(const b of d.tabs.children){const list=S.groups[b.dataset.key];put(b.lastChild,"hidden",!list.some(k=>S.kinds[k]&&S.open(s,k)&&!S.count(s,k)&&s.ore>=S.price(s,k)));b.classList.toggle("hint",!!hint&&!tool&&!shopping&&list.includes(hint[0]))}
     let title="",line="";if(chosen>=0)refresh();const b=picked();
     const peek=over&&over!==tool?over:"",show=peek||tool;
     if(flagging){title="「"+M.signals[flagging].name+"」";line=padOn()?"スティックで場所を選び、"+gamepad.ok+"で伝える":"伝えたい場所を"+(touch()?"タップ":"クリック")+"。右上の全体図でもよい"}
@@ -1400,7 +1420,7 @@ const siegeGame=(()=>{
     else if(lane&&!padOn()&&!touch()){title=shelves[lane];line="数字を押すと、マウスの位置に置く。もう一度"+lane+"で、置かずに選ぶ"}
     else if(aimed&&s.b[cur]&&!padOn()&&!touch()){const o=s.b[cur];title=S.kinds[o.k].name+(o.k==="relay"?"":"　Lv."+o.lv);line=S.stats(s,o).slice(0,3).map(([w,v])=>w+" "+fine(v)).join("　")||S.kinds[o.k].note;if(o.k!=="relay"&&!o.raise&&o.lv<S.maxLevel)line+="　Aで強化 "+short(S.upgradePrice(s,o))}
     else if(hint){title="次は「"+S.kinds[hint[0]].name+"」";line=hint[1]}
-    d.info.hidden=!title;put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);d.drop.hidden=!tool&&!flagging&&!clearing&&!wand;for(const [id,o] of Object.entries(d.doing))o.setAttribute("aria-pressed",String(id==="out"?clearing:wand===id));d.rise.setAttribute("aria-pressed",String(!!wand));
+    d.info.hidden=!title||shopping;put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);d.drop.hidden=!tool&&!flagging&&!clearing&&!wand;for(const [id,o] of Object.entries(d.doing))o.setAttribute("aria-pressed",String(id==="out"?clearing:wand===id));d.rise.setAttribute("aria-pressed",String(!!wand));
     d.flag.hidden=match.speed!==0;
     if(now-mapAt>200){mapAt=now;minimap(now)}
   }
