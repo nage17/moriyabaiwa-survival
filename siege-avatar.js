@@ -4,7 +4,7 @@
 const siegeAvatar=(()=>{
   const key="soviet-avatar-1",W=64,H=84,FOOT=78,PW=80,PH=88,make=(tag,cls="",text="")=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
   const people=[
-    {name:"マルハダカ",how:"はじめから使える",ready:()=>true,src:"avatar-maru.png?v=2"},
+    {name:"マルハダカ",how:"はじめから使える",ready:()=>true,src:"avatar-maru.png?v=3"},
     {name:"笹見もも",how:"ステージモードを第16面までクリア",ready:()=>clearedOps>=operations.length,src:"avatar-momo.png?v=2"},
     {name:"レーニン",how:"時間制のハード15分をクリア",ready:()=>protocolOpen||!!medals.state.got.seal,src:"avatar-lenin.png?v=2"},
     // This picture is sealed like the photograph it follows, and opens only after entry.
