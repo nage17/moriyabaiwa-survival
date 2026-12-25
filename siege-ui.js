@@ -8,7 +8,7 @@ const siegeGame=(()=>{
   const put=(n,k,v)=>{if(n[k]!==v)n[k]=v};
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   // tool: what the next press builds ("" = nothing). chosen: the building whose panel is open.
-  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=false,last=0,clock=0,noticeUntil=0,held=new Set(),dpr=1;
+  let match=null,dom=null,tool="",cur=-1,aimed=false,chosen=-1,ranges=false,last=0,clock=0,noticeUntil=0,held=new Set(),dpr=1,hudAt=0;
   const cam={x:0,y:0,z:1};
   // Sizes in dots. The player's own yard always lies on the left bank; in a pair it is the upper or the lower half.
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
@@ -75,7 +75,7 @@ const siegeGame=(()=>{
     root.addEventListener("cancel",e=>{e.preventDefault();if(match&&!sheet.open)back()});
     sheet.addEventListener("cancel",e=>{e.preventDefault();sheet.escape?.()});
     sheet.addEventListener("click",e=>{if(e.target===sheet&&sheet.light)sheet.escape?.()});
-    dom={root,sheet,view,g:view.getContext("2d"),stat,me,foe,night,timer,squad,speeds,speed,fast,map,m:map.getContext("2d"),study,aim,spy,gather,call,keys,rack,info,title,text,drop,plot,notice,flag,dock};
+    dom={root,sheet,view,g:view.getContext("2d",{alpha:false}),stat,me,foe,night,timer,squad,speeds,speed,fast,map,m:map.getContext("2d"),study,aim,spy,gather,call,keys,rack,info,title,text,drop,plot,notice,flag,dock};
     new ResizeObserver(fit).observe(root);
     bindPointer(view);bindMap(map);return dom;
   }
@@ -83,7 +83,9 @@ const siegeGame=(()=>{
   const steps=()=>[.25,.375,.5,.625,.75,1,1.25,1.5,2,2.5,3,4].filter(z=>{const cell=z*Z/dpr;return cell>=18&&cell<=130});
   function fit(){
     if(!dom?.root.open)return;
-    dpr=window.devicePixelRatio||1;const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;
+    const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;
+    // Beyond two dots per point, or on a very large screen, more dots cost a lot and show nothing.
+    dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,Math.sqrt(4.2e6/(w*h))));
     dom.view.width=Math.round(w*dpr);dom.view.height=Math.round(h*dpr);
     if(!steps().includes(cam.z)||cam.fresh){const want=Math.min(w,h)<560?44:64;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
     hold();draw();
@@ -101,6 +103,17 @@ const siegeGame=(()=>{
   const origin=()=>[Math.round(dom.view.width/2-cam.x*cam.z),Math.round(dom.view.height/2-cam.y*cam.z)];
   function pointAt(x,y){const r=dom.view.getBoundingClientRect(),[ox,oy]=origin();return [((x-r.left)*dpr-ox)/cam.z/Z,((y-r.top)*dpr-oy)/cam.z/Z-myTop()]}
   function cellAt(x,y){const [a,b]=pointAt(x,y).map(Math.floor);return match.me.g.inside(a,b)?S.at(a,b):-1}
+  // What a press means to touch. Buildings stand taller than their plot and barrels reach past it, so those parts count as well.
+  function pick(x,y,slack=0){
+    const i=cellAt(x,y);if(tool||match.me.b[i]||match.me.g.inCore(i))return i;
+    const [px,py]=pointAt(x,y),s=match.me,cx=S.C+.5,cy=s.g.cy+.5;let best=i,near=1e9;
+    for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){
+      const a=Math.floor(px)+dx,b=Math.floor(py)+dy;if(!s.g.inside(a,b))continue;const o=s.b[S.at(a,b)];if(!o)continue;
+      const u=px-a-.5,v=py-b-.5,gun=A.turrets[o.k]!=null,side=(gun?.72:.5)+slack,up=(gun?.95:o.k==="relay"?1.3:.85)+slack;
+      if(Math.abs(u)<side&&v>-up&&v<.5+slack){const d=Math.hypot(u,v+.2);if(d<near){near=d;best=o.i}}
+    }
+    return best===i&&Math.abs(px-cx)<1.5&&py<cy&&py>cy-2.4?s.g.core:best;
+  }
   function centre(i,soft){const x=X(i)*Z+H,y=(Y(i)+myTop())*Z+H;if(soft){
       // Follow a cursor only when it nears the edge.
       const w=dom.view.width/cam.z*.3,h=dom.view.height/cam.z*.24;cam.x=clamp(cam.x,x-w,x+w);cam.y=clamp(cam.y,y-h,y+h)}else{cam.x=x;cam.y=y}hold()}
@@ -212,12 +225,14 @@ const siegeGame=(()=>{
   }
   function loop(now){
     if(!match)return;
+    // Fast screens would draw every picture twice, and nothing moves behind an open panel.
+    if(now-last<(dom.sheet.open?120:11)){requestAnimationFrame(loop);return}
     const dt=Math.min(.1,(now-last)/1000);last=now;
     if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;advance()}}
     if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3)}
     if(!match)return;
     if(held.size&&!waiting()){const v=dt*700*dpr/cam.z;for(const k of held){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
-    drift(dt);hud(now);draw(now/1000);requestAnimationFrame(loop);
+    drift(dt);if(now-hudAt>90||dom.told!==tool+chosen){hudAt=now;dom.low=dom.dock.offsetHeight;dom.told=tool+chosen;hud(now)}else place();draw(now/1000);requestAnimationFrame(loop);
   }
   // Online, both yards follow the wall clock, even in a tab that is not in front.
   function online(){
@@ -372,7 +387,7 @@ const siegeGame=(()=>{
       ["掘る","ジェム採掘機は、鉱脈の上下左右に1マス空けて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
       ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
-      ["強化","施設をクリックすると強化メニューが出る。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
+      ["強化","施設をクリックすると強化メニューが出る。同じ施設をもう一度クリックすると、その場で1段階上がる。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
       ["研究","中央の本部をクリックして行う。新しい塔や力を解禁できる。"],
       ...(duel?[["攻める","召喚炉を建てて、召喚する敵を選ぶ。敵は一番近い橋を渡り、相手の拠点へ攻め込む。橋の手前に集めて、まとめて出撃もできる。"]]:[]),
       ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップで場所を決め、もう一度タップで建てる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"Q・W・E・Rで施設の組を選び、同じキーで次の施設へ。クリックで建て、右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、Aで強化、Sで上げられるだけ、Dで同じ種類をすべて、Xで段階をそろえる、Deleteで撤去。Gで研究、Bで集結と出撃、Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
@@ -437,6 +452,11 @@ const siegeGame=(()=>{
     p.style.left=Math.round(clamp(left,76,innerWidth-w-76))+"px";p.style.top=Math.round(clamp(y-h*.45,Math.min(108,innerHeight-h-8),Math.max(8,innerHeight-h-(h>innerHeight-290?8:172))))+"px";
   }
   function raise(){if(chosen>=0&&match&&!match.done&&S.upgrade(match.me,chosen))drain()}
+  // Pressing the building whose menu is open raises it on the spot.
+  function boost(){
+    const s=match.me,b=picked();if(!b||b.k==="relay")return;const p=b.lv<S.maxLevel?S.upgradePrice(s,b):0;
+    if(b.raise)say("建設中です",1.4);else if(!p)say("最大レベルです",1.4);else if(s.ore<p){say("強化にはジェムが"+p+"必要です",1.6);play("fail",.05)}else raise();
+  }
   function rally(){const s=match?.me;if(!s||match.solo||match.done||waiting())return;s.hold=!s.hold;play("rail",.1);say(s.hold?"召喚した敵を橋の手前に集める":(s.out.length?s.out.length+"体が":"")+"出撃！",2)}
   function raiseMax(){if(chosen<0||!match||match.done||chosen===core()||match.me.b[chosen]?.k==="relay")return;const n=S.upgradeMax(match.me,chosen);if(n)drain()}
   function raiseAll(even=false){const b=match?.me.b[chosen];if(!b||match.done||b.k==="relay")return;const n=S.upgradeAll(match.me,b.k,even?b.lv:S.maxLevel);if(n){drain();say(S.kinds[b.k].name+"を合わせて"+n+"段階強化",1.8)}}
@@ -460,7 +480,7 @@ const siegeGame=(()=>{
   function act(i,quiet=false){
     const s=match.me;if(match.done||waiting()||i<0||s.over)return;cur=i;if(tool==="feast"){spend(tool);return}
     if(tool==="raid"){spend("raid",X(i),Y(i));return}
-    if(!tool||(s.b[i]||s.g.inCore(i))&&!quiet){const b=s.b[i]||s.g.inCore(i);if(b){if(tool)select("");choose(i);play("click",.07)}else choose(-1);return}
+    if(!tool||(s.b[i]||s.g.inCore(i))&&!quiet){const b=s.b[i]||s.g.inCore(i);if(b){if(!tool&&chosen===(s.g.inCore(i)?core():i)){boost();return}if(tool)select("");choose(i);play("click",.07)}else choose(-1);return}
     const p=S.build(s,tool,i);
     if(p.ok)drain();
     else if(!quiet){say(p.why+(p.cost?"（"+p.cost+"必要）":""),1.6);play("fail",.05)}
@@ -475,14 +495,14 @@ const siegeGame=(()=>{
       if(!match||waiting())return;v.setPointerCapture(e.pointerId);down.set(e.pointerId,[e.clientX,e.clientY]);
       if(down.size===2){pinch=spread();if(stroke)stroke.moved=true;stroke=stroke&&{...stroke,paint:false,two:true};return}
       if(down.size>2)return;
-      button=e.button;const i=cellAt(e.clientX,e.clientY),mouse=e.pointerType==="mouse";
+      button=e.button;const mouse=e.pointerType==="mouse",i=pick(e.clientX,e.clientY,mouse?0:.18);
       stroke={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,mouse,again:aimed&&i===cur,paint:button===0&&!!tool&&S.flat(tool)&&(mouse||aimed||!match.me.b[i]&&i>=0&&S.linked(match.me,i)),first:i};
       if(button===0){cur=i;aimed=i>=0}
     });
     const spread=()=>{const [a,b]=[...down.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])},middle=()=>{const [a,b]=[...down.values()];return [(a[0]+b[0])/2,(a[1]+b[1])/2]};
     v.addEventListener("pointermove",e=>{
-      if(!match||waiting())return;const i=cellAt(e.clientX,e.clientY);
-      if(!down.has(e.pointerId)){if(e.pointerType==="mouse"){cur=i;aimed=i>=0}return}
+      if(!match||waiting())return;const i=down.has(e.pointerId)?cellAt(e.clientX,e.clientY):pick(e.clientX,e.clientY);
+      if(!down.has(e.pointerId)){if(e.pointerType==="mouse"){cur=i;aimed=i>=0;v.style.cursor=!tool&&i>=0&&(match.me.b[i]||match.me.g.inCore(i))?"pointer":""}return}
       const was=down.get(e.pointerId),mid=down.size===2&&middle();down.set(e.pointerId,[e.clientX,e.clientY]);
       if(down.size===2){
         const now=spread(),m=middle(),r=v.getBoundingClientRect();cam.x-=(m[0]-mid[0])*dpr/cam.z;cam.y-=(m[1]-mid[1])*dpr/cam.z;hold();
@@ -490,7 +510,7 @@ const siegeGame=(()=>{
         return;
       }
       if(!stroke||stroke.id!==e.pointerId||stroke.two)return;
-      if(!stroke.moved&&Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)<(stroke.mouse?5:9))return;
+      if(!stroke.moved&&Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)<(stroke.mouse?8:12))return;
       if(stroke.paint){
         // Fill every plot along the stroke, even when the pointer is fast.
         if(!stroke.moved){stroke.moved=true;act(stroke.first,true)}
@@ -675,6 +695,8 @@ const siegeGame=(()=>{
   function clouds(s){
     const {posts}=S.network(s),key=posts.join()+S.has(s,"rope");if(s.fog?.key!==key)Object.defineProperty(s,"fog",{value:{key,c:A.fog(s,posts.map(p=>[X(p),Y(p),S.span(s,{k:p===s.g.core?"core":"relay"})+1.6]))},configurable:true,enumerable:false});return s.fog.c;
   }
+  // Is there any fog in sight? Beyond every circle of light, corner by corner.
+  function hazy(s,x,y,w,h){const {posts}=S.network(s),lit=(a,b)=>posts.some(p=>Math.hypot(a/Z-X(p)-.5,b/Z-Y(p)-.5)<S.span(s,{k:p===s.g.core?"core":"relay"})-.6);for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)if(!lit(clamp(x+w*i/8,0,N*Z),clamp(y+h*j/8,0,s.g.h*Z)))return true;return false}
   function frame(g,x,y,c,r=0){for(const [q,o] of [[ink,1],[c,0]]){g.fillStyle=q;const a=x-r*Z,b=y-r*Z,w=Z*(1+r*2),l=18+r*10,t=4;for(const [p,n,i,j] of [[0,0,l,t],[0,0,t,l],[w-l,0,l,t],[w-t,0,t,l],[0,w-t,l,t],[0,w-l,t,l],[w-l,w-t,l,t],[w-t,w-l,t,l]])g.fillRect(a+p-o,b+n-o,i+o*2,j+o*2)}}
   function ring(g,x,y,r,c,n=20){g.fillStyle=c;for(let i=0;i<n*2;i++){const a=i*Math.PI/n;g.fillRect(Math.round(x+Math.cos(a)*r)-2,Math.round(y+Math.sin(a)*r)-2,4,4)}}
   function streak(g,pts,c,w,a=1){g.globalAlpha=a;g.strokeStyle=c;g.lineWidth=w;g.lineJoin=g.lineCap="round";g.beginPath();pts.forEach(([x,y],n)=>n?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.globalAlpha=1}
@@ -715,7 +737,7 @@ const siegeGame=(()=>{
     const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;
     g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);g.imageSmoothingEnabled=z%1!==0;
     const at=(x,y)=>{g.setTransform(z,0,0,z,ox+x*Z*z,oy+y*Z*z);return [-ox/z-x*Z,-oy/z-y*Z,W/z,V/z]};
-    if(!match.solo){const v=at(N,0);if(v[0]<BANK*Z&&v[0]+v[2]>0)A.river(g,match.rows,match.yards.filter(y=>!y.team).flatMap(y=>y.s.spans.map(r=>r+y.oy)),v[0],v[1],v[0]+v[2],v[1]+v[3],time)}
+    if(!match.solo){const v=at(N,0);if(v[0]<BANK*Z&&v[0]+v[2]>0)A.river(g,match.rows,match.yards.filter(y=>!y.team).flatMap(y=>y.s.spans.map(r=>r+y.oy)),v[1],v[1]+v[3])}
     for(const y of match.yards)if(onView(y))yard(g,y,time,at(y.ox,y.oy));
     if(match.pair){at(0,0);for(const x0 of [0,FAR])for(let x=0;x<N;x++)A.put(g,x%4?"link0":"wall"+(x0?"b":"r")+"1",(x0+x)*Z+H,N*Z+(x%4?0:4))}
     at(0,0);if(!match.solo)crossing(g,time);
@@ -725,29 +747,53 @@ const siegeGame=(()=>{
     if(!s.free&&!s.over&&(s.phase==="day"||s.timer>S.nightLength-5)&&cam.x<FAR*Z)gates(g,s,time,...v);
     if(!match.done&&!s.over)ghost(g,s,time);
   }
+  // Hard light does two jobs in one pass: below the middle it darkens, above it glows. So half is plain daylight.
   function glowing(g,time,W,V,ox,oy){
-    const q=6,w=Math.ceil(W/q),h=Math.ceil(V/q),l=shade.getContext("2d"),n=dusk(match.me),mix=(a,b)=>Math.round(a+(b-a)*n),z=cam.z;if(shade.width!==w||shade.height!==h){shade.width=w;shade.height=h}
+    const q=6,w=Math.ceil(W/q),h=Math.ceil(V/q),l=dom.shade||=shade.getContext("2d",{alpha:false}),n=dusk(match.me),mix=(a,b)=>Math.round((a+(b-a)*n)/2),z=cam.z;if(shade.width!==w||shade.height!==h){shade.width=w;shade.height=h}
     l.globalCompositeOperation="source-over";l.globalAlpha=1;l.fillStyle=`rgb(${mix(255,126)},${mix(249,130)},${mix(240,192)})`;l.fillRect(0,0,w,h);l.globalCompositeOperation="lighter";
-    const seen=lights.filter(([x,y,r])=>(x+r)*z+ox>0&&(x-r)*z+ox<W&&(y+r)*z+oy>0&&(y-r)*z+oy<V);
-    for(const [x,y,r,c,a] of seen)A.shine(l,(x*z+ox)/q,(y*z+oy)/q,r*1.7*z/q,c,Math.min(1,a*(.35+.65*n)));
-    g.setTransform(1,0,0,1,0,0);const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.globalCompositeOperation="multiply";g.drawImage(shade,0,0,w*q,h*q);g.globalCompositeOperation="lighter";
-    g.setTransform(z,0,0,z,ox,oy);for(const [x,y,r,c,a] of seen)A.shine(g,x,y,r*.62,c,a*(.16+.26*n));
+    for(const [x,y,r,c,a] of lights)if((x+r)*z+ox>0&&(x-r)*z+ox<W&&(y+r)*z+oy>0&&(y-r)*z+oy<V)A.shine(l,(x*z+ox)/q,(y*z+oy)/q,r*(1.05+.4*n)*z/q,c,Math.min(1,a*(.08+.31*n)));
+    const soft=g.imageSmoothingEnabled;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.globalCompositeOperation="hard-light";g.drawImage(shade,0,0,w*q,h*q);
     g.globalCompositeOperation="source-over";g.imageSmoothingEnabled=soft;
   }
   // Those on the bridges, in the coordinates of the whole map.
   function crossing(g,time){
     for(const y of match.yards)for(const o of y.s.ferry){const k=o.t/o.span,x=y.team?N+BANK*k:N+BANK*(1-k);A.foe(g,{...o,x:x-.5,y:y.oy+o.row+o.lane*.7,step:time*S.troops[o.type].speed+o.lane*9,hp:1,max:1,sent:true,id:o.lane*99|0},1-y.team,time)}
   }
+  // The soil with its pipes, rails and wall links, in blocks. A block is painted again only when what lies on it changes.
+  function works(o){
+    const s=o.s;if(o.works?.rev===s.rev&&o.works.list===s.b)return o.works;
+    const net=S.network(s),key=s.b.reduce((v,b)=>b?v+b.i+b.k+net.hook[b.i]+",":v,"");
+    if(o.works?.key===key){o.works.rev=s.rev;o.works.list=s.b;return o.works}
+    const lines=[],rails=[],links=[],wall=i=>s.b[i]?.k==="wall";
+    for(const b of s.b)if(b){
+      if(!S.flat(b.k)&&b.k!=="relay"&&net.hook[b.i]>=0)lines.push(pipe(b.i,net.hook[b.i]));
+      if(S.kinds[b.k].on){const v=S.vein(s,b.k,b.i);if(v>=0)rails.push([X(b.i)*Z+H,Y(b.i)*Z+H,(X(b.i)*.42+X(v)*.58)*Z+H,(Y(b.i)*.42+Y(v)*.58)*Z+H])}
+      if(b.k==="wall")for(const [dx,dy,n] of [[1,0,0],[0,1,1],[1,1,2],[-1,1,3]]){const x=X(b.i)+dx,y=Y(b.i)+dy;if(s.g.inside(x,y)&&wall(S.at(x,y))&&!(dx&&dy&&(wall(S.at(x,Y(b.i)))||wall(S.at(X(b.i),y)))))links.push(["link"+n,X(b.i)*Z+H+dx*H,Y(b.i)*Z+H+dy*H+4])}
+    }
+    return o.works={rev:s.rev,list:s.b,key,lines,rails,links};
+  }
+  function slab(o,bx,by){
+    const s=o.s,L=A.BLOCK*Z,w=works(o),soil=A.block(s,bx,by),slabs=o.slabs||=new Map(),n=by*99+bx,x0=bx*L,y0=by*L;if(!soil)return null;
+    let c=slabs.get(n);if(c?.works===w.key)return c;
+    const near=(x,y,u,v)=>Math.max(x,u)>x0-60&&Math.min(x,u)<x0+L+60&&Math.max(y,v)>y0-60&&Math.min(y,v)<y0+L+60;
+    const lines=w.lines.filter(p=>p.list.some(([x,y],k)=>k&&near(x,y,...p.list[k-1]))),rails=w.rails.filter(r=>near(...r)),links=w.links.filter(l=>near(l[1],l[2],l[1],l[2])),key=JSON.stringify([lines.map(p=>p.list),rails,links]);
+    if(c?.key===key){c.works=w.key;return c}
+    if(!c){if(slabs.size>23){const old=slabs.keys().next().value;c=slabs.get(old);slabs.delete(old)}else{c=make("canvas");c.width=c.height=L}slabs.set(n,c)}
+    c.works=w.key;c.key=key;const g=c.getContext("2d",{alpha:false});g.setTransform(1,0,0,1,0,0);g.drawImage(soil,0,0);if(o.team){g.globalAlpha=.1;g.fillStyle="#4030c0";g.fillRect(0,0,L,L);g.globalAlpha=1}
+    g.translate(-x0,-y0);
+    for(const [t,col,dy] of [[22,"#06050e60",4],[20,"#0d0e17",0],[16,"#2c3458",0],[12,"#46558a",-1],[5,"#8098c8",-3],[3,"#1c2240",4]])for(const p of lines)duct(g,p,t,col,dy);
+    for(const p of lines)collars(g,p);for(const r of rails)A.track(g,...r);for(const l of links)A.put(g,...l);
+    return c;
+  }
   // One yard, in its own coordinates. view: the part of it on the screen.
   function yard(g,o,time,[vx,vy,vw,vh]){
     const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-90,y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,dt=Math.min(.1,Math.max(0,time-(o.drawn||time)));o.drawn=time;
     const glow=(x,y,r,c,a)=>light(x+o.ox*Z,y+o.oy*Z,r,c,a),often=n=>Math.random()<n*dt&&(match.speed>0);
     g.save();g.beginPath();g.rect(0,0,WD,HT);g.clip();
-    A.ground(g,s,Math.max(0,vx),Math.max(0,vy),vx+vw,vy+vh,time);
+    const L=A.BLOCK*Z;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c)g.drawImage(c,bx*L,by*L)}
     const net=S.network(s),kind=mine&&S.kinds[tool],coreAt=s.g.core,cells=s.g.cells;
-    if(team){g.globalAlpha=.1;g.fillStyle="#4030c0";g.fillRect(0,0,WD,HT);g.globalAlpha=1}
     // Scorched earth fades slowly.
-    const marks=o.marks||=[];for(const m of marks){m.t+=dt;g.globalAlpha=.4*Math.max(0,1-m.t/14);g.fillStyle="#0a0810";g.beginPath();g.ellipse(m.x,m.y,m.r,m.r*.7,0,0,7);g.fill()}g.globalAlpha=1;while(marks.length&&(marks[0].t>14||marks.length>40))marks.shift();
+    const marks=o.marks||=[];for(const m of marks){m.t+=dt;g.globalAlpha=.2*Math.max(0,1-m.t/14);g.fillStyle="#0a0810";g.beginPath();g.ellipse(m.x,m.y,m.r,m.r*.7,0,0,7);g.fill()}g.globalAlpha=1;while(marks.length&&(marks[0].t>14||marks.length>40))marks.shift();
     // Deposits glimmer.
     for(let i=0;i<cells;i++)if(s.map[i]===S.ORE&&sight(X(i)*Z,Y(i)*Z)){const x=X(i)*Z+H,y=Y(i)*Z+H;glow(x,y-20,92,"#d050f0",.75+.15*Math.sin(time*2+i));if(often(1.3))throwBit(x+o.ox*Z+Math.random()*60-30,y+o.oy*Z-10-Math.random()*44,0,-14,.8,"#ffd8ff",3)}
     // While something is being placed, plots out of reach go dark and the right spots light up.
@@ -758,15 +804,6 @@ const siegeGame=(()=>{
         else if(S.fits(s,tool,i)){g.fillStyle="#8dffb03c";g.fillRect(X(i)*Z+4,Y(i)*Z+4,56,56);frame(g,X(i)*Z,Y(i)*Z,"#8dffb0")}}}
     }
     const near=s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z));
-    // Pipes, rails, wall links: everything that lies under the buildings.
-    const lines=[];for(const b of s.b)if(b&&!S.flat(b.k)&&b.k!=="relay"&&net.hook[b.i]>=0)lines.push(pipe(b.i,net.hook[b.i]));
-    for(const [w,c,dy] of [[22,"#06050e60",4],[20,"#0d0e17",0],[16,"#2c3458",0],[12,"#46558a",-1],[5,"#8098c8",-3],[3,"#1c2240",4]])for(const p of lines)duct(g,p,w,c,dy);
-    for(const p of lines)collars(g,p);
-    for(const b of near)if(S.kinds[b.k].on){const v=S.vein(s,b.k,b.i);if(v>=0)A.track(g,X(b.i)*Z+H,Y(b.i)*Z+H,(X(b.i)*.42+X(v)*.58)*Z+H,(Y(b.i)*.42+Y(v)*.58)*Z+H)}
-    const wall=i=>s.b[i]?.k==="wall";
-    for(const b of near)if(b.k==="wall")for(const [dx,dy,n] of [[1,0,0],[0,1,1],[1,1,2],[-1,1,3]]){
-      const x=X(b.i)+dx,y=Y(b.i)+dy;if(!s.g.inside(x,y)||!wall(S.at(x,y))||dx&&dy&&(wall(S.at(x,Y(b.i)))||wall(S.at(X(b.i),y))))continue;
-      A.put(g,"link"+n,X(b.i)*Z+H+dx*H,Y(b.i)*Z+H+dy*H+4)}
     for(const c of s.crates){
       const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)],post=i=>net.link.has(i);if(post(a)&&post(b))continue;
       const [x,y]=post(a)?along(pipe(b,a),1-c.t):along(pipe(a,b),c.t);if(sight(x,y))parcel(g,x,y,c.kind);
@@ -807,7 +844,7 @@ const siegeGame=(()=>{
     }
     for(const e of s.fx)if(e.t>=0)effect(g,e,o,glow);
     if(o.fell<Infinity||s.mirror){for(const e of s.fx)if(o.kind==="net"||o.fell<Infinity)e.t+=dt;s.fx=s.fx.filter(e=>e.t<.75)}
-    if(!s.free){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.drawImage(clouds(s),0,0,WD,HT);g.imageSmoothingEnabled=soft}
+    if(!s.free&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.drawImage(clouds(s),0,0,WD,HT);g.imageSmoothingEnabled=soft}
     g.restore();
   }
   const cargo={ore:["#8226a4","#ec7cf0","#fff2ff"],rice:["#9c8068","#f7ebc8","#fffdec"],shell:["#8a1a2a","#ff8a62","#ffd0ac"],round:["#7f3a22","#f5bb7e","#ffe8b8"],stone:["#686272","#e0dccc","#ffffff"],coal:["#0e1018","#45506a","#c6d8e8"]};
@@ -830,7 +867,7 @@ const siegeGame=(()=>{
   }
   // Red arrows show where tonight's enemies enter. Off the screen, they wait at its edge.
   function gates(g,s,time,x0,y0,w,h){
-    const b=Math.floor(time*(s.timer<6?6:2.5))%3,k=dpr/cam.z,top=78*k,low=(dom.dock.offsetHeight+18)*k;
+    const b=Math.floor(time*(s.timer<6?6:2.5))%3,k=dpr/cam.z,top=78*k,low=((dom.low||0)+18)*k;
     for(const i of S.nightPlan(s).gates){
       const gx=X(i)*Z+H,gy=Y(i)*Z+H,x=clamp(gx,x0+90*k,x0+w-90*k),y=clamp(gy,y0+top,y0+h-low),off=Math.hypot(gx-x,gy-y)>16,a=off?Math.atan2(gy-y,gx-x):Math.atan2(s.g.cy*Z-gy,S.C*Z-gx),z=off?1.7*k:2;
       g.save();g.translate(x+Math.cos(a)*b*5*z,y+Math.sin(a)*b*5*z);g.rotate(a);g.scale(z,z);for(const [c,o] of [[ink,2.5],["#7a1420",0]]){g.fillStyle=c;g.beginPath();g.moveTo(11+o*1.5,0);g.lineTo(-8-o,-9-o);g.lineTo(-4-o*.3,0);g.lineTo(-8-o,9+o);g.fill()}g.fillStyle="#ff4d3d";g.beginPath();g.moveTo(10,0);g.lineTo(-7,-8);g.lineTo(-4,0);g.fill();g.fillStyle="#d8303a";g.beginPath();g.moveTo(10,0);g.lineTo(-7,8);g.lineTo(-4,0);g.fill();g.restore();
@@ -839,6 +876,11 @@ const siegeGame=(()=>{
   function ghost(g,s,time){
     const blink=Math.floor(time*4)%2,b=picked();
     if(b){const x=X(chosen)*Z,y=Y(chosen)*Z,hq=b.k==="core",r=hq?0:S.reach(s,b)||(b.k==="relay"?S.span(s,b):0);frame(g,x,y,blink?"#fff":"#8cf3d0",hq?1:0);if(r){g.globalAlpha=.1;g.fillStyle="#8cf3d0";g.beginPath();g.arc(x+H,y+H,r*Z,0,7);g.fill();g.globalAlpha=1;ring(g,x+H,y+H,r*Z,"#8cf3d0",40)}}
+    // The arrow over the chosen building: gold when another press would raise it.
+    if(b&&b.k!=="relay"&&!b.raise&&b.lv<S.maxLevel){
+      const can=s.ore>=S.upgradePrice(s,b),x=X(chosen)*Z+H,y=Y(chosen)*Z-(b.k==="core"?150:44)-(can?Math.round(Math.abs(Math.sin(time*4))*5):0);
+      for(const [c,o] of [[ink,3],[can?"#ffd24a":"#77707c",0]]){g.fillStyle=c;for(let n=0;n<4;n++)g.fillRect(x-4-n*4-o,y+n*4-o,8+n*8+o*2,4+o*2);g.fillRect(x-6-o,y+16-o,12,10+o*2);if(o)g.fillRect(x+6-o,y+16-o,o*2,10+o*2)}
+    }
     if(!aimed||cur<0)return;const x=X(cur)*Z,y=Y(cur)*Z;
     if(tool==="raid"){const ok=s.free||s.rice>=S.powers.raid.rice&&!s.cool.raid;ring(g,x+H,y+H,1.75*Z,ok?"#ff7a54":"#8f8990",26);frame(g,x,y,ok?"#ffd667":"#8f8990");return}
     if(s.g.inCore(cur)){if(!b)frame(g,S.C*Z,s.g.cy*Z,blink?"#fff":"#8cf3d0",1);return}

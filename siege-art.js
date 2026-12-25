@@ -8,9 +8,10 @@ const siegeArt=(()=>{
   function sheet(key,w,h,paint){return make(key,w,h,g=>{const e=easel(w,h);paint(e);e.print(g)})}
 
   // ---- The atlas ---------------------------------------------------------
-  const image=new Image();let ready=false;const queue=[];
-  image.onload=()=>{ready=true;for(const fn of queue.splice(0))fn()};
-  const load=()=>{if(!image.src)image.src="siege-atlas.webp?v=1"},then=fn=>{load();ready?fn():queue.push(fn)};
+  const file=new Image(),image=document.createElement("canvas");let ready=false;const queue=[];
+  // Drawn from a canvas, the sheet costs a tenth of what the file itself does.
+  file.onload=()=>{image.width=file.naturalWidth;image.height=file.naturalHeight;image.getContext("2d").drawImage(file,0,0);ready=true;for(const fn of queue.splice(0))fn()};
+  const load=()=>{if(!file.src)file.src="siege-atlas.webp?v=1"},then=fn=>{load();ready?fn():queue.push(fn)};
   function put(g,name,x,y,k=1){const a=map[name];if(!a||!ready)return;g.drawImage(image,a[0],a[1],a[2],a[3],x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k)}
   const single=name=>make("one"+name,map[name][2],map[name][3],g=>put(g,name,map[name][4],map[name][5]));
   function putFlash(g,name,x,y,col="#fff9e4"){
@@ -37,7 +38,7 @@ const siegeArt=(()=>{
       water:(x,y)=>{const list=near.get(S.at(Math.max(0,Math.min(N-1,Math.floor(x+.5))),Math.max(0,Math.min(s.g.h-1,Math.floor(y+.5)))));if(!list)return -1;let d=9;for(const i of list){const a=Math.max(0,Math.abs(x-S.X(i))-.5),b=Math.max(0,Math.abs(y-S.Y(i))-.5);d=Math.min(d,Math.hypot(a,b))}return .16-d+(rough(x,y)-.5)*.42}};
     Object.defineProperty(s,"soil",{value,configurable:true,enumerable:false});return value;
   }
-  const texture=name=>make("tx"+name,map[name][2],map[name][3],g=>g.drawImage(image,...map[name].slice(0,4),0,0,map[name][2],map[name][3]));
+  const texture=name=>name==="calm"?calm():make("tx"+name,map[name][2],map[name][3],g=>g.drawImage(image,...map[name].slice(0,4),0,0,map[name][2],map[name][3]));
   function block(s,bx,by){
     const key=[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by].join();let c=blocks.get(key);
     if(c){blocks.delete(key);blocks.set(key,c);return c}
@@ -55,11 +56,10 @@ const siegeArt=(()=>{
       const on=(i,j)=>v[(j+1)*(q+2)+i+1]>0;
       const edge=[];for(let j=0;j<q;j++)for(let i=0;i<q;i++){if(on(i,j))img.data[(j*q+i)*4+3]=255;else if(on(i,j-1)||on(i-1,j))edge.push(i,j,low);else if(on(i,j+1)||on(i+1,j))edge.push(i,j,high)}
       mg.putImageData(img,0,0);
-      if(name){tg.globalCompositeOperation="copy";tg.fillStyle=tg.createPattern(texture(name),"repeat");tg.fillRect(0,0,W,W);tg.globalCompositeOperation="destination-in";tg.drawImage(m,0,0,W,W);g.drawImage(t,0,0)}
-      else{g.globalCompositeOperation="destination-out";g.drawImage(m,0,0,W,W);g.globalCompositeOperation="source-over"}
+      tg.globalCompositeOperation="copy";tg.fillStyle=tg.createPattern(texture(name),"repeat");tg.fillRect(0,0,W,W);tg.globalCompositeOperation="destination-in";tg.drawImage(m,0,0,W,W);g.drawImage(t,0,0);
       for(let n=0;n<edge.length;n+=3){g.fillStyle=edge[n+2];g.fillRect(edge[n]*step,edge[n+1]*step,step,step)}
     };
-    cut(so.dirt,"g"+s.style+"b","#0a081438","#fff4d81e");cut(so.plaza,"cob","#0a081470","#fff4d830");cut(so.water,"",["#c9b98a","#eef8fa","#b98d68"][s.style],["#5a4a3c","#8fb4cc","#4a3030"][s.style]);
+    cut(so.dirt,"g"+s.style+"b","#0a081438","#fff4d81e");cut(so.plaza,"cob","#0a081470","#fff4d830");cut(so.water,"calm",["#c9b98a","#eef8fa","#b98d68"][s.style],["#5a4a3c","#8fb4cc","#4a3030"][s.style]);
     // Things that stand on the ground, back to front. Neighbours reach into this block.
     const roll=S.dice(s.seed*7+1),kind=Uint32Array.from({length:s.g.cells},()=>roll(1e6));
     const at=(i,name,dx=0,dy=0,k=1)=>put(g,name,(S.X(i)-x0)*Z+H+dx,(S.Y(i)-y0)*Z+H+dy,k);
@@ -73,19 +73,29 @@ const siegeArt=(()=>{
     }
     blocks.set(key,c);return c;
   }
-  // Water lies under the soil, which has holes for it.
-  function water(g,x,y,w,h,time){const f=Math.floor(time*3.5)%4,t=ready&&texture("water"+f);if(!t)return;for(let j=Math.floor(y/128);j*128<y+h;j++)for(let i=Math.floor(x/128);i*128<x+w;i++)g.drawImage(t,i*128,j*128)}
-  function ground(g,s,x0,y0,x1,y1,time){
-    const wet=so=>so.near.size;if(ready&&wet(soil(s)))for(const i of new Set([...soil(s).near.keys()])){const x=S.X(i)*Z,y=S.Y(i)*Z;if(x>x0-Z&&x<x1&&y>y0-Z&&y<y1){const f=texture("water"+(Math.floor(time*3.5)&3));g.drawImage(f,x&64,y&64,64,64,x,y,64,64)}}
-    const W=BLOCK*Z;for(let by=Math.max(0,Math.floor(y0/W));by*W<Math.min(y1,s.g.h*Z);by++)for(let bx=Math.max(0,Math.floor(x0/W));bx*W<Math.min(x1,N*Z);bx++){const c=block(s,bx,by);if(c)g.drawImage(c,bx*W,by*W)}
+  // Still water: four close shades in slow, broad shapes and a few short glints. 256 dots, and its edges meet.
+  function calm(){
+    return make("calm",256,256,g=>{
+      const q=64,roll=S.dice(977),tau=Math.PI*2,waves=[[1,1,1],[2,-1,.7],[1,-2,.6],[3,1,.4],[2,3,.3],[4,-2,.2]].map(([a,b,k])=>[a,b,k,roll()*tau]);
+      const at=(x,y)=>waves.reduce((v,[a,b,k,p])=>v+k*Math.sin((a*x+b*y)/q*tau+p),0)/3.2;
+      for(let y=0;y<q;y++)for(let x=0;x<q;x++){const v=(at(x+3*Math.sin(y/q*tau*2),y)+1)*1.9+((x+y&1)-.5)*.16;g.fillStyle=["#234a6b","#285273","#2d5a7b","#326283"][Math.max(0,Math.min(3,Math.floor(v)))];g.fillRect(x*4,y*4,4,4)}
+      for(let n=0;n<9;n++){const x=roll(q-8),y=2+n*7,l=3+roll(4);g.fillStyle="#4d7f9c";g.fillRect(x*4,y*4,l*4,4);g.fillStyle="#3b6d8d";g.fillRect((x+1)*4,(y+1)*4,(l-1)*4,4)}
+    });
   }
-  // The river between the two banks, with a bridge at each crossing. h: its length in plots.
-  function river(g,h,spans,x0,y0,x1,y1,time){
-    const W=S.BANK*Z,top=Math.max(0,y0),low=Math.min(h*Z,y1);g.save();g.beginPath();g.rect(0,top,W,low-top);g.clip();water(g,0,top,W,low-top,time);
-    for(let y=Math.floor(top/8)*8;y<low;y+=8){const a=10+Math.round((Math.sin(y*.013)+Math.sin(y*.041+1))*5)*1,b=10+Math.round((Math.sin(y*.017+4)+Math.sin(y*.037))*5);
-      g.fillStyle="#2b2832";g.fillRect(0,y,a+4,8);g.fillRect(W-b-4,y,b+4,8);g.fillStyle="#63606a";g.fillRect(0,y,a,8);g.fillRect(W-b,y,b,8);g.fillStyle="#97949a";g.fillRect(a-3,y,3,y%24?8:5);g.fillRect(W-b,y,3,y%24?8:5);g.fillStyle="#b4ecff70";g.fillRect(a+4+Math.round(Math.sin(time*2+y)*2),y,2,8);g.fillRect(W-b-7+Math.round(Math.sin(time*2.3+y)*2),y,2,8)}
-    g.restore();
-    for(const r of spans)put(g,"bridge",W/2,r*Z+H);
+  // The river between the two banks, with a bridge at each crossing. It never changes, so it is painted once in lengths of 8 plots.
+  function reach(n){
+    const W=S.BANK*Z,L=BLOCK*Z;return make("reach"+n,W,L,g=>{
+      g.fillStyle=g.createPattern(calm(),"repeat");g.fillRect(0,0,W,L);
+      // Deep in the middle, shallow by the banks.
+      for(let x=0;x<W;x+=8){const e=Math.min(x,W-8-x)/W*2;g.fillStyle=e<.32?`rgba(112,176,176,${(.26*(1-e/.32)).toFixed(3)})`:`rgba(12,28,58,${(.3*(e-.32)).toFixed(3)})`;g.fillRect(x,0,8,L)}
+      for(let j=0;j<L;j+=8){const y=n*L+j,a=10+Math.round((Math.sin(y*.013)+Math.sin(y*.041+1))*5),b=10+Math.round((Math.sin(y*.017+4)+Math.sin(y*.037))*5);
+        g.fillStyle="#8fc0c43c";g.fillRect(a+4,j,7,8);g.fillRect(W-b-11,j,7,8);g.fillStyle="#2b2832";g.fillRect(0,j,a+4,8);g.fillRect(W-b-4,j,b+4,8);g.fillStyle="#63606a";g.fillRect(0,j,a,8);g.fillRect(W-b,j,b,8);g.fillStyle="#97949a";g.fillRect(a-3,j,3,y%24?8:5);g.fillRect(W-b,j,3,y%24?8:5)}
+    });
+  }
+  function river(g,h,spans,y0,y1){
+    const L=BLOCK*Z,low=Math.min(h*Z,y1);
+    for(let n=Math.max(0,Math.floor(y0/L));n*L<low;n++){const c=reach(n),t=Math.min(L,h*Z-n*L);g.drawImage(c,0,0,c.width,t,0,n*L,c.width,t)}
+    for(const r of spans)if((r+2)*Z>y0&&(r-2)*Z<y1)put(g,"bridge",S.BANK*H,r*Z+H);
   }
   // The rail from a digger to its lump.
   function track(g,ax,ay,bx,by){
@@ -191,5 +201,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready)(src.painted||=[]).push(draw);return c}
-  return {Z,ground,river,track,fog,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {Z,block,BLOCK,river,track,fog,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();
