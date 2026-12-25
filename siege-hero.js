@@ -269,11 +269,12 @@ const siegeHero=(()=>{
     g.strokeStyle="#100f1e";g.lineWidth=6;g.beginPath();g.ellipse(x,foot,26,11,0,0,tau);g.stroke();g.strokeStyle=spare?"#ffd24a":mine?"#7ff5ff":team?"#ff6657":"#8dffb0";g.lineWidth=3;g.stroke();
     if(h.hurt>0&&Math.floor(time*20)%2)g.globalAlpha=.55;
     const face=Math.abs(h.fx)>Math.abs(h.fy)*1.1?h.fx<0?"left":"right":h.fy<0?"back":"front";
-    if(typeof siegeAvatar!=="undefined"&&siegeAvatar.walk)siegeAvatar.walk(g,h.who,{x,foot,face,step:h.step,hurt:h.hurt>.4,team});
-    else if(typeof enemyArt!=="undefined"&&enemyArt.player?.image&&typeof drawHeroBody==="function"){
+    // The commander the player chose; the figures below stand in while that picture is still loading.
+    const drawn=typeof siegeAvatar!=="undefined"&&siegeAvatar.walk(g,h.who,{x,foot,face,step:h.step,hurt:h.hurt>.4,team})!==false;
+    if(!drawn&&typeof enemyArt!=="undefined"&&enemyArt.player?.image&&typeof drawHeroBody==="function"){
       const main=ctx;g.save();g.translate(x,y-8);g.scale(1.6,1.6);ctx=g;
       try{drawHeroBody({x:0,y:0,face,walkPhase:h.step*3.2%tau,flash:h.hurt>.4?.1:0})}finally{ctx=main;g.restore()}
-    }else{
+    }else if(!drawn){
       const c=paintDoll(),bob=h.step?Math.abs(Math.sin(h.step*4))*4:0,k=3.4;g.save();g.translate(x,foot-bob);g.rotate(h.step?Math.sin(h.step*4)*.06:0);if(h.fx<-.1)g.scale(-1,1);g.imageSmoothingEnabled=false;g.drawImage(c,-7*k,-rows.length*k,14*k,rows.length*k);g.restore();
     }
     // The one weapon in hand, swung with every blow.

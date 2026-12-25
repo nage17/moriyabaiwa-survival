@@ -254,7 +254,7 @@ const siegeGame=(()=>{
     const my=yards.find(y=>y.seat===seat);
     match={yards,my,me:my.s,seed:my.s.seed,level,solo,net,host,pair,who,rows:solo||yard?N:N*2,start:performance.now(),steps:0,sentPic:0,heard:performance.now(),watched:!!pair,done:false,speed:1};
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
-    my.s.hero=F.clean(my.s.hero);my.s.hero.skills=[...bag.skills];F.arm(my.s,bag.weapon);stickAt=null;d.stick.hidden=true;
+    my.s.hero=F.clean(my.s.hero);my.s.hero.skills=[...bag.skills];my.s.hero.who=typeof siegeAvatar==="undefined"?0:siegeAvatar.mine;F.arm(my.s,bag.weapon);stickAt=null;d.stick.hidden=true;
     cur=my.s.g.core;aimed=false;chosen=-1;leaf="call";desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;ranges=false;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
     d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*3;d.map.height=match.rows*3;d.squad.dataset.v="";
     for(const [box,team] of [[d.me,0],[d.foe,1]])box.rows.forEach((r,n)=>{r.y=yards.filter(y=>y.team===team).sort((a,b)=>a.oy-b.oy)[n];r.r.hidden=!r.y;if(r.y)r.p.setAttribute("aria-label",r.y.name+"の本部の体力")});
@@ -1316,7 +1316,7 @@ const siegeGame=(()=>{
     }]);
     row.sort((a,b)=>a[0]-b[0]);for(const [,fn] of row)fn();
     // The foreman walks the ropeways over the roofs, so nothing ever hides them or the ground about to be struck.
-    if(boss){if(mine){boss.who=typeof siegeAvatar!=="undefined"?siegeAvatar.mine||0:0;F.ground(g,s,time)}F.body(g,s,time,soft,glow,team,mine)}
+    if(boss){if(mine)F.ground(g,s,time);F.body(g,s,time,soft,glow,team,mine)}
     for(const [a,p] of net.link)if(p>=0)beam(g,a,p,time);
     if(close)for(const c of s.crates){const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)];if(!net.link.has(a)||!net.link.has(b))continue;const top=i=>i===coreAt?122:50,q=on(c,a,b),x=(X(a)+(X(b)-X(a))*q)*Z+H,y=(Y(a)+(Y(b)-Y(a))*q)*Z+H-top(a)+(top(a)-top(b))*q;if(sight(x,y))parcel(g,x,y,c.kind)}
     if(ranges&&mine){zone(g,s,served(s),"#6cdcff",0);for(const [k,c] of [["cannon","#ffa32e"],["gun","#ffdb5c"],["tesla","#86d8fb"],["laser","#ff7a54"],["lamp","#fff6bd"],["shield","#8cf3d0"]]){const list=s.b.filter(b=>b?.k===k&&!b.raise).map(b=>[b.i,S.reach(s,b)]);if(list.length)zone(g,s,list,c,.07)}}
