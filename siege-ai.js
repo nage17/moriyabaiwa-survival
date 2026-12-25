@@ -11,10 +11,11 @@ const siegeAI=(()=>{
     hard:{name:"鬼の工区長",pace:.7,slip:0,guard:2,army:.9,dig:1,purse:40,grow:.8,power:true}
   };
   const opening=["mine","mine","quarry","shells","cannon","mine","lab","paddy","cannon","camp"];
+  // A study named twice is taken to its second step at that point, and so on.
   const paths=[
-    ["dig","arms","cannon1","rope","arms2","camp1","cannon2","repair","electro","camp2","arms3","plan","lamp","tesla2","camp3","laser","cannon3","laser2","shield","rush","tesla3"],
-    ["dig","electro","cannon1","rope","camp1","tesla2","cannon2","laser","camp2","plan","lamp","laser2","camp3","tesla3","repair","cannon3","shield","rush","arms","arms2"],
-    ["cannon1","dig","camp1","cannon2","rope","arms","camp2","plan","camp3","cannon3","arms2","lamp","electro","arms3","tesla2","repair","rush","laser"]
+    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","repair","optics","electro","camp2","rope","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","cannon3","powder","laser2","optics","dig","shield","rush","soul","tesla3","powder","hull","wall2","powder"],
+    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","dig","camp2","optics","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","soul","powder","hull","powder"],
+    ["cannon1","dig","camp1","cannon2","signal","powder","arms","camp2","dig","optics","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","optics","dig","wall2","powder","soul","powder"]
   ];
   function create(level,seed,{path,solo=false}={}){
     const roll=S.dice(seed*7+3);
@@ -115,7 +116,7 @@ const siegeAI=(()=>{
   function think(s,ai,rival,dt){
     if(s.over)return;ai.wait-=dt;if(ai.wait>0)return;
     ai.wait=ai.pace*(.7+.6*ai.roll());ai.n++;if(ai.roll()<ai.slip)return;
-    const id=ai.path.find(id=>S.ready(s,id));if(id&&s.rp>=S.study[id].cost)S.learn(s,id);
+    const seen={},id=ai.path.find(id=>(seen[id]=(seen[id]||0)+1)>S.rank(s,id)&&S.ready(s,id));if(id&&s.rp>=S.fee(s,id))S.learn(s,id);
     if(ai.n%6===0)muster(s,ai,rival);
     // Gather at the bridge, then go together.
     if(!s.solo)s.hold=ai.level!=="easy"&&s.out.length<(ai.level==="hard"?12:8)+s.night;

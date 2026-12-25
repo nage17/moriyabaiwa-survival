@@ -62,6 +62,9 @@ const siegeArt=(()=>{
       for(let n=0;n<edge.length;n+=3){g.fillStyle=edge[n+2];g.fillRect(edge[n]*step,edge[n+1]*step,step,step)}
     };
     cut(so.dirt,"g"+s.style+"b","#0a081438","#fff4d81e");cut(so.plaza,"cob","#0a081470","#fff4d830");cut(so.water,"calm",["#c9b98a","#eef8fa","#b98d68"][s.style],["#5a4a3c","#8fb4cc","#4a3030"][s.style]);
+    // The plots: a groove along the top and left of each one, with light caught on its far side.
+    g.fillStyle="#0a081499";for(let n=0;n<W;n+=Z){g.fillRect(n,0,2,W);g.fillRect(0,n,W,2)}
+    g.fillStyle="#fff4d82a";for(let n=0;n<W;n+=Z){g.fillRect(n+2,0,2,W);g.fillRect(0,n+2,W,2)}
     // Things that stand on the ground, back to front. Neighbours reach into this block.
     const roll=S.dice(s.seed*7+1),kind=Uint32Array.from({length:s.g.cells},()=>roll(1e6));
     const at=(i,name,dx=0,dy=0,k=1)=>put(g,name,(S.X(i)-x0)*Z+H+dx,(S.Y(i)-y0)*Z+H+dy,k);
@@ -122,6 +125,15 @@ const siegeArt=(()=>{
       d[i]=30+l*120;d[i+1]=36+l*128;d[i+2]=54+l*150;d[i+3]=a*a*(3-2*a)*226;
     }
     g.putImageData(img,0,0);return c;
+  }
+
+  // The same cloud without an end, for the space around the map. Its edges meet.
+  function beyond(g,ox,oy,z,W,V){
+    const c=make("beyond",120,120,g=>{
+      const roll=S.dice(431),layer=n=>{const a=Array.from({length:n*n},()=>roll()),q=(x,y)=>a[y%n*n+x%n],m=(a,b,t)=>a+(b-a)*t*t*(3-2*t);return (x,y)=>{const u=x*n/120,v=y*n/120,X=Math.floor(u),Y=Math.floor(v);return m(m(q(X,Y),q(X+1,Y),u-X),m(q(X,Y+1),q(X+1,Y+1),u-X),v-Y)}},a=layer(8),b=layer(20),e=layer(40);
+      for(let y=0;y<120;y++)for(let x=0;x<120;x++){const l=Math.max(0,a(x,y)*.55+b(x,y)*.3+e(x,y)*.15-.22)*.8;g.fillStyle=`rgb(${22+l*100|0},${26+l*108|0},${40+l*128|0})`;g.fillRect(x,y,1,1)}
+    }),k=Z/4*z;
+    g.save();g.imageSmoothingEnabled=true;g.setTransform(k,0,0,k,ox,oy);g.fillStyle=g.createPattern(c,"repeat");g.fillRect(-ox/k,-oy/k,W/k,V/k);g.restore();
   }
 
   // ---- Light -------------------------------------------------------------
@@ -211,5 +223,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready)(src.painted||=[]).push(draw);return c}
-  return {Z,soilAt,far,BLOCK,river,track,fog,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();

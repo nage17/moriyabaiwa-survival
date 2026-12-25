@@ -95,11 +95,8 @@ const siegeGame=(()=>{
     if(!steps().includes(cam.z)||cam.fresh){const want=cam.fresh>1?cam.fresh:Math.min(w,h)<560?44:64;goal=null;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
     hold();draw();
   }
-  // Keep the yard in sight, with some slack so nothing hides behind the dock.
-  function hold(){
-    const w=dom.view.width/cam.z,h=dom.view.height/cam.z,pad=(half,slack,full)=>[Math.min(full/2,half-slack),Math.max(full/2,full-half+slack)];
-    const [a,b]=pad(w/2,90/cam.z*dpr,wide()),[c,d]=pad(h/2,Math.min((dom.plot.hidden||roomy()?200:430)/cam.z*dpr,h*(dom.plot.hidden||roomy()?.36:.48)),tall());cam.x=clamp(cam.x,a,b);cam.y=clamp(cam.y,c,d);
-  }
+  // Any plot, up to the corners of the map, can be brought to the middle of the screen.
+  function hold(){cam.x=clamp(cam.x,0,wide());cam.y=clamp(cam.y,0,tall())}
   function zoom(dir,cx,cy){
     if(!dom)return;const list=steps(),from=goal?.z??cam.z,n=clamp(list.indexOf(from)+dir,0,list.length-1),z=list[n]??from;if(z===from)return;
     const w=dom.view.width,h=dom.view.height,px=cx==null?w/2:cx*dpr,py=cy==null?h/2:cy*dpr,wx=cam.x+(px-w/2)/cam.z,wy=cam.y+(py-h/2)/cam.z;
@@ -310,7 +307,7 @@ const siegeGame=(()=>{
         else if(e==="fall"){play("fall");fallen(y.seat);if(!match||m.over)return}
         else if(!mine)continue;
         else if(e==="summon"){if(!m.first){m.first=true;say("召喚した敵が橋へ向かった",2.6)}}
-        else if(e==="study"){say("研究完了　"+S.study[v].name,2.6)}
+        else if(e==="study"){say("研究完了　"+S.study[v].name+(S.steps(v).length>1?" "+S.rank(s,v)+"段階目":""),2.6)}
         else if(e==="call")say("おにぎり部長が仲間を呼んだ",2.2);
         else if(e==="lost"&&v!=="wall"&&v!=="spikes"){say(S.kinds[v].name+"が壊された",2.4)}
         else if(e==="core"){if(!(m.alarm>s.t)){m.alarm=s.t+6;say("本部が攻撃されている！",2.4)}}
@@ -363,10 +360,11 @@ const siegeGame=(()=>{
       for(const name of rows){
         const row=make("div","sg-line");row.append(make("h3","",name));
         for(const v of S.studies.filter(v=>v.row===name)){
-          const done=S.has(s,v.id),can=S.ready(s,v.id),b=push("","tool",()=>{if(S.learn(s,v.id)){drain();show(v.id)}});b.dataset.id=v.id;b.dataset.state=done?"done":can?s.rp>=v.cost?"go":"wait":"shut";
-          b.append(make("b","",v.name),make("small","",v.note),make("i","",done?"完了":can?"研究点 "+v.cost:"「"+S.study[v.from]?.name+"」の後"));b.disabled=b.dataset.state!=="go";row.append(b)}
+          const n=S.rank(s,v.id),most=S.steps(v.id).length,done=n>=most,can=S.ready(s,v.id),cost=S.fee(s,v.id),b=push("","tool",()=>{if(S.learn(s,v.id)){drain();show(v.id)}});b.dataset.id=v.id;b.dataset.state=done?"done":can?s.rp>=cost?"go":"wait":"shut";
+          const title=make("b","",v.name);if(most>1){const pips=make("span","sg-pips");pips.setAttribute("aria-label",n+"/"+most+"段階");for(let k=0;k<most;k++)pips.append(make("i",k<n?"on":""));title.append(pips)}
+          b.append(title,make("small","",v.note),make("em","",done?"完了":can?"研究点 "+cost:"「"+S.study[v.from]?.name+"」の後"));b.disabled=b.dataset.state!=="go";row.append(b)}
         list.append(row)}
-      if(focus)(list.querySelector("[data-state=go]")||dom.sheet.querySelector(".sg-close"))?.focus();
+      if(focus)(list.querySelector("[data-id="+focus+"][data-state=go]")||list.querySelector("[data-state=go]")||dom.sheet.querySelector(".sg-close"))?.focus();
     };
     const close=push("戻る","primary sg-close",shut,true);show();
     panel({title:"中央研究室",tag:match.net?"オンライン中は時間が止まりません":"",kind:"study",light:true,escape:shut,body:[points,list,close]});
@@ -408,7 +406,8 @@ const siegeGame=(()=>{
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
       ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
       ["強化","施設をクリックすると強化メニューが出る。同じ施設をもう一度クリックすると、その場で1段階上がる。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
-      ["研究","中央の本部をクリックして行う。新しい塔や力を解禁できる。"],
+      ["研究","中央の本部をクリックして行う。新しい塔の解禁、採掘、射程、威力、守り、召喚を伸ばせる。印が並ぶ研究は、続けて何段階も進められる。"],
+      ["範囲","攻撃や索道の届く範囲は、マス目に沿った円で示す。色の付いたマスが範囲の中。敵は、立っているマスで判定する。左の大砲のボタンかOキーで、すべての範囲を表示する。"],
       ...(duel?[["攻める","召喚炉を建てて、召喚する敵を選ぶ。出す橋は、召喚炉のメニューか、地図の橋を押して選ぶ。守りの薄い橋を狙ったり、手前に集めて一度に出撃したりできる。"]]:[]),
       ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の施設を選び、地図をタップで場所を決め、もう一度タップで建てる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"Q・W・E・Rで施設の組を選び、同じキーで次の施設へ。クリックで建て、右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、Aで強化、Sで上げられるだけ、Dで同じ種類をすべて、Xで段階をそろえる、Deleteで撤去。Gで研究、Bで集結と出撃、Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
       list.append(make("dt","",a),make("dd","",b))}
@@ -450,7 +449,7 @@ const siegeGame=(()=>{
     if(!hq)p.acts.out=act("撤去","Del",()=>scrap(),"tool sg-out");
     p.append(acts);p.life=life;refresh();if(at>=0)chosenButtons()[at]?.focus();
   }
-  const signOf=b=>[b.k,b.lv,b.unit,b.gate,S.prep(match.me),b.halt,!!b.raise,Object.keys(match.me.done).length].join();
+  const signOf=b=>[b.k,b.lv,b.unit,b.gate,S.prep(match.me),b.halt,!!b.raise,Object.values(match.me.done).join("")].join();
   function refresh(){
     const p=dom.plot,s=match.me,b=picked();if(!b||match.done){if(chosen>=0)choose(-1);return}
     if(p.sign!==signOf(b)){menu();return}
@@ -723,13 +722,31 @@ const siegeGame=(()=>{
     if(!match.solo){g.fillStyle="#2b66b4";g.fillRect(N*k,0,BANK*k,match.rows*k);g.fillStyle="#c49a64";for(const y of match.yards)if(!y.team)for(const r of y.s.spans)g.fillRect(N*k-1,(y.oy+r)*k-1,BANK*k+2,4);if(match.pair){g.fillStyle="#e9e6d4";g.fillRect(0,N*k-1,N*k,1);g.fillRect(FAR*k,N*k-1,N*k,1)}}
     const w=dom.view.width/cam.z/Z*k,h=dom.view.height/cam.z/Z*k;g.strokeStyle="#fff";g.lineWidth=1;g.strokeRect(Math.round(cam.x/Z*k-w/2)+.5,Math.round(cam.y/Z*k-h/2)+.5,Math.round(w),Math.round(h));
   }
+  // How far one pillar of the ropeway reaches.
+  const lit=(s,p)=>S.span(s,p===s.g.core?{k:"core"}:s.b[p]);
   // Fog lifts round the headquarters and every relay. Redrawn only when a relay comes or goes.
   function clouds(s){
-    const {posts}=S.network(s),key=posts.join()+S.has(s,"rope");if(s.fog?.key!==key)Object.defineProperty(s,"fog",{value:{key,c:A.fog(s,posts.map(p=>[X(p),Y(p),S.span(s,{k:p===s.g.core?"core":"relay"})+1.6]))},configurable:true,enumerable:false});return s.fog.c;
+    const {posts}=S.network(s),key=posts.map(p=>p+":"+lit(s,p)).join();if(s.fog?.key!==key)Object.defineProperty(s,"fog",{value:{key,c:A.fog(s,posts.map(p=>[X(p),Y(p),lit(s,p)+1.6]))},configurable:true,enumerable:false});return s.fog.c;
   }
   // Is there any fog in sight? Beyond every circle of light, corner by corner.
-  function hazy(s,x,y,w,h){const {posts}=S.network(s),lit=(a,b)=>posts.some(p=>Math.hypot(a/Z-X(p)-.5,b/Z-Y(p)-.5)<S.span(s,{k:p===s.g.core?"core":"relay"})-.6);for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)if(!lit(clamp(x+w*i/8,0,N*Z),clamp(y+h*j/8,0,s.g.h*Z)))return true;return false}
+  function hazy(s,x,y,w,h){const {posts}=S.network(s),seen=(a,b)=>posts.some(p=>Math.hypot(a/Z-X(p)-.5,b/Z-Y(p)-.5)<lit(s,p)-.6);for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)if(!seen(clamp(x+w*i/8,0,N*Z),clamp(y+h*j/8,0,s.g.h*Z)))return true;return false}
   function frame(g,x,y,c,r=0){for(const [q,o] of [[ink,1],[c,0]]){g.fillStyle=q;const a=x-r*Z,b=y-r*Z,w=Z*(1+r*2),l=18+r*10,t=4;for(const [p,n,i,j] of [[0,0,l,t],[0,0,t,l],[w-l,0,l,t],[w-t,0,t,l],[0,w-t,l,t],[0,w-l,t,l],[w-l,w-t,l,t],[w-t,w-l,t,l]])g.fillRect(a+p-o,b+n-o,i+o*2,j+o*2)}}
+  // A range on the ground: the plots inside the circles [plot, radius], washed with colour and fenced along their outer sides.
+  const zones=new Map();
+  function zone(g,s,circles,c,wash=.13){
+    const h=s.g.h,key=h+"|"+circles.map(([i,r])=>i+":"+r).join();let z=zones.get(key);
+    if(!z){
+      const on=new Uint8Array(N*h),fill=new Path2D(),edge=new Path2D();
+      for(const [i,r] of circles){const q=Math.ceil(r),x=X(i),y=Y(i);for(let b=Math.max(0,y-q);b<=Math.min(h-1,y+q);b++)for(let a=Math.max(0,x-q);a<=Math.min(N-1,x+q);a++)if(S.covers(i,S.at(a,b),r))on[S.at(a,b)]=1}
+      const in_=(a,b)=>a>=0&&b>=0&&a<N&&b<h&&on[S.at(a,b)],line=(a,b,u,v)=>{edge.moveTo(a*Z,b*Z);edge.lineTo(u*Z,v*Z)};
+      for(let b=0;b<h;b++)for(let a=0;a<N;a++)if(in_(a,b)){fill.rect(a*Z,b*Z,Z,Z);if(!in_(a,b-1))line(a,b,a+1,b);if(!in_(a,b+1))line(a,b+1,a+1,b+1);if(!in_(a-1,b))line(a,b,a,b+1);if(!in_(a+1,b))line(a+1,b,a+1,b+1)}
+      if(zones.size>80)zones.clear();zones.set(key,z={fill,edge});
+    }
+    const k=Math.max(1,.5/cam.z);if(wash){g.globalAlpha=wash;g.fillStyle=c;g.fill(z.fill)}
+    g.lineCap="square";g.globalAlpha=.7;g.strokeStyle=ink;g.lineWidth=8*k;g.stroke(z.edge);g.globalAlpha=1;g.strokeStyle=c;g.lineWidth=4*k;g.stroke(z.edge);
+  }
+  // Everything the ropeway reaches.
+  const served=s=>{const {posts}=S.network(s);return posts.map(p=>[p,lit(s,p)])};
   function ring(g,x,y,r,c,n=20){g.fillStyle=c;for(let i=0;i<n*2;i++){const a=i*Math.PI/n;g.fillRect(Math.round(x+Math.cos(a)*r)-2,Math.round(y+Math.sin(a)*r)-2,4,4)}}
   function streak(g,pts,c,w,a=1){g.globalAlpha=a;g.strokeStyle=c;g.lineWidth=w;g.lineJoin=g.lineCap="round";g.beginPath();pts.forEach(([x,y],n)=>n?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.globalAlpha=1}
   const zigzag=(x,y,u,v,shake)=>{const n=Math.max(2,Math.round(Math.hypot(u-x,v-y)/16));return Array.from({length:n+1},(_,i)=>{const j=i&&i<n?shake:0;return [x+(u-x)*i/n+(Math.random()-.5)*j,y+(v-y)*i/n+(Math.random()-.5)*j]})};
@@ -768,7 +785,10 @@ const siegeGame=(()=>{
   function draw(time=performance.now()/1000){
     if(!match||!dom)return;
     const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=6;A.far(z<=.55);
-    g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);g.imageSmoothingEnabled=z%1!==0;
+    g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);
+    // Beyond the map lies nothing but cloud.
+    if(ox>0||oy>0||ox+wide()*z<W||oy+tall()*z<V)A.beyond(g,ox,oy,z,W,V);
+    g.imageSmoothingEnabled=z%1!==0;
     const at=(x,y)=>{g.setTransform(z,0,0,z,ox+x*Z*z,oy+y*Z*z);return [-ox/z-x*Z,-oy/z-y*Z,W/z,V/z]};
     if(!match.solo){const v=at(N,0);if(v[0]<BANK*Z&&v[0]+v[2]>0)A.river(g,match.rows,match.yards.filter(y=>!y.team).flatMap(y=>y.s.spans.map(r=>r+y.oy)),v[1],v[1]+v[3])}
     for(const y of match.yards)if(onView(y))yard(g,y,time,at(y.ox,y.oy));
@@ -854,12 +874,14 @@ const siegeGame=(()=>{
     // While something is being placed, plots out of reach go dark and the right spots light up.
     if(kind){
       g.fillStyle="#08070f80";for(let i=0;i<cells;i++)if(net.hook[i]<0&&sight(X(i)*Z,Y(i)*Z))g.fillRect(X(i)*Z,Y(i)*Z,Z,Z);
+      g.fillStyle="#fff4d826";const t=Math.max(2,1/cam.z),c0=Math.max(0,Math.floor(vx/Z)),c1=Math.min(N,Math.ceil((vx+vw)/Z)),r0=Math.max(0,Math.floor(vy/Z)),r1=Math.min(s.g.h,Math.ceil((vy+vh)/Z));for(let a=c0;a<=c1;a++)g.fillRect(a*Z,r0*Z,t,(r1-r0)*Z);for(let b=r0;b<=r1;b++)g.fillRect(c0*Z,b*Z,(c1-c0)*Z,t);
+      zone(g,s,served(s),"#6cdcff",0);
       if(kind.on){const c=Math.floor(time*3)%2?"#fff6bd":"#eda236";for(let i=0;i<cells;i++)if(sight(X(i)*Z,Y(i)*Z)){
         if(s.map[i]===kind.on){if(net.hook[i]>=0)frame(g,X(i)*Z,Y(i)*Z,c,.25)}
         else if(S.fits(s,tool,i)){g.fillStyle="#8dffb03c";g.fillRect(X(i)*Z+4,Y(i)*Z+4,56,56);frame(g,X(i)*Z,Y(i)*Z,"#8dffb0")}}}
     }
     const near=s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z));
-    const pace=(S.has(s,"rope")?10:6.5)*S.STEP*soft,on=(c,a,b)=>Math.min(1,c.t+pace/Math.max(1,S.gap(a,b)));
+    const pace=S.haste(s)*S.STEP*soft,on=(c,a,b)=>Math.min(1,c.t+pace/Math.max(1,S.gap(a,b)));
     if(close)for(const c of s.crates){
       const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)],post=i=>net.link.has(i);if(post(a)&&post(b))continue;
       const [x,y]=post(a)?along(pipe(b,a),1-on(c,a,b)):along(pipe(a,b),on(c,a,b));if(sight(x,y))parcel(g,x,y,c.kind);
@@ -890,9 +912,9 @@ const siegeGame=(()=>{
     row.sort((a,b)=>a[0]-b[0]);for(const [,fn] of row)fn();
     for(const [a,p] of net.link)if(p>=0)beam(g,a,p,time);
     if(close)for(const c of s.crates){const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)];if(!net.link.has(a)||!net.link.has(b))continue;const top=i=>i===coreAt?122:50,q=on(c,a,b),x=(X(a)+(X(b)-X(a))*q)*Z+H,y=(Y(a)+(Y(b)-Y(a))*q)*Z+H-top(a)+(top(a)-top(b))*q;if(sight(x,y))parcel(g,x,y,c.kind)}
-    if(ranges&&mine)for(const b of s.b)if(b&&S.kinds[b.k].range&&!b.raise)ring(g,X(b.i)*Z+H,Y(b.i)*Z+H,S.reach(s,b)*Z,{cannon:"#ffa32e",gun:"#ffdb5c",tesla:"#86d8fb",laser:"#ff7a54",lamp:"#fff6bd",shield:"#8cf3d0"}[b.k],36);
+    if(ranges&&mine){zone(g,s,served(s),"#6cdcff",0);for(const [k,c] of [["cannon","#ffa32e"],["gun","#ffdb5c"],["tesla","#86d8fb"],["laser","#ff7a54"],["lamp","#fff6bd"],["shield","#8cf3d0"]]){const list=s.b.filter(b=>b?.k===k&&!b.raise).map(b=>[b.i,S.reach(s,b)]);if(list.length)zone(g,s,list,c,.07)}}
     for(const b of near)if(b.k==="shield"&&!b.raise&&(s.power>0||s.mirror)){
-      const x=X(b.i)*Z+H,y=Y(b.i)*Z+H,r=S.reach(s,b)*Z;g.globalCompositeOperation="lighter";g.globalAlpha=b.work>0?.24:.07;g.fillStyle="#3ccbb0";g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=b.work>0?.9:.35;g.strokeStyle="#8cf3d0";g.lineWidth=3;g.setLineDash([18,10]);g.lineDashOffset=-time*24;g.stroke();g.setLineDash([]);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
+      const x=X(b.i)*Z+H,y=Y(b.i)*Z+H,r=S.reach(s,b)*Z;if(b.work>0)zone(g,s,[[b.i,r/Z]],"#8cf3d0",.2);else{g.globalAlpha=.4;A.shine(g,x,y,r*.6,"#3ccbb0",.18)}}
     for(const q of s.shells){
       if(q.t<0)continue;const k=Math.min(1,(q.t+soft*S.STEP)/q.time),x=(q.x+(q.tx-q.x)*k)*Z+H,y=(q.y+(q.ty-q.y)*k)*Z+H-20*(1-k)-Math.sin(k*Math.PI)*(q.raid?0:56);
       ring(g,q.tx*Z+H,q.ty*Z+H,q.r*Z,"#ff8b5a",14);g.fillStyle="#06050e60";g.beginPath();g.ellipse((q.x+(q.tx-q.x)*k)*Z+H,(q.y+(q.ty-q.y)*k)*Z+H,8,5,0,0,7);g.fill();
@@ -931,21 +953,21 @@ const siegeGame=(()=>{
   }
   function ghost(g,s,time){
     const blink=Math.floor(time*4)%2,b=picked();
-    if(b){const x=X(chosen)*Z,y=Y(chosen)*Z,hq=b.k==="core",r=hq?0:S.reach(s,b)||(b.k==="relay"?S.span(s,b):0);frame(g,x,y,blink?"#fff":"#8cf3d0",hq?1:0);if(r){g.globalAlpha=.1;g.fillStyle="#8cf3d0";g.beginPath();g.arc(x+H,y+H,r*Z,0,7);g.fill();g.globalAlpha=1;ring(g,x+H,y+H,r*Z,"#8cf3d0",40)}}
+    if(b){const x=X(chosen)*Z,y=Y(chosen)*Z,hq=b.k==="core",r=hq||b.k==="relay"?S.span(s,b):S.reach(s,b);if(r)zone(g,s,[[chosen,r]],hq||b.k==="relay"?"#6cdcff":"#ffc45c");frame(g,x,y,blink?"#fff":"#8cf3d0",hq?1:0)}
     // The arrow over the chosen building: gold when another press would raise it.
     if(b&&b.k!=="relay"&&!b.raise&&b.lv<S.maxLevel){
       const can=s.ore>=S.upgradePrice(s,b),x=X(chosen)*Z+H,y=Y(chosen)*Z-(b.k==="core"?150:44)-(can?Math.round(Math.abs(Math.sin(time*4))*5):0);
       for(const [c,o] of [[ink,3],[can?"#ffd24a":"#77707c",0]]){g.fillStyle=c;for(let n=0;n<4;n++)g.fillRect(x-4-n*4-o,y+n*4-o,8+n*8+o*2,4+o*2);g.fillRect(x-6-o,y+16-o,12,10+o*2);if(o)g.fillRect(x+6-o,y+16-o,o*2,10+o*2)}
     }
     if(!aimed||cur<0)return;const x=X(cur)*Z,y=Y(cur)*Z;
-    if(tool==="raid"){const ok=s.free||s.rice>=S.powers.raid.rice&&!s.cool.raid;ring(g,x+H,y+H,1.75*Z,ok?"#ff7a54":"#8f8990",26);frame(g,x,y,ok?"#ffd667":"#8f8990");return}
+    if(tool==="raid"){const ok=s.free||s.rice>=S.powers.raid.rice&&!s.cool.raid;zone(g,s,[[cur,1.5]],ok?"#ff7a54":"#8f8990");frame(g,x,y,ok?"#ffd667":"#8f8990");return}
     if(s.g.inCore(cur)){if(!b)frame(g,S.C*Z,s.g.cy*Z,blink?"#fff":"#8cf3d0",1);return}
     if(!tool||s.b[cur]){if(s.b[cur]||tool)frame(g,x,y,blink?"#fff":"#8cf3d0");return}
     const p=S.plan(s,tool,cur),good=p.ok||p.cost>0,c=p.ok?"#ffdb5c":"#8f8990";
     if(good){
       const hook=S.network(s).hook[cur];if(!S.flat(tool)&&hook>=0){if(tool==="relay")beam(g,cur,hook,time);else duct(g,pipe(cur,hook),8,"#ffd66799")}
       g.globalAlpha=p.ok?.85:.45;const i=A.icon(tool);g.drawImage(i,x+H-32,y+H+4-54);g.globalAlpha=1;
-      const r=tool==="relay"?S.span(s,{k:"relay"}):S.reach(s,{k:tool,lv:1});if(r){g.globalAlpha=.1;g.fillStyle=c;g.beginPath();g.arc(x+H,y+H,r*Z,0,7);g.fill();g.globalAlpha=1;ring(g,x+H,y+H,r*Z,c,40)}}
+      const r=tool==="relay"?S.span(s,{k:"relay"}):S.reach(s,{k:tool,lv:1});if(r)zone(g,s,[[cur,r]],tool==="relay"&&p.ok?"#6cdcff":c)}
     frame(g,x,y,p.ok?blink?"#fff":"#8dffb0":"#ff6657");
   }
   // Where a plot of the player's yard is on the screen.
