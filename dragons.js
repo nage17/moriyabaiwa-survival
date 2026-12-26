@@ -9,13 +9,13 @@ function wyrmHeroes(){
 function startWyrms(base){
   const p=leadHero();
   run.enemies=[];run.threats=[];run.waves=[];run.summons=0;if(run.endless)run.waiting=0;
-  const w=run.wyrms={x:run.endless?p.x:0,y:run.endless?p.y:0,bodies:[],fx:[],hp:base.hp};
+  const w=run.wyrms={x:run.endless?p.x:0,y:run.endless?p.y:0,bodies:[],fx:[],hp:base.hp,type:base.type,over:base.over};
   const hp=Math.ceil(base.hp*.2);
   for(let i=0;i<3;i++){
     const a=i*2*Math.PI/3-Math.PI/2;
     run.enemies.push({...base,role:i,hp,maxHp:hp,fire:1.2+i*.88,
       x:fieldBound(p.x+270*Math.cos(a),arena.x-60),y:fieldBound(p.y+270*Math.sin(a),arena.y-60),
-      type:{...base.type,name:wyrmNames[i],sprite:"wyrm"+i,size:47,ink:wyrmColors[i]}});
+      type:{...base.type,name:wyrmNames[i]+(base.over?"EX":""),sprite:"wyrm"+i+(base.over?"Ex":""),size:47,ink:wyrmColors[i]}});
   }
   w.total=3*hp;
 }
@@ -27,6 +27,7 @@ function resolveWyrms(){
     if(e.role==null||e.hp>0)return true;
     if(e.role===3){w.done=true;return true}
     w.bodies.push({x:e.x,y:e.y,role:e.role});
+    overlord.inherit(e);
     run.kills++;earnResearch(100);sample("boom",.17,.2,.76);
     return false;
   });
@@ -37,7 +38,7 @@ function resolveWyrms(){
     if(!run.lab&&!run.ex)run.bossIndex=Math.max(run.bossIndex,Math.floor(run.t/120));
     run.wyrms=null;
   }else if(!w.fused&&w.bodies.length===3){
-    w.merge=0;w.fx=[];run.threats=[];run.waves=[];run.cue=null;
+    w.merge=0;w.fx=[];run.threats=[];run.waves=[];run.cue=null;bossArts.clear();
     ui.notice.hidden=true;run.noticeTime=0;
     naitoNote(58,820,2.35,"triangle",0,.14);
     sample("boom",.2,.2,.65);
@@ -49,9 +50,10 @@ function mergeWyrms(dt){
   if(old<2.4&&w.merge>=2.4){sample("boom",.23,.2,.75);naitoNote(330,32,.95,"sine",0,.2)}
   if(w.merge<3.6)return;
   delete w.merge;w.fused=true;w.bodies=[];
-  const type=enemyTypes[18];
+  const type=w.type||enemyTypes[18];
   run.enemies.push({type,role:3,x:w.x,y:w.y,hp:w.hp*1.5,maxHp:w.hp*1.5,phase:0,fire:1.4,hit:0,
     tuning:{health:1,damage:1,speed:1,tempo:1},charge:0,dx:0,dy:0});
+  if(w.over)run.enemies.at(-1).over=w.over;
   bossCue(run.enemies.at(-1),"enter");updateHud();
 }
 function wyrmAim(e,p){return Math.atan2(p.y-e.y,p.x-e.x)}
@@ -60,7 +62,7 @@ function armWyrm(e,a,d,dt){
   e.armTime=(e.armTime||0)-dt;
   if(e.armTime>0)return;
   const n=e.armIndex||0,id=wyrmArms[n%8];
-  e.armIndex=n+1;e.armTime=e.enraged?.79:1.11;
+  e.armIndex=n+1;e.armTime=(e.enraged?.79:1.11)*(e.beast?.82:1);
   const reach=Math.min(d,360);
   for(const offset of id==="crystal"?[-.32,0,.32]:[0]){
     const shot=id==="bow"||id==="crystal";
@@ -237,6 +239,7 @@ function tickWyrm(e,p,dt){
     sample("beam",.18);
   }
   if(e.role===2)wyrmWave(e,false);
+  if(e.legacy&&e.repeat<=1)overlord.echo(e);
   e.fire=--e.repeat>0?.19:1.95;
 }
 function wyrmOpening(q,a){
@@ -344,12 +347,14 @@ function tickWyrmField(dt){
 }
 
 function wyrmSprite(role,x,y,size,alpha=1){
-  const img=enemyArt[role===3?"fusion":"wyrm"+role].image;
+  const name=role===3?"fusion":"wyrm"+role,img=run.ex?overlord.picture(name):enemyArt[name].image;
+  if(run.ex)size*=role===3?1.22:1.1;
   const k=size/Math.max(img.width,img.height);
   ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;
   ctx.drawImage(img,-k*img.width/2,-k*img.height/2,k*img.width,k*img.height);ctx.restore();
 }
 function drawWyrm(e){
+  if(e.over)overlord.aura(e,e.role===3?118:66);
   const color=wyrmColors[e.role];
   if(e.lock){
     if(e.role===2)pixelRing(e.x,e.y,70+e.fire*55,color,6);
@@ -382,6 +387,7 @@ function drawWyrm(e){
     plot(0,-68,78,8,"#181226");plot(36*(e.hp/e.maxHp-1),-68,72*e.hp/e.maxHp,4,color);
   }
   ctx.restore();
+  if(e.over)overlord.dizzy(e,e.role===3?128:70);
 }
 // Attacks already in flight are drawn separately so they can be outlined.
 const wyrmShots=new Set(["vortex","pollen","shard","venom","ray"]);
@@ -534,18 +540,18 @@ function tickIntelli(e,p,dt){
   if(distance(e,p)>166){e.x+=Math.cos(a)*dt*85;e.y+=Math.sin(a)*dt*85}
   if((e.fire-=dt)<=0){
     if(e.phase++%2===0){
-      const n=e.enraged?32:18;
+      const n=(e.enraged?32:18)+(e.over?6:0);
       for(let i=0;i<n;i++)s.pi.push({x:e.x,y:e.y,a:a+i*2*Math.PI/n,v:i%2?170:233,life:4});
       sample("beam",.14);
     }else{
-      for(let j=0;j<(e.enraged?4:2);j++){
+      for(let j=0;j<(e.enraged?4:2)+(e.over?1:0);j++){
         const dir=s.round++%4,vertical=dir%2===0,sign=dir<2?1:-1;
         s.blocks.push({form:Math.floor(Math.random()*7),vertical,sign,hard:e.enraged,
           offset:j===0?0:(Math.random()-.5)*.66,t:-(e.enraged?1:1.12)-j*(e.enraged?.66:.82)});
       }
       sample("open",.18);
     }
-    e.fire=e.enraged?1.84:2.35;
+    e.fire=(e.enraged?1.84:2.35)*(e.over?.84:1);
   }
   s.pi=s.pi.filter(q=>{
     q.x+=dt*q.v*Math.cos(q.a);q.y+=dt*q.v*Math.sin(q.a);
@@ -582,8 +588,10 @@ function tickIntelli(e,p,dt){
   if(s.blocks.length)run.gems=run.gems.filter(g=>!s.blocks.some(b=>b.t>=0&&blockTouch(b,g,5)));
 }
 function drawIntelli(e){
-  const s=run.exam,img=enemyArt.intelli.image;
+  const s=run.exam,img=e.over?overlord.picture("intelli"):enemyArt.intelli.image;
+  if(e.over)overlord.aura(e,88);
   ctx.drawImage(img,e.x-79,e.y-102,158,210);
+  if(e.over)overlord.dizzy(e,96);
   ctx.save();ctx.textAlign="center";ctx.font="bold 26px monospace";ctx.lineWidth=5;
   for(const q of s.pi){
     ctx.strokeStyle="#26123b";ctx.strokeText("π",q.x,q.y+7);
@@ -615,6 +623,7 @@ function beginQuestion(e){
   s.question=6;s.pi=[];s.x=run.endless?leadHero().x:0;s.y=run.endless?leadHero().y:0;
   run.threats=[];run.waves=[];run.noticeTime=0;ui.notice.hidden=true;
   e.hp=1;e.x=s.x;e.y=s.y-113;
+  if(e.over)overlord.examStart(e);
   wyrmHeroes().forEach((h,i)=>{h.x=s.x;h.y=s.y+75*i;h.bound=h.frost=0});
   sample("level",.16);
 }
@@ -630,6 +639,7 @@ function tickQuestion(dt){
     h.y=s.y+clamp(h.y-s.y+v.y*h.speed*dt,-92,92);
   });
   if((s.question-=dt)>0)return;
+  if(s.final)return overlord.grade(e);
   let missing=false;
   for(const h of wyrmHeroes())if(!answerZone(h,s)){h.hp*=.5;missing=true}
   const revive=missing||Math.random()<.5;
@@ -657,6 +667,7 @@ function drawQuestion(W,H){
     ctx.fillStyle="white";ctx.font="bold 58px sans-serif";ctx.fillText(side<0?"○":"✖",x,s.y+20);
   }
   for(const h of wyrmHeroes())drawPlayer(h);
+  if(s.final){overlord.examText(s);ctx.restore();return}
   ctx.font="bold 17px sans-serif";ctx.fillStyle="#fff9e1";
   ctx.fillText("この後【超難問龍王 インテリズミ】は",s.x,s.y-129,330);
   ctx.fillText("倒れるでしょうか？",s.x,s.y-104);

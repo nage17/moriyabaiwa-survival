@@ -1418,8 +1418,8 @@ function enemyDifficulty(p, seconds, endless, boss) {
 function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if (legendActive() || (index===17 && run.lab?.type!=="17" && !(run.finale && run.difficulty==="hard" && (run.op?.boss===17||run.limit===900||run.ex||run.rush) && run.finalBattle))) return;
   const base = enemyTypes[index];
-  const variant = run.ex && [7,11,13,15,16].includes(index);
-  const type = variant ? {...base, name:base.name+(index===16?" EX":"EX"), sprite:base.sprite+"Ex"} : base;
+  const variant = run.ex && [7,11,12,13,15,16,18,19].includes(index);
+  const type = variant ? {...base, name:base.name+([16,18].includes(index)?" EX":"EX"), sprite:base.sprite+"Ex"} : base;
   const splitSpawn=radius===undefined && run.partner?.hp>0 && run.player.hp>0 &&
     distance(run.player,run.partner)>Math.min(width,height)*.5;
   const p = splitSpawn && Math.random()<.5 ? run.partner : leadHero();
@@ -1473,7 +1473,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
     if(type.boss){tuning.health*=index===17?2:1.45;tuning.tempo*=1.15}
     else for(const key of ["health","damage","speed","tempo"])tuning[key]*=1.5;
   }
-  if(variant)tuning.health*={7:2.35,11:9.7,13:7.6,15:10,16:8}[index];
+  if(variant)tuning.health*={7:2.35,11:9.7,12:5,13:7.6,15:10,16:8,18:1.35,19:5.7}[index];
   if(run.op){
     const {i,rank}=run.op;
     if(type.boss)tuning.health*=rank===6?1.55:1+.06*(rank-1);
@@ -1498,6 +1498,7 @@ function spawnEnemy(index, radius, angle = Math.random() * Math.PI * 2) {
   if(run.op&&run.finalBattle&&index===run.op.boss)bossFactor*=marchBossScale[run.op.i];
   const hp=type.boss?Math.round(scaledHp*(run.op?2:1)*bossFactor):run.op?marchMobHp(run.op,index,rawHp):rawHp;
   run.enemies.push({ x, y, type, tuning, facingRight: p.x > x, hp, maxHp: hp, fire: 1 + Math.random(), phase: 0, hit: 0, charge: 0, dx: 0, dy: 0 });
+  if(overlord.mark(index))run.enemies.at(-1).over=overlord.mark(index);
   if(index===23)fusionStart(run.enemies.at(-1));
   if(index===onigiri.index)onigiri.start(run.enemies.at(-1));
   if(index===22)polarStart(run.enemies.at(-1));
@@ -2016,7 +2017,7 @@ function percentBase(enemy) {
   return run.op&&enemy.type.boss?Math.min(base,enemy.maxHp*marchPercentCap):base;
 }
 function percentShare(enemy) {
-  if(run.ex && ["trinity","master","rocks","tank","hydra"].includes(enemy.type.skill))return enemy.maxHp*.095;
+  if(enemy.over||run.ex && ["trinity","master","rocks","tank","hydra"].includes(enemy.type.skill))return enemy.maxHp*.095;
   if(enemy.role!=null||enemy.type.skill==="intelli")return enemy.maxHp*.14;
   if(["naito","guardArm","mince","onigiri"].includes(enemy.type.skill))return enemy.maxHp*.035;
   if(enemy.type.skill==="polar")return enemy.maxHp*.045;
@@ -2046,6 +2047,7 @@ function drainHeal(p, amount) {
 function incomingDamage(enemy, amount) {
   if(enemy.idCrypt===4)return eight.damage(enemy,amount);
   if(enemy.idCrypt===2||enemy.idCrypt===3)return crypt.sealedHit(enemy,amount);
+  if(enemy.over)return amount*overlord.weak(enemy);
   if(enemy.warden)return enemy.air?0:enemy.armored?amount/1.5:amount;
   if(enemy.reveal>0||enemy.endSignal)return 0;
   if(enemy.on)return onigiri.damage(enemy,amount);
@@ -2595,6 +2597,7 @@ function update(dt) {
     if (enemy.hp <= 0) continue;
     if(enemy.railPush){railMove(enemy,dt);continue}
     if (enemy.dummy||enemy.type.skill==="guardArm") continue;
+    if(enemy.over&&overlord.tick(enemy,target,dt))continue;
     if(["hydra","tank"].includes(enemy.type.skill)){checkBossPhase(enemy);tickFront(enemy,closestHero(enemy),dt);continue;}
     if(enemy.role!=null){tickWyrm(enemy,target,dt);continue}
     if(enemy.type.skill==="intelli"){tickIntelli(enemy,target,dt);continue}
@@ -2677,6 +2680,7 @@ function update(dt) {
   }
 
   bossArts.tick(dt);
+  if(run.ex)overlord.field(dt);
   const captain=run.enemies.find(e=>e.rally&&e.hp>0);
   if(captain){captain.rally=false;callMembers(captain)}
   if(run.wyrms)tickWyrmField(dt);
@@ -4213,6 +4217,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     drawOreField();
     });
     if(bossArts.active())effectsPass(()=>bossArts.paint(false,camera,viewWidth,viewHeight));
+    if(overlord.active())effectsPass(()=>overlord.paint(false,camera,viewWidth,viewHeight));
     for(const enemy of run.enemies){
       if(enemy.type.boss)continue;
       if(!enemy.type.skill&&!enemy.jump&&!enemy.charge&&!enemy.expire){
@@ -4297,6 +4302,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(veil)drawVeil(veil.cast,leadHero());
     });
     if(bossArts.active())effectsPass(()=>outlined(()=>bossArts.paint(true,camera,viewWidth,viewHeight)));
+    if(overlord.active())effectsPass(()=>overlord.paint(true,camera,viewWidth,viewHeight));
     // Shots from the hidden wardens stay above the hero's own auras.
     if(run.op?.depth?.kind===4)crypt.paint(run.op.depth,true);
     if(signal)drawSignal(signal,camera,viewWidth,viewHeight);
@@ -4405,6 +4411,7 @@ function useArt(art,secrets) {
   siegeMusic.unlock(secrets);
   saga.unlock(secrets);
   yopippi.unlock(secrets);
+  overlord.unlock(secrets);
   siegeAvatar.unlock(secrets);
 }
 

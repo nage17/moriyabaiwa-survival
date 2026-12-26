@@ -228,7 +228,7 @@ const bossArts=(()=>{
 
   function key(e){
     if(e.warden)return "warden"+e.idCrypt;
-    return e.role!=null?"fusion":e.type.skill;
+    return e.over?e.over+"Ex":e.role!=null?"fusion":e.type.skill;
   }
   function free(e){
     return e.hp>0&&e.type.boss|| e.hp>0&&e.warden;
@@ -241,6 +241,11 @@ const bossArts=(()=>{
       !["doom","split","break"].includes(e.cast?.kind);
     return run.enemies.find(e=>e.warden&&ok(e))||run.enemies.find(ok);
   }
+  // One shape from a boss that times its own moves. See overlord.js.
+  function add(host,k,x,y,delay,more){
+    (run.arts??={wait:4,next:0,fx:[]}).fx.push({host,k,x,y,t:-delay,delay,life:.3,dmg:15,...k==="ring"?{w:13,from:0,life:1.9}:null,...more});
+  }
+  const clear=()=>{if(run.arts)run.arts.fx=[]};
   const worn=e=>e.enraged||e.hp<=e.maxHp*.5;
   function cast(state,e,p){
     const id=key(e),list=arts[id],hot=worn(e),count=hot?list.length:list.length-1;
@@ -309,10 +314,10 @@ const bossArts=(()=>{
       }
     }
     state.fx=state.fx.filter(f=>f.t<f.life);
-    if(p.hp<=0||p.bound>0||distance(e,p)>620)return;
+    if(p.hp<=0||p.bound>0||distance(e,p)>620||e.over&&overlord.busy(e))return;
     if((state.wait-=dt)>0)return;
     const rank=run.op?.rank||3;
-    state.wait=(worn(e)?6.1:7.6)*(1.14-.045*rank);
+    state.wait=(worn(e)?6.1:7.6)*(1.14-.045*rank)*(e.over?.9:1);
     cast(state,e,p);
     // Give the hero room to read it. The older moves resume at once afterwards.
     if(e.warden)run.op.depth.cd=max(run.op.depth.cd,.4);
@@ -389,7 +394,7 @@ const bossArts=(()=>{
       const look=looks[f.host],on=f.t>=0,[main,light,dark,blast,art]=look;
       if(!live){
         if(f.k==="safe"||f.k==="wedge"){(f.k==="safe"?floorSafe:floorWedge)(f,look);continue}
-        if(on||f.t<-1.25&&f.k!=="wedge")continue;
+        if(on||f.t<-1.25&&f.k!=="wedge"&&!f.early)continue;
         if(f.k==="disc")floorDisc(f,look);
         if(f.k==="beam")floorBeam(f,look);
         if(f.k==="shot")floorShot(f,look);
@@ -436,5 +441,5 @@ const bossArts=(()=>{
     }
   }
   const active=()=>!!run?.arts?.fx.length;
-  return {tick,paint,active,arts};
+  return {tick,paint,active,arts,looks,add,clear};
 })();

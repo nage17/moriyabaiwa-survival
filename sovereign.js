@@ -1,7 +1,8 @@
 "use strict";
 
 function castSovereign(e){
-  const p=leadHero(),stage=[0,3,1,4,2][e.phase++%5];
+  const p=leadHero(),stage=e.over?overlord.order(e):[0,3,1,4,2][e.phase++%5];
+  if(stage>4)return overlord.begin(e,stage);
   e.cast={stage,age:0,count:0,aim:Math.atan2(p.y-e.y,p.x-e.x),
     fury:e.hp<=e.maxHp*.5,marks:[],duration:[2.15,3.45,2.1,1.55,3.6][stage]};
   if(stage===3)prepareRush(e,p);
@@ -131,6 +132,7 @@ function drawSovereign(e){
     }
     ctx.restore();
   }
+  if(e.over){ctx.save();overlord.emperor(e);ctx.restore();ctx.restore();return overlord.dizzy(e,150)}
   for(let j=0;j<10;j++){
     const a=j*Math.PI/5+run.t*.26;
     const b=a+Math.PI*.8;
