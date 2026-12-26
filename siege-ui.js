@@ -154,7 +154,8 @@ const siegeGame=(()=>{
     const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;
     // Beyond two dots per point, or on a very large screen, more dots cost a lot and show nothing.
     // 低 draws few dots, so that at the usual size one dot of the art is one dot of the canvas; the browser enlarges the rest.
-    const old=dpr,[most,dots]=[[Math.min(w,h)<560?.8:.7,.55e6],[1.5,2.6e6],[2,4.2e6],[3,8.3e6]][look];dpr=Math.min(window.devicePixelRatio||1,most,Math.max(look?1:.5,Math.sqrt(dots/(w*h))));if(old!==dpr&&!cam.fresh)cam.fresh=cam.z*Z/old;
+    const old=dpr,[most,dots]=[[Math.min(w,h)<560?.8:.7,.55e6],[1.5,2.6e6],[2,4.2e6],[3,8.3e6]][look];// 最大 is drawn finer than an ordinary screen, and the browser brings it down: smooth edges without a blur.
+    const own=window.devicePixelRatio||1,fine=look>2&&siegeHD.pack&&siegeLux.works?Math.max(1.5,own):own;dpr=Math.min(fine,most,Math.max(look?1:.5,Math.sqrt(dots/(w*h))));if(old!==dpr&&!cam.fresh)cam.fresh=cam.z*Z/old;
     dom.view.width=Math.round(w*dpr);dom.view.height=Math.round(h*dpr);
     if(!steps().includes(cam.z)||cam.fresh){const want=cam.fresh>1?cam.fresh:!look?Z/dpr:Math.min(w,h)<560?80:116;goal=null;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
     hold();draw();
@@ -395,7 +396,7 @@ const siegeGame=(()=>{
   // A machine that cannot keep up is told, once, where the lighter picture is.
   function weary(ms){
     if(match.done||document.hidden||dom.sheet.open||look===0||tired<0)return;
-    tired=ms>30?tired+1:Math.max(0,tired-2);if(tired>150&&siegeLux.on){tired=0;siegeLux.rest();say("重いため、立体の光を休ませました。画質の「最大」を押すと戻ります",6)}
+    tired=ms>30?tired+1:Math.max(0,tired-2);if(tired>150&&siegeLux.on){tired=0;siegeLux.rest();fit();say("重いため、陰と影を休ませました。画質の「最大」を押すと戻ります",6)}
     if(tired>150){tired=-1;say(padOn()?"カクつく時は、メニューの「画質」を下げてください":"カクつく時は、右下のメニューで「画質」を下げられます",6)}
   }
   function loop(now){
@@ -1619,7 +1620,7 @@ const siegeGame=(()=>{
   function duct(g,p,wide,c,dy=0){g.fillStyle=c;for(let n=1;n<p.list.length;n++){const [x,y]=p.list[n-1],[u,v]=p.list[n];g.fillRect(Math.min(x,u)-wide/2,Math.min(y,v)-wide/2+dy,Math.abs(u-x)+wide,Math.abs(v-y)+wide)}}
   // Collars every half plot, so the pipe reads as bolted together.
   function collars(g,p){for(let n=1;n<p.list.length;n++){const [x,y]=p.list[n-1],[u,v]=p.list[n],flat=y===v,l=Math.abs(u-x)+Math.abs(v-y);for(let d=16;d<l;d+=32){const a=x+Math.sign(u-x)*d,b=y+Math.sign(v-y)*d;g.fillStyle="#0d0e17";flat?g.fillRect(a-4,b-10,8,20):g.fillRect(a-10,b-4,20,8);g.fillStyle="#8fa9bd";flat?g.fillRect(a-3,b-9,6,18):g.fillRect(a-9,b-3,18,6);g.fillStyle="#f4fff4";flat?g.fillRect(a-3,b-9,2,10):g.fillRect(a-9,b-3,10,2)}}}
-  function beam(g,a,b,time){if(!look){const p=i=>[X(i)*Z+H,Y(i)*Z+H-(i===match.me.g.core?122:50)];streak(g,[p(a),p(b)],"#8fe0f4",3,.8);return}const top=i=>i===match.me.g.core||i===S.at(S.C,match.me.g.cy)?122:50,p=[[X(a)*Z+H,Y(a)*Z+H-top(a)],[X(b)*Z+H,Y(b)*Z+H-top(b)]];g.globalCompositeOperation="lighter";streak(g,p,"#2a9cd0",12,.22+.06*Math.sin(time*3));streak(g,p,"#54c8f0",5,.5);streak(g,p,"#d8ffff",2,.9);g.globalCompositeOperation="source-over";const t=time*.6%1;g.fillStyle="#fff";g.fillRect(Math.round(p[0][0]+(p[1][0]-p[0][0])*t)-3,Math.round(p[0][1]+(p[1][1]-p[0][1])*t)-3,6,6)}
+  function beam(g,a,b,time){if(!look){const p=i=>[X(i)*Z+H,Y(i)*Z+H-(i===match.me.g.core?122:50)];streak(g,[p(a),p(b)],"#8fe0f4",3,.8);return}const top=i=>i===match.me.g.core||i===S.at(S.C,match.me.g.cy)?122:50,p=[[X(a)*Z+H,Y(a)*Z+H-top(a)],[X(b)*Z+H,Y(b)*Z+H-top(b)]];g.globalCompositeOperation="lighter";const thin=look>2&&A.rich;streak(g,p,"#2a9cd0",thin?6:12,thin?.14:.22+.06*Math.sin(time*3));streak(g,p,"#54c8f0",thin?3:5,.5);streak(g,p,"#d8ffff",2,.9);g.globalCompositeOperation="source-over";const t=time*.6%1;g.fillStyle="#fff";g.fillRect(Math.round(p[0][0]+(p[1][0]-p[0][0])*t)-3,Math.round(p[0][1]+(p[1][1]-p[0][1])*t)-3,6,6)}
 
   // ---- Loose bits: smoke, sparks, splinters. World dots, thrown away when they die.
   const bits=[];
@@ -1653,7 +1654,7 @@ const siegeGame=(()=>{
     for(const b of bits){const a=1-b.t/b.life;if(b.smoke)A.put(g,"puff"+Math.min(7,Math.floor(b.t/b.life*8)),b.x,b.y,b.z);else{g.globalAlpha=Math.min(1,a*2);g.fillStyle=b.c;g.fillRect(Math.round(b.x),Math.round(b.y),b.z,b.z)}}g.globalAlpha=1;
     A.traces(g,null);
     if(deep&&!match.solo)for(const y of match.yards)if(!y.team)for(const r of y.s.spans)for(const x of [N*Z+14,(N+BANK)*Z-14])light(x,(r+y.oy)*Z-22,150,"#ffc070",.8);
-    if(deep&&siegeLux.paint(g,{ox,oy,z,time,dusk:dusk(match.me),lights,sharp:!!tool||!!flagging||desk}));
+    if(deep&&siegeLux.paint(g,{ox,oy,z,time,dusk:dusk(match.me),lights}));
     else if(look)glowing(g,time,W,V,ox,oy);
     else{const n=dusk(match.me);if(n){g.setTransform(1,0,0,1,0,0);g.globalAlpha=.42*n;g.fillStyle="#1c2466";g.fillRect(0,0,W,V);g.globalAlpha=1}}
     signs(g,time);if(match.pair)flags(g,time);A.far(false);ahead();
@@ -1754,6 +1755,11 @@ const siegeGame=(()=>{
     g.scale(q,q);g.translate(-x0,-y0);
     for(const [t,col,dy] of [[22,"#06050e60",4],[20,"#0d0e17",0],[16,"#2c3458",0],[12,"#46558a",-1],[5,"#8098c8",-3],[3,"#1c2240",4]])for(const p of lines)duct(g,p,t,col,dy);
     for(const p of lines)collars(g,p);for(const r of rails)A.track(g,...r);for(const l of links)A.put(g,...l);
+    // Pipes and rails lie on top of a pond, so the shape of the ground has to know them.
+    if(c.shape&&lines.length+rails.length){
+      const own=make("canvas"),d=own.getContext("2d",{alpha:false}),k=c.shape.width/L;own.width=own.height=c.shape.width;d.drawImage(c.shape,0,0);d.scale(k,k);d.translate(-x0,-y0);d.strokeStyle="rgb(128,128,7)";d.lineJoin="round";
+      for(const [w,list] of [[22,lines.map(p=>p.list)],[30,rails.map(([a,b,u,v])=>[[a,b],[u,v]])]]){d.lineWidth=w;for(const l of list){d.beginPath();for(const q of l)d.lineTo(...q);d.stroke()}}c.shape=own;
+    }
     return c;
   }
   // Between pictures, the soil nobody has looked at yet is laid ahead of time, so that moving and shrinking the view never waits.

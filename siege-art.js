@@ -172,6 +172,30 @@ const siegeArt=(()=>{
   const rgb=c=>parseInt(c.slice(1),16),swap=v=>(255<<24|(v&255)<<16|v&65280|v>>16)>>>0,tint=c=>swap(rgb(c));
   const hues=crags.map(l=>l.map(tint)),grass=["#33422a","#46592f","#627440","#84934f"].map(tint),snow=["#8fabc4","#c3d6e4","#e6f1f8","#ffffff"].map(tint),line=tint("#100f1e");
   const mix=(a,b,t)=>{if(t<=0)return a;if(t>=1)return b;const k=t*256|0,q=256-k;return ((255<<24)|(((a>>16&255)*q+(b>>16&255)*k>>8)<<16)|(((a>>8&255)*q+(b>>8&255)*k>>8)<<8)|((a&255)*q+(b&255)*k>>8))>>>0},blend=(l,f)=>{const i=Math.floor(f);return mix(l[i],l[Math.min(l.length-1,i+1)],f-i)};
+  // The mountain of 最大. Every dot is worked out for the place on the rock it shows, also on a steep wall: from the front to the
+  // back, and only what nothing hides. Layers of stone, cracks and chips are cut into the rock before the light falls on it.
+  function cliff(s,rock,x0,row,from,REACH,W,tall,out,out2){
+    const {high,w}=rock,so=soil(s),pal=hues[s.style],n3=so.n,m3=so.m;let l=W,t=tall,e=0,f=0;
+    for(let i=0;i<W;i++){
+      let top=REACH+FINE+1,ran=false;
+      for(let j=FINE-1;j>=0;j--){
+        const n=(from+j)*w+i+PAD*FINE,h=high[n];if(!h){top=Math.min(top,ran?top:REACH+j+1);continue}
+        const low=Math.min(top,REACH+j+1),head=Math.max(0,REACH+j-Math.round(h));if(head>=low){ran=true;continue}
+        const a=-(high[n+3]-high[n-3])/6,b=-((high[n+3*w]||0)-(high[n-3*w]||0))/6,q=1/Math.sqrt(a*a+b*b+1),nx=a*q,ny=b*q,nz=q,x=x0+i/FINE,y=row+j/FINE,wall=1-nz;
+        for(let v=head;v<low;v++){
+          const z=REACH+j-v,Y=y*2+z/26,bend=(n3(x*2.2,y*1.4)-.5)*26,layer=(z+bend)/9,k=layer-Math.floor(layer),bed=m3(Math.floor(layer)*3.7+5,x*1.3)-.5;
+          const lump=(n3(x*5,Y*5)-.5)*.62,chip=(m3(x*15,Y*15)-.5)*.42,fine=(n3(x*41,Y*41)-.5)*.26,crack=Math.abs(m3(x*3.1+9,Y*2.6)-.5)<.018+.02*wall?.8:0,ledge=k<.16?-.55*wall:k>.84?.42*wall:0;
+          const lit=Math.max(-.25,nx*-.60+ny*-.12+nz*.66+Math.max(0,ny)*.30),sh=Math.max(.2,Math.min(6,1.15+lit*4.6+Math.min(1,h/90)*.75+lump+chip+fine+bed*.9*wall+ledge-crack-Math.max(0,1-z/11)*.7));
+          let ink=blend(pal,sh);
+          if(s.style===0){const on=(nz*46-z*.62+(so.rough(x*3,y*3)-.5)*30+lump*16-14)/7;if(on>0)ink=mix(ink,blend(grass,Math.max(0,Math.min(3,sh-1.7))),on)}
+          else if(s.style===1){const on=(nz*70-34+z*.25+(so.rough(x*3,y*3)-.5)*24)/9;if(on>0)ink=mix(ink,blend(snow,Math.max(0,Math.min(3,sh-1.6))),on)}
+          out[v*W+i]=ink;if(out2)out2[v*W+i]=(255<<24|Math.min(250,z*1.25)<<16|128+ny*127<<8|128+nx*127)>>>0;
+        }
+        ran=true;top=head;if(i<l)l=i;if(i>e)e=i;if(head<t)t=head;if(low>f)f=low;
+      }
+    }
+    return [l,t,e,f];
+  }
   // One strip serves every block.
   let strip=null,dots=null,strip2=null,dots2=null;
   function ridge(g,s,rock,x0,y0,row,sg=null){
@@ -180,22 +204,19 @@ const siegeArt=(()=>{
     const REACH=144/S2,top=(row-y0)*FINE-REACH,tall=REACH+FINE+2,c=strip||=Object.assign(document.createElement("canvas"),{width:W,height:tall}),q=c.getContext("2d",{willReadFrequently:true}),img=dots||=q.createImageData(W,tall),out=new Uint32Array(img.data.buffer);out.fill(0);
     const own=sg&&(strip2||=Object.assign(document.createElement("canvas"),{width:W,height:tall})),q2=own?.getContext("2d",{willReadFrequently:true}),img2=own&&(dots2||=q2.createImageData(W,tall)),out2=own&&new Uint32Array(img2.data.buffer);out2?.fill(0);
     let l=W,t=tall,e=0,f=0;// the part of the strip in use
-    for(let j=0;j<FINE;j++)for(let i=0;i<W;i++){
+    if(U>1)[l,t,e,f]=cliff(s,rock,x0,row,from,REACH,W,tall,out,out2);
+    else for(let j=0;j<FINE;j++)for(let i=0;i<W;i++){
       const n=(from+j)*w+i+PAD*FINE,h=high[n];if(!h)continue;
-      const o=S2>2?1:2,dx=(high[n+o]-high[n-o])*(U>1?2:1),dy=((high[n+o*w]||0)-(high[n-o*w]||0))*(U>1?2:1),x=x0+i/FINE,y=row+j/FINE;
+      const o=S2>2?1:2,dx=high[n+o]-high[n-o],dy=(high[n+o*w]||0)-(high[n-o*w]||0),x=x0+i/FINE,y=row+j/FINE;
       // Light from the top left; steps of shade, never a smooth blend.
       const up=Math.min(1,h/80),tilt=Math.max(-1,Math.min(1,dx*.085-dy*.012)),grain=(so.m(x*11,y*11)-.5)*.9;
-      let ink;const sh=Math.max(1,Math.min(6,2.7+tilt*2.5+up*1.1+grain)),k=Math.round(sh);
-      if(U>1){
-        // At 最大 the shades run into each other.
-        ink=blend(pal,sh);if(s.style===0)ink=mix(ink,blend(grass,Math.max(0,Math.min(3,sh-2))),(34+(so.rough(x*3,y*3)-.5)*34-h)/7+.5);else if(s.style===1)ink=mix(ink,blend(snow,Math.max(0,Math.min(3,sh-2))),(h-30-(so.rough(x*3,y*3)-.5)*30)/7+.5);
-      }else{ink=pal[k];
+      let ink;const k=Math.round(Math.max(1,Math.min(6,2.7+tilt*2.5+up*1.1+grain)));
+      ink=pal[k];
       if(s.style===0&&h<34+(so.rough(x*3,y*3)-.5)*34)ink=grass[Math.max(0,Math.min(3,k-2))];
-      else if(s.style===1&&h>30+(so.rough(x*3,y*3)-.5)*30)ink=snow[Math.max(0,Math.min(3,k-2))];}
+      else if(s.style===1&&h>30+(so.rough(x*3,y*3)-.5)*30)ink=snow[Math.max(0,Math.min(3,k-2))];
       const foot=!high[n+w]||!high[n+1]||!high[n-1];if(foot&&h<14&&U>=1)ink=line;
       const head=REACH+j-Math.round(h/S2),low=REACH+j+1;
       for(let v=Math.max(0,head);v<low;v++)out[v*W+i]=ink;
-      if(out2){const a=-(high[n+3]-high[n-3])/6,b=-((high[n+3*w]||0)-(high[n-3*w]||0))/6,l=127/Math.sqrt(a*a+b*b+1),face=(255<<24|128+b*l<<8|128+a*l)>>>0;for(let v=Math.max(0,head);v<low;v++)out2[v*W+i]=face|Math.min(250,(low-1-v)*1.25)<<16}
       if(i<l)l=i;if(i>e)e=i;if(head<t)t=head;if(low>f)f=low;
     }
     // A dark rim against the ground, but not where the mountain goes on behind.
@@ -210,7 +231,9 @@ const siegeArt=(()=>{
   }
   // The stray boulders of the red land, in its own colour.
   function boulder(name){const o=single(name),c=make("red"+name,o.width,o.height,g=>{g.drawImage(o,0,0);g.globalCompositeOperation="color";g.fillStyle="#8b5843";g.fillRect(0,0,o.width,o.height);g.globalCompositeOperation="destination-in";g.drawImage(o,0,0)});c.box=o.box;return c}
-  const texture=name=>{const u=big(name);if(u)return make("tx"+name,u[3],u[4],(g,c)=>{c.q=2;g.drawImage(rich.base.pages[u[0]][0],u[1],u[2],u[3],u[4],0,0,u[3],u[4])});return name==="calm"?calm():make("tx"+name,map[name][2],map[name][3],g=>g.drawImage(image,...map[name].slice(0,4),0,0,map[name][2],map[name][3]))};
+  // The soils of 最大 lie on a sheet of their own, each 8 plots wide: pack_ground.py.
+  const soils=["g0a","g0b","g1a","g1b","g2a","g2b","cob"];
+  const texture=name=>{const own=rich?.base.land?soils.indexOf(name):-1;if(own>=0)return make("tx"+name,1024,1024,(g,c)=>{c.q=2;g.drawImage(rich.base.land,own%4*1024,(own>>2)*1024,1024,1024,0,0,1024,1024)});const u=big(name);if(u)return make("tx"+name,u[3],u[4],(g,c)=>{c.q=2;g.drawImage(rich.base.pages[u[0]][0],u[1],u[2],u[3],u[4],0,0,u[3],u[4])});return name==="calm"?calm():make("tx"+name,map[name][2],map[name][3],g=>g.drawImage(image,...map[name].slice(0,4),0,0,map[name][2],map[name][3]))};
   const tiled=(g,name)=>{const c=texture(name),p=g.createPattern(c,"repeat");if(c.q)p.setTransform?.(new DOMMatrix().scale(1/c.q));return p};
   // Names a block of soil, with the plots that were cleared in it or beside it.
   const plate=(s,bx,by)=>[s.seed,s.style,+s.flip,s.g.h,s.side,bx,by,...s.dug.filter(i=>{const x=S.X(i)-bx*BLOCK,y=S.Y(i)-by*BLOCK;return x>-4&&x<BLOCK+4&&y>-4&&y<BLOCK+4})].join();
@@ -247,8 +270,9 @@ const siegeArt=(()=>{
     };
     yield* cut(so.dirt,"g"+s.style+"b","#0a081438","#fff4d81e");yield* cut(so.plaza,"cob","#0a081470","#fff4d830");yield* cut(so.water,"calm",["#c9b98a","#eef8fa","#b98d68"][s.style],["#5a4a3c","#8fb4cc","#4a3030"][s.style]);
     // The plots: a groove along the top and left of each one, with light caught on its far side.
-    g.fillStyle="#0a081499";for(let n=0;n<W;n+=Z){g.fillRect(n,0,2,W);g.fillRect(0,n,W,2)}
-    g.fillStyle="#fff4d82a";for(let n=0;n<W;n+=Z){g.fillRect(n+2,0,2,W);g.fillRect(0,n+2,W,2)}
+    // At 最大 it is only a hint, so that the land reads as one.
+    const line=U>1?1:2;g.fillStyle=U>1?"#0a081458":"#0a081499";for(let n=0;n<W;n+=Z){g.fillRect(n,0,line,W);g.fillRect(0,n,W,line)}
+    g.fillStyle=U>1?"#fff4d814":"#fff4d82a";for(let n=0;n<W;n+=Z){g.fillRect(n+line,0,line,W);g.fillRect(0,n+line,W,line)}
     // The shade of a mountain, and the dark floor of a wood.
     const mass=masses(s),part=kind=>(x,y)=>s.g.inside(x,y)&&s.map[S.at(x,y)]===S.ROCK&&(kind==="wood")===(mass.get(S.at(x,y))==="wood"),hill=part("hill"),wood=part("wood");
     let rocky=false;for(let y=y0-1;y<=y0+BLOCK;y++)for(let x=x0-1;x<=x0+BLOCK;x++)rocky||=hill(x,y)||wood(x,y);

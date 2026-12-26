@@ -1,13 +1,13 @@
 "use strict";
-// 工区対抗戦「最大」画質の光。HD-2Dのように、ドット絵に立体の影、灯りのにじみ、水の映りこみ、奥行きのぼかしを重ねる。
+// 工区対抗戦「最大」画質の光。HD-2Dのように、ドット絵に立体の影と、水の映りこみを重ねる。光は絵を見せるためのもので、絵より目立たせない。
 // The match is drawn on its canvas as before (A). Beside it siege-art.js draws the shape of everything (D): which way each dot
 // faces and how high it stands. From the two, this file works out the light, and puts the finished picture back on the canvas.
 const siegeLux=(()=>{
   const K=.8,MOST=200;// K: how much height lifts a dot on the screen, as in forge.cpp
-  let gl=null,canvas=null,shape=null,deep=null,broken=false,W=0,V=0,w=0,h=0,progs={},tex={},blooms=[],quad=null,lamps=null,lampData=null,lampAt=null,focus=1,was=0,losses=0;
+  let gl=null,canvas=null,shape=null,deep=null,broken=false,W=0,V=0,w=0,h=0,progs={},tex={},blooms=[],quad=null,lamps=null,lampData=null,lampAt=null,losses=0;
   const head=`#version 300 es
 precision highp float;precision highp sampler2D;
-uniform sampler2D A,D,E,S,B,F;uniform vec2 full,half_,org;uniform float zoom,time,dusk,dof;
+uniform sampler2D A,D,E,S,B;uniform vec2 full,half_,org;uniform float zoom,time,dusk;
 const float K=.8;const vec3 SUN=vec3(-.590,-.310,.745);
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -30,11 +30,10 @@ const vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));out vec2 uv;void main
       float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),shade=0.;
       for(int i=0;i<26;i++){float k=float(i)+.35+j*.9,t=3.2*k+.24*k*k;vec3 q=P+SUN*t;if(q.z>235.)break;vec2 u=(vec2(q.x,q.y-K*q.z)*zoom+org)/full;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)break;float up=high(u)-q.z;shade=max(shade,smoothstep(1.,6.,up)*(1.-smoothstep(70.,110.,up)));if(shade>.98)break;}
       float ao=0.;for(int i=0;i<8;i++){float a=float(i)*.785+j*.6;for(float r=9.;r<30.;r+=17.){vec2 u=uv+vec2(cos(a),sin(a)*.8)*r*zoom/full;ao+=clamp((high(u)-s.z-5.)/46.,0.,1.);}}ao=1.-min(.62,ao*.085);
-      float wrap=clamp((dot(s.n,SUN)+.42)/(SUN.z+.42),0.,1.28);
-      float cloud=mix(.70,1.06,smoothstep(.34,.60,fbm(p*.0021+vec2(time*.012,time*.007))));
-      vec3 sun=mix(vec3(1.80,1.42,.94),vec3(.13,.20,.40),dusk),sky=mix(vec3(.25,.33,.53),vec3(.060,.088,.20),dusk);
+      float wrap=clamp((dot(s.n,SUN)+.42)/(SUN.z+.42),0.,1.22);
+      vec3 sun=mix(vec3(.80,.755,.67),vec3(.20,.24,.34),dusk),sky=mix(vec3(.43,.45,.50),vec3(.17,.20,.29),dusk);
       float fill=.82+.38*max(0.,s.n.y)+.10*s.n.z;
-      o=vec4(sky*fill*ao+sun*wrap*(1.-shade*.94)*cloud*mix(1.,ao,.4),1.-shade);}`],
+      o=vec4(sky*fill*ao+sun*wrap*(1.-shade*.9)*mix(1.,ao,.4),1.-shade);}`],
     // One lamp, one square. Its light falls on what faces it, and the large ones throw shadows.
     lamp:[`#version 300 es
 uniform vec2 full,org;uniform float zoom;layout(location=0)in vec4 a;layout(location=1)in vec4 c;flat out vec4 A_,C_;out vec2 uv;
@@ -45,21 +44,19 @@ void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;uv=((a.xy+q*a.z)*zoo
       else if(C_.a>.5&&l>26.){float shade=0.;for(int i=1;i<9;i++){float t=l*(float(i)-.35)/9.;vec3 q=P+s.n*2.5+d*t;if(l-t<22.)break;vec2 u=(vec2(q.x,q.y-K*q.z)*zoom+org)/full;float k=high(u)-q.z;shade=max(shade,smoothstep(2.,8.,k)*(1.-smoothstep(38.,62.,k)));}lit*=1.-.82*shade;}
       o=vec4(C_.rgb*fall*lit,0);}`],
     lit:"",// see below
-    glow:[plain,head+out1+`in vec2 uv;uniform vec2 px;uniform float first;void main(){vec3 c=vec3(0);float n=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){float k=float((2-abs(x))*(2-abs(y)));vec3 v=texture(S,uv+vec2(x,y)*px).rgb;if(first>.5){float m=max(v.r,max(v.g,v.b));v*=smoothstep(.72,1.7,m);k/=1.+m*.5;}c+=v*k;n+=k;}o=vec4(min(c/n,vec3(12)),1);}`],
+    glow:[plain,head+out1+`in vec2 uv;uniform vec2 px;uniform float first;void main(){vec3 c=vec3(0);float n=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){float k=float((2-abs(x))*(2-abs(y)));vec3 v=texture(S,uv+vec2(x,y)*px).rgb;if(first>.5){float m=max(v.r,max(v.g,v.b));v*=smoothstep(1.0,2.2,m);k/=1.+m*.5;}c+=v*k;n+=k;}o=vec4(min(c/n,vec3(12)),1);}`],
     rise:[plain,head+out1+`in vec2 uv;uniform vec2 px;uniform float gain;void main(){vec3 c=vec3(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)c+=texture(S,uv+vec2(x,y)*px).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.*gain,1);}`],
-    // The far edge above and the near edge below go out of focus, as in a photograph of a small model.
-    blur:[plain,head+out1+`in vec2 uv;void main(){float k=smoothstep(.27,.52,abs(uv.y-.5))*dof,r=k*min(full.y,full.x*1.2)*.0052;vec3 c=vec3(0);float n=0.;for(int i=0;i<26;i++){float f=float(i)+.5,a=f*2.39996;vec2 q=vec2(cos(a),sin(a))*sqrt(f/26.)*r;vec3 v=texture(S,uv+q/full).rgb;float m=1.+min(5.,dot(v,vec3(.4)));c+=v*m;n+=m;}o=vec4(c/n,k);}`],
     last:""
   };
   const lit=`
 vec3 paint(vec2 uv){vec3 a=texture(A,uv).rgb;return a*a;}
 // Many lamps together do not burn a hole in the picture: beyond a point, more light adds less.
-vec3 light(vec2 uv){vec2 e=1.4/half_;vec3 l=(texture(E,uv).rgb*2.+texture(E,uv+vec2(e.x,e.y*.4)).rgb+texture(E,uv+vec2(-e.x,-e.y*.4)).rgb+texture(E,uv+vec2(-e.x*.4,e.y)).rgb+texture(E,uv+vec2(e.x*.4,-e.y)).rgb)/6.;return l/(1.+max(0.,max(l.r,max(l.g,l.b))-mix(1.45,.55,dusk))*mix(.62,.95,dusk));}
+vec3 light(vec2 uv){vec2 e=1.4/half_;vec3 l=(texture(E,uv).rgb*2.+texture(E,uv+vec2(e.x,e.y*.4)).rgb+texture(E,uv+vec2(-e.x,-e.y*.4)).rgb+texture(E,uv+vec2(-e.x*.4,e.y)).rgb+texture(E,uv+vec2(e.x*.4,-e.y)).rgb)/6.;return l/(1.+max(0.,max(l.r,max(l.g,l.b))-mix(1.45,.70,dusk))*mix(.62,.95,dusk));}
 vec3 shown(vec2 uv){vec3 a=paint(uv),l=light(uv);
   float m=dot(sqrt(a),vec3(.3,.59,.11)),top=max(a.r,max(a.g,a.b)),low=min(a.r,min(a.g,a.b)),self=smoothstep(.58,.80,m)*smoothstep(.46,.70,1.-sqrt(low/(top+.001)));
   // The grain of soil and stone catches the light from one side.
   vec2 e=1./full;float g=dot(texture(A,uv-e*1.2).rgb-texture(A,uv+e*1.2).rgb,vec3(.33));
-  return a*l*(1.-clamp(g,-.3,.3)*.9)+a*self*mix(.55,1.5,dusk);}
+  return a*l*(1.-clamp(g,-.3,.3)*.9)+a*self*mix(.10,.75,dusk);}
 vec3 scene(vec2 uv){vec3 c=shown(uv);Spot s=spot(uv);if(s.wet<.02)return c;
   vec2 p=land(uv);vec3 n=ripple(p),a=paint(uv+n.xy*2.2*zoom/full),l=light(uv);float haze=fbm(p*.004+vec2(time*.02,-time*.015));
   // What stands behind the water is mirrored in it; otherwise it shows the sky.
@@ -67,24 +64,21 @@ vec3 scene(vec2 uv){vec3 c=shown(uv);Spot s=spot(uv);if(s.wet<.02)return c;
   for(int i=1;i<20;i++){float t=float(i)*4.6;vec2 u=(vec2(p.x+n.x*t*.55,p.y-2.*K*t+n.y*t*.5)*zoom+org)/full;if(u.y<0.)break;float up=high(u);if(up>t-3.&&up<t+26.){back=mix(shown(u)*.85,sky,.12);break;}}
   float glint=pow(max(0.,dot(n,normalize(SUN+vec3(0,.62,.78)))),260.)*step(.5,texture(E,uv).a);
   float spark=smoothstep(.62,.92,vn(p*vec2(.11,.42)+vec2(time*.7,-time*.5))*vn(p*vec2(.05,.16)-time*.3)*1.5)*(.3+.7*haze);
-  vec3 w=a*l*.40+back*(.34+.5*smoothstep(-.12,.25,n.y))+mix(vec3(1.5,1.25,.9),vec3(.35,.45,.7),dusk)*(glint*1.2+spark*.42*texture(E,uv).a)+max(vec3(0),l-mix(vec3(1.9),vec3(.35),dusk))*.10;
+  vec3 w=a*l*.40+back*(.34+.5*smoothstep(-.12,.25,n.y))+mix(vec3(1.5,1.25,.9),vec3(.35,.45,.7),dusk)*(glint*.35+spark*.14*texture(E,uv).a)+max(vec3(0),l-mix(vec3(1.9),vec3(.35),dusk))*.10;
   return mix(c,w,s.wet);}
 `;
   code.lit=[plain,head+out1+lit+`in vec2 uv;void main(){o=vec4(min(scene(uv),vec3(14)),1);}`];
   code.last=[`#version 300 es
 const vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));out vec2 uv;void main(){vec2 p=P[gl_VertexID];uv=vec2(p.x,-p.y)*.5+.5;gl_Position=vec4(p,0,1);}`,head+out1+lit+`in vec2 uv;
-vec3 film(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+// Up to .7 a colour stays as painted; only what is brighter is eased in below white.
+vec3 film(vec3 x){vec3 y=max(vec3(0),x-.7);return min(x,vec3(.7))+.3*y/(y+.3);}
 void main(){
-  vec4 f=texture(F,uv);float k=smoothstep(.015,.22,f.a);vec3 c=k>.995?f.rgb:mix(scene(uv),f.rgb,k);
-  c+=texture(B,uv).rgb*mix(.34,.62,dusk);
-  // Shafts of light through the clouds, and dust that drifts in them.
-  vec2 p=land(uv),q=uv*vec2(full.x/full.y,1.);float s=q.x*.80-q.y*.60+org.x/full.y*.12,ray=smoothstep(.42,.86,vn(vec2(s*3.4+time*.022,1.7))*.62+vn(vec2(s*9.5-time*.034,5.1))*.38)*(1.-smoothstep(.05,1.05,q.y*.8+q.x*.18));
-  c+=mix(vec3(.40,.31,.17),vec3(.050,.085,.18),dusk)*ray*.85;
-  float dust=0.;for(int i=0;i<2;i++){float g=i==0?118.:67.;vec2 m=p/g+vec2(time*(.05+.03*float(i)),-time*.045),id=floor(m),r=fract(m)-.5;float v=hash(id+float(i)*17.);if(v>.55){vec2 o2=vec2(hash(id+3.),hash(id+9.))*.7-.35;float d=length(r-o2)*g;dust+=smoothstep(3.4-float(i),.3,d)*(.35+.65*sin(time*(.6+v)+v*40.)*.5+.3);}}
-  c+=dust*mix(vec3(.55,.45,.26),vec3(.20,.36,.55),dusk)*(.35+ray)*.55;
-  c=film(c*mix(1.08,1.22,dusk));c=sqrt(c);
-  float m=dot(c,vec3(.3,.59,.11));c=mix(vec3(m),c,1.12);c+=mix(vec3(-.012,.0,.022),vec3(.016,.006,-.016),smoothstep(.15,.75,m));
-  vec2 v=uv-.5;c*=1.-smoothstep(.26,.82,length(v*vec2(1.,.92)))*.52;
+  vec3 c=scene(uv);
+  // A little more edge where the art is finer than the screen.
+  vec2 e=1./full;vec3 m4=(paint(uv+vec2(e.x,0))+paint(uv-vec2(e.x,0))+paint(uv+vec2(0,e.y))+paint(uv-vec2(0,e.y)))*.25,here=paint(uv);float g4=dot(here-m4,vec3(.33))/(dot(here,vec3(.33))+.06);c*=1.+clamp(g4,-.35,.35)*.42;
+  c+=texture(B,uv).rgb*mix(.05,.16,dusk);
+  c=sqrt(film(c));float m=dot(c,vec3(.3,.59,.11));c=mix(vec3(m),c,1.06);
+  vec2 v=uv-.5;c*=1.-smoothstep(.26,.82,length(v*vec2(1.,.92)))*.16;
   c+=(hash(gl_FragCoord.xy+fract(time))-.5)/255.;o=vec4(c,1);}`];
 
   function build([v,f]){
@@ -106,7 +100,7 @@ void main(){
   const toss=s=>{if(!s)return;gl.deleteTexture(s.t);if(s.f)gl.deleteFramebuffer(s.f)};
   function size(a,b){
     W=canvas.width=a;V=canvas.height=b;w=shape.width=Math.ceil(a/2);h=shape.height=Math.ceil(b/2);for(const k in tex)toss(tex[k]);blooms.forEach(toss);
-    tex={A:sheet(W,V),D:sheet(w,h),E:sheet(w,h,1),S:sheet(w,h,1),F:sheet(w,h,1)};blooms=[];for(let n=1,x=w,y=h;n<7&&Math.min(x,y)>8;n++){x=Math.ceil(x/2);y=Math.ceil(y/2);blooms.push(sheet(x,y,1))}
+    tex={A:sheet(W,V),D:sheet(w,h),E:sheet(w,h,1),S:sheet(w,h,1)};blooms=[];for(let n=1,x=w,y=h;n<7&&Math.min(x,y)>8;n++){x=Math.ceil(x/2);y=Math.ceil(y/2);blooms.push(sheet(x,y,1))}
   }
   // Before the match is drawn: the canvas for the shapes, cleared to flat ground. Null where this machine cannot do it.
   function begin(a,b){
@@ -121,23 +115,21 @@ void main(){
     for(const [name,v] of Object.entries({...now,...more}))if(u[name])v.length?gl.uniform2f(u[name],...v):gl.uniform1f(u[name],v);
   }
   let now={};const inks=new Map(),ink=c=>{let v=inks.get(c);if(!v){const n=parseInt(c.slice(1,7),16);inks.set(c,v=[n>>16,n>>8&255,n&255].map(x=>(x/255)**2))}return v};
-  // lights: [x, y, radius, colour, strength] in the dots of the map. sharp: something is being placed, so all of it stays in focus.
-  function paint(g,{ox,oy,z,time,dusk,lights,sharp}){
+  // lights: [x, y, radius, colour, strength] in the dots of the map.
+  function paint(g,{ox,oy,z,time,dusk,lights}){
     try{
-      const t=performance.now(),dt=Math.min(.1,(t-was)/1000);was=t;focus+=((sharp?0:1)-focus)*(1-Math.exp(-dt*7));
       gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
       for(const [k,c] of [["A",g.canvas],["D",shape]]){gl.bindTexture(gl.TEXTURE_2D,tex[k].t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)}
-      now={full:[W,V],half_:[w,h],org:[ox,oy],zoom:z,time:time%3600,dusk,dof:focus};
+      now={full:[W,V],half_:[w,h],org:[ox,oy],zoom:z,time:time%3600,dusk};
       const tri=()=>gl.drawArrays(gl.TRIANGLES,0,3);
       gl.bindVertexArray(quad);use("sun",tex.E,{D:tex.D});tri();
       let n=0;const x0=-ox/z,y0=-oy/z,x1=(W-ox)/z,y1=(V-oy)/z,list=lights.length>MOST?[...lights].sort((a,b)=>b[2]*b[4]-a[2]*a[4]):lights;
-      for(const [x,y,r0,c,a] of list){const r=r0*1.7;if(n>=MOST||a<=0||x+r<x0||x-r>x1||y+r<y0||y-r>y1)continue;const v=ink(c),k=Math.min(1.2,a)*(.24+1.15*dusk);lampData.set([x,y,r,Math.min(60,18+r0*.16),v[0]*k,v[1]*k,v[2]*k,r0>=84?1:0],n*8);n++}
+      for(const [x,y,r0,c,a] of list){const r=r0*1.7;if(n>=MOST||a<=0||x+r<x0||x-r>x1||y+r<y0||y-r>y1)continue;const v=ink(c).map((q,i,l)=>q*.6+.4*(l[0]*.3+l[1]*.59+l[2]*.11)),k=Math.min(1.2,a)*(.03+.62*dusk);lampData.set([x,y,r,Math.min(60,18+r0*.16),v[0]*k,v[1]*k,v[2]*k,r0>=84?1:0],n*8);n++}
       if(n){gl.bindVertexArray(lamps);gl.bindBuffer(gl.ARRAY_BUFFER,lampAt);gl.bufferSubData(gl.ARRAY_BUFFER,0,lampData,0,n*8);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);use("lamp",tex.E,{D:tex.D});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(quad)}
       use("lit",tex.S,{A:tex.A,D:tex.D,E:tex.E});tri();
       let from=tex.S;blooms.forEach((b,i)=>{use("glow",b,{S:from},{px:[1/from.W,1/from.H],first:i?0:1});tri();from=b});
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);for(let i=blooms.length-1;i>0;i--){use("rise",blooms[i-1],{S:blooms[i]},{px:[1/blooms[i].W,1/blooms[i].H],gain:.72});tri()}gl.disable(gl.BLEND);
-      use("blur",tex.F,{S:tex.S});tri();
-      use("last",null,{A:tex.A,D:tex.D,E:tex.E,F:tex.F,B:blooms[0]});tri();
+      use("last",null,{A:tex.A,D:tex.D,E:tex.E,B:blooms[0]});tri();
       if(gl.isContextLost()){sleep();return false}
       g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation="copy";g.drawImage(canvas,0,0);g.globalCompositeOperation="source-over";return true;
     }catch(e){fail(e);return false}
@@ -146,5 +138,5 @@ void main(){
   function sleep(){if(gl&&!gl.isContextLost()){for(const k in tex)toss(tex[k]);blooms.forEach(toss);gl.getExtension("WEBGL_lose_context")?.loseContext()}if(shape)shape.width=shape.height=0;gl=canvas=shape=deep=null;progs={};tex={};blooms=[];W=V=0}
   // A machine that cannot keep up goes without, until 最大 is chosen again.
   const rest=()=>{sleep();broken=true},retry=()=>{broken=false;losses=0};
-  return {begin,paint,sleep,rest,retry,get on(){return !!gl&&!broken}};
+  return {begin,paint,sleep,rest,retry,get works(){return !broken},get on(){return !!gl&&!broken}};
 })();

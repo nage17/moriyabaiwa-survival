@@ -2,7 +2,7 @@
 // 工区対抗戦「最大」画質の素材。選んだ人だけがダウンロードし、端末に残る。描き方は siege-art.js の quality()。
 const siegeHD=(()=>{
   // [file, bytes at least: a copy may carry a note of its origin at its end]. tools: siege-art-source/pack_hd.py. A new set of files gets a new number here and in the names below.
-  const list=[["siege-ultra.js",69806],["siege-ultra-a0.webp",3878924],["siege-ultra-a1.webp",2808632],["siege-ultra-b0.webp",3721726],["siege-ultra-c0.webp",1003968],["siege-ultra-c1.webp",953000],["siege-ultra-d0.webp",975650]],store="soviet-siege-hd-1",stamp="?v=1",home=location.protocol==="file:",total=list.reduce((n,l)=>n+l[1],0);
+  const list=[["siege-ultra.js",69806],["siege-ultra-a0.webp",3878924],["siege-ultra-a1.webp",2808632],["siege-ultra-b0.webp",3721726],["siege-ultra-c0.webp",1003968],["siege-ultra-c1.webp",953000],["siege-ultra-d0.webp",975650],["siege-ultra-e0.webp",1370964]],store="soviet-siege-hd-1",stamp="?v=1",home=location.protocol==="file:",total=list.reduce((n,l)=>n+l[1],0);
   // none: not here. loading. ready: on this device. open: in use. error: the last attempt broke off; what has arrived is kept.
   let state="none",got=0,left=total,stop=null,pack=null,opening=null,kept=true;const mem=new Map(),hear=new Set(),tell=()=>{for(const fn of [...hear])fn()};
   // expedition.js has a list named caches, so the store of the browser is asked for by its full name.
@@ -43,13 +43,13 @@ const siegeHD=(()=>{
   function open(){
     return opening||=(async()=>{
       await known;if(state!=="ready"&&state!=="open")return null;
-      await script();const base=await sheets(siegeUltra.base);let asked=false;
+      await script();const base=await sheets(siegeUltra.base);base.land=(await page("siege-ultra-e0.webp",[1]))[0];let asked=false;
       const own={base,ranks:null,more(){if(asked)return;asked=true;sheets(siegeUltra.ranks).then(r=>{own.ranks=r;siegeArt.fresh()}).catch(()=>{setTimeout(()=>{asked=false},5000)})}};
       state="open";tell();return pack=own;
     })().catch(()=>{opening=null;if(home){state="error"}else{state="none";tell()}tell();return null});
   }
   // Out of use: the big canvases go, the files stay.
-  function close(){if(!pack)return;for(const part of [pack.base,pack.ranks])for(const p of [...part?.pages||[],part?.shapes||[]])for(const c of p)c.width=c.height=0;pack=opening=null;state="ready";tell()}
+  function close(){if(!pack)return;for(const part of [pack.base,pack.ranks])for(const p of [...part?.pages||[],part?.shapes||[],part?.land?[part.land]:[]])for(const c of p)c.width=c.height=0;pack=opening=null;state="ready";tell()}
   const size=n=>(n/1048576).toFixed(1)+"MB";
   return {list,total,known,fetchAll,cancel,drop,open,close,size,hear,tell,get state(){return state},get got(){return got},get left(){return left},get pack(){return pack},get kept(){return kept},get home(){return home}};
 })();
