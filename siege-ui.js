@@ -215,17 +215,17 @@ const siegeGame=(()=>{
     const all=make("div","sg-quality"),row=make("div","sg-row four sg-look"),more=make("div","sg-hd");let asked=false;
     const now=()=>match?look:usual(),mark=()=>[...row.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===now())));
     row.setAttribute("role","group");row.setAttribute("aria-label","画質");
-    looks.forEach((t,n)=>{const b=push("","tool",()=>{asked=n===3;if(n<3||["ready","open"].includes(siegeHD.state))setLook(n);mark();show()});b.append(make("span","",t),make("small","",["古い端末向け","光と影あり","すべて表示","超高画質"][n]));b.setAttribute("aria-label","画質"+t);row.append(b)});
+    looks.forEach((t,n)=>{const b=push("","tool",()=>{asked=n===3;if(n<3||["ready","open"].includes(siegeHD.state))setLook(n);mark();show()});b.append(make("span","",t),make("small","",["古い端末向け","光と影あり","すべて表示","立体の光と影"][n]));b.setAttribute("aria-label","画質"+t);row.append(b)});
     // The files for 最大 are fetched only when the player says so. The match goes on meanwhile.
     const say=make("p"),bar=make("progress"),keys=make("div","sg-hdkeys");say.setAttribute("role","status");bar.max=siegeHD.total;more.append(say,bar,keys);let shown="";
     function show(){
       if(shown&&!all.isConnected){siegeHD.hear.delete(show);return}
-      const {state,got,total,size}=siegeHD,busy=state==="loading",here=state==="ready"||state==="open";mark();
-      more.hidden=!(busy||asked||here&&now()===3);bar.hidden=!busy;bar.value=got;
-      const text=busy?"ダウンロード中　"+size(got)+" / "+size(total)+"。このまま遊べます":here?siegeHD.home?"超高画質の素材を使えます":"超高画質の素材（"+size(total)+"）は"+(siegeHD.kept?"この端末に保存済みです":"保存できないため、ページを閉じると消えます"):(state==="error"?siegeHD.home?"素材のファイルを読めません":"途中で止まりました。続きから始められます":"超高画質の素材は、ほしい人だけのダウンロードです。新しめのパソコンやタブレット向けで、通信量は"+size(total)+"です");
+      const {state,got,left,total,size}=siegeHD,busy=state==="loading",here=state==="ready"||state==="open";mark();
+      more.hidden=!(busy||asked||bag.look===3||here&&now()===3);bar.hidden=!busy;bar.value=got;
+      const text=busy?"ダウンロード中　"+size(got)+" / "+size(total)+"。このまま遊べます":here?siegeHD.home?"超高画質の素材を使えます。立体の光と影は、公開ページで遊ぶ時だけ付きます":"超高画質の素材（"+size(total)+"）は"+(siegeHD.kept?"この端末に保存済みです":"保存できないため、ページを閉じると消えます"):(state==="error"?siegeHD.home?"素材のファイルを読めません":"途中で止まりました。続きから始められます":left<total&&left?"残りの素材（"+size(left)+"）をダウンロードすると、「最大」になります":"超高画質の素材は、ほしい人だけのダウンロードです。新しめのパソコンやタブレット向けで、通信量は"+size(total)+"です");
       if(say.textContent!==text)say.textContent=text;
       if(shown!==state){
-        const had=keys.contains(document.activeElement);shown=state;keys.replaceChildren(...busy?[push("取り消す","tool",()=>siegeHD.cancel())]:here?siegeHD.home?[]:[push("素材を削除","tool",()=>{if(look===3||bag.look===3)setLook(touch()?1:2);asked=true;siegeHD.drop()})]:siegeHD.home?[]:[push(state==="error"?"続きをダウンロード":"ダウンロード "+size(total),"primary",()=>getHD())]);if(had)(keys.querySelector("button")||row.children[3]).focus();
+        const had=keys.contains(document.activeElement);shown=state;keys.replaceChildren(...busy?[push("取り消す","tool",()=>siegeHD.cancel())]:here?siegeHD.home?[]:[push("素材を削除","tool",()=>{if(look===3||bag.look===3)setLook(touch()?1:2);asked=true;siegeHD.drop()})]:siegeHD.home?[]:[push(state==="error"?"続きをダウンロード":"ダウンロード "+size(left),"primary",()=>getHD())]);if(had)(keys.querySelector("button")||row.children[3]).focus();
       }
     }
     siegeHD.hear.add(show);show();shown||="none";all.append(row,more);return all;
@@ -386,16 +386,17 @@ const siegeGame=(()=>{
   const between=(f,k)=>{const o=f["p"+k];return o==null||Math.abs(f[k]-o)>1?f[k]:o+(f[k]-o)*soft};
   // Picture quality: 0 light, 1 middle, 2 full, 3 with the big sheets.
   function setLook(n,keepIt=true){
-    look=n;if(keepIt){bag.look=n;store()}
+    if(n===3)siegeLux.retry();look=n;if(keepIt){bag.look=n;store()}
     if(match&&n===3&&!siegeHD.pack)siegeHD.open().then(pack=>{if(look!==3||!match){siegeHD.close();return}if(pack)dress();else{look=2;dress()}});
     dress();
   }
   // Until the big sheets are open, 最大 is drawn like 高.
-  function dress(){const on=!!match;siegeArt.quality(look,on&&look===3?siegeHD.pack:null);if(!on||look!==3)siegeHD.close();if(match)for(const y of match.yards)y.slabs=null;if(dom){dom.root.dataset.look=look;if(dom.root.open)fit()}}
+  function dress(){const on=!!match;siegeArt.quality(look,on&&look===3?siegeHD.pack:null);if(!on||look!==3){siegeHD.close();siegeLux.sleep()}if(match)for(const y of match.yards)y.slabs=null;if(dom){dom.root.dataset.look=look;if(dom.root.open)fit()}}
   // A machine that cannot keep up is told, once, where the lighter picture is.
   function weary(ms){
     if(match.done||document.hidden||dom.sheet.open||look===0||tired<0)return;
-    tired=ms>30?tired+1:Math.max(0,tired-2);if(tired>150){tired=-1;say(padOn()?"カクつく時は、メニューの「画質」を下げてください":"カクつく時は、右下のメニューで「画質」を下げられます",6)}
+    tired=ms>30?tired+1:Math.max(0,tired-2);if(tired>150&&siegeLux.on){tired=0;siegeLux.rest();say("重いため、立体の光を休ませました。画質の「最大」を押すと戻ります",6)}
+    if(tired>150){tired=-1;say(padOn()?"カクつく時は、メニューの「画質」を下げてください":"カクつく時は、右下のメニューで「画質」を下げられます",6)}
   }
   function loop(now){
     if(!match)return;
@@ -1637,6 +1638,8 @@ const siegeGame=(()=>{
   function draw(time=performance.now()/1000){
     if(!match||!dom)return;
     const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=dom.sheet.open?50:12;A.far(z<=.55,z);
+    // 最大 with its sheets: everything is drawn twice, once as a picture and once as a shape, for siege-lux.js.
+    const deep=look>2&&A.rich?siegeLux.begin(W,V):null;A.traces(g,deep);
     g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);
     // Beyond the map lies nothing but cloud.
     if(ox>0||oy>0||ox+wide()*z<W||oy+tall()*z<V)A.beyond(g,ox,oy,z,W,V);
@@ -1648,7 +1651,10 @@ const siegeGame=(()=>{
     if(match.pair){at(0,0);for(const x0 of [0,FAR])for(let x=0;x<N;x++)A.put(g,x%4?"link0":"wall"+(x0?"b":"r")+"1",(x0+x)*Z+H,N*Z+(x%4?0:4))}
     at(0,0);if(!match.solo)crossing(g,time);
     for(const b of bits){const a=1-b.t/b.life;if(b.smoke)A.put(g,"puff"+Math.min(7,Math.floor(b.t/b.life*8)),b.x,b.y,b.z);else{g.globalAlpha=Math.min(1,a*2);g.fillStyle=b.c;g.fillRect(Math.round(b.x),Math.round(b.y),b.z,b.z)}}g.globalAlpha=1;
-    if(look)glowing(g,time,W,V,ox,oy);
+    A.traces(g,null);
+    if(deep&&!match.solo)for(const y of match.yards)if(!y.team)for(const r of y.s.spans)for(const x of [N*Z+14,(N+BANK)*Z-14])light(x,(r+y.oy)*Z-22,150,"#ffc070",.8);
+    if(deep&&siegeLux.paint(g,{ox,oy,z,time,dusk:dusk(match.me),lights,sharp:!!tool||!!flagging||desk}));
+    else if(look)glowing(g,time,W,V,ox,oy);
     else{const n=dusk(match.me);if(n){g.setTransform(1,0,0,1,0,0);g.globalAlpha=.42*n;g.fillStyle="#1c2466";g.fillRect(0,0,W,V);g.globalAlpha=1}}
     signs(g,time);if(match.pair)flags(g,time);A.far(false);ahead();
     const s=match.me,v=at(0,match.my.oy);
@@ -1744,7 +1750,7 @@ const siegeGame=(()=>{
     const lines=w.lines.filter(p=>p.list.some(([x,y],k)=>k&&near(x,y,...p.list[k-1]))),rails=w.rails.filter(r=>near(...r)),links=w.links.filter(l=>near(l[1],l[2],l[1],l[2])),key=JSON.stringify([lines.map(p=>p.list),rails,links,s.dug.length]);
     if(c?.key===key){c.works=w.key;return c}
     if(!c){if(slabs.size>=most[q]){const old=slabs.keys().next().value;c=slabs.get(old);slabs.delete(old)}else{c=make("canvas");c.width=c.height=L*q}}else slabs.delete(n);slabs.set(n,c);
-    c.works=w.key;c.key=key;const g=c.getContext("2d",{alpha:false});g.setTransform(1,0,0,1,0,0);g.drawImage(soil,0,0);if(o.team){g.globalAlpha=.1;g.fillStyle="#4030c0";g.fillRect(0,0,L,L);g.globalAlpha=1}
+    c.works=w.key;c.key=key;c.shape=soil.shape;const g=c.getContext("2d",{alpha:false});g.setTransform(1,0,0,1,0,0);g.drawImage(soil,0,0);if(o.team){g.globalAlpha=.1;g.fillStyle="#4030c0";g.fillRect(0,0,L,L);g.globalAlpha=1}
     g.scale(q,q);g.translate(-x0,-y0);
     for(const [t,col,dy] of [[22,"#06050e60",4],[20,"#0d0e17",0],[16,"#2c3458",0],[12,"#46558a",-1],[5,"#8098c8",-3],[3,"#1c2240",4]])for(const p of lines)duct(g,p,t,col,dy);
     for(const p of lines)collars(g,p);for(const r of rails)A.track(g,...r);for(const l of links)A.put(g,...l);
@@ -1765,8 +1771,8 @@ const siegeGame=(()=>{
   function yard(g,o,time,[vx,vy,vw,vh]){
     const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-90,y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,tiny=cam.z<.55||!look,close=cam.z>.4,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,dt=Math.min(.1,Math.max(0,time-(o.drawn||time)));o.drawn=time;
     const glow=(x,y,r,c,a)=>light(x+o.ox*Z,y+o.oy*Z,r,c,a),often=n=>Math.random()<n*dt&&(match.speed>0);
-    g.save();g.beginPath();g.rect(0,0,WD,HT);g.clip();
-    const L=A.BLOCK*Z,sharp=g.imageSmoothingEnabled;if(A.dense<1)g.imageSmoothingEnabled=true;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c)g.drawImage(c,bx*L,by*L,L,L);else{const dim=A.soilAt(s,bx,by,.25,false);if(dim){g.drawImage(dim,bx*L,by*L,L,L);continue}g.fillStyle=["#3c5038","#a0b2c4","#5a4742"][s.style];g.fillRect(bx*L,by*L,L,L)}}g.imageSmoothingEnabled=sharp;
+    g.save();g.beginPath();g.rect(0,0,WD,HT);g.clip();A.within(g,WD,HT);
+    const L=A.BLOCK*Z,sharp=g.imageSmoothingEnabled;if(A.dense<1)g.imageSmoothingEnabled=true;for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c){g.drawImage(c,bx*L,by*L,L,L);A.ground(g,c,bx*L,by*L,L,L)}else{const dim=A.soilAt(s,bx,by,.25,false);if(dim){g.drawImage(dim,bx*L,by*L,L,L);A.ground(g,dim,bx*L,by*L,L,L);continue}g.fillStyle=["#3c5038","#a0b2c4","#5a4742"][s.style];g.fillRect(bx*L,by*L,L,L)}}g.imageSmoothingEnabled=sharp;
     const net=S.network(s),kind=mine&&S.kinds[tool],coreAt=s.g.core,cells=s.g.cells;
     // Scorched earth fades slowly.
     const marks=o.marks||=[];for(const m of marks){m.t+=dt;g.globalAlpha=.2*Math.max(0,1-m.t/14);g.fillStyle="#0a0810";g.beginPath();g.ellipse(m.x,m.y,m.r,m.r*.7,0,0,7);g.fill()}g.globalAlpha=1;while(marks.length&&(marks[0].t>14||marks.length>40))marks.shift();
@@ -1841,8 +1847,8 @@ const siegeGame=(()=>{
     }
     for(const e of s.fx)if(e.t>=0)effect(g,e,o,glow);
     if(o.fell<Infinity||s.mirror){for(const e of s.fx)if(o.kind==="net"||o.fell<Infinity)e.t+=dt;s.fx=s.fx.filter(e=>e.t<(e.life||.75))}
-    if(!s.free&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;const all=clouds(s),mist=torch?lantern(all,torch,HT):all;if(look)g.drawImage(mist,0,0,WD,HT);else veil(g,mist,all.thick,vx,vy,vw,vh);g.imageSmoothingEnabled=soft}
-    g.restore();
+    if(!s.free&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;const all=clouds(s),mist=torch?lantern(all,torch,HT):all;if(look){g.drawImage(mist,0,0,WD,HT);A.flatten(g,all,0,0,WD,HT)}else veil(g,mist,all.thick,vx,vy,vw,vh);g.imageSmoothingEnabled=soft}
+    A.without(g);g.restore();
   }
   // Ground a boss is about to strike: it fills up until the blow falls.
   const tints={red:"#ff4d3d",orange:"#ff9a30",gold:"#ffd24a",green:"#8ef060",blue:"#5cb8ff",violet:"#d070ff"};

@@ -24,15 +24,40 @@ const siegeArt=(()=>{
   // pack: {base:{map,pages},ranks,more}; a page is [all dots, half of them]. more(fn) fetches the ranks when they are needed.
   function quality(n,pack=null){
     const u=n>2&&pack?2:n?1:.5;light=!n;if(u===U&&(pack||null)===rich)return;if(n<3)pack=null;
-    U=u;rich=pack;strip=dots=null;blocks.clear();laying.clear();small2.clear();mids.clear();fresh();
+    U=u;rich=pack;strip=dots=strip2=dots2=null;blocks.clear();laying.clear();small2.clear();mids.clear();fresh();
     if(rich&&crown.src)rich.more?.();
   }
   function fresh(){for(const k of [...cache.keys()])if(/^(tx|one|fl|gun|red|reach|calm|mini)/.test(k))cache.delete(k)}
+  // ---- Shapes, for the light of 最大 (siege-lux.js) ----------------------
+  // front: the canvas of the match. deep: its twin of half the size, where every dot says which way it faces and how high it is.
+  let front=null,deep=null;const traces=(g,d)=>{front=d?g:null;deep=d},solid=g=>deep&&g===front&&g.globalAlpha>.5&&g.globalCompositeOperation==="source-over";
+  const align=g=>{const m=g.getTransform();deep.setTransform(m.a/2,m.b/2,m.c/2,m.d/2,m.e/2,m.f/2)};
+  function trace(g,name,x,y,k=1,part=1){
+    const u=big(name),p=u&&(rich.base.map[name]?rich.base:rich.ranks).shapes[u[0]];if(!p||!solid(g))return;
+    const h=u[4]*part,t=u[4]-h;align(g);deep.drawImage(p,u[1]/2,(u[2]+t)/2,u[3]/2,h/2,x-u[5]*k,y+(t/2-u[6])*k,u[3]/2*k,h/2*k);
+  }
+  // Someone who walks: an upright board in the outline of the picture. The picture itself is only looked at, never changed.
+  function board(g,key,image,c,x,y,w,h){
+    if(!solid(g))return;const p=make("board"+key+Math.round(h),Math.max(1,Math.ceil(w)),Math.max(1,Math.ceil(h)),q=>{
+      q.drawImage(image,c[0],c[1],c[2],c[3],0,0,w,h);q.globalCompositeOperation="source-in";const v=q.createLinearGradient(0,0,0,h);v.addColorStop(0,`rgb(128,190,${Math.min(240,Math.round(h/.8))})`);v.addColorStop(1,"rgb(128,190,0)");q.fillStyle=v;q.fillRect(0,0,w,h);
+    });align(g);deep.drawImage(p,x,y,w,h);
+  }
+  // A ground block or a stretch of river brings its own.
+  function ground(g,c,x,y,w,h){if(deep&&g===front&&c.shape){align(g);deep.drawImage(c.shape,x,y,w,h)}}
+  // Nothing of a yard reaches over its edge.
+  function within(g,w,h){if(deep&&g===front){deep.save();align(g);deep.beginPath();deep.rect(0,0,w,h);deep.clip()}}
+  function without(g){if(deep&&g===front)deep.restore()}
+  // Clouds lie over everything: flat again.
+  const flats=new WeakMap();
+  function flatten(g,c,x,y,w,h){
+    if(!deep||g!==front)return;let f=flats.get(c);if(!f){f=document.createElement("canvas");f.width=c.width;f.height=c.height;const q=f.getContext("2d");q.fillStyle="rgb(128,128,0)";q.fillRect(0,0,f.width,f.height);q.globalCompositeOperation="destination-in";q.drawImage(c,0,0);flats.set(c,f)}
+    align(g);deep.imageSmoothingEnabled=true;deep.drawImage(f,x,y,w,h);
+  }
   // From x, y: only the lowest part of a picture, 0 to 1.
   function rich1(g,name,x,y,k=1,part=1){
     const u=big(name);
     const p=(rich.base.map[name]?rich.base:rich.ranks).pages[u[0]],h=u[4]*part,t=u[4]-h,d=near?0:1,q=d?.5:1;
-    g.drawImage(p[d],u[1]*q,(u[2]+t)*q,u[3]*q,h*q,x-u[5]*k,y+(t/2-u[6])*k,u[3]/2*k,h/2*k);
+    g.drawImage(p[d],u[1]*q,(u[2]+t)*q,u[3]*q,h*q,x-u[5]*k,y+(t/2-u[6])*k,u[3]/2*k,h/2*k);if(deep)trace(g,name,x,y,k,part);
   }
   function put(g,name,x,y,k=1){const u=big(name);if(u){rich1(g,name,x,y,k);return}const a=map[name];if(!a||!ready)return;const top=siegeRanks[name];if(top&&!crowned)return;const image=top?crowns:sheets[0],half=top?crownsHalf:sheets[1];if(small)g.drawImage(half,a[0]/2,a[1]/2,a[2]/2,a[3]/2,x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k);else g.drawImage(image,a[0],a[1],a[2],a[3],x-a[4]*k,y-a[5]*k,a[2]*k,a[3]*k)}
   const sheets=[image,half];
@@ -43,7 +68,7 @@ const siegeArt=(()=>{
   // One picture as a canvas of its own. box: [width, height, middle x, middle y] in world dots.
   const single=name=>{const u=big(name),a=map[name],box=u?[u[3]/2,u[4]/2,u[5],u[6]]:[a[2],a[3],a[4],a[5]],q=u?2:1,key="one"+name;return cache.get(key)||make(key,box[0]*q,box[1]*q,(g,c)=>{c.box=box;c.q=q;const was=[small,near];if(u){small=false;near=true;g.scale(2,2)}put(g,name,box[2],box[3]);[small,near]=was})};
   function putFlash(g,name,x,y,col="#fff9e4"){
-    if(!map[name]&&!big(name)||!ready)return;const one=single(name),c=make("fl"+name+col,one.width,one.height,q=>{q.drawImage(one,0,0);q.globalCompositeOperation="source-atop";q.globalAlpha=.6;q.fillStyle=col;q.fillRect(0,0,one.width,one.height)}),[w,h,ax,ay]=one.box;g.drawImage(c,x-ax,y-ay,w,h);
+    if(!map[name]&&!big(name)||!ready)return;const one=single(name),c=make("fl"+name+col,one.width,one.height,q=>{q.drawImage(one,0,0);q.globalCompositeOperation="source-atop";q.globalAlpha=.6;q.fillStyle=col;q.fillRect(0,0,one.width,one.height)}),[w,h,ax,ay]=one.box;g.drawImage(c,x-ax,y-ay,w,h);if(deep)trace(g,name,x,y);
   }
 
   // ---- Ground ------------------------------------------------------------
@@ -148,11 +173,12 @@ const siegeArt=(()=>{
   const hues=crags.map(l=>l.map(tint)),grass=["#33422a","#46592f","#627440","#84934f"].map(tint),snow=["#8fabc4","#c3d6e4","#e6f1f8","#ffffff"].map(tint),line=tint("#100f1e");
   const mix=(a,b,t)=>{if(t<=0)return a;if(t>=1)return b;const k=t*256|0,q=256-k;return ((255<<24)|(((a>>16&255)*q+(b>>16&255)*k>>8)<<16)|(((a>>8&255)*q+(b>>8&255)*k>>8)<<8)|((a&255)*q+(b&255)*k>>8))>>>0},blend=(l,f)=>{const i=Math.floor(f);return mix(l[i],l[Math.min(l.length-1,i+1)],f-i)};
   // One strip serves every block.
-  let strip=null,dots=null;
-  function ridge(g,s,rock,x0,y0,row){
+  let strip=null,dots=null,strip2=null,dots2=null;
+  function ridge(g,s,rock,x0,y0,row,sg=null){
     const {high,w,taken}=rock,S2=64/FINE,W=BLOCK*FINE,so=soil(s),pal=hues[s.style],from=(row-y0+PAD)*FINE;let some=false;
     for(let n=from*w,e=n+FINE*w;n<e&&!some;n++)some=high[n]>0;if(!some)return;
     const REACH=144/S2,top=(row-y0)*FINE-REACH,tall=REACH+FINE+2,c=strip||=Object.assign(document.createElement("canvas"),{width:W,height:tall}),q=c.getContext("2d",{willReadFrequently:true}),img=dots||=q.createImageData(W,tall),out=new Uint32Array(img.data.buffer);out.fill(0);
+    const own=sg&&(strip2||=Object.assign(document.createElement("canvas"),{width:W,height:tall})),q2=own?.getContext("2d",{willReadFrequently:true}),img2=own&&(dots2||=q2.createImageData(W,tall)),out2=own&&new Uint32Array(img2.data.buffer);out2?.fill(0);
     let l=W,t=tall,e=0,f=0;// the part of the strip in use
     for(let j=0;j<FINE;j++)for(let i=0;i<W;i++){
       const n=(from+j)*w+i+PAD*FINE,h=high[n];if(!h)continue;
@@ -169,6 +195,7 @@ const siegeArt=(()=>{
       const foot=!high[n+w]||!high[n+1]||!high[n-1];if(foot&&h<14&&U>=1)ink=line;
       const head=REACH+j-Math.round(h/S2),low=REACH+j+1;
       for(let v=Math.max(0,head);v<low;v++)out[v*W+i]=ink;
+      if(out2){const a=-(high[n+3]-high[n-3])/6,b=-((high[n+3*w]||0)-(high[n-3*w]||0))/6,l=127/Math.sqrt(a*a+b*b+1),face=(255<<24|128+b*l<<8|128+a*l)>>>0;for(let v=Math.max(0,head);v<low;v++)out2[v*W+i]=face|Math.min(250,(low-1-v)*1.25)<<16}
       if(i<l)l=i;if(i>e)e=i;if(head<t)t=head;if(low>f)f=low;
     }
     // A dark rim against the ground, but not where the mountain goes on behind.
@@ -179,6 +206,7 @@ const siegeArt=(()=>{
     for(const o of rim)out[o]=line;
     for(let v=t;v<f;v++)for(let i=l;i<e;i++){const y=top+v;if(out[v*W+i]&&y>=0&&y<BLOCK*FINE)taken[y*w+i]=1}
     q.putImageData(img,0,0,l,t,e-l,f-t);g.imageSmoothingEnabled=U!==1;g.drawImage(c,l,t,e-l,f-t,l*S2,(top+t)*S2,(e-l)*S2,(f-t)*S2);
+    if(own){q2.putImageData(img2,0,0,l,t,e-l,f-t);sg.drawImage(own,l,t,e-l,f-t,l,top+t,e-l,f-t)}
   }
   // The stray boulders of the red land, in its own colour.
   function boulder(name){const o=single(name),c=make("red"+name,o.width,o.height,g=>{g.drawImage(o,0,0);g.globalCompositeOperation="color";g.fillStyle="#8b5843";g.fillRect(0,0,o.width,o.height);g.globalCompositeOperation="destination-in";g.drawImage(o,0,0)});c.box=o.box;return c}
@@ -198,7 +226,8 @@ const siegeArt=(()=>{
     blocks.set(key,c);return c;
   }
   function* lay(s,bx,by){
-    let c;const W=BLOCK*Z,step=U>1?2:U<1?8:4,q=W/step,full=(...a)=>{const was=[small,near];small=false;near=U>1;put(...a);[small,near]=was},x0=bx*BLOCK,y0=by*BLOCK,so=soil(s);c=document.createElement("canvas");c.width=c.height=W*U;
+    let c;const W=BLOCK*Z,step=U>1?2:U<1?8:4,q=W/step,full=(...a)=>{const was=[small,near,front,deep];small=false;near=U>1;[front,deep]=[sg&&g,sg];put(...a);[small,near,front,deep]=was},x0=bx*BLOCK,y0=by*BLOCK,so=soil(s);c=document.createElement("canvas");c.width=c.height=W*U;
+    let sg=null;if(U>1){c.shape=document.createElement("canvas");c.shape.width=c.shape.height=W;sg=c.shape.getContext("2d",{alpha:false});sg.fillStyle="rgb(128,128,0)";sg.fillRect(0,0,W,W)}
     const g=c.getContext("2d"),spread=(g,name)=>{g.fillStyle=tiled(g,name);g.fillRect(0,0,W,W)};
     const t=document.createElement("canvas"),m=document.createElement("canvas"),tg=t.getContext("2d"),mg=m.getContext("2d");t.width=t.height=W*U;m.width=m.height=q;g.scale(U,U);tg.scale(U,U);tg.imageSmoothingEnabled=g.imageSmoothingEnabled=U!==1;
     spread(g,"g"+s.style+"a");
@@ -212,7 +241,7 @@ const siegeArt=(()=>{
       else for(let j=0;j<q;j++)for(let i=0;i<q;i++){if(on(i,j))img.data[(j*q+i)*4+3]=255;else if(on(i,j-1)||on(i-1,j))edge.push(i,j,low);else if(on(i,j+1)||on(i+1,j))edge.push(i,j,high)}
       yield;mg.putImageData(img,0,0);
       tg.globalCompositeOperation="copy";tg.fillStyle=tiled(tg,name);tg.fillRect(0,0,W,W);tg.globalCompositeOperation="destination-in";tg.drawImage(m,0,0,W,W);
-      if(U>1){const wet=name==="calm";g.save();for(const [col,blur,d] of wet?[["#0a0814",10,0],[low,9,0],[low,4,0],["#eaf6f8",2,0]]:[["#0a0814c0",5,2]]){g.shadowColor=col;g.shadowBlur=blur*U;g.shadowOffsetX=g.shadowOffsetY=d*U;g.drawImage(t,0,0,W,W)}g.restore();return}
+      if(U>1){const wet=name==="calm";g.save();for(const [col,blur,d] of wet?[["#0a0814",10,0],[low,9,0],[low,4,0],["#eaf6f8",2,0]]:[["#0a0814c0",5,2]]){g.shadowColor=col;g.shadowBlur=blur*U;g.shadowOffsetX=g.shadowOffsetY=d*U;g.drawImage(t,0,0,W,W)}g.restore();if(wet){tg.globalCompositeOperation="source-in";tg.fillStyle="#000";tg.fillRect(0,0,W,W);sg.drawImage(t,0,0,W,W)}return}
       g.drawImage(t,0,0,W,W);
       for(let n=0;n<edge.length;n+=3){g.fillStyle=edge[n+2];g.fillRect(edge[n]*step,edge[n+1]*step,step,step)}
     };
@@ -233,7 +262,7 @@ const siegeArt=(()=>{
     // Things that stand on the ground, back to front. Neighbours reach into this block.
     const roll=S.dice(s.seed*7+1),kind=Uint32Array.from({length:s.g.cells},()=>roll(1e6));
     const at=(i,name,dx=0,dy=0,k=1)=>full(g,name,(S.X(i)-x0)*Z+H+dx,(S.Y(i)-y0)*Z+H+dy,k);
-    for(let y=y0-1;y<y0+BLOCK+3;y++){yield;if(rock)ridge(g,s,rock,x0,y0,y);const trees=[];for(let x=x0-2;x<x0+BLOCK+2;x++){
+    for(let y=y0-1;y<y0+BLOCK+3;y++){yield;if(rock)ridge(g,s,rock,x0,y0,y,sg);const trees=[];for(let x=x0-2;x<x0+BLOCK+2;x++){
       if(!s.g.inside(x,y))continue;const i=S.at(x,y),v=s.map[i],r=kind[i];
       if(v===S.ROCK){
         // A wood closes the gaps between its plots: a tree on every plot, and one on each line where two of them meet.
@@ -254,7 +283,9 @@ const siegeArt=(()=>{
     if(level>=U)return make||blocks.has(plate(s,bx,by))?block(s,bx,by,until):null;
     const key=plate(s,bx,by)+"/"+level,minis=level===1?mids:small2;let c=minis.get(key);if(c||!make)return c||null;
     const from=soilAt(s,bx,by,level*2,true,until);if(!from)return null;
-    if(level===1)while(minis.size>=70)minis.delete(minis.keys().next().value);else if(minis.size>420)minis.clear();c=document.createElement("canvas");c.width=c.height=BLOCK*Z*level;const g=c.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";g.drawImage(from,0,0,c.width,c.height);minis.set(key,c);return c;
+    if(level===1)while(minis.size>=70)minis.delete(minis.keys().next().value);else if(minis.size>420)minis.clear();c=document.createElement("canvas");c.width=c.height=BLOCK*Z*level;const g=c.getContext("2d",{alpha:false});g.imageSmoothingQuality="high";g.drawImage(from,0,0,c.width,c.height);
+    if(from.shape){if(level>=1)c.shape=from.shape;else{c.shape=document.createElement("canvas");c.shape.width=c.shape.height=c.width;c.shape.getContext("2d",{alpha:false}).drawImage(from.shape,0,0,c.width,c.height)}}
+    minis.set(key,c);return c;
   }
   // Still water: four close shades in slow, broad shapes and a few short glints. 256 dots, and its edges meet.
   function calm(){
@@ -268,16 +299,17 @@ const siegeArt=(()=>{
   // The river between the two banks, with a bridge at each crossing. It never changes, so it is painted once in lengths of 8 plots.
   function reach(n){
     const W=S.BANK*Z,L=BLOCK*Z;return make("reach"+n,W*U,L*U,(g,c)=>{
+      let sg=null;if(U>1){c.shape=document.createElement("canvas");c.shape.width=W;c.shape.height=L;sg=c.shape.getContext("2d",{alpha:false});sg.fillStyle="rgb(128,128,0)";sg.fillRect(0,0,W,L);sg.fillStyle="#000"}
       g.scale(U,U);g.fillStyle=tiled(g,"calm");g.fillRect(0,0,W,L);const E=U>1?2:8;
       // Deep in the middle, shallow by the banks.
       for(let x=0;x<W;x+=E){const e=Math.min(x,W-E-x)/W*2;g.fillStyle=e<.32?`rgba(112,176,176,${(.26*(1-e/.32)).toFixed(3)})`:`rgba(12,28,58,${(.3*(e-.32)).toFixed(3)})`;g.fillRect(x,0,E,L)}
       for(let j=0;j<L;j+=E){const y=n*L+j,round=U>1?v=>v+Math.sin(y*.21)*.5+Math.sin(y*.47)*.3:Math.round,a=10+round((Math.sin(y*.013)+Math.sin(y*.041+1))*5),b=10+round((Math.sin(y*.017+4)+Math.sin(y*.037))*5);
-        g.fillStyle="#8fc0c43c";g.fillRect(a+4,j,7,E);g.fillRect(W-b-11,j,7,E);g.fillStyle="#2b2832";g.fillRect(0,j,a+4,E);g.fillRect(W-b-4,j,b+4,E);g.fillStyle="#63606a";g.fillRect(0,j,a,E);g.fillRect(W-b,j,b,E);g.fillStyle="#97949a";g.fillRect(a-3,j,3,y%24?E:E*.6);g.fillRect(W-b,j,3,y%24?E:E*.6)}
+        sg?.fillRect(a+4,j,W-b-a-8,E);g.fillStyle="#8fc0c43c";g.fillRect(a+4,j,7,E);g.fillRect(W-b-11,j,7,E);g.fillStyle="#2b2832";g.fillRect(0,j,a+4,E);g.fillRect(W-b-4,j,b+4,E);g.fillStyle="#63606a";g.fillRect(0,j,a,E);g.fillRect(W-b,j,b,E);g.fillStyle="#97949a";g.fillRect(a-3,j,3,y%24?E:E*.6);g.fillRect(W-b,j,3,y%24?E:E*.6)}
     });
   }
   function river(g,h,spans,y0,y1,time=0){
     const L=BLOCK*Z,low=Math.min(h*Z,y1);
-    for(let n=Math.max(0,Math.floor(y0/L));n*L<low;n++){const c=reach(n),t=Math.min(L,h*Z-n*L);g.drawImage(c,0,0,c.width,t*U,0,n*L,c.width/U,t)}
+    for(let n=Math.max(0,Math.floor(y0/L));n*L<low;n++){const c=reach(n),t=Math.min(L,h*Z-n*L);g.drawImage(c,0,0,c.width,t*U,0,n*L,c.width/U,t);ground(g,c,0,n*L,c.width/U,L)}
     // At 最大 the light on the water drifts.
     if(rich){g.save();g.globalCompositeOperation="screen";for(const [u,v,a] of [[9,22,.13],[-13,15,.1]]){const p=tiled(g,"calm"),X=time*u%256,Y=time*v%256;g.globalAlpha=a;g.translate(X,Y);g.fillStyle=p;const top=Math.max(0,y0);for(const e of [16,26,40])g.fillRect(e-X,top-Y,S.BANK*Z-e*2,low-top);g.translate(-X,-Y)}g.restore()}
     for(const r of spans)if((r+2)*Z>y0&&(r-2)*Z<y1)put(g,"bridge",S.BANK*H,r*Z+H);
@@ -343,7 +375,7 @@ const siegeArt=(()=>{
       for(let c=0;c<3;c++)p[i+c]+=(to[k][c]+(to[k+1][c]-to[k][c])*t-p[i+c])*m;
     }
   }
-  function putGun(g,name,n,x,y){const c=gun(name,n);c?g.drawImage(c,x-c.box[2],y-c.box[3],c.box[0],c.box[1]):put(g,name,x,y)}
+  function putGun(g,name,n,x,y){const c=gun(name,n);if(!c){put(g,name,x,y);return}g.drawImage(c,x-c.box[2],y-c.box[3],c.box[0],c.box[1]);if(deep)trace(g,name,x,y)}
   // A weapon on one of the two roads carries another gun; a ropeway tower carries what it was given.
   const form=b=>{const a=siegeEvo.at(b,"a"),c=siegeEvo.at(b,"b");return b.k==="relay"?a+c?""+a+c:"":a?"a"+a:c?"b"+c:""};
   const face24=a=>((Math.round(-a*12/Math.PI)%24)+24)%24;
@@ -468,7 +500,7 @@ const siegeArt=(()=>{
       for(const [n,p] of pair.entries()){
         const c=p.crop||[0,0,p.image.width,p.image.height],k=Math.min(tall/c[3],h*1.7/c[2])*(pair.length>1?.78:1),w=c[2]*k,v=c[3]*k,ox=pair.length>1?(n?-.34:.36)*h:0;
         if(f.hit>0&&typeof flashSprite==="function")p.hit??=flashSprite(p.image,"#fff9e480");
-        g.save();g.translate(ox,pair.length>1?-n*4:0);if(f.type==="dragon"&&(f.dir?f.dir[0]>0:f.X>f.x+.02))g.scale(-1,1);g.drawImage(f.hit>0&&p.hit||p.image,c[0],c[1],c[2],c[3],-w/2,-v,w,v);g.restore();if(pair.length<2)tall=v;
+        g.save();g.translate(ox,pair.length>1?-n*4:0);if(f.type==="dragon"&&(f.dir?f.dir[0]>0:f.X>f.x+.02))g.scale(-1,1);g.drawImage(f.hit>0&&p.hit||p.image,c[0],c[1],c[2],c[3],-w/2,-v,w,v);if(deep)board(g,f.type+n,p.image,c,-w/2,-v,w,v);g.restore();if(pair.length<2)tall=v;
       }
     }else if(d.boss){const name="foe_chief"+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):putFlash(g,name,0,-4,auras[f.type]);tall=h*1.15
     }else if(art){
@@ -476,7 +508,7 @@ const siegeArt=(()=>{
       if(f.hit>0&&typeof flashSprite==="function")art.hit??=flashSprite(art.image,"#fff9e480");
       // At 低 a copy of about the size it is seen at takes the place of the big picture.
       if(light){const q=Math.max(.5,fine),hit=f.hit>0&&art.hit,p=make("mini"+f.type+(hit?"!":"")+tall.toFixed(1)+"/"+q,Math.ceil(w*q),Math.ceil(tall*q),g=>{g.imageSmoothingQuality="high";g.drawImage(hit||art.image,c[0],c[1],c[2],c[3],0,0,Math.ceil(w*q),Math.ceil(tall*q))});g.drawImage(p,-w/2,-tall,w,tall)}
-      else g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);
+      else{g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);if(deep)board(g,f.type,art.image,c,-w/2,-tall,w,tall)}
     }else{const name="foe_"+f.type+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):put(g,name,0,-4);tall=h*1.15}
     g.restore();g.imageSmoothingEnabled=!!rich;g.globalAlpha=1;
     if(veiled)for(let n=0;n<(plain?2:4);n++){const a=time*1.1+n*1.7+f.id;g.globalAlpha=.42;g.fillStyle=n%2?"#c9c4d6":"#8f8aa2";g.beginPath();g.arc(x+Math.cos(a)*h*.32,foot-h*.4+Math.sin(a*1.3)*h*.3,h*.27,0,7);g.fill();g.globalAlpha=1}
@@ -525,5 +557,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!own(k)&&!src.done)(src.painted||=[]).push(draw);return c}
-  return {auras,Z,quality,fresh,get dense(){return U},soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {auras,Z,quality,fresh,traces,ground,within,without,flatten,get rich(){return !!rich},get dense(){return U},soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();

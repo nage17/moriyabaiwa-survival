@@ -22,6 +22,7 @@
 - `medals.js` / `medals.css` — プレイヤーネーム、実績、称号（プレイヤー証の画面と、相手への表示）
 - `siege-avatar.js` / `avatar-*.png` / `avatar-face.js` — 工区対抗戦の司令官アバター（絵、選択、開放の条件。`avatar-face.js` はパスワードで復号する1人分の絵）
 - `siege-hd.js` / `siege-ultra*` — 工区対抗戦の画質「最大」。選んだ人だけがダウンロードする素材と、その保存、削除
+- `siege-lux.js` — 工区対抗戦の画質「最大」の光と影、水の映りこみ、ぼかし（WebGL2）。形の素材は `siege-ultra-c*` / `siege-ultra-d*`
 - `art-pack.js` / `pack-*.bin` — 敵の絵と曲。入場の後ろで順に読み込み、復号する
 - `enemy-art.js` / `eight-art.js` — パスワードで復号する敵画像データ。`enemy-art.js` は、束が使えない時だけ読む
 
