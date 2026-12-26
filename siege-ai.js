@@ -132,8 +132,8 @@ const siegeAI=(()=>{
     if(s.ore<60&&s.phase==="night"||S.prep(s)&&s.timer>35)return;
     // The second furnace keeps the yard, all the others fill the squads.
     s.assault.start="hand";s.post=ai.level==="hard"?"core":"bridge";S.camps(s).forEach((b,n)=>{
-      const home=n===1&&!(ai.level==="easy"&&s.night<3);S.assign(s,b.i,home?"guard":"attack");b.loop=false;if(home&&b.queue.some(u=>u!=="rice"&&u!=="poison"))S.cancel(s,b.i);
-      while(b.queue.length<4)S.enlist(s,b.i,home?S.canCall(s,"poison")&&!ai.roll(3)?"poison":"rice":can[ai.turn=((ai.turn||0)+1)%can.length]);
+      const home=n===1&&!(ai.level==="easy"&&s.night<3);S.assign(s,b.i,home?"guard":"attack");if(home&&[...b.queue,...b.calls.map(c=>c.u)].some(u=>u!=="rice"&&u!=="poison"))S.cancel(s,b.i);
+      while(b.queue.length<2&&S.enlist(s,b.i,home?S.canCall(s,"poison")&&!ai.roll(3)?"poison":"rice":can[ai.turn=((ai.turn||0)+1)%can.length]));
     });
   }
   // Saves up a squad, then picks the bridge, the order of march and the cry.

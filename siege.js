@@ -149,13 +149,13 @@ const siege=(()=>{
   const small=["yopi","izumi","fuse"],trio=n=>Object.fromEntries(small.map((k,at)=>[k,Math.ceil((n-at)/3)]));
   // What a furnace can summon. trait: what sets it apart, in a word or two.
   const recruits={
-    yopi:{name:"よぴなが",icon:"yopi",trait:"数で押す",ore:7,rice:1,time:4.2,best:"attack",note:"いちばん安くて早い。近くによぴながが多いほど、攻撃が上がる（1体につき10%、60%まで）。範囲攻撃に弱い"},
-    izumi:{name:"いずみ",icon:"izumi",trait:"仲間を回復",ore:12,rice:1,time:6.5,best:"army",note:"近くの仲間の傷を治し続ける。軍では工区長の傷も治す。攻撃は弱い"},
-    fuse:{name:"ふせ",icon:"fuse",trait:"体当たり",ore:11,rice:1,time:6,best:"attack",note:"攻撃が高く、5秒ごとに強い体当たりをする。体力は低い"},
-    claw:{name:"左手で描いた布施",icon:"claw",trait:"速い・破壊",ore:16,rice:1,time:8,best:"army",note:"足が速い。攻めでは最初の防壁を跳びこえ、軍では施設を壊すのが得意"},
-    rice:{name:"おにぎり",icon:"rice",trait:"硬い盾役",ore:28,rice:2,time:13,best:"guard",note:"硬くて、敵を足止めするのが得意。大砲と熱線に弱い"},
-    poison:{name:"毒素を含んだヨピナガ",icon:"poison",trait:"遠くから毒",ore:24,rice:2,time:10.5,need:"camp2",best:"guard",note:"離れて毒を撃つ。敵の足を鈍らせ、施設の働きを半分にする"},
-    water:{name:"水術のいずみ",icon:"water",trait:"遠くから連撃",ore:34,rice:3,time:14,need:"camp2",best:"attack",note:"離れて水を撃ち、となりの施設にも続けて当てる"}
+    yopi:{name:"よぴなが",icon:"yopi",trait:"数で押す",ore:7,rice:1,time:5,best:"attack",note:"いちばん安くて早い。近くによぴながが多いほど、攻撃が上がる（1体につき10%、60%まで）。範囲攻撃に弱い"},
+    izumi:{name:"いずみ",icon:"izumi",trait:"仲間を回復",ore:12,rice:1,time:9,best:"army",note:"近くの仲間の傷を治し続ける。軍では工区長の傷も治す。攻撃は弱い"},
+    fuse:{name:"ふせ",icon:"fuse",trait:"体当たり",ore:11,rice:1,time:8,best:"attack",note:"攻撃が高く、5秒ごとに強い体当たりをする。体力は低い"},
+    claw:{name:"左手で描いた布施",icon:"claw",trait:"速い・破壊",ore:16,rice:1,time:11,best:"army",note:"足が速い。攻めでは最初の防壁を跳びこえ、軍では施設を壊すのが得意"},
+    rice:{name:"おにぎり",icon:"rice",trait:"硬い盾役",ore:28,rice:2,time:18,best:"guard",note:"硬くて、敵を足止めするのが得意。大砲と熱線に弱い"},
+    poison:{name:"毒素を含んだヨピナガ",icon:"poison",trait:"遠くから毒",ore:24,rice:2,time:15,need:"camp2",best:"guard",note:"離れて毒を撃つ。敵の足を鈍らせ、施設の働きを半分にする"},
+    water:{name:"水術のいずみ",icon:"water",trait:"遠くから連撃",ore:34,rice:3,time:20,need:"camp2",best:"attack",note:"離れて水を撃ち、となりの施設にも続けて当てる"}
   };
   // What everybody from one furnace does. Any of the summoned can take any part.
   const roles={
@@ -204,7 +204,7 @@ const siege=(()=>{
     smoke:{name:"煙幕",base:14,each:.8,veil:7,note:"橋を渡ってから7秒間、塔に狙われない。爆発には巻き込まれる"}
   };
   const cryNames=Object.keys(cries),cryPrice=(k,n)=>n&&cries[k]?.base?Math.round(cries[k].base+cries[k].each*n):0;
-  const mostOrders=20,mostChiefs=3;
+  const mostOrders=10,mostChiefs=3;
   const powers={
     raid:{name:"砲撃要請",rice:25,wait:14,note:"選んだ場所の敵をまとめて吹き飛ばす"},
     feast:{name:"炊き出し",rice:40,wait:25,note:"本部を15%、施設をすべて修理する"}
@@ -362,7 +362,7 @@ const siege=(()=>{
     if(k==="relay")return [["範囲（マス）",...two(()=>span(s,b))],["支援する施設",...two(()=>covered(s,b).length)]];
     if(k==="core")return [["研究点/秒",...two(lv=>.4*f(lv)*wits(s))],["体力",...two(lv=>coreMax(lv,s))],["本部の砲",...two(lv=>13*might(lv)*(1+.6*rank(s,"coregun")))]];
     if(k==="mine")return [["ジェム/秒",...two(lv=>2.1*f(lv)*digging(s)*aid.dig*bonus(s,"mine")*craft(s,k))]];
-    if(k==="paddy")return [["米/秒",...two(lv=>f(lv)*digging(s)*aid.dig*craft(s,k)/3)]];
+    if(k==="paddy")return [["米/秒",...two(lv=>f(lv)*digging(s)*aid.dig*craft(s,k)/2)]];
     if(k==="quarry")return [["石/秒",...two(lv=>f(lv)*digging(s)*aid.dig/2.2)]];
     if(k==="coal")return [["石炭/秒",...two(lv=>f(lv)*digging(s)*aid.dig/2.4)]];
     if(k==="shells")return [["砲弾/秒",...two(lv=>16/1.4*f(lv)*aid.work*craft(s,k))]];
@@ -471,7 +471,7 @@ const siege=(()=>{
     const p=plan(s,k,i);if(!p.ok||s.over)return p;
     s.ore-=p.cost;const max=sturdy(s,k,1),time=s.free?.2:kinds[k].time*(has(s,"rush")?.5:1);
     const at=kinds[k].on?vein(s,k,i):null;clear(s,i);
-    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"yopi",no:[1,2,3,4,5,6,7,8,9].find(n=>!s.b.some(c=>c?.no===n))||9,queue:[],loop:true,role:["attack","guard","army"].find(v=>!s.b.some(c=>c?.role===v))||"attack"}:k==="magazine"?{shell:0,round:0}:{})};
+    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"yopi",no:[1,2,3,4,5,6,7,8,9].find(n=>!s.b.some(c=>c?.no===n))||9,queue:[],calls:[],owed:[],loop:false,role:["attack","guard","army"].find(v=>!s.b.some(c=>c?.role===v))||"attack"}:k==="magazine"?{shell:0,round:0}:{})};
     s.rev++;s.tally.built++;s.events.push(["build",i]);return p;
   }
   function upgrade(s,i){
@@ -515,7 +515,7 @@ const siege=(()=>{
   function upgradeMax(s,i){let n=0;while(upgrade(s,i))n++;return n}
   const invested=(s,b)=>{let v=kinds[b.k].cost;for(let n=1;n<b.lv;n++)v+=climb(b.k,n);v+=E.spent(b);return s.free?0:v*thrift(s)};
   const refund=(s,b)=>Math.floor(invested(s,b)*.6*b.hp/b.max);
-  function sell(s,i){const b=s.b[i];if(!b)return 0;const v=refund(s,b);s.ore+=v;s.b[i]=null;s.rev++;s.events.push(["sell",i]);return v}
+  function sell(s,i){const b=s.b[i];if(!b)return 0;const v=refund(s,b);if(b.k==="camp")cancel(s,i);s.ore+=v;s.b[i]=null;s.rev++;s.events.push(["sell",i]);return v}
   const ready=(s,id)=>{const v=study[id];return !!v&&rank(s,id)<steps(id).length&&!(v.duel&&s.solo)&&(!v.from||has(s,v.from))};
   function learn(s,id){
     if(!ready(s,id)||s.rp<fee(s,id)||s.over||s.hero?.out)return false;
@@ -566,7 +566,7 @@ const siege=(()=>{
   const waits=o=>o.role==="attack"||o.k==="chief";
   const stocked=(s,k)=>s.stock.reduce((n,o)=>n+(waits(o)&&(k?o.k===k:o.k!=="chief")),0)+s.men.reduce((n,m)=>n+(m.role==="attack"&&!m.away&&m.hp>0&&(!k||m.k===k)),0);
   const forces=(s,role)=>s.men.filter(m=>m.role===role&&m.hp>0).length+s.stock.filter(o=>o.role===role||role==="attack"&&o.k==="chief").length;
-  const packed=(s,b)=>ofCamp(s,b.i)+(b.busy>0)>=holdOf(s,b)||inYard(b)&&!(b.busy>0)&&s.men.length>=mostMen;
+  const packed=(s,b)=>ofCamp(s,b.i)+b.calls.length>=holdOf(s,b)||inYard(b)&&s.men.length+camps(s).reduce((n,c)=>n+(inYard(c)?c.calls.length:0),0)>=mostMen;
   const canCall=(s,u)=>!!recruits[u]&&(!recruits[u].need||has(s,recruits[u].need));
   // Gives a furnace its part. Those it has called already take it as well; whoever is over the river first comes home with the foreman.
   function assign(s,i,role){
@@ -574,18 +574,39 @@ const siege=(()=>{
     for(const o of s.stock)if(o.from===i&&o.k!=="chief")o.role=role;for(const m of s.men)if(m.from===i){m.role=role;m.home=null;m.foe=0}
     s.events.push(["role",i,role]);return true;
   }
-  // Orders of one furnace, called one after another. loop: a finished order goes back to the end of the line.
+  // The stock of one furnace (b.queue): paid for when it is ordered. Every kind has a line of its own, and all the lines move at once,
+  // one body at a time in each (b.calls: {u, left, span}). loop: whenever one has come out, the same is bought again; what cannot be paid yet waits in b.owed.
+  const short=(s,u)=>s.free?"":s.rice<u.rice?"rice":s.ore<oreOf(s,u)?"ore":"";
+  function pay(s,u,back=0){if(!s.free){const n=back?-1:1;s.ore-=n*oreOf(s,u);s.rice=Math.min(300,s.rice-n*u.rice)}}
+  // How many of a kind are paid for and still to come, the one being called among them.
+  const ordered=(b,u)=>b.queue.reduce((n,k)=>n+(k===u),0)+b.calls.some(c=>c.u===u);
   function enlist(s,i,u,n=1){
     const b=s.b[i];if(b?.k!=="camp"||s.over||!canCall(s,u))return 0;
-    n=Math.min(n,mostOrders-b.queue.length);for(let k=0;k<n;k++)b.queue.push(u);if(n>0)b.unit=u;return Math.max(0,n);
+    let got=0;while(got<n&&ordered(b,u)+b.owed.filter(k=>k===u).length<mostOrders&&!short(s,recruits[u])){pay(s,recruits[u]);b.queue.push(u);got++}if(got)b.unit=u;return got;
   }
-  function cancel(s,i,at=-1){const b=s.b[i];if(b?.k!=="camp")return;at<0?b.queue.length=0:b.queue.splice(at,1)}
-  function copyOrders(s,i){const b=s.b[i];if(b?.k==="camp")for(const c of s.b)if(c?.k==="camp"&&c!==b)Object.assign(c,{queue:[...b.queue],loop:b.loop,unit:b.unit})}
+  // Takes one of a kind out of the stock, the last first, or everything. It is paid back in full, even when it had been begun.
+  function cancel(s,i,u=null){
+    const b=s.b[i];if(b?.k!=="camp")return false;let gone=[];
+    if(u===null){gone=[...b.queue.splice(0),...b.calls.splice(0).map(c=>c.u)];b.owed.length=0}
+    else{const at=b.queue.lastIndexOf(u),on=b.calls.findIndex(c=>c.u===u),due=b.owed.lastIndexOf(u);if(due>=0)b.owed.splice(due,1);if(at>=0)gone=b.queue.splice(at,1);else if(on>=0)gone=b.calls.splice(on,1).map(c=>c.u)}
+    for(const k of gone)pay(s,recruits[k],1);return gone.length>0;
+  }
+  function repeat(s,i,on){const b=s.b[i];if(b?.k!=="camp")return;b.loop=on;if(!on)b.owed.length=0}
+  // Buys the same stock for all the other furnaces, in turns, as far as it can be paid.
+  function copyOrders(s,i){const b=s.b[i];let n=0;if(b?.k==="camp"){const all=camps(s).filter(c=>c!==b);for(const c of all)repeat(s,c.i,b.loop);for(const u of [...b.calls.map(c=>c.u),...b.queue])for(const c of all)n+=enlist(s,c.i,u)}return n}
+  // How fast a furnace works through its lines, in seconds of a recruit's time a second.
+  const callPace=(s,b)=>linked(s,b.i)?calling(b.lv)*(b.sick>0?.5:1)*support(s,b).work*craft(s,"camp")/(has(s,"camp1")?.7:1):0;
+  function summon(s,b,dt){
+    const pace=callPace(s,b);
+    for(const c of b.calls)if((c.left-=dt*pace)<=0){b.work=.6;if(b.loop)b.owed.push(c.u);s.stock.push({k:c.u,lv:b.lv,from:b.i,role:b.role});s.fx.push({k:"call",x:X(b.i),y:Y(b.i),t:0});s.events.push(["summon",b.i,c.u])}
+    b.calls=b.calls.filter(c=>c.left>0);
+    for(let n=0;n<b.queue.length&&!packed(s,b);){const u=b.queue[n];if(b.calls.some(c=>c.u===u)){n++;continue}b.queue.splice(n,1);b.calls.push({u,left:recruits[u].time,span:recruits[u].time})}
+    for(let n=0;n<b.owed.length;){const u=b.owed[n];if(short(s,recruits[u])){n++;continue}b.owed.splice(n,1);pay(s,recruits[u]);b.queue.push(u)}
+  }
   // What keeps a furnace waiting: "" while it works.
   function idle(s,b){
-    if(b.busy>0)return "";if(!b.queue.length)return "order";
-    if(packed(s,b))return "full";
-    const u=recruits[b.queue[0]];return b.rice<u.rice?"rice":s.ore<oreOf(s,u)?"ore":"";
+    if(b.calls.length)return "";if(!b.queue.length)return b.owed.length?short(s,recruits[b.owed[0]]):"order";
+    return packed(s,b)?"full":"";
   }
   // ---- Bosses -------------------------------------------------------------
   // s.boss is set from the first moment of the rite until the boss has fallen in the other yard: {type, left (seconds of the rite), gate, at (the seat it went to)}.
@@ -796,7 +817,7 @@ const siege=(()=>{
       const strong=4*f(g.lv),used=Math.min(s.power,n/strong);s.power-=used;n-=used*strong;g.work=.2;if(n<=0){b.guard=.15;return}
     }}
     b.hp-=n;b.flash=.12;
-    if(b.hp<=0&&s.b[b.i]===b){if(rank(s,"repair")>1&&!b.raise)s.ore+=Math.floor(invested(s,b)*.5);s.b[b.i]=null;s.rev++;s.fx.push({k:"wreck",x:X(b.i),y:Y(b.i),t:0});s.events.push(["lost",b.k])}
+    if(b.hp<=0&&s.b[b.i]===b){if(rank(s,"repair")>1&&!b.raise)s.ore+=Math.floor(invested(s,b)*.5);if(b.k==="camp")cancel(s,b.i);s.b[b.i]=null;s.rev++;s.fx.push({k:"wreck",x:X(b.i),y:Y(b.i),t:0});s.events.push(["lost",b.k])}
   }
   function damageCore(s,n){
     s.hp=Math.max(0,s.hp-n);s.coreFlash=.15;s.events.push(["core"]);
@@ -889,14 +910,13 @@ const siege=(()=>{
     b.cd-=dt*(b.sick>0?.5:1);const aid=support(s,b),speed=(b.k==="camp"?calling(b.lv)*(b.sick>0?.5:1):f(b.lv))*(works(b.k)?aid.work:1)*craft(s,b.k),dig=digging(s)*aid.dig,coreAt=s.g.core;
     if(b.k==="camp"){
       // The quiet first day is for filling the stock; nobody leaves before it is over.
-      if(b.busy>0){b.busy-=dt*speed/(has(s,"camp1")?.7:1);if(b.busy<=0){b.busy=0;b.work=.6;s.stock.push({k:b.busyUnit,lv:b.lv,from:b.i,role:b.role});s.fx.push({k:"call",x:X(b.i),y:Y(b.i),t:0});s.events.push(["summon",b.i,b.busyUnit])}}
-      else if(!idle(s,b)){const k=b.queue.shift(),u=recruits[k];if(b.loop)b.queue.push(k);s.ore-=oreOf(s,u);b.rice-=u.rice;b.busy=u.time;b.busyUnit=k}
+      summon(s,b,dt);
       return;
     }
     if(b.cd>0)return;
     // High levels carry fuller crates rather than more of them.
     if(b.k==="mine"){const v=2.6*2.1*speed*dig*bonus(s,"mine");b.cd=2.6;b.work=.5;haul(s,"ore",b.i,coreAt,v)}
-    else if(b.k==="paddy"){b.cd=3/speed/dig;b.work=.5;if(!deliver(s,"rice",b.i,by.camp,4))haul(s,"rice",b.i,coreAt,1.5)}
+    else if(b.k==="paddy"){b.cd=3/speed/dig;b.work=.5;haul(s,"rice",b.i,coreAt,1.5)}
     else if(b.k==="quarry"){if(deliver(s,"stone",b.i,[...by.shells,...by.rounds],4)){b.cd=2.2/speed/dig;b.work=.5}else b.cd=.4}
     else if(b.k==="coal"){if(deliver(s,"coal",b.i,[...by.rounds,...by.power],4)){b.cd=2.4/speed/dig;b.work=.5}else b.cd=.4}
     else if(b.k==="lab"){b.cd=1;s.rp+=.8*(1+.45*(b.lv-1))*aid.work*wits(s);b.work=.5}
@@ -922,9 +942,10 @@ const siege=(()=>{
     // What is left over lets a works run faster than its towers need.
     const spare={stone:Math.max(0,stone-want.shells-want.rounds),coal:Math.max(0,coal-want.rounds-want.power)};
     const shells=Math.min(top.shells,want.shells*fed.stone+spare.stone),rounds=Math.min(top.rounds,want.rounds*Math.min(fed.stone,fed.coal)+Math.min(spare.stone,spare.coal)),power=Math.min(top.power,want.power*fed.coal+spare.coal);
+    // Only a furnace that buys again by itself spends without being asked.
     const eat={ore:0,rice:0};
-    for(const b of up)if(b.k==="camp"){const u=recruits[b.busy>0?b.busyUnit:["full","order"].includes(idle(s,b))?"":b.queue[0]];if(u){const v=calling(b.lv)*support(s,b).work/u.time/(has(s,"camp1")?.7:1);eat.ore+=oreOf(s,u)*v;eat.rice+=u.rice*v}}
-    return [["ore",sum("mine",2.1*bonus(s,"mine"))+2,eat.ore,s.ore],["rice",sum("paddy",1/3)+.1,eat.rice,s.rice],["rp",wits(s)*(.4*f(s.lv)+up.reduce((n,b)=>n+(b.k==="lab"?.8*(1+.45*(b.lv-1))*support(s,b).work:0),0)),0,s.rp],["volt",power*16,volt,s.power],
+    for(const b of up)if(b.k==="camp"&&b.loop)for(const {u:k} of b.calls){const u=recruits[k],v=callPace(s,b)/u.time;eat.ore+=oreOf(s,u)*v;eat.rice+=u.rice*v}
+    return [["ore",sum("mine",2.1*bonus(s,"mine"))+2,eat.ore,s.ore],["rice",sum("paddy",1/2)+.1,eat.rice,s.rice],["rp",wits(s)*(.4*f(s.lv)+up.reduce((n,b)=>n+(b.k==="lab"?.8*(1+.45*(b.lv-1))*support(s,b).work:0),0)),0,s.rp],["volt",power*16,volt,s.power],
       ["stone",stone,want.shells+want.rounds,held("stone")],["coal",coal,want.rounds+want.power,held("coal")],["shell",shells*16,shot,ammo("cannon","shell")],["round",rounds*52,round,ammo("gun","round")]];
   }
   const store=s=>{let v=0;for(const i of sites(s)){const b=s.b[i];if(b?.k==="power"&&!b.raise)v+=60*f(b.lv)*(1+.4*rank(s,"grid"))}return 80+v};
@@ -1114,6 +1135,6 @@ const siege=(()=>{
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,400),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:"",w:whole(o?.w,0,3)});
 
-  return {holds,flood,solid,harm,damageCore,soldiers,roles,roleNames,starts,squad,mend,packed:crowd,rushed,assign,holdOf,ofCamp,forces,waits,posts,menRoom,mostMen,walk,fight,hurtMan,vigorOf,bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
+  return {holds,flood,solid,harm,damageCore,soldiers,roles,roleNames,starts,squad,mend,packed:crowd,rushed,assign,holdOf,ofCamp,forces,waits,posts,menRoom,mostMen,walk,fight,hurtMan,vigorOf,bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,repeat,short,ordered,callPace,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,wound,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,forecast,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

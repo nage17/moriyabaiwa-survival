@@ -350,7 +350,7 @@ const siegeArt=(()=>{
     for(let n=0;n<Math.ceil(full[1]*4);n++){const a=x+13+n%2*11,b=y+9-(n>1?9:0);box(ink,a,b-1,12,10);box("#5f7a3c",a+1,b,10,8);box("#8aa858",a+1,b,10,2);box("#ffdb5c",a+4,b+3,4,3)}
   }
   function building(g,s,b,team,time){
-    const x=S.X(b.i)*Z+H,y=S.Y(b.i)*Z+H+4,k=b.k,live=!b.raise&&!!(b.work>0||b.busy>0||s.mirror);
+    const x=S.X(b.i)*Z+H,y=S.Y(b.i)*Z+H+4,k=b.k,live=!b.raise&&!!(b.work>0||b.calls?.length||s.mirror);
     if(k==="altar"){
       if(!b.raise){gateway(g,s,b,x,y,team,time);rank(g,x,y+12,b.lv);return}
       const c=shrine(team,1),h=Math.max(2,Math.round(106*(1-b.raise/b.span)));g.globalAlpha=.28;g.drawImage(c,x-46,y-62);g.globalAlpha=1;g.drawImage(c,0,106-h,92,h,x-46,y+44-h,92,h);return;
@@ -369,7 +369,7 @@ const siegeArt=(()=>{
     }
     const shape=form(b),n=k==="relay"?0:shown(b.lv),lift=lifts[n],name=shape&&turrets[k]==null?k+tag[team]+shape+(n>2?"."+n:""):look(k,team,b.lv,time+b.i,live);
     b.flash>0?putFlash(g,name,x,y):put(g,name,x,y);
-    if(k==="camp"){const f=Math.floor(time*(b.busy>0||s.mirror?14:6)+b.i)%8;put(g,"swirl"+f,x,y-20-lift)}
+    if(k==="camp"){const f=Math.floor(time*(b.calls?.length||s.mirror?14:6)+b.i)%8;put(g,"swirl"+f,x,y-20-lift)}
     if(turrets[k]!=null){
       // The gun jumps back when it fires.
       const a=b.aim??0,kick=(shape?Math.max(0,b.fire||0)*60:k==="cannon"?Math.max(0,b.cd-.85)*22:k==="gun"?Math.max(0,b.cd-.1)*30:0)*(b.ammo>0||k==="laser"?1:0);

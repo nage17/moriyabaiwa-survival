@@ -27,7 +27,7 @@ const siegeNet=(()=>{
     const bytes=new Uint8Array([...coop.secret,...new TextEncoder().encode("siege"+code)]);
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
     if(on!==handlers)return;
-    const room="soviet-siege-26-"+hash.slice(0,32),proof=hash.slice(32);
+    const room="soviet-siege-27-"+hash.slice(0,32),proof=hash.slice(32);
     const mine=peer=new Peer(host?room:undefined,{secure:true,...siegeNet.options});
     const live=()=>peer===mine,fail=why=>{if(live())close(why)};
     const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>fail("接続できません。コードやネットワークを確認してください。"),25000)};
