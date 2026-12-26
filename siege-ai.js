@@ -48,6 +48,8 @@ const siegeAI=(()=>{
       else if(d.on)v=-r;
       else if(k==="lamp")v=threat(s,i,3)-Math.abs(r-3);
       else if(k==="shield")v=threat(s,i,2.5)-Math.abs(r-2.5);
+      // Among the guns that eat, on the side away from the enemy.
+      else if(k==="magazine")v=s.b.reduce((n,b)=>n+(b&&S.kinds[b.k].ammo&&S.covers(i,b.i,S.kinds.magazine.range)&&!s.b.some(m=>m?.k===k&&S.covers(m.i,b.i,S.reach(s,m)))?1:0),0)-threat(s,i)*.25;
       else v=-threat(s,i)*1.1-Math.abs(r-3);
       if(k!=="relay"&&!d.on&&posts.length<3&&r<2.1)v-=2;
       if(v>score){score=v;best=i}
@@ -98,6 +100,7 @@ const siegeAI=(()=>{
       if(ai.level!=="easy")for(const b of s.b)if(b&&worth[b.k]&&!b.raise&&b.lv>2){const r=road(b,ai),{step,shut}=E.next(b,r);if(step&&!shut){const c=worth[b.k]*(1+.6*(b.lv-1))*E.worth(b)*step.gain*(r==="base"?1.7:1)/S.evolvePrice(s,b,r)*(.9+threat(s,b.i)*.12);if(c>v){v=c;best={up:b.i,road:r}}}}
       if(best)return best;
     }
+    if(s.night>=3&&ai.level!=="easy"&&have.magazine<Math.min(3,Math.floor((have.cannon+have.gun)/5))&&(g=get("magazine")))return g;
     if(s.night>=5&&S.open(s,"lamp")&&have.lamp<2&&(g=get("lamp")))return g;
     if(s.night>=8&&S.open(s,"shield")&&have.shield<2&&(g=get("shield")))return g;
     const list=[],ups=k=>s.b.filter(b=>b?.k===k&&!b.raise&&b.lv<S.maxLevel).sort((a,b)=>a.lv-b.lv)[0];

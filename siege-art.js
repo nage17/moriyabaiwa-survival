@@ -330,11 +330,36 @@ const siegeArt=(()=>{
     if(b.flash>0){g.globalCompositeOperation="lighter";g.globalAlpha=.35;g.drawImage(c,x-46,y-62);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
     if(hot){g.globalCompositeOperation="lighter";shine(g,x,y-16,58+10*Math.sin(time*9),"#ff5a30",.7);g.globalCompositeOperation="source-over"}
   }
+  // The magazine: a low vault of brick and iron with a shell over the door. It stands on [42,62].
+  function vault(team,lv){
+    const t=tier(lv),m=teams[team],n=Math.max(0,t-2),trim=t>1?["gold","aqua","violet","fire","bone","gold"][n]:"steel";
+    return sheet("magazine"+team+t,84,90,e=>{
+      e.box("iron",6,66,72,16,{base:.3});e.box("steel",6,64,72,5,{base:.5});
+      e.box("hide",11,38,62,28,{base:.42});for(let y=42;y<64;y+=6)for(let x=13+(y%12?0:5);x<70;x+=10)e.row(x,y,7,"hide",y%12?2:3);
+      e.ball(m,42,38,33,20,{seam:true});for(const x of [20,42,64])e.rod(trim,x,38,42+(x-42)*.7,20,4);e.box("iron",8,37,68,5,{base:.5,seam:true});
+      for(const x of [10,74])e.box(trim,x-4,36,8,32,{base:.55,seam:true});
+      e.box("iron",29,44,26,24,{base:.2,seam:true});e.box("steel",31,46,10,22,{base:.42});e.box("steel",43,46,10,22,{base:.42});for(const x of [38,45])e.px(x,57,"gold",5);
+      e.box("iron",35,8,14,20,{base:.3,seam:true});e.box("gold",36,13,12,14,{base:.6});e.slab("fire",[36,13,38,6,42,2,46,6,48,13],{base:.6});e.box("steel",35,24,14,4,{base:.7});
+      if(t)e.star(trim==="steel"?"gold":trim,42,37,6+Math.min(3,n),{base:.7,seam:true});if(t>1)for(const x of [10,74])e.ball(trim,x,33,4.4,5,{seam:true});if(n>1)for(const x of [18,66])e.flame(x,30,.8+n*.08,trim);
+    });
+  }
+  // Half of what is inside stands before the door: shells at the left, crates of rounds at the right. full: 0 to 1 each.
+  function pile(g,x,y,full){
+    const box=(c,a,b,w,h)=>{g.fillStyle=c;g.fillRect(a,b,w,h)};
+    for(let n=0;n<Math.ceil(full[0]*4);n++){const a=x-35+n%2*9+(n>1?4:0),b=y+(n>1?-9:4);box(ink,a,b-1,9,15);box("#e08328",a+1,b+4,7,9);box("#ffc45c",a+2,b+4,2,9);box("#c8342c",a+1,b,7,4);box("#ff8a6a",a+2,b,2,4)}
+    for(let n=0;n<Math.ceil(full[1]*4);n++){const a=x+13+n%2*11,b=y+9-(n>1?9:0);box(ink,a,b-1,12,10);box("#5f7a3c",a+1,b,10,8);box("#8aa858",a+1,b,10,2);box("#ffdb5c",a+4,b+3,4,3)}
+  }
   function building(g,s,b,team,time){
     const x=S.X(b.i)*Z+H,y=S.Y(b.i)*Z+H+4,k=b.k,live=!b.raise&&!!(b.work>0||b.busy>0||s.mirror);
     if(k==="altar"){
       if(!b.raise){gateway(g,s,b,x,y,team,time);rank(g,x,y+12,b.lv);return}
       const c=shrine(team,1),h=Math.max(2,Math.round(106*(1-b.raise/b.span)));g.globalAlpha=.28;g.drawImage(c,x-46,y-62);g.globalAlpha=1;g.drawImage(c,0,106-h,92,h,x-46,y+44-h,92,h);return;
+    }
+    if(k==="magazine"){
+      const c=vault(team,b.raise?1:b.lv);
+      if(b.raise){const h=Math.max(2,Math.round(90*(1-b.raise/b.span)));g.globalAlpha=.28;g.drawImage(c,x-42,y-62);g.globalAlpha=1;g.drawImage(c,0,90-h,84,h,x-42,y+28-h,84,h);return}
+      g.drawImage(c,x-42,y-62);if(b.flash>0){g.globalCompositeOperation="lighter";g.globalAlpha=.35;g.drawImage(c,x-42,y-62);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
+      const most=S.holds(b.lv);if(!small)pile(g,x,y,s.mirror?[1,1]:[b.shell/most.shell,b.round/most.round]);if(!small)rank(g,x,y+8,b.lv);return;
     }
     if(b.raise){
       // Scaffolding fills from the ground up.
@@ -448,11 +473,12 @@ const siegeArt=(()=>{
   }
 
   // ---- Icons -------------------------------------------------------------
+  const own=k=>k.startsWith("altar")||k.startsWith("magazine");
   const gems={ore:"lump_ore0"},faceOf=k=>S.recruits[k]?.icon||(S.troops[k]?k:"");
   // Fills a canvas now, or as soon as the atlas has arrived.
   function icon(k,team=0){
     // "cannon@3", "cannon:a1@3": the look of level 30.
-    if(k.includes("@")&&!k.startsWith("altar")){
+    if(k.includes("@")&&!own(k)){
       const [,kind,shape="",lv]=k.match(/^(\w+)(?::(\w+))?@(\d)$/),n=2+ +lv,key="icon"+k+team;let c=cache.get(key);if(c)return c;c=document.createElement("canvas");cache.set(key,c);
       const name=kind+tag[team]+(shape&&turrets[kind]==null?shape+"."+n:n+(spins[kind]?".0":"")),big=kind==="core";c.width=big?190:80;c.height=big?262:128;
       then(()=>fetchCrowns(()=>{const g=c.getContext("2d"),x=big?94:40,y=big?172:108,was=small;small=false;put(g,name,x,y);if(turrets[kind]!=null){const t=kind+"T"+tag[team]+(shape||2);putGun(g,t+(shape?".21":".3"),n,x,y+turrets[kind]-lifts[n])}small=was;c.done=true;c.painted?.forEach(fn=>fn())}));return c;
@@ -465,6 +491,7 @@ const siegeArt=(()=>{
     }
     if(S.soldiers[k])return make("icon"+k+team,40,42,g=>g.drawImage(trooper(k,team,0),0,0));
     if(k.startsWith("altar"))return make("icon"+k+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,+k.split("@")[1]*10||1),0,0)});
+    if(k.startsWith("magazine"))return make("icon"+k+team,84,90,g=>g.drawImage(vault(team,+k.split("@")[1]*10||1),0,0));
     const troop=faceOf(k),art=troop&&face(troop);
     if(art){const c=art.crop||[0,0,art.image.width,art.image.height],h=96,w=Math.round(h*c[2]/c[3]);return make("face"+troop,w,h,g=>g.drawImage(art.image,c[0],c[1],c[2],c[3],0,0,w,h))}
     const name=troop?"foe_"+(S.troops[troop].boss?"chief":troop)+"0":gems[k]||(k==="core"?"core"+tag[team]+"0":map[k+tag[team]+"0"]?k+tag[team]+"0":map[k+tag[team]+"0.0"]?k+tag[team]+"0.0":"");
@@ -485,6 +512,6 @@ const siegeArt=(()=>{
     });
   }
   // A copy for the page. It is filled again when the atlas arrives.
-  function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!k.startsWith("altar")&&!src.done)(src.painted||=[]).push(draw);return c}
+  function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!own(k)&&!src.done)(src.painted||=[]).push(draw);return c}
   return {auras,Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,soldier,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();

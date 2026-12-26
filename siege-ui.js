@@ -599,11 +599,11 @@ const siegeGame=(()=>{
       ["掘る","ジェム採掘機は、鉱脈の上下左右に、くっつけて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["置ける場所","施設を選ぶと、置けるマスが緑、置けないマスが赤になる。岩や木は、上に建てると片付く。置けないのは、川、鉱脈、ほかの施設の上、いちばん端の列、索道の範囲の外だけ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
-      ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔に赤い印が出たら弾切れ。電磁塔と熱線塔は、発電所の電力を使う。"],
+      ["弾を運ぶ","石切場、砲弾工場、大砲の順に、荷が自動で運ばれる。塔の右の縦のゲージが残りの弾で、緑は十分、黄は半分以下、赤は残りわずか。赤い印が出たら弾切れ。砲弾庫を塔の近くに建てると、余った弾をためておき、減った塔へすばやく配る。電磁塔と熱線塔は、発電所の電力を使う。"],
       ["強化","施設をクリックすると、上に名前と耐久、下の左に能力と強化、下の右に進化の道筋が出る。同じ施設をもう一度クリックすると、その場で1段階上がる。施設を選ばずに左下の強化ボタンを押すと、その後にクリックした施設を続けて強化できる。ジェムで10段階まで上がり、威力、毎秒の生産量、召喚する敵の強さが増える。"],
       ["研究","中央の本部をクリックして行う。新しい塔の解禁、採掘、射程、威力、守り、召喚を伸ばせる。印が並ぶ研究は、続けて何段階も進められる。"],
       ["まとめて置く、撤去する",(padOn()?"メニューから選び、角を2つ決めて囲む。":touch()?"施設を選んで「囲んで置く」を押し、指でなぞって囲む。地図は2本指で動かす。撤去は、下の「支援」を押して「撤去」から。":"施設を選び、Shiftを押しながらドラッグして囲む。{mass}キーか「囲んで置く」で、囲む置き方のままにできる。撤去は{clear}キーか左下の「撤去」から。")+"置ける場所にだけ、ジェムの足りる分まで建つ。採掘機は鉱脈のまわりに、防壁は囲んだ線の上に並ぶ。撤去は、種類ごとに外してから決められる。"],
-      ["資源の増減","右上にジェムと研究点、左上に米や電力などの、持っている量と1秒ごとの増減が出る。緑のプラスは増え、赤のマイナスは減る。押すと、増える量と使う量も出る。石、石炭、弾は、工場と塔にある合計。弾と電力は、塔が撃ち続けた時の量で計算する。"],
+      ["資源の増減","右上にジェムと研究点、左上に米や電力などの、持っている量と1秒ごとの増減が出る。緑のプラスは増え、赤のマイナスは減る。押すと、増える量と使う量も出る。石と石炭は工場、弾は塔と砲弾庫にある合計。弾と電力は、塔が撃ち続けた時の量で計算する。"],
       ["範囲","攻撃や索道の届く範囲は、マス目に沿った円で示す。色の付いたマスが範囲の中。敵は、立っているマスで判定する。左の「射程」か{ranges}キーで、すべての範囲を表示する。もう一度押すと「稼働」になり、動いている施設は緑、余って待つ施設は黄、足りずに止まった施設は赤になる。"],
       ...(duel?[["攻める","召喚炉を建て、召喚する敵を注文する。敵はストックにたまり、出撃させるまで待つ。ためられる数は、召喚炉の数とレベルで増える。準備期間にもためられる。"],
         ["兵","召喚炉で、攻撃兵と防衛兵も召喚できる。攻撃兵は施設を壊すのが得意で、召喚炉のそばで待ち、出撃で相手の工区へ攻め込む。防衛兵は自分の工区に立ち、攻めてきた敵を足止めして戦う。持ち場は、橋の前、本部、召喚炉から選べる。兵の上限は、攻撃兵と防衛兵を合わせて数え、召喚炉の数とレベル、研究「兵舎の増設」で増える。"],
@@ -630,7 +630,10 @@ const siegeGame=(()=>{
     const [,y]=spot(chosen),side=innerWidth>=560&&innerHeight<540,low=p.plates.getBoundingClientRect().top-56,high=!side?p.head.getBoundingClientRect().bottom+44:innerHeight*.24,to=high>low?(high+low)/2:clamp(y,high,low);
     if(Math.abs(y-to)>2){goal=null;cam.y+=(y-to)*dpr/cam.z;hold()}
   }
-  const worth={core:"本部の研究点、体力、砲の威力が上がる。",mine:"採掘が速くなる。数字は、1秒あたりに増えるジェムの量。",paddy:"収穫が速くなる。数字は、1秒あたりに増える米の量。",quarry:"切り出しが速くなる。数字は、1秒あたりの石の量。",coal:"採掘が速くなる。数字は、1秒あたりの石炭の量。",shells:"砲弾を速く作る。数字は、石が足りている時の1秒あたりの量。",rounds:"銃弾を速く作る。数字は、石と石炭が足りている時の1秒あたりの量。",power:"発電が速くなり、ためられる電力も増える。",lab:"研究が速くなる。数字は、1秒あたりに増える研究点。",cannon:"砲弾の威力が上がる。",gun:"銃弾の威力が上がる。",tesla:"電撃の威力が上がる。",laser:"熱線の威力が上がる。",camp:"召喚する敵が強くなり、召喚も速くなる。",lamp:"照らす範囲が広がる。",shield:"守る範囲が広がり、受け止める力も増える。"};
+  const worth={core:"本部の研究点、体力、砲の威力が上がる。",mine:"採掘が速くなる。数字は、1秒あたりに増えるジェムの量。",paddy:"収穫が速くなる。数字は、1秒あたりに増える米の量。",quarry:"切り出しが速くなる。数字は、1秒あたりの石の量。",coal:"採掘が速くなる。数字は、1秒あたりの石炭の量。",shells:"砲弾を速く作る。数字は、石が足りている時の1秒あたりの量。",rounds:"銃弾を速く作る。数字は、石と石炭が足りている時の1秒あたりの量。",power:"発電が速くなり、ためられる電力も増える。",lab:"研究が速くなる。数字は、1秒あたりに増える研究点。",cannon:"砲弾の威力が上がる。",gun:"銃弾の威力が上がる。",tesla:"電撃の威力が上がる。",laser:"熱線の威力が上がる。",camp:"召喚する敵が強くなり、召喚も速くなる。",lamp:"照らす範囲が広がる。",magazine:"ためられる弾が増え、配るのも速くなる。Lv.5とLv.10で範囲も広がる。",shield:"守る範囲が広がり、受け止める力も増える。"};
+  // The ammunition inside a building: [name, now, most].
+  const holding=(s,b)=>b.k==="magazine"?[["砲弾",b.shell,S.holds(b.lv).shell],["銃弾",b.round,S.holds(b.lv).round]]:S.kinds[b.k]?.ammo?[["弾",b.ammo,S.cap(b)]]:[];
+  const plenty=v=>v>.5?2:v>.25?1:0,loadInk=["#ff5a48","#ffc83c","#7ee05c"];
   // Rebuilt only when something on it changes; the numbers that move are filled in by refresh().
   // Above: the name and the health. Below left: what it does, and its next level. Below right: the way it grows.
   function menu(){
@@ -645,7 +648,8 @@ const siegeGame=(()=>{
     bar.append(picture(faceOf(b)),name,ask,close);head.append(bar,life);if(tell)head.append(make("p","sg-role",k.note));
     const plates=p.plates=make("div","sg-plates"),side=make("div","sg-raise"),base=make("section","sg-base"),facts=make("div"),row=make("dl","sg-now"),stats=S.stats(s,b);
     for(const [what,now] of stats){const d=make("div");d.append(make("dt","",what),make("dd","",fine(now)));row.append(d)}
-    p.load=make("p","sg-note");facts.append(row,p.load);base.append(facts);
+    p.load=make("p","sg-note");p.gauges=hq?[]:holding(s,b).map(([name])=>{const box=make("div","sg-ammo"),bar=make("progress"),n=make("span");bar.max=1;bar.setAttribute("aria-label",name+"の残り");box.append(make("b","",name),bar,n);return {box,bar,n}});
+    facts.append(row,...p.gauges.map(v=>v.box),p.load);base.append(facts);
     if(!fixed){
       const up=push("","primary sg-up",()=>raise()),fold=push("","tool sg-fold",()=>spread());up.cost=make("b");up.setAttribute("aria-label","1段階強化");if(top)up.append(make("span","","最大"));else up.append(picture("ore"),up.cost,K.cap("raise"));p.acts.up.push(up);
       fold.setAttribute("aria-label","強化のメニュー");fold.setAttribute("aria-expanded",String(unfold));fold.append(make("u"),K.cap("fold"));base.append(up,fold);
@@ -750,7 +754,8 @@ const siegeGame=(()=>{
     if(p.sign!==signOf(b)){menu();return}
     const hq=b.k==="core",k=S.kinds[b.k]||{},a=p.acts,price=v=>v<Infinity?short(v):"";
     put(p.life,"value",b.hp/b.max);put(p.hp,"textContent",Math.ceil(b.hp)+" / "+b.max);
-    const load=k.ammo?"弾 "+Math.floor(b.ammo)+"/"+S.cap(b):b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+({order:"・注文を待っている",full:"・ストックがいっぱい",rice:"・米が届くのを待っている",ore:"・ジェムが足りない"}[S.idle(s,b)]||"・召喚中"):hq?"":b.k==="relay"?"荷を運ぶ範囲を広げる":"",aid=hq?null:S.support(s,b),helped=aid&&Math.max(aid.dig*!!k.on,aid.work*!k.on);
+    const load=k.ammo?b.ammo<=0?"弾切れ":"":b.k==="magazine"?"":b.k==="shells"?"石 "+b.stone:b.k==="rounds"?"石 "+b.stone+"・石炭 "+b.coal:b.k==="power"?"石炭 "+b.coal:b.k==="camp"?"米 "+b.rice+({order:"・注文を待っている",full:"・ストックがいっぱい",rice:"・米が届くのを待っている",ore:"・ジェムが足りない"}[S.idle(s,b)]||"・召喚中"):hq?"":b.k==="relay"?"荷を運ぶ範囲を広げる":"",aid=hq?null:S.support(s,b),helped=aid&&Math.max(aid.dig*!!k.on,aid.work*!k.on);
+    if(!hq)holding(s,b).forEach(([,now,most],n)=>{const o=p.gauges[n];put(o.bar,"value",now/most);put(o.n,"textContent",Math.floor(now)+" / "+most);const v=String(b.k==="magazine"?2:plenty(now/most));if(o.box.dataset.v!==v)o.box.dataset.v=v});
     put(p.load,"textContent",[b.raise?"建設中":"",load,hq||S.linked(s,b.i)?"":"範囲外で止まっている",helped>1?"索道塔の支援 +"+Math.round(helped*100-100)+"%":""].filter(Boolean).join("　"));
     if(b.k!=="relay"){
       const each=(id,fn)=>{for(const o of a[id])fn(o,o.dataset.id===id)},cost=b.lv<S.maxLevel&&!b.raise?S.upgradePrice(s,b):Infinity,mates=hq?[]:s.b.filter(c=>c?.k===b.k);
@@ -926,7 +931,7 @@ const siegeGame=(()=>{
   // What each works is doing: 0 at work, 1 waiting because nobody needs more, 2 stopped for want of something.
   const moods=new WeakMap();
   function mood(s,b,time){
-    if(b.raise||S.flat(b.k)||["relay","lamp","shield","altar"].includes(b.k))return -1;
+    if(b.raise||S.flat(b.k)||["relay","lamp","shield","altar","magazine"].includes(b.k))return -1;
     const k=b.k,why=k==="camp"?S.idle(s,b):"",now=!S.linked(s,b.i)?2:S.kinds[k].ammo?b.ammo<=0?2:0:k==="tesla"||k==="laser"?b.dry?2:0:k==="shells"||k==="rounds"?(b.made||0)>=3?1:!b.made&&(b.stone<=0||k==="rounds"&&b.coal<=0)?2:0:k==="power"?s.power>=S.store(s)?1:b.coal<=0?2:0:k==="quarry"||k==="coal"?b.cd<=.4&&!(b.work>0)?1:0:k==="camp"?!why?0:why==="rice"||why==="ore"?2:1:0;
     // Only what lasts is shown, so the colours do not flicker between two loads.
     const m=moods.get(b)||{v:now,at:time,next:now};moods.set(b,m);if(m.next!==now){m.next=now;m.at=time}if(time-m.at>.9)m.v=now;return m.v;
@@ -1492,6 +1497,13 @@ const siegeGame=(()=>{
     const w=dom.view.width/cam.z/Z*k,h=dom.view.height/cam.z/Z*k;if(match.pair&&Math.floor(now/250)%2)for(const f of match.flags)if(now<f.until&&f.spot){g.fillStyle=ink;g.fillRect(f.x*k-5,f.y*k-5,10,10);g.fillStyle=M.signals[f.k].ink;g.fillRect(f.x*k-4,f.y*k-4,8,8)}
     g.strokeStyle="#fff";g.lineWidth=1;g.strokeRect(Math.round(cam.x/Z*k-w/2)+.5,Math.round(cam.y/Z*k-h/2)+.5,Math.round(w),Math.round(h));
   }
+  // What is left inside, as a column of eight marks beside the building. From far away it grows wider, so it can still be read.
+  function gauge(g,x,y,v,c){
+    const w=Math.round(Math.max(9,5/cam.z)),h=50,n=v>0?Math.max(1,Math.round(v*8)):0,l=Math.round(x-w/2);
+    g.fillStyle="#0b0a14";g.fillRect(l,y-h,w,h);g.fillStyle="#3a3f50";g.fillRect(l+2,y-h+2,w-4,h-4);g.fillStyle=c;
+    for(let k=0;k<8;k++)if(k<n)g.fillRect(l+2,y-7-k*6,w-4,5);
+    if(!n){g.fillStyle=Math.floor(performance.now()/300)%2?"#ff5a48":"#5c1c1c";g.fillRect(l+2,y-h+2,w-4,h-4)}
+  }
   // How far one pillar of the ropeway reaches.
   const lit=(s,p)=>S.span(s,p===s.g.core?{k:"core"}:s.b[p]);
   // Fog lifts round the headquarters and every relay. Redrawn only when a relay comes or goes.
@@ -1730,6 +1742,7 @@ const siegeGame=(()=>{
       if(b.k==="camp"&&(b.busy>0||s.mirror)&&often(12)){const a=Math.random()*6.28;throwBit(x+o.ox*Z+Math.cos(a)*24,y+o.oy*Z-16+Math.sin(a)*12,0,-40,.9,Math.random()<.5?"#cc84ff":"#ff70f0",3)}
       if(b.k==="tesla"&&(b.cd>.8||Math.random()<.04)){const a=Math.random()*6.28;g.globalCompositeOperation="lighter";streak(g,zigzag(x,y-50,x+Math.cos(a)*24,y-50+Math.sin(a)*18,12),"#94dffa",2,.9);g.globalCompositeOperation="source-over"}
       if(b.hp<b.max*.98){g.fillStyle=ink;g.fillRect(x-22,y-52,44,7);g.fillStyle=b.hp<b.max*.35?"#ff6657":"#8dffb0";g.fillRect(x-21,y-51,Math.ceil(42*b.hp/b.max),5);if(b.hp<b.max*.45&&often(3))puff(x+o.ox*Z,y+o.oy*Z-20,.6)}
+      if(mine&&!s.over)holding(s,b).forEach(([,now,most],n)=>gauge(g,x+(n?-30:30),y+15,now/most,b.k==="magazine"?n?"#ffe27a":"#ff9c3c":loadInk[plenty(now/most)]));
       // Out of shells or current, a furnace with nothing to do, or cut off: a blinking lamp.
       if(mine&&Math.floor(time*3)%2&&(S.kinds[b.k].ammo&&b.ammo<=0||b.dry||b.k==="camp"&&!b.busy&&!b.queue.length&&!s.stock.length&&!s.men.length||!S.flat(b.k)&&net.hook[b.i]<0)){g.fillStyle=ink;g.fillRect(x-10,y-66,20,22);g.fillStyle="#ff4d3d";g.fillRect(x-8,y-64,16,18);g.fillStyle="#fff";g.fillRect(x-2,y-61,4,8);g.fillRect(x-2,y-51,4,3)}
     }]);
@@ -1749,7 +1762,7 @@ const siegeGame=(()=>{
     for(const [a,p] of net.link)if(p>=0)beam(g,a,p,time);
     if(close)for(const c of s.crates){const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)];if(!net.link.has(a)||!net.link.has(b))continue;const top=i=>i===coreAt?122:50,q=on(c,a,b),x=(X(a)+(X(b)-X(a))*q)*Z+H,y=(Y(a)+(Y(b)-Y(a))*q)*Z+H-top(a)+(top(a)-top(b))*q;if(sight(x,y))parcel(g,x,y,c.kind)}
     if(ranges===2&&mine)for(const b of near){const v=mood(s,b,time);if(v<0)continue;const c=["#5dff94","#ffdb5c","#ff4d3d"][v];g.globalAlpha=v===2?.34+.14*Math.sin(time*6):.26;g.fillStyle=c;g.fillRect(X(b.i)*Z,Y(b.i)*Z,Z,Z);g.globalAlpha=1;frame(g,X(b.i)*Z,Y(b.i)*Z,c)}
-    if(ranges===1&&mine){zone(g,s,served(s),"#6cdcff",0);for(const [k,c] of [["cannon","#ffa32e"],["gun","#ffdb5c"],["tesla","#86d8fb"],["laser","#ff7a54"],["lamp","#fff6bd"],["shield","#8cf3d0"]]){const list=s.b.filter(b=>b?.k===k&&!b.raise).map(b=>[b.i,S.reach(s,b)]);if(list.length)zone(g,s,list,c,.07)}}
+    if(ranges===1&&mine){zone(g,s,served(s),"#6cdcff",0);for(const [k,c] of [["cannon","#ffa32e"],["gun","#ffdb5c"],["tesla","#86d8fb"],["laser","#ff7a54"],["lamp","#fff6bd"],["shield","#8cf3d0"],["magazine","#d9a14a"]]){const list=s.b.filter(b=>b?.k===k&&!b.raise).map(b=>[b.i,S.reach(s,b)]);if(list.length)zone(g,s,list,c,.07)}}
     for(const b of near)if(b.k==="shield"&&!b.raise&&(s.power>0||s.mirror)){
       const x=X(b.i)*Z+H,y=Y(b.i)*Z+H,r=S.reach(s,b)*Z;if(b.work>0)zone(g,s,[[b.i,r/Z]],"#8cf3d0",.2);else{g.globalAlpha=.4;A.shine(g,x,y,r*.6,"#3ccbb0",.18)}}
     for(const q of s.shells){

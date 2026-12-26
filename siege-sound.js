@@ -15,7 +15,7 @@ const siegeSound=(()=>{
   // How far the music steps back, and for how long.
   const dips={evolve:[.5,.7],study:[.5,.8],alarm:[.5,.8],night:[.45,1.4],dawn:[.55,1],chief:[.5,.9],raid:[.6,.6],feast:[.6,.7],strike:[.6,.6],start:[.5,1],fall:[.35,1.6],win:[.3,2.2],lose:[.35,2.2]};
   // The sound of the first press on a building.
-  const voices={mine:"dig",quarry:"dig",coal:"dig",paddy:"grass",shells:"gears",rounds:"gears",lab:"gears",core:"gears",power:"volt",tesla:"volt",laser:"volt",lamp:"volt",shield:"volt",camp:"furnace",relay:"cable",cannon:"steel",gun:"steel",wall:"steel",spikes:"steel"};
+  const voices={mine:"dig",quarry:"dig",coal:"dig",paddy:"grass",shells:"gears",rounds:"gears",lab:"gears",core:"gears",power:"volt",tesla:"volt",laser:"volt",lamp:"volt",shield:"volt",camp:"furnace",relay:"cable",cannon:"steel",gun:"steel",magazine:"steel",wall:"steel",spikes:"steel"};
   const buffers=new Map(),nextAt=new Map(),busy=new Map(),heat=new Map();
   let script,active=0,drift=0;
 
