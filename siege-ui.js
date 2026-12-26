@@ -83,7 +83,7 @@ const siegeGame=(()=>{
     // Bottom left: what can be done to the chosen building, or, with none chosen, to every building pressed next.
     const glyph={M:"#.########.##.#",A:".#.#.#####.##.#",X:"#.##.#.#.#.##.#",L:"#..#..#..#..###",E:"####..##.#..###",Q:"####.##.####..#","+":"....#.###.#....","1":".#.##..#..#.###","0":"####.##.##.####"},spell=(r,x,y,w)=>[...w].forEach((c,n)=>words(r,x+n*4,y,glyph[c].match(/.../g)));
     const pad=make("div","sg-pad"),doing={};pad.setAttribute("role","group");pad.setAttribute("aria-label","強化と撤去");
-    for(const [id,name,label,key,draw] of [["up","強化","1段階強化","A",r=>arrow(r,6,4)],["most","10段階","10段階まで続けて強化","S",r=>{arrow(r,0,6);spell(r,12,2,"+10")}],["all","同じ種類","同じ種類をすべて1段階強化","D",r=>{arrow(r,0,6);spell(r,12,2,"ALL")}],["even","そろえる","同じ種類の段階をそろえる","X",r=>{arrow(r,0,6);spell(r,14,2,"EQ")}],["out","撤去","撤去","Del",r=>{r(5,6,14,2);r(9,3,6,2);r(6,9,12,12)}]]){
+    for(const [id,name,label,key,draw] of [["up","強化","1段階強化","A",r=>arrow(r,6,4)],["most","10段階","10段階まで続けて強化","S",r=>{arrow(r,0,6);spell(r,12,2,"+10")}],["all","同じ種類","同じ種類をすべて1段階強化","D",r=>{arrow(r,0,6);spell(r,12,2,"ALL")}],["even","そろえる","同じ種類のレベルをそろえる","X",r=>{arrow(r,0,6);spell(r,14,2,"EQ")}],["out","撤去","撤去","Del",r=>{r(5,6,14,2);r(9,3,6,2);r(6,9,12,12)}]]){
       const b=doing[id]=chip(sign(draw),name,label,key,()=>wave(id));b.dataset.id=id;b.cost=make("i");b.append(b.cost);pad.append(b)}
     const speeds=make("div","sg-speed"),speed=[chip(sign(r=>{r(6,4,4,16);r(14,4,4,16)}),"停止","一時停止","Space",()=>setSpeed(match?.speed?0:match?.was||1)),chip(sign(r=>play1(r,8)),"等速","普通の速さ","",()=>setSpeed(1)),chip(sign(r=>{play1(r,3);play1(r,12)}),"早送り","早送り","F",()=>faster())];
     const fast=make("b","sg-times");speed[2].append(fast);speeds.append(...speed);
@@ -557,7 +557,7 @@ const siegeGame=(()=>{
         ["出撃","左の「出撃」か、地図の橋を押すと、出撃の準備が開く。出す敵と数、橋、隊形を選ぶ。橋は2つ以上選べて、敵は均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」から開く。Yキーは物資、Uキーは連絡。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。連絡では、スタンプ、地図の場所を指す合図、文字のチャット、マイクが使える（チャットとマイクは味方が人の時）。どれも相手の組には届かない。CPUの味方もスタンプと合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
         ["ボス","研究の「ボス」の列で、ボス召喚施設を解禁する。施設を1つ建て、ボスと橋を選んで召喚する。儀式のあと、ボスが相手の工区へ攻め込む。召喚できるのは1体ずつで、倒されるまで次は呼べない。倒されたあとも、待ち時間がある。ボスの技は、地面の円が満ちた時に当たる。施設のレベルを上げると、ボスが強くなり、待ち時間が短くなる。"],
         ["号令","米を使って、その出撃だけを強くする。突撃は速く、鉄の隊列は傷が減り、煙幕は渡ってすぐの間、塔に狙われない。夜に合わせた出撃を予約すると、相手が夜の敵と戦う時に攻め込める。"]]:[]),
-      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の絵（採掘、工場、守り、支援）を押すと、施設の一覧が開く。施設を選び、地図をタップして建てる。一覧の「?」で説明が出る。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。Q・W・E・Rで組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。Wの後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、AかEで強化、Rで強化メニュー、Sで10段階、Uで進化、Dで同じ種類をすべて1段階、Xで段階をそろえる、Deleteで撤去。施設にカーソルを合わせるだけでも、A・S・D・X・Deleteが使える。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Uで味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、Yで物資、Mでマイク、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
+      ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の絵（採掘、工場、守り、支援）を押すと、施設の一覧が開く。施設を選び、地図をタップして建てる。一覧の「?」で説明が出る。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。Q・W・E・Rで組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。Wの後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、Hで本部へ。施設を選んで、AかEで強化、Rで強化メニュー、Sで10段階、Uで進化、Dで同じ種類をすべて1段階、Xでレベルをそろえる、Deleteで撤去。施設にカーソルを合わせるだけでも、A・S・D・X・Deleteが使える。Gで研究、Bで出撃の準備、もう一度Bで出撃、"+(match?.pair?"Uで味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、Yで物資、Mでマイク、":"")+"Vで相手を見る、Spaceで一時停止、Fで早送り。停止中も建てられる。"]]){
       list.append(make("dt","",a),make("dd","",b))}
     panel({title:"遊び方",kind:"menu",escape:()=>{shut();pause()},body:[list,push("戻る","primary",()=>{shut();pause()},true)]});
   }
@@ -601,7 +601,7 @@ const siegeGame=(()=>{
         for(const [what,now,next] of stats)if(!top&&fine(now)!==fine(next)){const v=make("dd","",fine(now));v.append(make("i","","→"),make("em","",fine(next)));table.append(make("dt","",what),v)}
         box.append(cap,make("p","",worth[b.k]||"強化すると、丈夫になり、働きも良くなる。"));if(table.children.length)box.append(table);
         const act=(id,label,fn)=>{const n=push("","primary sg-lift",fn);n.word=make("span","",label);n.partly=make("small");n.cost=make("b");n.append(n.word,n.partly,picture("ore"),n.cost);p.acts[id].push(n);box.append(n)};
-        act("most","レベルアップ+10",()=>raiseMax());if(!hq)act("all","すべてレベルアップ",()=>raiseAll());if(!hq&&!roomy())act("even","同じ種類の段階をそろえる",()=>raiseAll(true));side.append(box);
+        act("most","レベルアップ+10",()=>raiseMax());if(!hq)act("all","すべてレベルアップ",()=>raiseAll());if(!hq)act("even","同じ種類のレベルをそろえる",()=>raiseAll(true));side.append(box);
       }
     }
     if(roomy())for(const [id,o] of Object.entries(dom.doing)){o.cost.textContent="";o.disabled=id==="out"?hq:fixed||hq&&(id==="all"||id==="even");if(!o.disabled)p.acts[id].push(o)}
@@ -701,7 +701,7 @@ const siegeGame=(()=>{
       each("up",(o,pad)=>{if(!pad)put(o.cost,"textContent",price(cost));o.disabled=!(s.ore>=cost)});
       // The whole bill, and a word when the gems pay only for a part of it.
       const show=(id,r,done)=>each(id,(o,pad)=>{o.disabled=!r.n;put(o.cost,"textContent",r.all?short(r.total):pad?"":done);if(!pad)put(o.partly,"textContent",r.n&&r.n<r.all?"一部だけできます（"+(id==="most"?"+"+r.n:r.n+(id==="all"?"基":"段階"))+"　"+short(r.cost)+"）":"")});
-      show("most",S.forecast(s,[b],Math.min(S.maxLevel,b.lv+10)),b.raise?"建設中":"最大");show("all",round(s,mates),"最大");show("even",S.forecast(s,mates,b.lv),"済み");
+      show("most",S.forecast(s,[b],Math.min(S.maxLevel,b.lv+10)),b.raise?"建設中":"最大");show("all",round(s,mates),"最大");show("even",S.forecast(s,mates,b.lv),"済み");each("even",(o,pad)=>{if(!pad)put(o.word,"textContent","同じ種類をLv."+b.lv+"にそろえる")});
     }
     if(p.learn){const f=S.fee(s,p.learn.id);put(p.learn.cost,"textContent",s.free?"0":s.rp>=f?String(f):Math.floor(s.rp)+" / "+f);p.learn.o.classList.toggle("short",!s.free&&s.rp<f)}
     for(const {o,cost,road,step,shut} of p.evo||[]){const v=S.evolvePrice(s,b,road),n=whole&&step?s.b.filter(c=>c?.k===b.k&&!c.raise&&E.at(c,road)===E.at(b,road)&&!E.next(c,road).shut).length:1;put(cost,"textContent",!step?"完了":n>1?price(v*n)+"・"+n+"基":price(v));o.classList.toggle("short",s.ore<v);o.disabled=!step||!!shut||!!b.raise||s.ore<v}
@@ -1372,7 +1372,7 @@ const siegeGame=(()=>{
     let title="",line="";if(chosen>=0)refresh();const b=picked();
     const peek=over&&over!==tool?over:"",show=peek||tool;
     if(flagging){title="「"+M.signals[flagging].name+"」";line=padOn()?"スティックで場所を選び、"+gamepad.ok+"で伝える":"伝えたい場所を"+(touch()?"タップ":"クリック")+"。右上の全体図でもよい"}
-    else if(wand){title={up:"続けて強化",most:"10段階ずつ強化",all:"同じ種類をすべて1段階強化",even:"段階をそろえる"}[wand];const o=aimed&&cur>=0&&(s.b[cur]||s.g.inCore(cur)&&S.centre(s));line=o&&o.k!=="relay"?(S.kinds[o.k]?.name||"中央本部")+"　Lv."+o.lv+(o.raise||o.lv>=S.maxLevel?"":"　次は"+short(S.upgradePrice(s,o))):"強化する施設を"+(touch()?"タップ":"クリック")}
+    else if(wand){title={up:"続けて強化",most:"10段階ずつ強化",all:"同じ種類をすべて1段階強化",even:"レベルをそろえる"}[wand];const o=aimed&&cur>=0&&(s.b[cur]||s.g.inCore(cur)&&S.centre(s));line=o&&o.k!=="relay"?(S.kinds[o.k]?.name||"中央本部")+"　Lv."+o.lv+(o.raise||o.lv>=S.maxLevel?"":"　次は"+short(S.upgradePrice(s,o))):"強化する施設を"+(touch()?"タップ":"クリック")}
     else if(clearing){
       const l=box&&lot();title="まとめて撤去";line=l?.list.length?"ジェム +"+short(refunds(l))+"が戻る":box?.ready?"残すものだけになっている":padOn()?"角を2つ選ぶ":(touch()?"なぞって":"ドラッグで")+"施設を囲む";
     }else if(box&&!peek){
