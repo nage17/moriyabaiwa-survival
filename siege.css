@@ -611,3 +611,7 @@
 #siege-sheet[data-kind=keys] .sg-status { position: sticky; top: 0; z-index: 1; min-height: 2.9em; margin: 0; padding: 6px 10px; background: #17141f; border-left: 4px solid #8cf3d0; }
 @media (min-width: 900px) and (min-height: 540px) { #siege-sheet[data-kind=keys] { width: min(860px, calc(100vw - 32px)); max-width: none; } .sg-keys { columns: 3; } }
 @media (max-width: 559px) { .sg-keys { columns: 1; } }
+
+/* Soldiers in the menu of a furnace */
+#siege .sg-call .sg-men { grid-template-columns: 1fr 1fr; } #siege .sg-men button { border-color: #6f9a86; } #siege .sg-boss.full { color: #ffd36b; } #siege .sg-call .sg-boss { margin: 0; }
+#siege .sg-post { grid-template-columns: repeat(3, 1fr); margin: 0; } #siege .sg-post button { font-size: 12px; }

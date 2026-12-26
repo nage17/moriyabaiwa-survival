@@ -13,9 +13,9 @@ const siegeAI=(()=>{
   const opening=["mine","mine","quarry","shells","cannon","mine","lab","paddy","cannon","camp"];
   // A study named twice is taken to its second step at that point, and so on.
   const paths=[
-    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","school","sift","repair","optics","electro","camp2","boss1","body","rope","load","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","boss2","cannon3","powder","laser2","slug","sift","optics","dig","shield","load","cannon4","body","rush","soul","tesla3","powder","boss3","depot","hull","laser3","load","body","wall2","powder","cannon4","sift","cheap","boss4","boss5","coregun"],
-    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","school","dig","sift","camp2","boss1","body","optics","load","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","boss2","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","body","load","slug","sift","soul","laser3","powder","boss3","boss4","depot","hull","grid","powder","cannon4","load","body","cheap","coregun"],
-    ["cannon1","dig","camp1","cannon2","signal","powder","arms","school","sift","camp2","boss1","body","dig","optics","load","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","boss2","optics","dig","wall2","slug","cannon4","body","load","powder","sift","soul","powder","boss3","boss4","depot","load","cannon4","body","cheap","coregun"]
+    ["dig","arms","cannon1","camp1","signal","arms2","powder","dig","cannon2","school","sift","repair","optics","electro","camp2","ranks","boss1","body","rope","load","arms3","powder","lamp","wall2","tesla2","camp3","laser","hull","drill","ranks","boss2","cannon3","powder","laser2","slug","sift","optics","dig","shield","load","cannon4","body","rush","soul","tesla3","powder","boss3","depot","ranks","drill","hull","laser3","load","body","wall2","powder","cannon4","sift","cheap","boss4","boss5","coregun"],
+    ["dig","electro","cannon1","camp1","signal","tesla2","cannon2","powder","laser","school","dig","sift","camp2","ranks","boss1","body","optics","load","lamp","laser2","rope","camp3","powder","tesla3","repair","hull","drill","ranks","boss2","cannon3","shield","rush","optics","dig","arms","powder","wall2","arms2","shield2","body","load","slug","sift","soul","laser3","powder","boss3","boss4","depot","ranks","drill","hull","grid","powder","cannon4","load","body","cheap","coregun"],
+    ["cannon1","dig","camp1","cannon2","signal","powder","arms","school","sift","camp2","ranks","boss1","body","dig","optics","load","camp3","cannon3","arms2","powder","lamp","electro","rope","arms3","tesla2","repair","rush","laser","powder","hull","drill","ranks","boss2","optics","dig","wall2","slug","cannon4","body","load","powder","sift","soul","powder","boss3","boss4","depot","ranks","drill","load","cannon4","body","cheap","coregun"]
   ];
   function create(level,seed,{path,solo=false}={}){
     const roll=S.dice(seed*7+3);
@@ -128,6 +128,9 @@ const siegeAI=(()=>{
     // Gems go to the towers first while the first day lasts, and whenever they are short.
     if(s.ore<60&&s.phase==="night"||S.prep(s)&&s.timer>35)return;
     for(const b of s.b)if(b?.k==="camp")while(b.queue.length<4)S.enlist(s,b.i,can[ai.turn=((ai.turn||0)+1)%can.length]);
+    // Soldiers fill what room there is: guards first, and a raider for every two of them.
+    if(ai.level==="easy"&&s.night<3)return;s.post=ai.level==="hard"?"core":"bridge";const list=S.camps(s),due=list.reduce((n,b)=>n+b.queue.filter(u=>S.soldiers[u]).length,0);
+    if(list.length&&s.men.length+due<S.menRoom(s)&&s.ore>90)list[ai.roll(list.length)].queue.unshift(S.stocked(s,"guard")>2*S.stocked(s,"raider")+1?"raider":"guard");
   }
   // Saves up a squad, then picks the bridge, the order of march and the cry.
   function strike(s,ai,rival){

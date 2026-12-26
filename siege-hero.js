@@ -28,7 +28,7 @@ const siegeHero=(()=>{
   const cleanSkills=v=>Array.isArray(v)?[...new Set(v.filter(k=>Object.hasOwn(skills,k)))].slice(0,slots):[...usual];
   const pace=2.9,roll={time:.24,speed:11,rest:1.05,safe:.32},justTime=.3,bonusTime=3,blowRest=.55;
   // What each enemy does to the foreman: wind (warning time), r (size of the marked ground), hurt, from (how near it must be).
-  const blows={yopi:[.62,.7,8,1.15],izumi:[.62,.7,8,1.15],fuse:[.62,.7,8,1.15],claw:[.5,.75,12,1.3],rice:[.8,.95,17,1.35],poison:[1,.85,10,4.4],water:[1.05,.95,13,4.8],chief:[1.25,2,34,3]};
+  const blows={yopi:[.62,.7,8,1.15],izumi:[.62,.7,8,1.15],fuse:[.62,.7,8,1.15],claw:[.5,.75,12,1.3],rice:[.8,.95,17,1.35],poison:[1,.85,10,4.4],water:[1.05,.95,13,4.8],chief:[1.25,2,34,3],raider:[.6,.75,13,1.3],guard:[.75,.8,10,1.3]};
   const far=new Set(["poison","water"]);
 
   // siege-spirit.js joins in once it has loaded: what the foreman does while a warlord of the main game is in the body.

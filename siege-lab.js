@@ -11,12 +11,12 @@ const siegeLab=(()=>{
     {id:"wall",name:"防壁と罠",pic:"wall",note:"防壁、鉄条網、探照灯、砲撃要請で敵を止める",has:["wall2","spikes","thorn","lamp","raid2"]},
     {id:"arms",name:"工区長の武器",pic:"sword",note:"出陣で使える武器を増やす",has:["arm1","arm2","arm3","arm4"]},
     {id:"hero",name:"鍛錬と憑依",pic:"face",note:"工区長を強くし、伝説の戦士とスターリンに変身できるようにする",has:["hero1","hero2","spirit1","hero3"]},
-    {id:"camp",name:"召喚とボス",pic:"camp",note:"相手へ送り込む敵を強く、速く、安くし、ボスを呼べるようにする",has:["depot","camp1","boss1"]}
+    {id:"camp",name:"召喚とボス",pic:"camp",note:"相手へ送り込む敵を強く、速く、安くし、兵を増やし、ボスを呼べるようにする",has:["depot","ranks","camp1","boss1"]}
   ];
   // The small sign beside a picture tells apart the studies of one building.
   const signs={optics:"wide",powder:"up",load:"fast",slug:"burst",thrifty:"save",cannon1:"wide",cannon2:"up",cannon3:"burst",cannon4:"wide",arms2:"up",arms3:"three",tesla2:"cold",tesla3:"burst",laser2:"up",laser3:"two",shield2:"wide",grid:"plus",
     dig:"fast",sift:"up",rope:"fast",signal:"wide",terrace:"up",works:"fast",loot:"plus",soul:"plus",school:"up",hull:"heart",rush:"fast",coregun:"up",norm:"save",repair:"plus",dawn:"heart",wall2:"heart",thorn:"burst",spikes2:"fire",lamp2:"wide",raid2:"up",
-    hero1:"up",hero2:"fast",hero3:"clock",spirit3:"clock",camp1:"fast",body:"heart",swift:"fast",depot:"plus",cheap:"save",boss5:"clock"};
+    hero1:"up",hero2:"fast",hero3:"clock",spirit3:"clock",camp1:"fast",body:"heart",swift:"fast",depot:"plus",cheap:"save",ranks:"plus",drill:"up",boss5:"clock"};
   const glyphs={
     up:["#ffd182","...#...|..###..|.#####.|#######|..###..|..###..|..###.."],fast:["#8cf3d0","#..#...|##.##..|.##.##.|..##.##|.##.##.|##.##..|#..#..."],
     wide:["#9fd4ff","###.###|#.....#|#.....#|...#...|#.....#|#.....#|###.###"],save:["#8dffb0","..###..|..###..|..###..|#######|.#####.|..###..|...#..."],

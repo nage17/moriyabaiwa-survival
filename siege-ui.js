@@ -339,7 +339,7 @@ const siegeGame=(()=>{
   const target=y=>{const list=match.yards.filter(o=>o.team!==y.team&&o.fell===Infinity);return list.find(o=>o.oy===y.oy)||list[0]};
   function advance(){
     const m=match;
-    for(const y of m.yards){if(y.kind==="net"||y.fell<Infinity)continue;if(y.ai)siegeAI.think(y.s,y.ai,target(y)?.s,S.STEP);for(const f of y.s.foes){f.px=f.x;f.py=f.y}for(const f of y.s.out){f.px=f.x;f.py=f.y}S.step(y.s);if(y===m.my&&y.s.hero)F.step(y.s,steer());if(m.pair&&y.ai)mateThink(y)}
+    for(const y of m.yards){if(y.kind==="net"||y.fell<Infinity)continue;if(y.ai)siegeAI.think(y.s,y.ai,target(y)?.s,S.STEP);for(const f of y.s.foes){f.px=f.x;f.py=f.y}for(const f of y.s.out){f.px=f.x;f.py=f.y}for(const f of y.s.men){f.px=f.x;f.py=f.y}S.step(y.s);if(y===m.my&&y.s.hero)F.step(y.s,steer());if(m.pair&&y.ai)mateThink(y)}
     if(m.pair)deliver();drain();
   }
   // The yard moves in twenty steps a second; pictures in between show each walker on its way from one step to the next.
@@ -358,7 +358,7 @@ const siegeGame=(()=>{
     const dt=Math.min(.1,(now-last)/1000);weary(now-last);last=now;
     if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;advance()}soft=clamp(clock/S.STEP,0,1)}
     if(match?.net)soft=clamp((now-match.start)/1000/S.STEP-match.steps,0,1);
-    if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3);F.glide(y.s,dt)}
+    if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.men)if(f.X!=null){if(Math.hypot(f.X-f.x,f.Y-f.y)>.06)f.step+=dt*1.3;else f.step=0;f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3);F.glide(y.s,dt)}
     if(!match)return;
     glide(dt);if(fighting()&&!waiting())follow(dt);else if(held.size&&!waiting()){goal=null;const v=dt*700*dpr/cam.z;for(const k of held)if(moves[k]){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
     drift(dt);if(now-hudAt>90||dom.told!==tool+chosen){hudAt=now;dom.low=dom.dock.offsetHeight;dom.told=tool+chosen;hud(now)}draw(now/1000);requestAnimationFrame(loop);
@@ -401,7 +401,7 @@ const siegeGame=(()=>{
   // A headquarters is lost. gone: its foreman walked out.
   function fallen(seat,gone=false,at=match?.me.t||0){
     const m=match,y=m?.yards.find(o=>o.seat===seat);if(!y||y.fell<Infinity||m.over)return;
-    y.fell=gone&&!m.pair?-1:at;y.s.over=true;y.s.hp=0;y.gone=gone;y.s.foes.length=y.s.ferry.length=y.s.out.length=0;
+    y.fell=gone&&!m.pair?-1:at;y.s.over=true;y.s.hp=0;y.gone=gone;y.s.foes.length=y.s.ferry.length=y.s.out.length=y.s.men.length=0;
     if(m.net&&(m.host||y.kind==="me"))siegeNet.send({t:"fall",s:seat,at:y.fell,gone},-1,seat);
     // A boss that was in that yard is gone with it.
     for(const o of m.yards)if(o.kind!=="net"&&o.s.boss?.at===seat)S.bossDown(o.s);
@@ -430,6 +430,7 @@ const siegeGame=(()=>{
         else if(e==="fall"){play("fall");fallen(y.seat);if(!match||m.over)return}
         else if(!mine)continue;
         else if(e==="hero")news(v,s,more);
+        else if(e==="summon"&&S.soldiers[more]){const k="first_"+more;if(!m[k]){m[k]=true;if(!m.net)say(more==="guard"?"防衛兵が持ち場についた。持ち場は召喚炉で変えられる":"攻撃兵が待機中。左の「出撃」で、相手の工区へ送り込める",4)}}
         else if(e==="summon"){if(!m.first){m.first=true;if(!m.net)say("召喚した敵は待機中。左の「出撃」"+(touch()||padOn()?"":"（B）")+"で出撃の準備",4)}}
         else if(e==="ready"){if(s.b[v]?.k==="camp"&&!m.net&&S.count(s,"camp")===1)say("召喚炉が完成。"+(touch()?"タップ":"クリック")+"して、召喚する敵を注文しよう",4)}
         else if(e==="launch"){play("cable");say(v.n+"体が"+bridgesOf(v.gates)+"へ出撃！",2.6)}
@@ -496,7 +497,7 @@ const siegeGame=(()=>{
   function rematch(){const m=match;if(m?.net&&m.host&&m.meAgain&&siegeNet.guests.length&&siegeNet.guests.every(n=>m.agree?.has(n))){m.meAgain=false;m.agree=null;siegeNet.deal()}}
 
   // ---- Panels ------------------------------------------------------------
-  const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",sift:"mine",terrace:"paddy",works:"shells",grid:"power",loot:"ore",school:"lab",load:"gun",thrifty:"rounds",slug:"rice",norm:"gear",thorn:"wall",dawn:"feast",coregun:"core",raid2:"raid",cannon4:"cannon",laser3:"laser",spikes2:"spikes",lamp2:"lamp",hero1:"core",hero2:"relay",hero3:"rp",body:"rice",swift:"claw",depot:"camp",cheap:"ore",boss1:"altar",boss2:"master",boss3:"fusion",boss4:"naito",boss5:"altar",camp1:"camp",camp2:"poison",camp3:"chief"},arms={arm1:"sword",arm2:"bow",arm3:"hammer",arm4:"sickle"};
+  const badge={arms:"gun",electro:"tesla",laser:"laser",spikes:"spikes",lamp:"lamp",shield:"shield",dig:"mine",rope:"relay",signal:"relay",soul:"rp",optics:"look",cannon1:"cannon",powder:"shells",wall2:"wall",rush:"gear",repair:"wall",hull:"core",shield2:"shield",cannon2:"cannon",cannon3:"cannon",arms2:"rounds",arms3:"gun",tesla2:"tesla",tesla3:"tesla",laser2:"laser",sift:"mine",terrace:"paddy",works:"shells",grid:"power",loot:"ore",school:"lab",load:"gun",thrifty:"rounds",slug:"rice",norm:"gear",thorn:"wall",dawn:"feast",coregun:"core",raid2:"raid",cannon4:"cannon",laser3:"laser",spikes2:"spikes",lamp2:"lamp",hero1:"core",hero2:"relay",hero3:"rp",body:"rice",swift:"claw",depot:"camp",cheap:"ore",ranks:"guard",drill:"raider",boss1:"altar",boss2:"master",boss3:"fusion",boss4:"naito",boss5:"altar",camp1:"camp",camp2:"poison",camp3:"chief"},arms={arm1:"sword",arm2:"bow",arm3:"hammer",arm4:"sickle"};
   // A picture of the main game, copied so that it can stand in several places.
   const copied=c=>{const n=make("canvas");n.width=c.width;n.height=c.height;n.getContext("2d").drawImage(c,0,0);n.setAttribute("aria-hidden","true");return n};
   const portraitOf=id=>id==="hero1"||id==="hero2"?siegeAvatar.portrait(siegeAvatar.mine,0):arms[id]?copied(F.blade(arms[id])):id==="spirit1"||id==="spirit3"?copied(siegeSpirit.icon("legend")):id==="spirit2"?copied(siegeSpirit.icon("polar")):picture(badge[id]||"rp");
@@ -575,6 +576,7 @@ const siegeGame=(()=>{
       ["資源の増減","右上にジェムと研究点、左上に米や電力などの、持っている量と1秒ごとの増減が出る。緑のプラスは増え、赤のマイナスは減る。押すと、増える量と使う量も出る。石、石炭、弾は、工場と塔にある合計。弾と電力は、塔が撃ち続けた時の量で計算する。"],
       ["範囲","攻撃や索道の届く範囲は、マス目に沿った円で示す。色の付いたマスが範囲の中。敵は、立っているマスで判定する。左の「射程」か{ranges}キーで、すべての範囲を表示する。もう一度押すと「稼働」になり、動いている施設は緑、余って待つ施設は黄、足りずに止まった施設は赤になる。"],
       ...(duel?[["攻める","召喚炉を建て、召喚する敵を注文する。敵はストックにたまり、出撃させるまで待つ。ためられる数は、召喚炉の数とレベルで増える。準備期間にもためられる。"],
+        ["兵","召喚炉で、攻撃兵と防衛兵も召喚できる。攻撃兵は施設を壊すのが得意で、召喚炉のそばで待ち、出撃で相手の工区へ攻め込む。防衛兵は自分の工区に立ち、攻めてきた敵を足止めして戦う。持ち場は、橋の前、本部、召喚炉から選べる。兵の上限は、攻撃兵と防衛兵を合わせて数え、召喚炉の数とレベル、研究「兵舎の増設」で増える。"],
         ["出撃","左の「出撃」か、地図の橋を押すと、出撃の準備が開く。出す敵と数、橋、隊形を選ぶ。橋は2つ以上選べて、敵は均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」から開く。{give}キーは物資、{say}キーは連絡。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。連絡では、スタンプ、地図の場所を指す合図、文字のチャット、マイクが使える（チャットとマイクは味方が人の時）。どれも相手の組には届かない。CPUの味方もスタンプと合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
         ["ボス","研究の「ボス」の列で、ボス召喚施設を解禁する。施設を1つ建て、ボスと橋を選んで召喚する。儀式のあと、ボスが相手の工区へ攻め込む。召喚できるのは1体ずつで、倒されるまで次は呼べない。倒されたあとも、待ち時間がある。ボスの技は、地面の円が満ちた時に当たる。施設のレベルを上げると、ボスが強くなり、待ち時間が短くなる。"],
         ["号令","米を使って、その出撃だけを強くする。突撃は速く、鉄の隊列は傷が減り、煙幕は渡ってすぐの間、塔に狙われない。夜に合わせた出撃を予約すると、相手が夜の敵と戦う時に攻め込める。"]]:[]),
@@ -632,15 +634,18 @@ const siegeGame=(()=>{
   }
   // What a furnace is to call: the troops, the line of orders, and how it goes on.
   function summons(p,b){
-    const s=match.me,box=make("section","sg-call"),row=make("div","sg-units"),opts=make("div","sg-opts"),flip=(label,on,fn)=>{const o=push(label,"tool",()=>{fn();play("tap");menu()});o.setAttribute("aria-pressed",String(!!on));opts.append(o);return o};
-    for(const u of S.party){const t=S.recruits[u],shut=!S.canCall(s,u),o=push("","tool",()=>{
+    const s=match.me,box=make("section","sg-call"),row=make("div","sg-units"),crew=make("div","sg-units sg-men"),opts=make("div","sg-opts"),flip=(label,on,fn)=>{const o=push(label,"tool",()=>{fn();play("tap");menu()});o.setAttribute("aria-pressed",String(!!on));opts.append(o);return o};
+    for(const u of [...S.party,"raider","guard"]){const t=S.recruits[u],shut=!S.canCall(s,u),o=push("","tool",()=>{
         if(S.enlist(s,b.i,u,bulk?5:1))play("furnace");else{say("注文は1つの召喚炉に"+S.mostOrders+"体までです",1.8);play("deny")}refresh()});
-      o.disabled=shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+S.oreOf(match.me,t)+"・米"+t.rice));row.append(o)}
+      o.disabled=shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+S.oreOf(match.me,t)+"・米"+t.rice));(S.soldiers[u]?crew:row).append(o)}
+    // Where the guards wait.
+    const post=make("div","sg-ways sg-post");p.men=make("p","sg-boss");post.setAttribute("role","group");post.setAttribute("aria-label","防衛兵の持ち場");
+    for(const [k,v] of Object.entries(S.posts)){const o=push("守り："+v.name,"tool",()=>{s.post=k;play("tap");say("防衛兵の持ち場："+v.name+"。"+v.note,2.4);menu()});o.title=v.note;o.setAttribute("aria-pressed",String(s.post===k));post.append(o)}
     p.queue=make("div","sg-queue");p.queue.setAttribute("aria-label","注文");
     flip("くり返す",b.loop,()=>{b.loop=!b.loop}).title="召喚が終わった注文を、列の最後にもう一度入れる";flip("5体ずつ",bulk,()=>{bulk=!bulk});
     const same=push("全炉へ写す","tool",()=>{S.copyOrders(s,b.i);play("furnace");say("すべての召喚炉に、同じ注文を入れた",1.8)});same.disabled=S.count(s,"camp")<2;opts.append(same,push("注文を消す","tool",()=>{S.cancel(s,b.i);refresh()}));
     const go=push("","primary sg-study",()=>sortie());p.reserve=make("span");go.append(p.reserve,K.cap("sortie"));
-    box.append(row,p.queue,opts,go);return box;
+    box.append(row,p.men,crew,post,p.queue,opts,go);return box;
   }
   // wanted: the boss picked in the menu. exit: the bridge it will take, -1 the nearest.
   let wanted="dragon",exit=-1;
@@ -746,6 +751,7 @@ const siegeGame=(()=>{
   // The line of orders of a furnace, equal ones together. Pressing a group takes one out.
   function orders(p,s,b){
     put(p.reserve,"textContent","出撃の準備　ストック "+S.stocked(s)+"/"+S.room(s));
+    const guards=S.stocked(s,"guard"),led=s.men.filter(m=>m.army).length,most=S.menRoom(s);put(p.men,"textContent","兵 "+s.men.length+"/"+most+"（攻撃"+S.stocked(s,"raider")+"・防衛"+guards+(led?"・軍"+led:"")+"）");p.men.classList.toggle("full",most>0&&s.men.length>=most);
     const runs=[];b.queue.forEach((u,n)=>{const last=runs[runs.length-1];last?.u===u?(last.n++,last.at=n):runs.push({u,n:1,at:n})});
     const key=(b.busy>0?b.busyUnit:"")+"|"+runs.map(v=>v.u+v.n).join();if(p.queue.key===key)return;p.queue.key=key;p.queue.replaceChildren();
     if(b.busy>0){const o=make("span");o.title="召喚中";o.append(picture(b.busyUnit),make("small","","召喚中"));p.queue.append(o)}
@@ -755,7 +761,7 @@ const siegeGame=(()=>{
 
   // ---- The sortie board --------------------------------------------------
   // Who goes, over which bridges, in what order and with which cry. want: only what differs from "all of them".
-  const troopsOf=s=>[...S.party,"chief"].filter(k=>k==="chief"?S.has(s,"camp3")||S.stocked(s,k):S.canCall(s,k)||S.stocked(s,k));
+  const troopsOf=s=>[...S.party,"raider","chief"].filter(k=>k==="chief"?S.has(s,"camp3")||S.stocked(s,k):k==="raider"?S.stocked(s,k):S.canCall(s,k)||S.stocked(s,k));
   const amount=(s,k)=>Math.min(S.stocked(s,k),plan.want[k]??Infinity),squadSize=s=>troopsOf(s).reduce((n,k)=>n+amount(s,k),0);
   const bridgesOf=list=>!list.length||list[0]<0?"近い橋":[...list].sort((a,b)=>a-b).map(bridgeName).join("と"),bridgeName=n=>"橋"+(n+1);
   // How thick the far side of each bridge is held, against the others.
@@ -791,7 +797,7 @@ const siegeGame=(()=>{
   // The numbers on the board.
   function muster(){
     const p=dom.board,s=match.me;if(match.done||s.over||match.solo){sortie(false);return}if(p.sign!==signDesk(s)){outfit();return}
-    const all=squadSize(s),calm=S.prep(s);put(p.count,"textContent","ストック "+S.stocked(s)+"/"+S.room(s));
+    const all=squadSize(s),calm=S.prep(s);put(p.count,"textContent","ストック "+S.stocked(s)+"/"+S.room(s)+(S.stocked(s,"raider")?"　攻撃兵 "+S.stocked(s,"raider"):""));
     for(const {k,row,n,less,more} of p.rows){const have=S.stocked(s,k),go=amount(s,k);put(n,"textContent",go+"/"+have);row.classList.toggle("none",!go);less.disabled=!go;more.disabled=go>=have}
     watch(s).forEach((v,n)=>{put(p.watch[n],"textContent",v);p.watch[n].dataset.v=v});
     for(const [k,small] of p.cries){const v=S.cryPrice(k,all||1);put(small,"textContent",v?"米"+v:"");small.classList.toggle("bad",!s.free&&s.rice<v)}
@@ -1376,7 +1382,7 @@ const siegeGame=(()=>{
       const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=S.small.includes(o.type)?"small":o.type;n[k]=(n[k]||0)+1}
       const text=JSON.stringify(n);
       if(d.squad.dataset.v!==text&&now-(d.squad.at||0)>400){d.squad.at=now;d.squad.dataset.v=text;d.squad.replaceChildren();
-        const some=[...S.party,"chief",...S.lair].filter(k=>n[k]);if(some.length)d.squad.append(make("small","","攻めてくる敵"));
+        const some=[...S.party,"raider","guard","chief",...S.lair].filter(k=>n[k]);if(some.length)d.squad.append(make("small","","攻めてくる敵"));
         for(const k of some){const o=make("span");o.append(picture(k,1),make("b","",String(n[k])));d.squad.append(o)}}
     }else if(d.squad.dataset.v!==String(s.night)+s.phase){
       // Alone: what tonight brings.
@@ -1430,6 +1436,7 @@ const siegeGame=(()=>{
     g.fillStyle=y.fell<Infinity?"#555":A.glow[t];g.fillRect((S.C-1)*k,(s.g.cy-1)*k,k*3,k*3);g.fillStyle="#fff";g.fillRect(S.C*k,s.g.cy*k,k,k);
     g.fillStyle="#ff4d3d";for(const f of s.foes)g.fillRect(Math.round(f.x*k),Math.round(f.y*k),2,2);
     g.fillStyle=t?"#ff9cf6":"#fff27a";for(const f of s.out)g.fillRect(Math.round(f.x*k),Math.round(f.y*k),2,2);
+    g.fillStyle="#8dffb0";for(const f of s.men)if(!f.away)g.fillRect(Math.round(f.x*k),Math.round(f.y*k),2,2);
     if(!s.free&&y===match.my&&(s.phase==="day"||s.timer>25)&&Math.floor(now/300)%2)for(const i of S.nightPlan(s).gates){g.fillStyle="#ff4d3d";g.fillRect(clamp(X(i)-1,0,N-3)*k,clamp(Y(i)-1,0,h-3)*k,k*3,k*3)}
     g.restore();
   }
@@ -1674,10 +1681,11 @@ const siegeGame=(()=>{
       if(b.k==="tesla"&&(b.cd>.8||Math.random()<.04)){const a=Math.random()*6.28;g.globalCompositeOperation="lighter";streak(g,zigzag(x,y-50,x+Math.cos(a)*24,y-50+Math.sin(a)*18,12),"#94dffa",2,.9);g.globalCompositeOperation="source-over"}
       if(b.hp<b.max*.98){g.fillStyle=ink;g.fillRect(x-22,y-52,44,7);g.fillStyle=b.hp<b.max*.35?"#ff6657":"#8dffb0";g.fillRect(x-21,y-51,Math.ceil(42*b.hp/b.max),5);if(b.hp<b.max*.45&&often(3))puff(x+o.ox*Z,y+o.oy*Z-20,.6)}
       // Out of shells or current, a furnace with nothing to do, or cut off: a blinking lamp.
-      if(mine&&Math.floor(time*3)%2&&(S.kinds[b.k].ammo&&b.ammo<=0||b.dry||b.k==="camp"&&!b.busy&&!b.queue.length&&!s.stock.length||!S.flat(b.k)&&net.hook[b.i]<0)){g.fillStyle=ink;g.fillRect(x-10,y-66,20,22);g.fillStyle="#ff4d3d";g.fillRect(x-8,y-64,16,18);g.fillStyle="#fff";g.fillRect(x-2,y-61,4,8);g.fillRect(x-2,y-51,4,3)}
+      if(mine&&Math.floor(time*3)%2&&(S.kinds[b.k].ammo&&b.ammo<=0||b.dry||b.k==="camp"&&!b.busy&&!b.queue.length&&!s.stock.length&&!s.men.length||!S.flat(b.k)&&net.hook[b.i]<0)){g.fillStyle=ink;g.fillRect(x-10,y-66,20,22);g.fillStyle="#ff4d3d";g.fillRect(x-8,y-64,16,18);g.fillStyle="#fff";g.fillRect(x-2,y-61,4,8);g.fillRect(x-2,y-51,4,3)}
     }]);
     for(const f of s.foes)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{A.foe(g,f,1-team,time,between(f,"x"),between(f,"y"),tiny);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
     for(const f of s.out)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{f.hp=f.max=1;f.sent=true;A.foe(g,f,team,time,between(f,"x"),between(f,"y"),tiny);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
+    for(const m of s.men)if(!m.away&&sight(m.x*Z,m.y*Z))row.push([m.y*Z+H,()=>A.soldier(g,m,m.k,team,between(m,"x"),between(m,"y"),tiny)]);
     if(sight(S.C*Z,s.g.cy*Z)||sight(S.C*Z,s.g.cy*Z-160)||sight(S.C*Z,s.g.cy*Z+100))row.push([s.g.cy*Z+H+84,()=>{
       const x=S.C*Z+H,y=s.g.cy*Z+H;if(o.fell<Infinity){g.globalAlpha=.75;A.core(g,s,team,time);g.globalAlpha=.55;g.fillStyle="#0a0810";g.fillRect(x-92,y-150,184,240);g.globalAlpha=1;if(often(9))puff(x+o.ox*Z+Math.random()*150-75,y+o.oy*Z-Math.random()*90,1.5);glow(x,y,190,"#ff5a20",.5+.3*Math.random());return}
       A.core(g,s,team,time);glow(x,y+20,250,team?"#8fd0ff":"#ffc080",.95);glow(x,y-112,90,team?"#60c8ff":"#ff5040",.8+.2*Math.sin(time*2));for(const q of [-68,68])glow(x+q,y+20,80,"#ffc050",.6);
