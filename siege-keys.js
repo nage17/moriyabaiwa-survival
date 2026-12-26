@@ -12,13 +12,13 @@ const siegeKeys=(()=>{
     ["roll","出陣","回避","Space","field"],
     ["skill1","出陣","1つ目の技","Digit1","field"],["skill2","出陣","2つ目の技","Digit2","field"],["skill3","出陣","3つ目の技","Digit3","field"],
     ["soul1","出陣","伝説の戦士を憑依","Digit4","field"],["soul2","出陣","スターリンを憑依","Digit5","field"],
-    ["rally","出陣","軍を集める、解く","KeyR","field"],["order0","出陣","軍：基本命令","KeyZ","field"],["order1","出陣","軍：破壊命令","KeyX","field"],["order2","出陣","軍：戦闘命令","KeyC","field"],["order3","出陣","軍：防衛命令","KeyV","field"],
+    ["rally","出陣","攻めの部隊を出撃","KeyR","field"],["order0","出陣","軍：基本命令","KeyZ","field"],["order1","出陣","軍：破壊命令","KeyX","field"],["order2","出陣","軍：戦闘命令","KeyC","field"],["order3","出陣","軍：防衛命令","KeyV","field"],
     ["groupQ","建てる","守りの施設","KeyQ","yard"],["groupW","建てる","採掘の施設","KeyW","yard"],["groupE","建てる","工場の施設","KeyE","yard"],["groupR","建てる","支援の施設","KeyR","yard"],
     ["mass","建てる","囲んで置く","KeyZ","any"],["clear","建てる","囲んで撤去","KeyC","any"],
     ["up","強化","1段階強化","KeyA","any"],["raise","強化","選んだ施設を強化","KeyE","chosen"],["fold","強化","強化メニューを開く","KeyR","chosen"],["evolve","強化","進化、次の研究","KeyU","chosen"],
     ["most","強化","レベルアップ+10","KeyS","any"],["all","強化","すべてレベルアップ","KeyD","any"],["even","強化","レベルをそろえる","KeyX","any"],["out","強化","撤去","Delete","any"],
     ["study","画面","研究","KeyG","any"],["ledger","画面","生産の一覧","KeyL","any"],["ranges","画面","射程と稼働","KeyO","any"],["visit","画面","敵陣を見る","KeyV","any"],["home","画面","本部へ戻る","KeyH","any"],
-    ["sortie","対戦","出撃の準備、出撃","KeyB","any"],["say","対戦","味方へ連絡","KeyU","yard"],["give","対戦","味方へ物資","KeyY","any"],["mic","対戦","マイク","KeyM","any"],
+    ["sortie","対戦","指揮の画面","KeyB","any"],["say","対戦","味方へ連絡","KeyU","yard"],["give","対戦","味方へ物資","KeyY","any"],["mic","対戦","マイク","KeyM","any"],
     ["stop","時間","一時停止","Space","any"],["fast","時間","早送り","KeyF","any"],["night","時間","夜を呼ぶ","KeyN","any"],["menu","時間","メニュー","KeyP","always"]
   ];
   const acts=new Map(rows.map(([id,group,name,first,when])=>[id,{id,group,name,first,when,key:first}]));

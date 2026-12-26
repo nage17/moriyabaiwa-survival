@@ -433,17 +433,21 @@ const siegeArt=(()=>{
   // m: one of s.men, or a soldier on the march. x and y: plots.
   function soldier(g,m,k,team,x=m.x,y=m.y,plain=false){
     const px=x*Z+H,foot=y*Z+H+16,pose=m.swing>0?2:Math.floor(m.step*4)&1,c=trooper(k,team,pose),size=1.45,lift=pose===1?2:0;
-    g.imageSmoothingEnabled=true;footing(g,px,foot-1,44,glow[team]);g.imageSmoothingEnabled=false;
+    g.imageSmoothingEnabled=true;footing(g,px,foot-1,44,m.ring||glow[team]);g.imageSmoothingEnabled=false;
     g.save();g.translate(Math.round(px),Math.round(foot-lift));g.scale((m.face||1)*size,size);g.drawImage(c,-18,-38);if(m.hit>0){g.globalCompositeOperation="lighter";g.globalAlpha=.6;g.drawImage(c,-18,-38)}g.restore();
-    if(m.army){g.fillStyle=ink;g.fillRect(Math.round(px)-6,Math.round(foot)-74,12,11);g.fillStyle="#ffd36b";g.fillRect(Math.round(px)-4,Math.round(foot)-72,2,7);g.fillRect(Math.round(px)-2,Math.round(foot)-72,6,4)}
     if(m.hp<m.max){const t=Math.round(foot-62);g.fillStyle=ink;g.fillRect(Math.round(px-17),t,34,6);g.fillStyle=glow[team];g.fillRect(Math.round(px-16),t+1,Math.ceil(32*Math.max(0,m.hp)/m.max),4)}
     if(m.lv>1&&!plain){const l=level(m.lv,"#e2b4ff");g.drawImage(l,Math.round(px-l.width/2),Math.round(foot-78))}
   }
+  // One of s.men, whatever it is: the two in uniform by their own drawing, the others as they always look.
+  function man(g,m,team,time,x=m.x,y=m.y,plain=false){
+    if(m.k==="raider"||m.k==="guard"){soldier(g,m,m.k,team,x,y,plain);return}
+    foe(g,{...m,type:m.k,sent:true,hp:m.hp,slow:0,ice:0,dir:[m.face,0]},team,time,x+(m.swing>0?(m.face||1)*.14:0),y,plain);
+  }
   function foe(g,f,team,time,fx=f.x,fy=f.y,plain=false){
-    if(S.soldiers[f.type]){soldier(g,{...f,swing:f.biting>0&&time*2.4%1<.45?1:0,face:(f.dir?f.dir[0]:f.X!=null?f.X-f.x:0)<-.02?-1:(f.dir?f.dir[0]:0)>0?1:team?-1:1},f.type,team,fx,fy,plain);return}
+    if(f.type==="raider"||f.type==="guard"){soldier(g,{...f,swing:f.biting>0&&time*2.4%1<.45?1:0,face:(f.dir?f.dir[0]:f.X!=null?f.X-f.x:0)<-.02?-1:(f.dir?f.dir[0]:0)>0?1:team?-1:1},f.type,team,fx,fy,plain);return}
     const d=S.troops[f.type],air=f.air>0?Math.sin((1-f.air/.35)*Math.PI)*30:0,x=fx*Z+H,y=fy*Z+H,walk=f.step*7,hop=Math.abs(Math.sin(walk))*3.4+air,h=46*d.size,art=face(f.type),foot=y+h*.36,lv=f.lv||0;
     // Those who were summoned stand on a ring of their side's colour, and a high level burns.
-    g.imageSmoothingEnabled=true;footing(g,x,foot-2,h,f.sent?glow[team]:"");
+    g.imageSmoothingEnabled=true;footing(g,x,foot-2,h,f.ring||(f.sent?glow[team]:""));
     if(d.boss){g.globalCompositeOperation="lighter";shine(g,x,foot-h*.45,h*(1.05+.07*Math.sin(time*4)),auras[f.type],.42);g.globalCompositeOperation="source-over"}
     else if(lv>=4&&!plain){const c=lv>=7?"#ff7a2a":"#b060ff";g.globalCompositeOperation="lighter";shine(g,x,foot-h*.5,h*(.8+.08*Math.sin(time*7+f.id)),c,.5);g.globalCompositeOperation="source-over";g.fillStyle=lv>=7?"#ffd060":"#dcb2ff";for(let n=0;n<(lv>=7?5:3);n++){const t=(time*1.3+n*.37+f.id*.13)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x+Math.sin(n*2.4+f.id)*h*.4),Math.round(foot-t*h*1.2),3,3)}g.globalAlpha=1}
     if(f.cry==="guard"){g.strokeStyle="#bfe6ff";g.lineWidth=3;g.globalAlpha=.75;g.beginPath();g.ellipse(x,foot-h*.5,h*.52,h*.66,0,0,7);g.stroke();g.globalAlpha=1}
@@ -489,7 +493,7 @@ const siegeArt=(()=>{
       const a=map[name],top=gun?a[5]-56:a[5]-88,w=gun?88:80,h=gun?88:104;c.width=w;c.height=h;
       then(()=>{const g=c.getContext("2d"),x=w/2,y=a[5]-top;put(g,name,x,y);if(gun)put(g,kind+"T"+tag[team]+shape+".21",x,y+turrets[kind]);c.painted?.forEach(fn=>fn())});return c;
     }
-    if(S.soldiers[k])return make("icon"+k+team,40,42,g=>g.drawImage(trooper(k,team,0),0,0));
+    if(k==="raider"||k==="guard")return make("icon"+k+team,40,42,g=>g.drawImage(trooper(k,team,0),0,0));
     if(k.startsWith("altar"))return make("icon"+k+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,+k.split("@")[1]*10||1),0,0)});
     if(k.startsWith("magazine"))return make("icon"+k+team,84,90,g=>g.drawImage(vault(team,+k.split("@")[1]*10||1),0,0));
     const troop=faceOf(k),art=troop&&face(troop);
@@ -513,5 +517,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!own(k)&&!src.done)(src.painted||=[]).push(draw);return c}
-  return {auras,Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,soldier,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {auras,Z,soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();

@@ -27,7 +27,7 @@ const siege=(()=>{
     wall:{name:"防壁",cost:12,hp:340,time:.6,note:"敵を足止めする。なぞって続けて置ける"},
     lab:{name:"研究所",cost:120,hp:150,time:3,note:"研究点を生む。研究そのものは、中央の本部を選んで行う"},
     paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地の上下左右に、くっつけて置く。米は召喚と、非常時の命令に使う"},
-    camp:{name:"召喚炉",cost:110,hp:180,time:3,duel:true,note:"注文した敵を召喚してためる。好きな時に、好きな橋から出撃させる"},
+    camp:{name:"召喚炉",cost:110,hp:180,time:3,duel:true,note:"キャラを召喚する。召喚炉ごとに「軍」「攻め」「守り」の役割を決める"},
     coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭の上下左右に、くっつけて置く。銃弾工場と発電所で使う"},
     rounds:{name:"銃弾工場",cost:100,hp:150,time:2,need:"arms",note:"石と石炭から銃弾を作り、機銃塔へ配る"},
     gun:{name:"機銃塔",cost:90,hp:190,time:2,range:3,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
@@ -97,20 +97,20 @@ const siege=(()=>{
     {id:"hero1",row:"出陣",name:"工区長の鍛錬",cost:[45,110,230],note:"1段階ごとに、工区長の体力と威力が15%上がる"},
     {id:"hero2",row:"出陣",name:"軽い軍靴",cost:50,note:"工区長の足が15%速くなる"},
     {id:"hero3",row:"出陣",name:"技の反復",cost:[60,150],note:"1段階ごとに、技の待ち時間が12%短くなる"},
-    {id:"army1",row:"出陣",name:"軍の統率",cost:[70,170],duel:true,note:"軍に入れられる兵の数が、1段階ごとに6人増える（はじめは10人）"},
+    {id:"army1",row:"出陣",name:"軍の統率",cost:[70,170],duel:true,note:"工区長が連れて行ける人数が、1段階ごとに6人増える（はじめは10人）"},
     {id:"army2",row:"出陣",name:"攻城の訓練",cost:[90,220],duel:true,note:"1段階ごとに、工区長と軍が、相手の施設と本部に与える傷が20%増える"},
     {id:"spirit1",row:"出陣",name:"伝説の戦士の憑依",cost:180,note:"出陣中に16秒だけ、伝説の戦士に変身できる。通常攻撃と技が変わる"},
     {id:"spirit2",row:"出陣",name:"スターリンの憑依",cost:300,from:"spirit1",note:"出陣中に16秒だけ、伝説の剣士スターリンに変身できる"},
     {id:"spirit3",row:"出陣",name:"憑依の修行",cost:[110,240],from:"spirit1",note:"1段階ごとに、憑依の時間が4秒長くなる"},
     {id:"camp1",row:"召喚",name:"増産計画",cost:60,duel:true,note:"召喚にかかる時間が30%短くなる"},
     {id:"camp2",row:"召喚",name:"術者の召喚",cost:120,from:"camp1",duel:true,note:"毒素ヨピナガと水術のいずみを召喚できる。全員の体力＋25%"},
-    {id:"camp3",row:"召喚",name:"おにぎり部長の召喚",cost:260,from:"camp2",duel:true,note:"毎晩、おにぎり部長が1体ストックに加わる。3体までためられる"},
+    {id:"camp3",row:"召喚",name:"おにぎり部長の召喚",cost:260,from:"camp2",duel:true,note:"毎晩、おにぎり部長が1体、攻めの部隊に加わる。3体までためられる"},
     {id:"body",row:"召喚",name:"鋼の体",cost:[90,200,380],from:"camp1",duel:true,note:"1段階ごとに、召喚した敵の体力と攻撃が10%上がる"},
     {id:"swift",row:"召喚",name:"俊足の術",cost:[80,200],from:"camp1",duel:true,note:"1段階ごとに、出撃した敵の足が8%速くなる"},
-    {id:"depot",row:"召喚",name:"大きな待機所",cost:[50,130],duel:true,note:"1段階ごとに、ためられる敵の数が25%増える"},
+    {id:"depot",row:"召喚",name:"大きな待機所",cost:[50,130],duel:true,note:"1段階ごとに、攻めの召喚炉にためられる数が25%増える"},
     {id:"cheap",row:"召喚",name:"召喚の節約",cost:[60,150],from:"camp1",duel:true,note:"1段階ごとに、召喚に使うジェムが10%減る"},
-    {id:"ranks",row:"召喚",name:"兵舎の増設",cost:[60,140,280],duel:true,note:"1段階ごとに、攻撃兵と防衛兵を合わせた上限が3人増える"},
-    {id:"drill",row:"召喚",name:"兵の訓練",cost:[80,200],from:"ranks",duel:true,note:"1段階ごとに、攻撃兵と防衛兵の体力と攻撃が15%上がる"},
+    {id:"ranks",row:"召喚",name:"兵舎の増設",cost:[60,140,280],duel:true,note:"1段階ごとに、軍と守りの召喚炉1つにつき、上限が2人増える"},
+    {id:"drill",row:"召喚",name:"戦いの訓練",cost:[80,200],from:"ranks",duel:true,note:"1段階ごとに、軍と守りのキャラの体力と攻撃が15%上がる"},
     {id:"boss1",row:"ボス",name:"ボス召喚施設",cost:90,duel:true,note:"ボス召喚施設を解禁。フセゴン、イズミャル、ながTSUKA＆タイ-Tを召喚できる"},
     {id:"boss2",row:"ボス",name:"強敵の召喚",cost:170,from:"boss1",duel:true,note:"マスター吉永んにゅ、インテリズミ、石ころ兄弟を召喚できる"},
     {id:"boss3",row:"ボス",name:"三竜融合の召喚",cost:300,from:"boss2",duel:true,note:"三竜融合を召喚できる"},
@@ -141,9 +141,9 @@ const siege=(()=>{
     rocks:{name:"まじきも石ころ兄弟",hp:3600,speed:.48,bite:120,size:2.3,pay:180,armor:12,boss:true,bold:true,moves:[{reach:2.6,r:2.4,hit:90,n:1,self:true,tint:"blue"}]},
     fusion:{name:"三竜融合",hp:4600,speed:.52,bite:110,size:2.9,pay:260,armor:6,boss:true,bold:true,moves:[{reach:4.6,r:1.5,hit:75,n:2,sick:6,tint:"green"},{reach:5,r:1,hit:80,n:4,tint:"orange"}]},
     naito:{name:"最終古代兵器 たいT Naito",hp:7200,speed:.5,bite:170,size:3,pay:420,armor:9,boss:true,bold:true,moves:[{reach:4.6,r:2,hit:125,n:1,tint:"violet"},{reach:7,r:1,hit:95,n:4,guns:true,tint:"red"},{reach:3.2,r:3,hit:80,n:1,self:true,sick:5,tint:"violet"}]},
-    // Soldiers of the other side, once they have come over the river.
-    raider:{name:"攻撃兵",hp:170,speed:1,bite:38,size:1,pay:6,armor:2},
-    guard:{name:"防衛兵",hp:300,speed:.85,bite:16,size:1,pay:6,armor:5},
+    // The two in uniform. They walk like all the others.
+    raider:{name:"ハンマー兵",hp:170,speed:1,bite:38,size:1,pay:6,armor:2},
+    guard:{name:"盾兵",hp:300,speed:.85,bite:16,size:1,pay:6,armor:5},
     // The other foreman, come over in person: moved from its own machine (see siege-army.js).
     captain:{name:"敵の工区長",hp:300,speed:2,bite:0,size:1,pay:0}
   };
@@ -151,22 +151,37 @@ const siege=(()=>{
   const small=["yopi","izumi","fuse"];
   // What a furnace can summon. "small" comes out as all three of them in turn.
   const recruits={
-    small:{name:"よぴなが・いずみ・ふせ",icon:"yopi",ore:9,rice:1,time:5.5,note:"安くて数で押せる。範囲攻撃に弱い"},
-    claw:{name:"左手で描いた布施",icon:"claw",ore:16,rice:1,time:8,note:"速い。最初の防壁を跳びこえる"},
-    rice:{name:"おにぎり",icon:"rice",ore:28,rice:2,time:13,note:"硬い。銃弾に強く、大砲と熱線に弱い"},
-    poison:{name:"毒素を含んだヨピナガ",icon:"poison",ore:24,rice:2,time:10.5,need:"camp2",note:"離れて毒を撃ち、施設の働きを半分にする"},
-    water:{name:"水術のいずみ",icon:"water",ore:34,rice:3,time:14,need:"camp2",note:"離れて水を撃ち、となりの施設にも続けて当てる"},
-    raider:{name:"攻撃兵",icon:"raider",ore:26,rice:2,time:11,note:"施設を壊すのが得意な兵。召喚炉のそばで待ち、出撃で相手の工区へ攻め込む"},
-    guard:{name:"防衛兵",icon:"guard",ore:24,rice:2,time:11,note:"硬い兵。自分の工区に立ち、攻めてきた敵を足止めして戦う"}
+    small:{name:"よぴなが・いずみ・ふせ",icon:"yopi",ore:9,rice:1,time:5.5,best:"attack",note:"安くて数で押せる。範囲攻撃に弱い"},
+    claw:{name:"左手で描いた布施",icon:"claw",ore:16,rice:1,time:8,best:"army",note:"足が速い。攻めでは、最初の防壁を跳びこえる"},
+    rice:{name:"おにぎり",icon:"rice",ore:28,rice:2,time:13,best:"guard",note:"硬い。銃弾に強く、大砲と熱線に弱い"},
+    poison:{name:"毒素を含んだヨピナガ",icon:"poison",ore:24,rice:2,time:10.5,need:"camp2",best:"guard",note:"離れて毒を撃つ。敵の足を鈍らせ、施設の働きを半分にする"},
+    water:{name:"水術のいずみ",icon:"water",ore:34,rice:3,time:14,need:"camp2",best:"attack",note:"離れて水を撃ち、となりの施設にも続けて当てる"},
+    raider:{name:"ハンマー兵",icon:"raider",ore:26,rice:2,time:11,best:"army",note:"施設を壊すのが得意。軍に入れると、施設に2.2倍の傷を与える"},
+    guard:{name:"盾兵",icon:"guard",ore:24,rice:2,time:11,best:"guard",note:"とても打たれ強い。敵を足止めするのが得意"}
   };
-  // Soldiers live in their own yard (s.men) and are counted apart from the stock. pace: plots a second. power: a second. wreck: against buildings.
+  // What everybody from one furnace does. Any of the summoned can take any part.
+  const roles={
+    army:{name:"軍",note:"本部のそばで待ち、工区長が出陣すると、ついて行って戦う"},
+    attack:{name:"攻め",note:"炉で待ち、まとまると自分たちで相手の工区へ攻め込む"},
+    guard:{name:"守り",note:"自分の工区の持ち場に立ち、攻めてきた敵と戦う"}
+  },roleNames=Object.keys(roles);
+  // How they fight on foot, in the army and on guard (s.men). pace: plots a second. power: a second. wreck: against buildings. hurt: how much of a blow is felt.
   const soldiers={
-    raider:{name:"攻撃兵",hp:150,pace:1.5,reach:.75,power:24,pierce:2,wreck:2.2,hurt:1,leash:1.8},
-    guard:{name:"防衛兵",hp:260,pace:1.3,reach:.8,power:26,pierce:4,wreck:.5,hurt:.75,leash:4.5}
+    yopi:{hp:52,pace:1.6,reach:.7,power:11,pierce:1,wreck:1,hurt:1},
+    izumi:{hp:52,pace:1.6,reach:.7,power:11,pierce:1,wreck:1,hurt:1},
+    fuse:{hp:52,pace:1.6,reach:.7,power:11,pierce:1,wreck:1,hurt:1},
+    claw:{hp:90,pace:2.3,reach:.75,power:21,pierce:2,wreck:1.1,hurt:1},
+    rice:{hp:210,pace:1.2,reach:.8,power:22,pierce:4,wreck:1,hurt:.85},
+    poison:{hp:110,pace:1.25,reach:2.2,power:14,pierce:3,wreck:.8,hurt:1,shot:"venom"},
+    water:{hp:130,pace:1.2,reach:2.6,power:21,pierce:3,wreck:1.1,hurt:1,shot:"water"},
+    raider:{hp:150,pace:1.5,reach:.75,power:24,pierce:2,wreck:2.2,hurt:1},
+    guard:{hp:260,pace:1.3,reach:.8,power:26,pierce:4,wreck:.5,hurt:.75}
   };
-  const party=Object.keys(recruits).filter(k=>!soldiers[k]),mostMen=40;
+  const party=Object.keys(recruits),mostMen=40,kindOf=type=>small.includes(type)?"small":type;
+  // How the attackers leave. auto: as soon as a squad has gathered. night: all at once at nightfall. hand: only when told.
+  const starts={auto:{name:"まとまったら自動",note:"そろうたびに、自動で出撃する"},night:{name:"夜に合わせて",note:"夜が来るたびに、たまった全員で出撃する"},hand:{name:"自分で合図",note:"「今すぐ出撃」を押すまで、炉にためておく"}},squad=8;
   // Where the guards stand while nobody attacks.
-  const posts={bridge:{name:"橋の前",note:"橋ごとに分かれて、渡ってくる敵を迎えうつ"},core:{name:"本部",note:"本部を囲んで守る"},camp:{name:"召喚炉",note:"召喚炉のまわりに集まる"}};
+  const posts={bridge:{name:"橋の前",note:"橋ごとに分かれて、渡ってくる敵を迎えうつ"},core:{name:"本部",note:"本部を囲んで守る"},camp:{name:"召喚炉",note:"それぞれの召喚炉のまわりを守る"}};
   // What the bosses' building can call, one at a time. rest: seconds after its fall until the next may come.
   const bosses={
     dragon:{need:"boss1",ore:260,rice:22,rest:45,note:"毒の息で、まわりの施設の働きを半分にする"},
@@ -293,7 +308,7 @@ const siege=(()=>{
   function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false,tall=false,side=0,rest=5}={}){
     const g=land(tall?N*2:N);rest=restOf(rest);
     return {v:6,seed,style:map,hard,solo,free,flip,tall,side,rest,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
-      night:1,phase:"day",timer:rest*60||dayLength,t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],men:[],post:"bridge",lining:[],sortie:null,boss:null,bossWait:0,bossSpan:1,omens:[],
+      night:1,phase:"day",timer:rest*60||dayLength,t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],men:[],post:"bridge",assault:{start:"auto",gates:[],form:"line",cry:"none"},lining:[],boss:null,bossWait:0,bossSpan:1,omens:[],
       done:{},dug:[],cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
   // Only plain data is kept; everything derived is worked out again.
@@ -307,7 +322,7 @@ const siege=(()=>{
     for(const id in s.done)if(!study[id]){s.rp+=former[id]||0;delete s.done[id]}
     if(old)return resettle(s);
     const map=survey(s.seed,s.style);s.dug=(s.dug||[]).filter(i=>map[i]===ROCK);for(const i of s.dug)map[i]=GROUND;
-    return Object.assign(s,{stock:[],men:[],post:"bridge",lining:[],sortie:null,boss:null,bossWait:0,bossSpan:1,omens:[],g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
+    return Object.assign(s,{stock:[],men:[],post:"bridge",assault:{start:"auto",gates:[],form:"line",cry:"none"},lining:[],boss:null,bossWait:0,bossSpan:1,omens:[],g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
   }
   // A yard from the time of the small plots: its buildings do not fit the new ground, so all they cost comes back.
   // Night, studies, headquarters and stores stay, and the night begins again from a full day.
@@ -362,7 +377,7 @@ const siege=(()=>{
     if(k==="gun")return [["毎秒の威力",...hit(9,.22*e.cd,has(s,"arms2")?1.35:1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
     if(k==="tesla")return [["1撃の威力",...hit(24,1,1)],...(e.sky?[]:[["当たる数",...two(()=>(has(s,"tesla3")?8:4)+e.jumps)]]),["射程",...two(lv=>reach(s,{...b,lv}))]];
     if(k==="laser")return [["毎秒の威力",...hit(17,.25,has(s,"laser2")?1.45:1)],["射程",...two(lv=>reach(s,{...b,lv}))]];
-    if(k==="camp"){const u=recruits[b.unit]||recruits.small,t=troops[u.icon],e=lv=>brood(lv)*heat(s);return [["敵の体力",...two(lv=>t.hp*e(lv))],["敵の攻撃",...two(lv=>t.bite*Math.sqrt(e(lv)))],["召喚/分",...two(lv=>60*calling(lv)*aid.work/(u.time*(has(s,"camp1")?.7:1)))]]}
+    if(k==="camp"){const u=recruits[b.unit]||recruits.small,t=troops[u.icon],e=lv=>brood(lv)*heat(s);return [["体力",...two(lv=>t.hp*e(lv))],["攻撃",...two(lv=>t.bite*Math.sqrt(e(lv)))],["召喚/分",...two(lv=>60*calling(lv)*aid.work/(u.time*(has(s,"camp1")?.7:1)))]]}
     if(k==="altar")return [["ボスの体力",...two(lv=>Math.round(100*brood(lv)))],["待ち時間",...two(lv=>Math.round(100*calm(s,lv)))]];
     if(k==="magazine")return [["砲弾の上限",...two(lv=>holds(lv).shell)],["銃弾の上限",...two(lv=>holds(lv).round)],["範囲",...two(lv=>reach(s,{...b,lv}))]];
     if(k==="lamp"||k==="shield")return [["範囲",...two(lv=>reach(s,{...b,lv}))],...(k==="shield"?[["受け止める力",...two(lv=>4*f(lv))]]:[])];
@@ -460,7 +475,7 @@ const siege=(()=>{
     const p=plan(s,k,i);if(!p.ok||s.over)return p;
     s.ore-=p.cost;const max=sturdy(s,k,1),time=s.free?.2:kinds[k].time*(has(s,"rush")?.5:1);
     const at=kinds[k].on?vein(s,k,i):null;clear(s,i);
-    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"small",queue:[],loop:false}:k==="magazine"?{shell:0,round:0}:{})};
+    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"small",no:[1,2,3,4,5,6,7,8,9].find(n=>!s.b.some(c=>c?.no===n))||9,queue:[],loop:true,role:["attack","guard","army"].find(v=>!s.b.some(c=>c?.role===v))||"attack"}:k==="magazine"?{shell:0,round:0}:{})};
     s.rev++;s.tally.built++;s.events.push(["build",i]);return p;
   }
   function upgrade(s,i){
@@ -546,16 +561,23 @@ const siege=(()=>{
     s.foes.push({id:s.next++,type,hp,max:hp,x:X(gate)+off,y:Y(gate)-off,lane:off*.9,cell:gate,slow:0,ice:0,hit:0,vigor,sent,step:chance(s)});
   }
   // ---- Furnaces, the stock and sorties ------------------------------------
-  const camps=s=>{const list=[];for(const i of sites(s)){const b=s.b[i];if(b?.k==="camp"&&!b.raise)list.push(b)}return list},room=s=>Math.floor(camps(s).reduce((n,b)=>n+6+2*Math.min(b.lv,10),0)*(1+.25*rank(s,"depot"))*(prep(s)?.5:1));
-  // Only half of it during the quiet first day, so that no match is decided by the first squad.
-  const stocked=(s,k)=>soldiers[k]?s.men.reduce((n,m)=>n+(m.k===k&&!m.army),0):s.stock.reduce((n,o)=>n+(k?o.k===k:o.k!=="chief"),0);
-  // How many soldiers may live at once: every furnace adds some, more with its level.
-  const menRoom=s=>{const list=camps(s);return list.length?Math.min(mostMen,list.reduce((n,b)=>n+3+Math.floor(Math.min(b.lv,30)/2),0)+3*rank(s,"ranks")):0};
-  const busy=(s,men)=>camps(s).filter(c=>c.busy>0&&!!soldiers[c.busyUnit]===men).length;
-  const packed=(s,u)=>soldiers[u]?s.men.length+busy(s,true)>=menRoom(s):stocked(s)+busy(s,false)>=room(s);
-  // The next order that still has room; soldiers and the stock do not hold each other up.
-  const nextUp=(s,b)=>b.queue.findIndex(u=>!packed(s,u));
+  const camps=s=>{const list=[];for(const i of sites(s)){const b=s.b[i];if(b?.k==="camp"&&!b.raise)list.push(b)}return list},inYard=b=>b.role!=="attack";
+  // How many one furnace may keep. Attackers wait inside it, so there is room for more of them; only half during the quiet first day, so that no match is decided by the first squad.
+  const holdOf=(s,b)=>inYard(b)?4+Math.floor(Math.min(b.lv,30)/2)+2*rank(s,"ranks"):Math.floor((6+2*Math.min(b.lv,10))*(1+.25*rank(s,"depot"))*(prep(s)?.5:1));
+  const ofCamp=(s,i)=>s.men.reduce((n,m)=>n+(m.from===i&&m.hp>0),0)+s.stock.reduce((n,o)=>n+(o.from===i&&o.k!=="chief"),0);
+  const room=s=>camps(s).reduce((n,b)=>n+(inYard(b)?0:holdOf(s,b)),0),menRoom=s=>Math.min(mostMen,camps(s).reduce((n,b)=>n+(inYard(b)?holdOf(s,b):0),0));
+  // The attackers who wait, all of them or one kind. They are kept by type, the small ones too.
+  const waits=o=>o.role==="attack"||o.k==="chief";
+  const stocked=(s,k)=>s.stock.reduce((n,o)=>n+(waits(o)&&(k?kindOf(o.k)===k:o.k!=="chief")),0)+s.men.reduce((n,m)=>n+(m.role==="attack"&&!m.away&&m.hp>0&&(!k||kindOf(m.k)===k)),0);
+  const forces=(s,role)=>s.men.filter(m=>m.role===role&&m.hp>0).length+s.stock.filter(o=>o.role===role||role==="attack"&&o.k==="chief").length;
+  const packed=(s,b)=>ofCamp(s,b.i)+(b.busy>0)>=holdOf(s,b)||inYard(b)&&!(b.busy>0)&&s.men.length>=mostMen;
   const canCall=(s,u)=>!!recruits[u]&&(!recruits[u].need||has(s,recruits[u].need));
+  // Gives a furnace its part. Those it has called already take it as well; whoever is over the river first comes home with the foreman.
+  function assign(s,i,role){
+    const b=s.b[i];if(b?.k!=="camp"||!roles[role]||b.role===role)return false;b.role=role;
+    for(const o of s.stock)if(o.from===i&&o.k!=="chief")o.role=role;for(const m of s.men)if(m.from===i){m.role=role;m.home=null;m.foe=0}
+    s.events.push(["role",i,role]);return true;
+  }
   // Orders of one furnace, called one after another. loop: a finished order goes back to the end of the line.
   function enlist(s,i,u,n=1){
     const b=s.b[i];if(b?.k!=="camp"||s.over||!canCall(s,u))return 0;
@@ -566,8 +588,8 @@ const siege=(()=>{
   // What keeps a furnace waiting: "" while it works.
   function idle(s,b){
     if(b.busy>0)return "";if(!b.queue.length)return "order";
-    const n=nextUp(s,b);if(n<0)return "full";
-    const u=recruits[b.queue[n]];return b.rice<u.rice?"rice":s.ore<oreOf(s,u)?"ore":"";
+    if(packed(s,b))return "full";
+    const u=recruits[b.queue[0]];return b.rice<u.rice?"rice":s.ore<oreOf(s,u)?"ore":"";
   }
   // ---- Bosses -------------------------------------------------------------
   // s.boss is set from the first moment of the rite until the boss has fallen in the other yard: {type, left (seconds of the rite), gate, at (the seat it went to)}.
@@ -628,11 +650,19 @@ const siege=(()=>{
   }
 
   // ---- Soldiers ----------------------------------------------------------
-  // One of s.men: {id,k,lv,vigor,hp,max,x,y,cell,face,step,hit,cd,swing,army,away}. army: led by the foreman, who moves it (siege-hero.js). away: not in this yard now.
+  // One of s.men: {id,k,role,from,lv,vigor,hp,max,x,y,cell,face,step,hit,cd,swing,army,away}. k: a type of troops. from: the plot of its furnace.
+  // army: walks with the foreman just now, who moves it (siege-army.js). away: not in this yard now.
   const vigorOf=(s,lv)=>brood(lv)*heat(s)*(1+.15*rank(s,"drill"));
-  function muster(s,k,b){
-    const free=s.g.around[b.i].find(a=>!blocked(s.map[a])&&!solid(s.b[a])&&!s.g.inCore(a))??b.i,vigor=vigorOf(s,b.lv),hp=soldiers[k].hp*vigor;
-    s.men.push({id:s.next++,k,lv:b.lv,vigor,hp,max:hp,x:X(free),y:Y(free),cell:free,face:1,step:0,hit:0,cd:0,swing:0,army:false,away:false});
+  function muster(s,o){
+    const free=s.g.around[o.from].find(a=>!blocked(s.map[a])&&!solid(s.b[a])&&!s.g.inCore(a))??o.from,vigor=vigorOf(s,o.lv),hp=soldiers[o.k].hp*vigor;
+    s.men.push({id:s.next++,k:o.k,role:o.role,from:o.from,lv:o.lv,vigor,hp,max:hp,x:X(free),y:Y(free),cell:free,face:1,step:0,hit:0,cd:0,swing:0,army:false,away:false});
+  }
+  // Those who belong in the yard step out of the furnace while there is room for them; attackers go in.
+  function changeOver(s){
+    if(s.stock.some(o=>!waits(o))){
+      const out=new Map();for(const m of s.men)out.set(m.from,(out.get(m.from)||0)+1);
+      s.stock=s.stock.filter(o=>{if(waits(o))return true;const b=s.b[o.from],n=out.get(o.from)||0;if(s.men.length>=mostMen||b?.k==="camp"&&n>=holdOf(s,b))return true;out.set(o.from,n+1);muster(s,o);return false});
+    }
   }
   // One step towards a point, around rocks and water, and around buildings where that is no detour. True once it is there.
   function walk(s,m,x,y,dt,pace=soldiers[m.k].pace){
@@ -651,35 +681,42 @@ const siege=(()=>{
   // Goes up to an enemy and strikes it.
   function fight(s,m,o,dt){
     const d=soldiers[m.k],near=d.reach+troops[o.type].size*.25;if(off(o,m.x,m.y)>near){walk(s,m,o.x,o.y,dt);return}
-    m.face=o.x<m.x?-1:1;if((m.cd-=dt)>0)return;m.cd=.6;m.swing=.22;wound(s,o,d.power*.6*Math.sqrt(m.vigor),d.pierce*Math.sqrt(m.vigor));
+    m.face=o.x<m.x?-1:1;if((m.cd-=dt)>0)return;m.cd=.6;m.swing=.22;
+    if(d.shot)s.fx.push({k:d.shot,x:m.x,y:m.y,X:o.x,Y:o.y,t:0});if(d.shot==="venom")o.slow=Math.max(o.slow,1);wound(s,o,d.power*.6*Math.sqrt(m.vigor),d.pierce*Math.sqrt(m.vigor));
   }
-  function hurtMan(s,m,n){if(m.hp<=0)return;m.hp-=n*soldiers[m.k].hurt;m.hit=.1;m.calm=4;if(m.hp<=0){s.fx.push({k:"puff",x:m.x,y:m.y,t:0});s.events.push(["manlost",m.k])}}
+  function hurtMan(s,m,n){if(m.hp<=0)return;m.hp-=n*soldiers[m.k].hurt;m.hit=.1;m.calm=4;if(m.hp<=0){s.fx.push({k:"puff",x:m.x,y:m.y,t:0});s.events.push(["manlost",m.k,m.role])}}
   // Whom an enemy meets on its way.
   const inWay=(s,o)=>{let best=null,far=.75;for(const m of s.men)if(!m.away&&m.hp>0){const g=off(o,m.x,m.y);if(g<far){far=g;best=m}}return best};
   // The plot where soldier n of all stands: the nearest one that is free.
   function stand(s,m,n,all){
-    const ends=landings(s),camp=camps(s),b=camp.length?camp[n%camp.length].i:s.g.core,post=m.k==="guard"?s.post:"camp";let x,y;
+    const ends=landings(s),b=s.b[m.from]?.k==="camp"?m.from:s.g.core,post=m.role==="guard"?s.post:m.role;let x,y;
     if(post==="bridge"&&ends.length){const e=ends[n%ends.length],row=Math.floor(n/ends.length),side=Math.sign(C-X(e))||1;x=X(e)+side*(1+Math.floor(row/3));y=Y(e)+[0,1,-1][row%3]}
     else if(post==="core"){const a=n/all*Math.PI*2;x=C+Math.cos(a)*2.6;y=s.g.cy+Math.sin(a)*2.6}
+    else if(post==="army"){x=C+n%5-2;y=s.g.cy+3+Math.floor(n/5)}
     else{const a=n*2.4;x=X(b)+Math.cos(a)*(1.1+n*.05);y=Y(b)+Math.sin(a)*(1.1+n*.05)}
     let best=null,far=1e9;for(let v=-3;v<4;v++)for(let u=-3;u<4;u++){const a=Math.round(x)+u,c=Math.round(y)+v;if(!s.g.inside(a,c))continue;const i=at(a,c);if(blocked(s.map[i])||s.g.inCore(i)||solid(s.b[i]))continue;const g=Math.hypot(a-x,c-y);if(g<far){far=g;best=[a+(n%3-1)*.16,c+(n%2)*.2-.1]}}
     return best||[m.x,m.y];
   }
   function guardYard(s,dt){
     if(!s.men.length)return;
-    const top=camps(s).reduce((n,b)=>Math.max(n,b.lv),0),seen={raider:0,guard:0},all={raider:0,guard:0};for(const m of s.men)if(!m.army)all[m.k]++;
+    const top=camps(s).reduce((n,b)=>Math.max(n,b.lv),0),seen={},all={};for(const m of s.men)if(!m.army)all[m.role]=(all[m.role]||0)+1;let inside=false;
     for(const m of s.men){
       if(m.hp<=0)continue;if(m.away)continue;
       if(m.hit>0)m.hit-=dt;if(m.swing>0)m.swing-=dt;if(m.calm>0)m.calm-=dt;else if(m.hp<m.max)m.hp=Math.min(m.max,m.hp+m.max*.03*dt);
       // At home everybody is trained up to the best furnace.
       const lv=Math.max(m.lv,top),v=vigorOf(s,lv);if(v!==m.vigor){const max=soldiers[m.k].hp*v;m.hp*=max/m.max;m.max=max;m.vigor=v;m.lv=lv}
-      if(m.army)continue;const n=seen[m.k]++;
+      if(m.army)continue;const n=seen[m.role]=(seen[m.role]??-1)+1;
       if((m.look=(m.look||0)-dt)<=0||m.home==null){
-        m.look=.4+m.id%5*.03;m.home=stand(s,m,n,all[m.k]);const leash=soldiers[m.k].leash;let far=1e9;m.foe=0;
+        m.look=.4+m.id%5*.03;m.home=stand(s,m,n,all[m.role]);const leash={guard:4.5,army:3.5,attack:1.8}[m.role];let far=1e9;m.foe=0;
         for(const o of s.foes)if(!o.dead&&off(o,m.home[0],m.home[1])<leash){const g=off(o,m.x,m.y);if(g<far){far=g;m.foe=o.id}}
       }
-      const o=m.foe&&s.foes.find(o=>o.id===m.foe&&!o.dead);if(o)fight(s,m,o,dt);else{m.foe=0;walk(s,m,...m.home,dt)}
+      const o=m.foe&&s.foes.find(o=>o.id===m.foe&&!o.dead);if(o)fight(s,m,o,dt);else{
+        m.foe=0;const there=walk(s,m,...m.home,dt);
+        // An attacker at its furnace goes in and waits there.
+        if(m.role==="attack"&&(there||s.b[m.from]?.k!=="camp"||off(m,X(m.from),Y(m.from))<1.6)){m.inside=inside=true;s.stock.push({k:m.k,lv:m.lv,from:m.from,role:"attack"})}
+      }
     }
+    if(inside)s.men=s.men.filter(m=>!m.inside);
     if(s.men.some(m=>m.hp<=0))s.men=s.men.filter(m=>m.hp>0);
   }
 
@@ -688,19 +725,19 @@ const siege=(()=>{
   function launch(s,{pick=null,gates=[],form="line",cry="none"}={}){
     if(s.over||s.solo||prep(s))return 0;
     if(!forms[form])form="line";
-    const left={},gone=[];for(const k of [...party,"chief","raider"])left[k]=pick?Math.max(0,Math.floor(pick[k]||0)):Infinity;
-    s.stock.sort((a,b)=>b.lv-a.lv);s.stock=s.stock.filter(o=>!(left[o.k]>0&&(left[o.k]--,gone.push(o))));
-    // Raiders who wait at the furnaces set out from where they stand.
-    s.men=s.men.filter(m=>!(m.k==="raider"&&!m.army&&m.hp>0&&left.raider>0&&(left.raider--,gone.push(m))));
+    const left={},gone=[];for(const k of [...party,"chief"])left[k]=pick?Math.max(0,Math.floor(pick[k]||0)):Infinity;
+    const goes=o=>{const k=kindOf(o.k);return left[k]>0&&(left[k]--,gone.push(o))};s.stock.sort((a,b)=>b.lv-a.lv);s.stock=s.stock.filter(o=>!(waits(o)&&goes(o)));
+    // Attackers who are still on their way in set out from where they stand.
+    s.men=s.men.filter(m=>!(m.role==="attack"&&!m.army&&!m.away&&m.hp>0&&goes(m)));
     if(!gone.length)return 0;
     const price=cryPrice(cry,gone.length);if(!s.free&&s.rice<price||!cries[cry])cry="none";else if(!s.free)s.rice-=price;
     gates=[...new Set(gates)].filter(n=>s.spans[n]!=null);if(!gates.length)gates=[-1];
     // Kind by kind, so that every bridge gets its share of each; the tough leave first.
-    const place=o=>o.k==="chief"?0:o.k==="rice"?1:troops[recruits[o.k].icon].cast?3:2;gone.sort((a,b)=>place(a)-place(b));
+    const place=o=>o.k==="chief"?0:o.k==="rice"?1:troops[o.k].cast?3:2;gone.sort((a,b)=>place(a)-place(b));
     const from=camps(s),id=s.next++,each=gates.map(()=>({n:0,pace:9})),squad=[];
     gone.forEach((o,n)=>{
-      const g=n%gates.length,type=o.k==="small"?small[Math.floor(n/gates.length)%3]:o.k;each[g].pace=Math.min(each[g].pace,troops[type].speed);
-      squad.push({type,lv:o.lv,vigor:o.vigor||brood(o.lv)*heat(s),...(o.vigor?{spot:[o.x,o.y,o.cell]}:{}),g,gate:gates[g],from:from.length?from[n%from.length].i:s.g.core,lag:[0,0,.7,1.4][place(o)],place:[0,0,2,4][place(o)],sq:id*8+g,line:form==="line",cry,at:.1+(from.length?Math.floor(n/from.length)*.3:n*.2)});
+      const g=n%gates.length,type=o.k;each[g].pace=Math.min(each[g].pace,troops[type].speed);
+      squad.push({type,lv:o.lv,vigor:brood(o.lv)*heat(s),...(o.vigor?{spot:[o.x,o.y,o.cell]}:{}),g,gate:gates[g],from:s.b[o.from]?.k==="camp"?o.from:from.length?from[n%from.length].i:s.g.core,lag:[0,0,.7,1.4][place(o)],place:[0,0,2,4][place(o)],sq:id*8+g,line:form==="line",cry,at:.1+(from.length?Math.floor(n/from.length)*.3:n*.2)});
     });
     if(form==="wave")squad.forEach((o,n)=>{const part=Math.floor(n/gates.length)%3;o.at=.1+part*8+Math.floor(n/3/Math.max(1,from.length))*.3});
     const swift=1+.08*rank(s,"swift");for(const o of squad){if(o.line)o.pace=each[o.g].pace;if(swift>1)o.pace=Math.min(2,(o.pace||troops[o.type].speed)*swift);delete o.g;s.lining.push(o)}
@@ -845,8 +882,8 @@ const siege=(()=>{
     b.cd-=dt*(b.sick>0?.5:1);const aid=support(s,b),speed=(b.k==="camp"?calling(b.lv)*(b.sick>0?.5:1):f(b.lv))*(works(b.k)?aid.work:1)*craft(s,b.k),dig=digging(s)*aid.dig,coreAt=s.g.core;
     if(b.k==="camp"){
       // The quiet first day is for filling the stock; nobody leaves before it is over.
-      if(b.busy>0){b.busy-=dt*speed/(has(s,"camp1")?.7:1);if(b.busy<=0){b.busy=0;b.work=.6;if(soldiers[b.busyUnit])muster(s,b.busyUnit,b);else s.stock.push({k:b.busyUnit,lv:b.lv});s.fx.push({k:"call",x:X(b.i),y:Y(b.i),t:0});s.events.push(["summon",b.i,b.busyUnit])}}
-      else if(!idle(s,b)){const k=b.queue.splice(nextUp(s,b),1)[0],u=recruits[k];if(b.loop)b.queue.push(k);s.ore-=oreOf(s,u);b.rice-=u.rice;b.busy=u.time;b.busyUnit=k}
+      if(b.busy>0){b.busy-=dt*speed/(has(s,"camp1")?.7:1);if(b.busy<=0){b.busy=0;b.work=.6;s.stock.push({k:b.busyUnit==="small"?small[(b.turn=(b.turn||0)+1)%3]:b.busyUnit,lv:b.lv,from:b.i,role:b.role});s.fx.push({k:"call",x:X(b.i),y:Y(b.i),t:0});s.events.push(["summon",b.i,b.busyUnit])}}
+      else if(!idle(s,b)){const k=b.queue.shift(),u=recruits[k];if(b.loop)b.queue.push(k);s.ore-=oreOf(s,u);b.rice-=u.rice;b.busy=u.time;b.busyUnit=k}
       return;
     }
     if(b.cd>0)return;
@@ -879,7 +916,7 @@ const siege=(()=>{
     const spare={stone:Math.max(0,stone-want.shells-want.rounds),coal:Math.max(0,coal-want.rounds-want.power)};
     const shells=Math.min(top.shells,want.shells*fed.stone+spare.stone),rounds=Math.min(top.rounds,want.rounds*Math.min(fed.stone,fed.coal)+Math.min(spare.stone,spare.coal)),power=Math.min(top.power,want.power*fed.coal+spare.coal);
     const eat={ore:0,rice:0};
-    for(const b of up)if(b.k==="camp"){const u=recruits[b.busy>0?b.busyUnit:["full","order"].includes(idle(s,b))?"":b.queue[nextUp(s,b)]];if(u){const v=calling(b.lv)*support(s,b).work/u.time/(has(s,"camp1")?.7:1);eat.ore+=oreOf(s,u)*v;eat.rice+=u.rice*v}}
+    for(const b of up)if(b.k==="camp"){const u=recruits[b.busy>0?b.busyUnit:["full","order"].includes(idle(s,b))?"":b.queue[0]];if(u){const v=calling(b.lv)*support(s,b).work/u.time/(has(s,"camp1")?.7:1);eat.ore+=oreOf(s,u)*v;eat.rice+=u.rice*v}}
     return [["ore",sum("mine",2.1*bonus(s,"mine"))+2,eat.ore,s.ore],["rice",sum("paddy",1/3)+.1,eat.rice,s.rice],["rp",wits(s)*(.4*f(s.lv)+up.reduce((n,b)=>n+(b.k==="lab"?.8*(1+.45*(b.lv-1))*support(s,b).work:0),0)),0,s.rp],["volt",power*16,volt,s.power],
       ["stone",stone,want.shells+want.rounds,held("stone")],["coal",coal,want.rounds+want.power,held("coal")],["shell",shells*16,shot,ammo("cannon","shell")],["round",rounds*52,round,ammo("gun","round")]];
   }
@@ -954,10 +991,9 @@ const siege=(()=>{
     const p=nightPlan(s),list=[];
     for(const type in p.list)for(let n=0;n<p.list[type];n++)list.push({type:type==="small"?small[n%3]:type,gate:p.gates[n%p.gates.length],vigor:p.vigor,at:type==="chief"?8+n*4:(n+.5)*20/p.list[type]});
     s.spawns.push(...list);
-    if(!s.solo&&has(s,"camp3")){const b=camps(s).sort((a,c)=>c.lv-a.lv)[0];if(b&&stocked(s,"chief")<mostChiefs)s.stock.push({k:"chief",lv:b.lv})}
+    if(!s.solo&&has(s,"camp3")){const b=camps(s).sort((a,c)=>c.lv-a.lv)[0];if(b&&stocked(s,"chief")<mostChiefs)s.stock.push({k:"chief",lv:b.lv,from:b.i,role:"attack"})}
     s.events.push(["night"]);
-    // A sortie that was set for tonight.
-    if(s.sortie&&!s.solo){launch(s,s.sortie);s.sortie=null}
+    if(s.assault.start==="night")launch(s,s.assault);
   }
   function dawn(s){
     s.phase="day";s.night++;s.timer=dayLength;s.rp+=4+s.night;s.ore+=30+12*s.night;
@@ -982,6 +1018,7 @@ const siege=(()=>{
     for(const o of s.ferry)if((o.t+=dt)>=o.span){spawn(s,o.type,at(s.flip?0:N-1,o.row),o.vigor,true);const q=s.foes[s.foes.length-1];q.lv=o.lv;q.y=o.row+o.lane;q.from=o.from;if(o.pace)q.pace=o.pace;if(o.cry){q.cry=o.cry;if(o.cry==="smoke")q.veil=cries.smoke.veil}if(o.army!=null)siegeArmy.landed(q,o)}
     s.ferry=s.ferry.filter(o=>o.t<o.span);
     rite(s,dt);for(const q of s.omens)q.t=Math.max(0,q.t-dt);
+    if(!s.solo){changeOver(s);if(s.assault.start==="auto"&&s.stock.length&&stocked(s)>=Math.min(squad,Math.max(1,room(s)))&&!prep(s))launch(s,s.assault)}
     if(s.lining.length){for(const o of s.lining)if((o.at-=dt)<=0)depart(s,o);s.lining=s.lining.filter(o=>o.at>0)}
     if(s.out.length)gather(s);for(const o of s.out)leaveBy(s,o,dt);
     s.out=s.out.filter(o=>!o.gone);s.rp+=.4*f(s.lv)*wits(s)*dt;
@@ -1034,7 +1071,7 @@ const siege=(()=>{
       f:[...s.foes.filter(o=>troops[o.type].boss),...s.foes.filter(o=>!troops[o.type].boss&&o.guest==null)].slice(0,140).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),Math.ceil(9*o.hp/o.max),o.id%100000,o.sent?1:0,o.lv||0,mark(o),o.army==null?0:o.army+1]),
       o:s.out.slice(0,90).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),9,o.id%100000,1,o.lv,mark(o)]),
       y:s.ferry.slice(0,60).map(o=>[names.indexOf(o.type),o.row,r(o.t/o.span),o.lv,r(o.lane),mark(o)]),a:siegeHero.picture(s),
-      ...(s.men.length?{e:s.men.filter(m=>!m.away&&m.hp>0).slice(0,mostMen).map(m=>[m.k==="guard"?1:0,x(m.x),r(m.y),Math.ceil(9*m.hp/m.max),m.id%100000,m.lv,m.swing>0?1:0,(s.flip?-m.face:m.face)>0?1:0,m.army?1:0])}:{}),
+      ...(s.men.length?{e:s.men.filter(m=>!m.away&&m.hp>0).slice(0,mostMen).map(m=>[names.indexOf(m.k),x(m.x),r(m.y),Math.ceil(9*m.hp/m.max),m.id%100000,m.lv,m.swing>0?1:0,(s.flip?-m.face:m.face)>0?1:0,roleNames.indexOf(m.role)])}:{}),
       ...(s.boss?{w:[names.indexOf(s.boss.type),r(s.boss.left)]}:{}),...(s.omens.length?{q:s.omens.slice(0,12).map(q=>[x(q.x),r(q.y),q.r,r(q.t),r(q.T),tints.indexOf(q.tint)])}:{})};
   }
   // Data from another machine: accept only numbers in range, never names or markup.
@@ -1055,7 +1092,7 @@ const siege=(()=>{
     s.foes=crowd(p.f,s.foes,140);s.out=crowd(p.o,s.out,90);
     const were=new Map(s.men.map(m=>[m.id,m]));s.men=rows(p.e,mostMen).map(v=>{
       const id=whole(v[4],0,1e5),x=side(num(v[1],-1,N)),y=num(v[2],-1,h),o=were.get(id);
-      return {id,k:v[0]?"guard":"raider",x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,lv:whole(v[5],1,maxLevel),swing:v[6]?.2:0,face:(v[7]?1:-1)*(s.flip?-1:1),army:!!v[8],step:o?.step||0,hit:0};
+      const k=names[whole(v[0],0,names.length-1)];return {id,k:soldiers[k]?k:"yopi",role:roleNames[whole(v[8],0,2)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,lv:whole(v[5],1,maxLevel),swing:v[6]?.2:0,face:(v[7]?1:-1)*(s.flip?-1:1),step:o?.step||0,hit:0};
     });
     s.ferry=rows(p.y,60).map(v=>({type:names[whole(v[0],0,names.length-1)],row:whole(v[1],0,h-1),t:num(v[2],0,1),span:1,lv:whole(v[3],1,maxLevel),lane:num(v[4],-.5,.5),...unmark(v[5])}));
     const kind=Array.isArray(p.w)?names[whole(p.w[0],0,names.length-1)]:"";s.boss=troops[kind]?.boss?{type:kind,left:num(p.w[1],0,20)}:null;
@@ -1066,6 +1103,6 @@ const siege=(()=>{
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,400),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:"",w:whole(o?.w,0,3)});
 
-  return {holds,flood,solid,harm,damageCore,soldiers,posts,menRoom,mostMen,walk,fight,hurtMan,vigorOf,bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
+  return {holds,flood,solid,harm,damageCore,soldiers,roles,roleNames,starts,squad,kindOf,assign,holdOf,ofCamp,forces,waits,posts,menRoom,mostMen,walk,fight,hurtMan,vigorOf,bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,wound,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,forecast,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

@@ -127,13 +127,14 @@ const siegeAI=(()=>{
   function muster(s,ai,rival){
     if(!rival)return;const n=k=>S.count(rival,k);
     const v={small:3-n("cannon")*.12-n("tesla")*.4,claw:2.2+n("cannon")*.1+n("wall")*.05-n("tesla")*.4,rice:2+n("gun")*.5-n("laser")*.9,poison:2.4+n("laser")*.4+n("tesla")*.3,water:2.6+n("wall")*.1+n("tesla")*.3};
-    const can=ai.level==="easy"||s.night<3?["small"]:S.party.filter(k=>S.canCall(s,k)).sort((a,b)=>v[b]-v[a]).slice(0,3);
+    const can=ai.level==="easy"||s.night<3?["small"]:Object.keys(v).filter(k=>S.canCall(s,k)).sort((a,b)=>v[b]-v[a]).slice(0,3);
     // Gems go to the towers first while the first day lasts, and whenever they are short.
     if(s.ore<60&&s.phase==="night"||S.prep(s)&&s.timer>35)return;
-    for(const b of s.b)if(b?.k==="camp")while(b.queue.length<4)S.enlist(s,b.i,can[ai.turn=((ai.turn||0)+1)%can.length]);
-    // Soldiers fill what room there is: guards first, and a raider for every two of them.
-    if(ai.level==="easy"&&s.night<3)return;s.post=ai.level==="hard"?"core":"bridge";const list=S.camps(s),due=list.reduce((n,b)=>n+b.queue.filter(u=>S.soldiers[u]).length,0);
-    if(list.length&&s.men.length+due<S.menRoom(s)&&s.ore>90)list[ai.roll(list.length)].queue.unshift(S.stocked(s,"guard")>2*S.stocked(s,"raider")+1?"raider":"guard");
+    // The second furnace keeps the yard, all the others fill the squads.
+    s.assault.start="hand";s.post=ai.level==="hard"?"core":"bridge";S.camps(s).forEach((b,n)=>{
+      const home=n===1&&!(ai.level==="easy"&&s.night<3);S.assign(s,b.i,home?"guard":"attack");b.loop=false;if(home&&b.queue.some(u=>u!=="guard"&&u!=="rice"))S.cancel(s,b.i);
+      while(b.queue.length<4)S.enlist(s,b.i,home?["guard","guard","rice"][ai.roll(3)]:can[ai.turn=((ai.turn||0)+1)%can.length]);
+    });
   }
   // Saves up a squad, then picks the bridge, the order of march and the cry.
   function strike(s,ai,rival){

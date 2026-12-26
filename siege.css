@@ -632,3 +632,41 @@
 @media (pointer: coarse) { #siege .sg-army kbd { display: none; } }
 @media (max-width: 759px) and (min-height: 540px), (max-width: 559px) { #siege .sg-army { left: 5px; right: 58px; bottom: calc(5px + env(safe-area-inset-bottom)); width: auto; transform: none; gap: 4px; } #siege .sg-army button { min-height: 52px; padding: 2px; } .sg-army b { font-size: 16px; } .sg-army span { font-size: 11px; } .sg-duty { font-size: 12px; padding: 2px 6px; } }
 @media (max-height: 539px) and (min-width: 560px) { #siege .sg-army { left: calc(8px + env(safe-area-inset-left)); bottom: 6px; transform: none; width: min(430px, calc(100vw - 330px)); gap: 4px; } #siege .sg-army button { min-height: 46px; padding: 2px; } .sg-army b { font-size: 14px; } .sg-army span { font-size: 10px; } .sg-duty { font-size: 11px; padding: 1px 6px; } }
+/* The three parts of the summoned: one colour each, on the furnaces, under the feet and on every button. */
+#siege { --army: #ffd24a; --attack: #ff7258; --guard: #62b8ff; }
+#siege [data-role=army] { --r: var(--army); } #siege [data-role=attack] { --r: var(--attack); } #siege [data-role=guard] { --r: var(--guard); }
+.sg-crest { image-rendering: pixelated; }
+#siege .sg-part { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+#siege .sg-part button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 2px 4px; font-size: 17px; color: #e9e2d6; background: #202436; border: 2px solid #56607a; box-shadow: none; opacity: .8; }
+#siege .sg-part button[aria-pressed=true] { color: #17131d; background: var(--r); border-color: #fff9e6; opacity: 1; }
+.sg-part b { font-weight: 400; } .sg-part .sg-crest { width: 26px; height: 26px; }
+#siege .sg-part.small { gap: 3px; } #siege .sg-part.small button { min-height: 38px; padding: 0; gap: 2px; font-size: 13px; } .sg-part.small .sg-crest { width: 18px; height: 18px; }
+#siege .sg-call h4, #siege .sg-desk h4 { display: flex; justify-content: space-between; margin: 2px 0 -2px; font-size: 14px; font-weight: 400; color: var(--gold); }
+.sg-call h4 b { font-weight: 400; color: #fff9e6; } .sg-call h4 b.full { color: #8dffb0; }
+#siege .sg-call .sg-note, #siege .sg-desk .sg-note { margin: 0; font-size: 13px; line-height: 1.4; }
+#siege .sg-units button { position: relative; } #siege .sg-units .fit { border-color: #8cf3d0; }
+.sg-units .fit i { position: absolute; right: -2px; top: -7px; padding: 1px 4px; font-style: normal; font-size: 10px; line-height: 1.2; color: #10261f; background: #8cf3d0; }
+/* The command button carries the three numbers. */
+#siege .sg-forces { position: absolute; left: calc(100% + 3px); top: 50%; transform: translateY(-50%); display: grid; gap: 1px; font-style: normal; pointer-events: none; }
+.sg-forces b { min-width: 20px; padding: 0 3px; font-weight: 400; font-size: 12px; line-height: 15px; text-align: center; color: #17131d; background: var(--r); }
+#siege .sg-desk { width: 384px; }
+.sg-corps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: -6px; }
+#siege .sg-corps button { display: grid; grid-template-columns: auto auto; align-content: center; justify-content: center; align-items: center; gap: 0 5px; min-width: 0; min-height: 60px; padding: 4px 2px 7px; color: #e9e2d6; background: #202436; border: 2px solid #56607a; border-top: 5px solid var(--r); box-shadow: none; }
+#siege .sg-corps button[aria-pressed=true] { color: #fffbe8; background: #343c57; border-color: var(--r); border-bottom-color: #343c57; }
+.sg-corps span { font-size: 17px; line-height: 1.2; } .sg-corps .sg-crest { width: 26px; height: 26px; } .sg-corps b { font-weight: 400; font-size: 17px; line-height: 1.2; color: var(--r); } .sg-corps small { font-size: 11.5px; color: #cfc8d2; white-space: nowrap; }
+.sg-orders { display: grid; gap: 6px; padding: 8px; background: #343c57; border: 2px solid var(--r); }
+#siege .sg-orders .sg-pick button[aria-pressed=true] { color: #17131d; background: var(--r); border-color: #fff9e6; } .sg-orders .sg-pick button[aria-pressed=true] small { color: #17131d; }
+#siege .sg-orders .primary { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; font-size: 17px; position: relative; }
+#siege .sg-more2 { min-height: 34px; padding: 2px 6px; font-size: 13px; }
+.sg-faces { display: flex; flex-wrap: wrap; gap: 2px 10px; min-height: 30px; align-items: center; } .sg-faces span { display: inline-flex; align-items: center; gap: 2px; } .sg-faces canvas { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; } .sg-faces b { font-weight: 400; font-size: 15px; } .sg-faces small { font-size: 13px; color: #ffe0b0; }
+.sg-camps { display: grid; gap: 4px; }
+.sg-camps > div { display: grid; grid-template-columns: minmax(0, 1fr) 204px; gap: 5px; border-left: 5px solid var(--r); }
+#siege .sg-camps .tool { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 0 5px; min-width: 0; min-height: 38px; padding: 1px 4px; text-align: left; font-size: 14px; line-height: 1.2; }
+.sg-camps canvas { grid-row: 1 / span 2; width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; } .sg-camps .tool b { font-weight: 400; } .sg-camps small { font-size: 11.5px; color: #ddd0c8; white-space: nowrap; overflow: hidden; }
+#siege .sg-army .sg-rally { background: #8f2f26f2; border-color: #ff7258; } #siege .sg-army .sg-rally:disabled { opacity: .6; }
+#siege .sg-army .sg-order[aria-pressed=true] { color: #17131d; background: #ffd24a; border-color: #fff9e6; } .sg-army .sg-order[aria-pressed=true] span { color: #17131d; }
+#siege .sg-army { grid-template-columns: 1.3fr repeat(4, 1fr); }
+@media (max-width: 559px), (max-width: 759px) and (min-height: 540px) { #siege .sg-desk { width: auto; } #siege .sg-corps button { min-height: 52px; } .sg-camps > div { grid-template-columns: minmax(0, 1fr) 186px; } .sg-forces b { font-size: 11px; line-height: 13px; min-width: 17px; padding: 0 2px; } }
+@media (max-height: 539px) and (min-width: 560px) { #siege .sg-desk { width: min(430px, 60vw); } #siege .sg-corps button { min-height: 42px; padding: 1px; } .sg-forces b { font-size: 10px; line-height: 12px; min-width: 16px; padding: 0 2px; } }
+#siege :is(.sg-part, .sg-corps) button[aria-pressed=true] .sg-crest { filter: none; } #siege .sg-part button[aria-pressed=true] .sg-crest { filter: brightness(0) opacity(.85); }
+@media (min-width: 560px) { #siege[data-desk=true] .sg-pad { visibility: hidden; } }
