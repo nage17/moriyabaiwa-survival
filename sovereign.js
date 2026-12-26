@@ -133,6 +133,13 @@ function drawSovereign(e){
     ctx.restore();
   }
   if(e.over){ctx.save();overlord.emperor(e);ctx.restore();ctx.restore();return overlord.dizzy(e,150)}
+  drawEmperor(e);
+  ctx.restore();
+}
+
+// The emperor himself, with the origin on his body. EX mode draws this same look.
+function drawEmperor(e){
+  const red=e.enraged?"#ff364b":"#de4540";
   for(let j=0;j<10;j++){
     const a=j*Math.PI/5+run.t*.26;
     const b=a+Math.PI*.8;
@@ -152,5 +159,4 @@ function drawSovereign(e){
     for(let j=0;j<h;j+=4)plot(i*32,-107-j,28-j*.8,4,j<8?"#c67c31":"#ffdd79");
   }
   plot(0,-112,17,17,"#722632");plot(0,-112,11,11,red);plot(-2,-114,4,4,"#fff8b0");
-  ctx.restore();
 }

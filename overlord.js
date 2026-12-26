@@ -15,10 +15,8 @@ const overlord=(()=>{
 
   // The pictures are sealed like every other face and only open after entry.
   // Until they arrive the bosses wear their usual look.
-  const crown=new Image();
-  const picture=name=>name==="sovereign"?(crown.naturalWidth?crown:null):enemyArt[name+"Ex"]?.image||enemyArt[name]?.image;
+  const picture=name=>enemyArt[name+"Ex"]?.image||enemyArt[name]?.image;
   async function unlock(secrets){
-    if(!crown.src)crown.src="sovereign-ex.png?v=1";
     const art=enemyArt;
     try{
       if(typeof sealedExArt==="undefined")await loadLocal("ex-art.js?v=1");
@@ -470,16 +468,21 @@ const overlord=(()=>{
       for(const [i,role] of (e.legacy||[]).entries()){const a=t*2.4+i*PI,q=at(e,a,size*.95);diamond(q.x,q.y,10,"#2b1c40");diamond(q.x,q.y,7,wyrmColors[role])}
     }
   }
+  function smallStar(x,y,r,color,turn){
+    ctx.fillStyle=color;ctx.beginPath();
+    for(let i=0;i<10;i++)ctx.lineTo(x+cos(turn+i*PI/5)*(i%2?r*.45:r),y+sin(turn+i*PI/5)*(i%2?r*.45:r));
+    ctx.fill();
+  }
   // Called with the origin already on the emperor.
   function emperor(e){
     const t=run.t,c=e.cast,lift=c?.stage===5?c.lift||0:0;
     if(lift>4){const k=1-lift/460;ctx.globalAlpha=.55;ctx.fillStyle="#12060f";ctx.beginPath();ctx.ellipse(0,72,86*k,22*k,0,0,tau);ctx.fill();ctx.globalAlpha=1}
     ctx.translate(0,-lift);
-    glow(0,-18,175,e.enraged?"#ff2038":"#ff7a3c");
+    glow(0,-18,215,e.enraged?"#ff2038":"#ff7a3c");
     for(let i=0;i<10;i++){
-      // A black sun turns behind the crown.
-      const a=i*tau/10+t*.22,long=i%2?118:146;
-      for(let k=0;k<6;k++){const r=84+k*(long-84)/6;plot(cos(a)*r,sin(a)*r-18,17-k*2.4,17-k*2.4,"#1a0713");plot(cos(a)*r,sin(a)*r-18,9-k*1.4,9-k*1.4,i%2?"#a3162c":"#ff5a3c")}
+      // A black sun turns behind him, outside the star he always wears.
+      const a=i*tau/10-t*.22,long=i%2?186:214;
+      for(let k=0;k<6;k++){const r=152+k*(long-152)/6;plot(cos(a)*r,sin(a)*r-18,17-k*2.4,17-k*2.4,"#1a0713");plot(cos(a)*r,sin(a)*r-18,9-k*1.4,9-k*1.4,i%2?"#a3162c":"#ff5a3c")}
     }
     if(e.moon){
       const q=at({x:0,y:0},e.moon.a,205),low=e.moon.cd<.6;
@@ -487,12 +490,10 @@ const overlord=(()=>{
       for(const [r,color] of [[25,"#1a0713"],[21,"#a3162c"],[15,"#ff4a44"],[8,low?"#ffffff":"#ffc46a"]]){ctx.fillStyle=color;ctx.beginPath();ctx.arc(round(q.x),round(q.y),r,0,tau);ctx.fill()}
       for(let i=0;i<5;i++)plot(q.x+cos(i*tau/5-t)*31,q.y+sin(i*tau/5-t)*31,6,6,"#ffb04a");
     }
-    ctx.translate(0,4*sin(t*2));
-    ctx.globalAlpha=e.hit>0?.76:1;
-    const image=picture("sovereign");
-    if(image){ctx.imageSmoothingEnabled=false;ctx.drawImage(image,-110,-146,220,264)}
-    else ctx.drawImage(enemyArt.sovereign.image,-85,-104,170,201);
-    ctx.globalAlpha=1;
+    // Two broken rings of light and five small red stars circle the usual figure.
+    for(let i=0;i<40;i++)if(i%10<7){const a=i*tau/40+t*.5;plot(cos(a)*150,sin(a)*150-6,7,7,"#5a0c2c");plot(cos(a)*150,sin(a)*150-6,4,4,i%2?"#ffce5a":"#ff5a48")}
+    ctx.save();ctx.scale(1.25,1.25);drawEmperor(e);ctx.restore();
+    for(let i=0;i<5;i++){const a=i*tau/5-t*.9;smallStar(cos(a)*150,sin(a)*150-6,15,"#2a0713",a);smallStar(cos(a)*150,sin(a)*150-6,11,"#ff3a45",a);plot(cos(a)*150,sin(a)*150-6,4,4,"#fff0b0")}
     if(c?.stage===6&&c.age<2.75)for(let i=0;i<26;i++){
       const u=(t*.8+i*.173)%1,a=i*2.4+u*1.3,r=300*(1-u);plot(cos(a)*r,sin(a)*r,5+u*5,5+u*5,i%3?"#ff4a52":"#ffd27a");
     }
