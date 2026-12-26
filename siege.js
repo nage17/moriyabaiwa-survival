@@ -38,7 +38,7 @@ const siege=(()=>{
     lamp:{name:"探照灯",cost:80,hp:120,time:2,range:2.5,need:"lamp",note:"まわりの塔の射程を伸ばし、撃つ速さを25%上げる"},
     shield:{name:"結界塔",cost:220,hp:180,time:3,range:3,need:"shield",note:"範囲内の施設への攻撃を、電力で受け止める"},
     altar:{name:"ボス召喚施設",cost:240,hp:380,time:5,need:"boss1",duel:true,single:true,note:"ボスを召喚して相手の工区へ送る。倒されるまで次は召喚できず、倒されたあとも待ち時間がある。1つだけ建つ"},
-    magazine:{name:"砲弾庫",cost:80,hp:260,time:2,range:2.5,note:"工場で余った砲弾と銃弾をためておき、範囲の中の大砲と機銃塔へ、すばやく配る。索道が切れても、たまっている分は配れる"}
+    magazine:{name:"砲弾庫",cost:80,hp:260,time:2,range:2.5,note:"工場で余った砲弾と銃弾をためておき、範囲の中の弾が足りない大砲と機銃塔へ、近い順に装填する。索道が切れても、たまっている分は配れる"}
   };
   // The rack: four groups, one key each. Pressing it again moves on inside the group.
   const groups={Q:["cannon","gun","tesla","laser","wall","spikes","lamp","shield"],W:["mine","quarry","paddy","coal"],E:["shells","rounds","power","lab","magazine"],R:["relay","camp","altar","raid","feast"]};
@@ -858,9 +858,10 @@ const siege=(()=>{
     if(!best||!haul(s,kind,from,best.i,pack[kind]))return false;
     best["way_"+kind]=(best["way_"+kind]||0)+pack[kind];return true;
   }
+  // The nearest gun with room for a whole load comes first, and is filled up before the next one; at the same distance, the emptier.
   function issue(s,b,dt,by){
-    if((b.cd-=dt*(b.sick>0?.5:1))>0)return;b.cd=.2;const r=reach(s,b);let best,score=.85;
-    for(const kind in eats)if(b[kind]>=1)for(const c of by[eats[kind]])if(!c.raise&&covers(b.i,c.i,r)){const v=(c.ammo+c.due)/cap(c);if(v<score){score=v;best=[c,kind]}}
+    if((b.cd-=dt*(b.sick>0?.5:1))>0)return;b.cd=.2;const r=reach(s,b);let best,score=Infinity;
+    for(const kind in eats)if(b[kind]>=1)for(const c of by[eats[kind]])if(!c.raise&&covers(b.i,c.i,r)&&c.ammo+c.due+pack[kind]<=cap(c)){const v=gap(b.i,c.i)+(c.ammo+c.due)/cap(c)*.1;if(v<score){score=v;best=[c,kind]}}
     if(!best)return;const [c,kind]=best,n=Math.min(pack[kind],b[kind]);
     b[kind]-=n;c.due+=n;b.work=.3;b.cd=.25/(1+.1*(b.lv-1));s.crates.push({kind,path:[b.i,c.i],n:0,t:0,value:n});
   }
