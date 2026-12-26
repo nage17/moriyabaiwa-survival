@@ -67,6 +67,8 @@ const siegeArmy=(()=>{
   function drill(s,dt){
     const h=s.hero;if(!s.men?.length||!h)return;
     if(!h.out){for(const m of s.men)if(m.army&&!m.away){m.army=false;m.home=null}}else muster(s);
+    // The healers of the band look after the foreman too, here and over there.
+    if(h.out&&h.hp>0)h.hp=Math.min(h.max,h.hp+h.max*.008*Math.min(3,s.men.filter(m=>m.army&&m.hp>0&&S.troops[m.k].mend).length)*dt);
     let n=0;const left=!s.flip&&h.x>N-.5||h.away;
     for(const m of s.men){
       if(!m.army||m.away||m.hp<=0)continue;const k=n++;
@@ -142,6 +144,7 @@ const siegeArmy=(()=>{
     o.hit-=dt;o.slow-=dt;if(o.biting>0)o.biting-=dt;if(o.ice>0){o.ice-=dt;return true}
     const d=S.soldiers[o.type],power=d.power*Math.sqrt(o.vigor),wire=t.b[o.cell]?.k==="spikes"&&!t.b[o.cell].raise?t.b[o.cell]:null;
     if(wire){S.wound(t,o,13*(1+.6*(wire.lv-1))*dt,99);if(o.dead)return true}
+    if(S.troops[o.type].mend)S.mend(t,o,o.type,o.vigor,t.foes,dt);
     const pace=(o.slow>0?.5:1)*(wire?.6:1)*dt,cap=t.foes.find(q=>q.guest===o.army);
     if(!cap){
       // Without the foreman they go home.
@@ -160,7 +163,7 @@ const siegeArmy=(()=>{
     if(far<.12)return true;if(far<1.1)step(t,o,x,y,Math.min(far,2.4*pace));else go(t,o,at(clamp(Math.round(x),0,N-1),clamp(Math.round(y),0,t.g.h-1)),(far>3?3:2.4)*pace,power,dt);return true;
   }
   function hit(t,o,q,power,dt){
-    const d=S.soldiers[o.type],by=t.guests.get(o.army),k=by?.zeal||1;
+    const d=S.soldiers[o.type],by=t.guests.get(o.army),k=by?.zeal||1;if(!q.h)dt=dt*S.packed(o,o.type,t.foes,dt)+S.rushed(t,o,o.type,o.x,o.y);
     if(d.shot&&(o.puff=(o.puff||0)-dt)<=0){o.puff=.7;t.fx.push({k:d.shot,x:o.x,y:o.y,X:q.x??X(q.b.i),Y:q.y??Y(q.b.i),t:0});if(d.shot==="venom"&&q.b)q.b.sick=Math.max(q.b.sick||0,1.5)}
     if(q.b)S.harm(t,q.b,power*d.wreck*.42*k*dt);else if(q.m)S.hurtMan(t,q.m,power*dt);else if(q.h){o.jab=(o.jab||0)+dt;if(o.jab>.8){o.jab=0;F.harm(t,9)}}else S.damageCore(t,power*d.wreck*.16*k*dt);
   }

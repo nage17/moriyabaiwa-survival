@@ -71,7 +71,7 @@ const siegeAI=(()=>{
   // The road a tower takes: a foreman mixes them, but always decides the same for the same plot.
   const road=(b,ai)=>E.at(b,"base")<E.trees[b.k].base.length?"base":E.at(b,"b")||!E.at(b,"a")&&(b.i*7+ai.path.length+ai.bent)%2?"b":"a";
   function need(s,ai){
-    const p=S.nightPlan(s);let hp=0;for(const k in p.list)hp+=p.list[k]*S.troops[k==="small"?"yopi":k].hp*(k==="chief"?.7:1)*p.vigor;
+    const p=S.nightPlan(s);let hp=0;for(const k in p.list)hp+=p.list[k]*S.troops[k].hp*(k==="chief"?.7:1)*p.vigor;
     if(!s.solo)hp=hp*.7+(s.rivals||[]).reduce((v,r)=>v+r.b.reduce((n,b)=>n+(b?.k==="camp"?420*S.brood(b.lv)*S.heat(r):0),0)+Math.min(40,r.stock.length)*35*S.heat(r),0)+300*S.heat(s)+(s.rivals||[]).reduce((v,r)=>v+(r.boss?S.troops[r.boss.type].hp*.6:S.altar(r)?500:0)*S.heat(r),0);
     return hp/17*ai.guard*(s.heed?.until>s.t?1.35:1);
   }
@@ -126,8 +126,8 @@ const siegeAI=(()=>{
   // Orders for the furnaces: whatever the rival's towers handle worst.
   function muster(s,ai,rival){
     if(!rival)return;const n=k=>S.count(rival,k);
-    const v={small:3-n("cannon")*.12-n("tesla")*.4,claw:2.2+n("cannon")*.1+n("wall")*.05-n("tesla")*.4,rice:2+n("gun")*.5-n("laser")*.9,poison:2.4+n("laser")*.4+n("tesla")*.3,water:2.6+n("wall")*.1+n("tesla")*.3};
-    const can=ai.level==="easy"||s.night<3?["small"]:Object.keys(v).filter(k=>S.canCall(s,k)).sort((a,b)=>v[b]-v[a]).slice(0,3);
+    const v={yopi:2.8-n("cannon")*.12-n("tesla")*.4,fuse:2.7-n("cannon")*.06-n("tesla")*.3+n("wall")*.05,izumi:2.3+n("gun")*.08-n("laser")*.1,claw:2.2+n("cannon")*.1+n("wall")*.05-n("tesla")*.4,rice:2+n("gun")*.5-n("laser")*.9,poison:2.4+n("laser")*.4+n("tesla")*.3,water:2.6+n("wall")*.1+n("tesla")*.3};
+    const can=ai.level==="easy"||s.night<3?S.small:Object.keys(v).filter(k=>S.canCall(s,k)).sort((a,b)=>v[b]-v[a]).slice(0,4);
     // Gems go to the towers first while the first day lasts, and whenever they are short.
     if(s.ore<60&&s.phase==="night"||S.prep(s)&&s.timer>35)return;
     // The second furnace keeps the yard, all the others fill the squads.

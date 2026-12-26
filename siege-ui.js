@@ -692,7 +692,7 @@ const siegeGame=(()=>{
     p.men=make("b");const cap=make("h4","","② 召喚するキャラ");cap.append(p.men);
     for(const u of S.party){const t=S.recruits[u],shut=!S.canCall(s,u),o=push("","tool",()=>{
         if(S.enlist(s,b.i,u,bulk?5:1))play("furnace");else{say("注文は1つの召喚炉に"+S.mostOrders+"体までです",1.8);play("deny")}refresh()});
-      o.disabled=shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+S.oreOf(match.me,t)+"・米"+t.rice));
+      o.disabled=shut;o.title=t.note;o.append(picture(u),make("b","",t.name),make("em","",t.trait),make("small","",shut?"研究「"+S.study[t.need].name+"」で解禁":"ジェム"+S.oreOf(match.me,t)+"・米"+t.rice));
       // Whom the part suits best.
       if(!shut&&t.best===b.role){o.classList.add("fit");o.append(make("i","","おすすめ"))}row.append(o)}
     p.queue=make("div","sg-queue");p.queue.setAttribute("aria-label","注文");
@@ -866,7 +866,7 @@ const siegeGame=(()=>{
     for(const {k,n,small} of p.tabs){put(n,"textContent",S.forces(s,k)+"体");put(small,"textContent",mostOf(s,k)?"上限 "+mostOf(s,k):"炉なし")}
     for(const {b,n} of p.rows)put(n,"textContent","Lv."+b.lv+"　"+S.ofCamp(s,b.i)+"/"+S.holdOf(s,b)+({order:"　注文なし",rice:"　米不足",ore:"　ジェム不足"}[S.idle(s,b)]||""));
     // Who is there, by kind.
-    const kinds={};for(const m of s.men)if(m.role===plan.view&&m.hp>0)kinds[S.kindOf(m.k)]=(kinds[S.kindOf(m.k)]||0)+1;for(const o of s.stock)if(o.k==="chief"?plan.view==="attack":o.role===plan.view)kinds[S.kindOf(o.k)]=(kinds[S.kindOf(o.k)]||0)+1;
+    const kinds={};for(const m of s.men)if(m.role===plan.view&&m.hp>0)kinds[m.k]=(kinds[m.k]||0)+1;for(const o of s.stock)if(o.k==="chief"?plan.view==="attack":o.role===plan.view)kinds[o.k]=(kinds[o.k]||0)+1;
     const key=plan.view+JSON.stringify(kinds);if(p.faces.key!==key){p.faces.key=key;p.faces.replaceChildren();for(const [k,n] of Object.entries(kinds)){const o=make("span");o.title=(S.recruits[k]||S.troops[k]).name;o.append(picture(k),make("b","","×"+n));p.faces.append(o)}if(!p.faces.children.length)p.faces.append(make("small","",mostOf(s,plan.view)?"まだ誰もいない。召喚炉で、キャラを召喚しよう":"下の一覧で、召喚炉の1つを「"+S.roles[plan.view].name+"」にしよう"))}
     if(p.watch)watch(s).forEach((v,n)=>{put(p.watch[n],"textContent",v);p.watch[n].dataset.v=v});
     const all=S.stocked(s)+S.stocked(s,"chief"),calm=S.prep(s);
@@ -1453,7 +1453,7 @@ const siegeGame=(()=>{
     }else d.root.dataset.fight="false";
     d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.gather.hidden=match.solo;d.spy.hidden=match.solo||!!h?.out;d.mate.hidden=!match.pair;voice();if(match.pair){d.mate.setAttribute("aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){d.gather.setAttribute("aria-pressed",String(desk));for(const n of d.reserve.children)put(n,"textContent",String(S.forces(s,n.dataset.role)));d.gather.classList.toggle("ready",!S.prep(s)&&s.assault.start==="hand"&&S.room(s)>0&&S.stocked(s)>=S.room(s));if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
-      const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=S.small.includes(o.type)?"small":o.type;n[k]=(n[k]||0)+1}
+      const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=o.type;n[k]=(n[k]||0)+1}
       const text=JSON.stringify(n);
       if(d.squad.dataset.v!==text&&now-(d.squad.at||0)>400){d.squad.at=now;d.squad.dataset.v=text;d.squad.replaceChildren();
         const some=[...S.party,"chief",...S.lair].filter(k=>n[k]);if(some.length)d.squad.append(make("small","","攻めてくる敵"));
@@ -1843,6 +1843,7 @@ const siegeGame=(()=>{
     else if(e.k==="dust")fly(14,["#b4b8b0","#8d816d"],90,5,60);
     else if(e.k==="rise"){const a=e.t/.8,w=e.big?90:26;add(()=>{g.globalAlpha=.5*(1-a);const q=g.createLinearGradient(0,y-120*a-40,0,y+30);q.addColorStop(0,"#ffd87300");q.addColorStop(1,"#ffc040");g.fillStyle=q;g.fillRect(x-w,y-120*a-40,w*2,150*a+70);g.globalAlpha=1});if(!e.lit){e.lit=true;for(let n=0;n<(e.big?40:14);n++)throwBit(x+o.ox*Z+Math.random()*w*2-w,y+o.oy*Z+20-Math.random()*30,0,-70-Math.random()*90,.6+Math.random()*.3,n%3?"#ffd873":"#fffbd0",4)}glow(x,y,w*3,"#ffc050",1-a)}
     else if(e.k==="call"){const a=e.t/.5;add(()=>{streak(g,[[x,y-20],[x,y-20-150*(1-a)]],"#a050ff",26*(1-a)+1,.35);A.shine(g,x,y-16,80*(.5+a),"#b060ff",1-a)});fly(12,["#cc84ff","#ff70f0"],110,4,0);glow(x,y,190,"#a050ff",1-a)}
+    else if(e.k==="mend"){const a=e.t/.5;g.globalAlpha=1-a;for(const [u,v,r] of [[-20,-30,7],[16,-46,9],[2,-14,6]]){const q=Math.round(x+u),w=Math.round(y+v-a*34);g.fillStyle="#0d3b22";g.fillRect(q-r-2,w-4,r*2+4,8);g.fillRect(q-4,w-r-2,8,r*2+4);g.fillStyle="#7dffa6";g.fillRect(q-r,w-2,r*2,4);g.fillRect(q-2,w-r,4,r*2)}g.globalAlpha=1}
     else if(e.k==="heal"){const a=e.t/.5;g.globalAlpha=1-a;g.strokeStyle="#8dffb0";g.lineWidth=8;g.beginPath();g.arc(x,y,70+a*420,0,7);g.stroke();g.globalAlpha=1;glow(x,y,400,"#60ff90",1-a)}
   }
   // Red arrows show where tonight's enemies enter. Off the screen, they wait at its edge.

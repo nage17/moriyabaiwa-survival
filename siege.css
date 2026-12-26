@@ -670,3 +670,4 @@
 @media (max-height: 539px) and (min-width: 560px) { #siege .sg-desk { width: min(430px, 60vw); } #siege .sg-corps button { min-height: 42px; padding: 1px; } .sg-forces b { font-size: 10px; line-height: 12px; min-width: 16px; padding: 0 2px; } }
 #siege :is(.sg-part, .sg-corps) button[aria-pressed=true] .sg-crest { filter: none; } #siege .sg-part button[aria-pressed=true] .sg-crest { filter: brightness(0) opacity(.85); }
 @media (min-width: 560px) { #siege[data-desk=true] .sg-pad { visibility: hidden; } }
+.sg-units em { grid-column: 1 / -1; font-style: normal; font-size: 12px; line-height: 1.25; color: #ffd98a; } #siege .sg-units button:has(em) { padding-top: 6px; } #siege .sg-call .sg-units em + small { grid-column: 1 / -1; white-space: nowrap; }
