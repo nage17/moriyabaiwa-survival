@@ -3,15 +3,15 @@
 const siegeLab=(()=>{
   // Where a study hangs. Every group holds whole families, so that each line on the chart stays inside its branch.
   const groups=[
-    {id:"aim",name:"照準と弾薬",pic:"look",note:"どの塔にも効く研究。射程、威力、撃つ速さを上げる",has:["optics","powder","load","slug","thrifty"]},
-    {id:"guns",name:"塔",pic:"cannon",note:"大砲、機銃塔、電磁塔、熱線塔、結界塔を開き、強くする",has:["cannon1","arms","electro"]},
-    {id:"yield",name:"採掘と工場",pic:"mine",note:"ジェム、米、弾、電力を多く作る",has:["dig","terrace","works","loot"]},
-    {id:"carry",name:"運搬と研究点",pic:"relay",note:"荷を速く遠くへ運び、研究点を増やす",has:["rope","signal","school","soul"]},
-    {id:"site",name:"本部と工事",pic:"core",note:"本部を固くし、建設と強化を安く速くする",has:["hull","rush","coregun","norm","repair","dawn"]},
-    {id:"wall",name:"防壁と罠",pic:"wall",note:"防壁、鉄条網、探照灯、砲撃要請で敵を止める",has:["wall2","spikes","thorn","lamp","raid2"]},
-    {id:"arms",name:"工区長の武器",pic:"sword",note:"出陣で使える武器を増やす",has:["arm1","arm2","arm3","arm4"]},
-    {id:"hero",name:"鍛錬と憑依",pic:"face",note:"工区長を強くし、伝説の戦士とスターリンに変身できるようにする",has:["hero1","hero2","spirit1","hero3"]},
-    {id:"camp",name:"召喚とボス",pic:"camp",note:"相手へ送り込む敵を強く、速く、安くし、兵を増やし、ボスを呼べるようにする",has:["depot","ranks","camp1","boss1"]}
+    {id:"aim",name:"照準と弾薬",note:"どの塔にも効く研究。射程、威力、撃つ速さを上げる",has:["optics","powder","load","slug","thrifty"]},
+    {id:"guns",name:"塔",note:"大砲、機銃塔、電磁塔、熱線塔、結界塔を開き、強くする",has:["cannon1","arms","electro"]},
+    {id:"yield",name:"採掘と工場",note:"ジェム、米、弾、電力を多く作る",has:["dig","terrace","works","loot"]},
+    {id:"carry",name:"運搬と研究点",note:"荷を速く遠くへ運び、研究点を増やす",has:["rope","signal","school","soul"]},
+    {id:"site",name:"本部と工事",note:"本部を固くし、建設と強化を安く速くする",has:["hull","rush","coregun","norm","repair","dawn"]},
+    {id:"wall",name:"防壁と罠",note:"防壁、鉄条網、探照灯、砲撃要請で敵を止める",has:["wall2","spikes","thorn","lamp","raid2"]},
+    {id:"arms",name:"工区長の武器",note:"出陣で使える武器を増やす",has:["arm1","arm2","arm3","arm4"]},
+    {id:"hero",name:"鍛錬と憑依",note:"工区長を強くし、伝説の戦士とスターリンに変身できるようにする",has:["hero1","hero2","spirit1","hero3"]},
+    {id:"camp",name:"召喚とボス",note:"相手へ送り込む敵を強く、速く、安くし、兵を増やし、ボスを呼べるようにする",has:["depot","ranks","camp1","boss1"]}
   ];
   // The small sign beside a picture tells apart the studies of one building.
   const signs={optics:"wide",powder:"up",load:"fast",slug:"burst",thrifty:"save",cannon1:"wide",cannon2:"up",cannon3:"burst",cannon4:"wide",arms2:"up",arms3:"three",tesla2:"cold",tesla3:"burst",laser2:"up",laser3:"two",shield2:"wide",grid:"plus",
@@ -36,7 +36,7 @@ const siegeLab=(()=>{
     const placed=new Set,walk=id=>{placed.add(id);kids(id).forEach(v=>walk(v.id))};some.forEach(g=>g.has.forEach(walk));
     for(const v of studies)if(!placed.has(v.id)&&(!v.from||!studies.some(o=>o.id===v.from))){some[some.length-1].has.push(v.id);walk(v.id)}
     const gap=.8,room=id=>{const k=kids(id);return k.length?Math.max(1.2,k.reduce((n,v)=>n+Math.max(1.1,room(v.id)),0)):1},total=some.reduce((n,g)=>n+gap+Math.max(2.4,g.has.reduce((m,id)=>m+room(id),0)),0);
-    const [sx,sy]=flat?[1.5,.7]:[.94,1.12],ring=flat?[200,360,470,580,690,800]:[215,400,545,690,835,980],put=(id,parent,a,r,kind,group)=>{const n={id,parent,x:Math.sin(a)*r*sx,y:-Math.cos(a)*r*sy,kind,group,size:kind==="hub"?78:kind==="root"?112:58};nodes.push(n);return at[id]=n};
+    const [sx,sy]=flat?[1.5,.7]:[.94,1.12],ring=flat?[200,360,470,580,690,800]:[215,400,545,690,835,980],put=(id,parent,a,r,kind,group)=>{const n={id,parent,x:Math.sin(a)*r*sx,y:-Math.cos(a)*r*sy,kind,group,size:kind==="hub"?64:kind==="root"?112:58};nodes.push(n);return at[id]=n};
     const root=put("",null,0,0,"root","");let turn=-(gap+Math.max(2.4,some[0].has.reduce((m,id)=>m+room(id),0)))/2;
     for(const g of some){
       const need=g.has.reduce((m,id)=>m+room(id),0),wide=Math.max(2.4,need),from=turn+gap/2+(wide-need)/2,hub=put("#"+g.id,root,(turn+(gap+wide)/2)/total*Math.PI*2,ring[0],"hub",g.id);let s=from,odd=0;
@@ -50,7 +50,7 @@ const siegeLab=(()=>{
       let calm=true;
       // Everybody keeps room for a name below.
       for(let i=1;i<nodes.length;i++)for(let j=0;j<i;j++){
-        const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,big=a.kind!=="study"||b.kind!=="study",w=(big?138:128)-Math.abs(dx),h=(j?big?118:104:146)-Math.abs(dy);
+        const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,big=a.kind!=="study"||b.kind!=="study",w=(big?172:128)-Math.abs(dx),h=(j?big?118:104:146)-Math.abs(dy);
         if(w>0&&h>0){if(w<h){const f=Math.sign(dx||1)*(w*.3+.1);shove(a,f,0);shove(b,-f,0)}else{const f=Math.sign(dy||1)*(h*.3+.1);shove(a,0,f);shove(b,0,-f)}calm=false}}
       for(const n of nodes)if(n.parent)for(const q of nodes){
         const p=n.parent;if(q===n||q===p||q===root)continue;const lx=n.x-p.x,ly=n.y-p.y,t=Math.max(0,Math.min(1,((q.x-p.x)*lx+(q.y-p.y)*ly)/(lx*lx+ly*ly))),dx=q.x-p.x-lx*t,dy=q.y-p.y-ly*t,d=Math.hypot(dx,dy)||1,min=q.size/2+14;
@@ -68,7 +68,6 @@ const siegeLab=(()=>{
     const view=make("div","lb-view"),plane=make("div","lb-plane"),card=make("section","lb-card"),bar=make("div","lb-bar"),nav=make("nav","lb-nav"),cam={x:0,y:0,z:1};
     const state=v=>S.rank(s,v.id)>=S.steps(v.id).length?"done":!S.ready(s,v.id)?"shut":s.free||s.rp>=S.fee(s,v.id)?"go":"wait",rate=()=>S.rates(s).find(r=>r[0]==="rp")?.[1]||0;
     const able=()=>studies.filter(v=>state(v)==="go").sort((a,b)=>S.fee(s,a.id)-S.fee(s,b.id));
-    const badgeOf=g=>g.pic==="sword"?icon("arm1"):g.pic==="face"?icon("hero1"):picture(g.pic);
     let picked="",sure=false,armed=false,dragged=false;
 
     // ---- The chart
@@ -82,7 +81,8 @@ const siegeLab=(()=>{
       n.b=b;n.v=v;n.g=g;b.dataset.kind=n.kind;b.dataset.id=n.id;b.style.left=n.x+"px";b.style.top=n.y+"px";b.style.setProperty("--s",n.size+"px");
       const face=make("span","lb-face");b.append(face);
       if(v){face.append(icon(v.id));if(signs[v.id])b.append(sign(signs[v.id]));n.pips=make("span","lb-pips");if(S.steps(v.id).length>1)for(const _ of S.steps(v.id))n.pips.append(make("i"));n.price=make("em");b.append(n.pips,n.price,make("small","",v.name))}
-      else if(g){face.append(badgeOf(g));n.count=make("em");b.append(n.count,make("small","",g.name))}
+      // A branch is a signboard with its name, never a picture in a frame: only studies look like something to buy.
+      else if(g){face.remove();const plate=make("span","lb-plate");n.sum=make("small");n.count=make("em");plate.append(make("b","",g.name),n.sum);b.append(plate,n.count)}
       else{face.append(make("i","star"),picture("rp"));b.setAttribute("aria-label","中央研究室")}
       b.addEventListener("pointerdown",()=>{armed=picked===n.id&&sure});
       b.addEventListener("focus",()=>{if(!b.matches(":focus-visible")&&!o.pad())return;pick(n.id,false);reveal(n)});
@@ -96,16 +96,16 @@ const siegeLab=(()=>{
     reach.top=Math.min(...nodes.map(n=>n.y))-45;reach.low=Math.max(...nodes.map(n=>n.y))+45;
     const lay=(glide=false)=>{
       cam.z=Math.max(small?.22:.35,Math.min(1.8,cam.z));cam.x=Math.max(-reach.x,Math.min(reach.x,cam.x));cam.y=Math.max(-reach.y,Math.min(reach.y,cam.y));
-      const r=seen();plane.classList.toggle("glide",glide);plane.style.transform="translate("+Math.round(r.w/2-cam.x*cam.z)+"px,"+Math.round((r.h+r.top)/2-cam.y*cam.z)+"px) scale("+cam.z.toFixed(3)+")";view.dataset.far=String(cam.z<.57);plane.style.setProperty("--name",Math.max(13,Math.min(small?18:15,10.4/cam.z)).toFixed(1)+"px")};
+      const r=seen();plane.classList.toggle("glide",glide);plane.style.transform="translate("+Math.round(r.w/2-cam.x*cam.z)+"px,"+Math.round((r.h+r.top)/2-cam.y*cam.z)+"px) scale("+cam.z.toFixed(3)+")";view.dataset.far=String(cam.z<.57);plane.style.setProperty("--name",Math.max(13,Math.min(small?18:17,10.4/cam.z)).toFixed(1)+"px")};
     const look=(x,y,z=cam.z)=>{cam.x=x;cam.y=y;cam.z=z;lay(true)};
     const reveal=n=>{const r=seen(),x=(n.x-cam.x)*cam.z,y=(n.y-cam.y)*cam.z,mx=r.w/2-60,my=(r.h-r.top)/2-50;if(Math.abs(x)>mx||Math.abs(y)>my)look(n.x-Math.sign(x)*Math.min(Math.abs(x),mx)/cam.z,n.y-Math.sign(y)*Math.min(Math.abs(y),my)/cam.z)};
     const zoom=(f,px,py)=>{const r=seen(),a=(px??r.w/2)-r.w/2,b=(py??(r.h+r.top)/2)-(r.h+r.top)/2,was=cam.z;cam.z=Math.max(small?.22:.35,Math.min(1.8,cam.z*f));cam.x+=a/was-a/cam.z;cam.y+=b/was-b/cam.z;lay(px==null)};
     const home=()=>look(0,small?0:(reach.top+reach.low)/2,small?.62:whole());
-    const whole=()=>{const r=seen();return Math.min((r.w-(nav.offsetWidth?330:0))/2/reach.x,(r.h-r.top)/(reach.low-reach.top))};
+    const whole=()=>{const r=seen();return Math.min((r.w-(nav.offsetWidth?nav.offsetWidth*2+30:0))/2/reach.x,(r.h-r.top)/(reach.low-reach.top))};
     // The branch's own picture stands in the middle, as large as the studies around it allow.
     const frame=id=>{
-      const hub=at["#"+id],own=nodes.filter(n=>n.group===id),far=(f,room)=>Math.max(...own.map(f))+room,r=seen(),side=nav.offsetWidth?165:0;
-      const z=Math.min((r.w/2-side)/far(n=>Math.abs(n.x-hub.x),70),(r.h-r.top)/2/Math.max(far(n=>hub.y-n.y,45),far(n=>n.y-hub.y,65)));look(hub.x,hub.y,Math.max(small?.5:.68,Math.min(1.1,z)))};
+      const hub=at["#"+id],own=nodes.filter(n=>n.group===id),far=(f,room)=>Math.max(...own.map(f))+room,r=seen(),left=nav.offsetWidth?nav.offsetWidth+24:0,right=left?66:0;
+      const z=Math.min((r.w/2-left)/far(n=>hub.x-n.x,68),(r.w/2-right)/far(n=>n.x-hub.x,68),(r.h-r.top)/2/Math.max(far(n=>hub.y-n.y,45),far(n=>n.y-hub.y,65)));look(hub.x,hub.y,Math.max(small?.5:.58,Math.min(1.1,z)))};
     const hands=new Map;let start=null;
     const middle=()=>{const p=[...hands.values()],x=p.reduce((n,q)=>n+q.x,0)/p.length,y=p.reduce((n,q)=>n+q.y,0)/p.length;return {x,y,d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0}};
     view.addEventListener("pointerdown",e=>{if(e.button>0)return;if(!hands.size)dragged=false;hands.set(e.pointerId,{x:e.clientX,y:e.clientY});start={...middle(),x0:e.clientX,y0:e.clientY}});
@@ -122,15 +122,15 @@ const siegeLab=(()=>{
     head.append(title,pips);card.append(art,head,note,need,go);card.setAttribute("aria-live","polite");
     function pick(id,move=false){
       const n=at[id];if(!n)return;picked=id;sure=true;for(const q of nodes)put(q.b.dataset,"on",String(q===n));
-      art.replaceChildren(n.v?icon(id):n.g?badgeOf(n.g):picture("rp"),...(n.v&&signs[id]?[sign(signs[id])]:[]));tell();
+      art.replaceChildren(n.v?icon(id):picture("rp"),...(n.v&&signs[id]?[sign(signs[id])]:[]));tell();
       const was=view.dataset.branch||"";view.dataset.branch=n.group;for(const q of nodes)put(q.b.dataset,"in",String(!!n.group&&q.group===n.group));for(const [l,q] of lines)put(l.dataset,"in",String(!!n.group&&q.group===n.group));
       for(const g of mine)g.tab?.setAttribute("aria-pressed",String(n.group===g.id));
       if(n.kind==="root")move&&home();else if(n.group!==was||move&&n.kind==="hub")frame(n.group);if(n.kind==="study"&&(move||n.group!==was))setTimeout(()=>picked===id&&view.isConnected&&reveal(n),0);
     }
     function tell(){
-      const n=at[picked],v=n.v,g=n.g;put(card.dataset,"state",v?state(v):"");put(title,"textContent",v?v.name:g?g.name:"中央研究室");
+      const n=at[picked],v=n.v,g=n.g;put(card.dataset,"state",v?state(v):"");put(card.dataset,"kind",n.kind);put(title,"textContent",v?v.name:g?g.name:"中央研究室");
       go.hidden=!v||state(v)==="done";
-      if(!v){const own=studies.filter(q=>!g||at[q.id].group===g.id),done=own.filter(q=>state(q)==="done").length;pips.replaceChildren();put(note,"textContent",g?g.note:"まわりの絵を選ぶと、その分野の研究が大きく開く。数字は今できる研究の数");put(need,"textContent","完了 "+done+" / "+own.length+"　今できる研究 "+own.filter(q=>state(q)==="go").length);return}
+      if(!v){const own=studies.filter(q=>!g||at[q.id].group===g.id),done=own.filter(q=>state(q)==="done").length;pips.replaceChildren();put(note,"textContent",g?g.note:"青い札はカテゴリー。押すと、その先の研究が大きく開く");put(need,"textContent","完了 "+done+" / "+own.length+"　今できる研究 "+own.filter(q=>state(q)==="go").length);return}
       const st=state(v),rank=S.rank(s,v.id),most=S.steps(v.id).length,fee=S.fee(s,v.id),lack=Math.ceil(fee-s.rp),r=rate();
       pips.replaceChildren(...most>1?Array.from({length:most},(_,k)=>make("i",k<rank?"on":"")):[]);put(note,"textContent",v.note);
       const later=studies.filter(q=>q.from===v.id).map(q=>q.name).join("、");
@@ -153,7 +153,7 @@ const siegeLab=(()=>{
       const now=studies.map(v=>state(v)+S.rank(s,v.id)).join();put(num,"textContent",s.free?"∞":String(Math.floor(s.rp)));put(speed,"textContent",s.free?"":"+"+o.fine(rate())+"/秒");
       if(now!==last){
         last=now;for(const n of nodes)if(n.v){const st=state(n.v),rank=S.rank(s,n.id);n.b.dataset.state=st;[...n.pips.children].forEach((p,k)=>p.className=k<rank?"on":"");put(n.price,"textContent",st==="done"||st==="shut"?"":s.free?"0":String(S.fee(s,n.id)));n.b.setAttribute("aria-label",n.v.name+"　"+({done:"研究済み",go:"研究できる",wait:"研究点が足りない",shut:"先に必要な研究がある"})[st]+(st==="done"?"":"　"+S.fee(s,n.id)+"点"))}
-        for(const g of mine){const own=studies.filter(v=>at[v.id].group===g.id),k=own.filter(v=>state(v)==="go").length,hub=at["#"+g.id];hub.b.dataset.state=own.every(v=>state(v)==="done")?"done":"hub";put(hub.count,"textContent",k?String(k):"");put(g.chip,"textContent",k?String(k):"");hub.b.setAttribute("aria-label",g.name+"　今できる研究"+k)}
+        for(const g of mine){const own=studies.filter(v=>at[v.id].group===g.id),k=own.filter(v=>state(v)==="go").length,hub=at["#"+g.id];hub.b.dataset.state=own.every(v=>state(v)==="done")?"done":"hub";put(hub.count,"textContent",k?String(k):"");put(hub.sum,"textContent","研究済み "+own.filter(v=>state(v)==="done").length+"/"+own.length);put(g.chip,"textContent",k?String(k):"");hub.b.setAttribute("aria-label","カテゴリー　"+g.name+"　今できる研究"+k)}
         for(const [l,n] of lines)l.dataset.state=n.kind==="hub"?"hub":n.b.dataset.state;
         const k=able().length;put(next,"textContent","今できる研究 "+k);next.dataset.some=String(!!k);
       }
