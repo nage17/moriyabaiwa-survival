@@ -36,7 +36,7 @@ const siegeLab=(()=>{
     const placed=new Set,walk=id=>{placed.add(id);kids(id).forEach(v=>walk(v.id))};some.forEach(g=>g.has.forEach(walk));
     for(const v of studies)if(!placed.has(v.id)&&(!v.from||!studies.some(o=>o.id===v.from))){some[some.length-1].has.push(v.id);walk(v.id)}
     const gap=.8,room=id=>{const k=kids(id);return k.length?Math.max(1.2,k.reduce((n,v)=>n+Math.max(1.1,room(v.id)),0)):1},total=some.reduce((n,g)=>n+gap+Math.max(2.4,g.has.reduce((m,id)=>m+room(id),0)),0);
-    const [sx,sy]=flat?[1.3,.86]:[.94,1.12],ring=[215,400,545,690,835,980],put=(id,parent,a,r,kind,group)=>{const n={id,parent,x:Math.sin(a)*r*sx,y:-Math.cos(a)*r*sy,kind,group,size:kind==="hub"?78:kind==="root"?112:58};nodes.push(n);return at[id]=n};
+    const [sx,sy]=flat?[1.5,.7]:[.94,1.12],ring=flat?[200,360,470,580,690,800]:[215,400,545,690,835,980],put=(id,parent,a,r,kind,group)=>{const n={id,parent,x:Math.sin(a)*r*sx,y:-Math.cos(a)*r*sy,kind,group,size:kind==="hub"?78:kind==="root"?112:58};nodes.push(n);return at[id]=n};
     const root=put("",null,0,0,"root","");let turn=-(gap+Math.max(2.4,some[0].has.reduce((m,id)=>m+room(id),0)))/2;
     for(const g of some){
       const need=g.has.reduce((m,id)=>m+room(id),0),wide=Math.max(2.4,need),from=turn+gap/2+(wide-need)/2,hub=put("#"+g.id,root,(turn+(gap+wide)/2)/total*Math.PI*2,ring[0],"hub",g.id);let s=from,odd=0;
@@ -50,7 +50,7 @@ const siegeLab=(()=>{
       let calm=true;
       // Everybody keeps room for a name below.
       for(let i=1;i<nodes.length;i++)for(let j=0;j<i;j++){
-        const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,big=a.kind!=="study"||b.kind!=="study",w=(big?138:128)-Math.abs(dx),h=(big?118:104)-Math.abs(dy);
+        const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,big=a.kind!=="study"||b.kind!=="study",w=(big?138:128)-Math.abs(dx),h=(j?big?118:104:146)-Math.abs(dy);
         if(w>0&&h>0){if(w<h){const f=Math.sign(dx||1)*(w*.3+.1);shove(a,f,0);shove(b,-f,0)}else{const f=Math.sign(dy||1)*(h*.3+.1);shove(a,0,f);shove(b,0,-f)}calm=false}}
       for(const n of nodes)if(n.parent)for(const q of nodes){
         const p=n.parent;if(q===n||q===p||q===root)continue;const lx=n.x-p.x,ly=n.y-p.y,t=Math.max(0,Math.min(1,((q.x-p.x)*lx+(q.y-p.y)*ly)/(lx*lx+ly*ly))),dx=q.x-p.x-lx*t,dy=q.y-p.y-ly*t,d=Math.hypot(dx,dy)||1,min=q.size/2+14;
@@ -96,16 +96,16 @@ const siegeLab=(()=>{
     reach.top=Math.min(...nodes.map(n=>n.y))-45;reach.low=Math.max(...nodes.map(n=>n.y))+45;
     const lay=(glide=false)=>{
       cam.z=Math.max(small?.22:.35,Math.min(1.8,cam.z));cam.x=Math.max(-reach.x,Math.min(reach.x,cam.x));cam.y=Math.max(-reach.y,Math.min(reach.y,cam.y));
-      const r=seen();plane.classList.toggle("glide",glide);plane.style.transform="translate("+Math.round(r.w/2-cam.x*cam.z)+"px,"+Math.round((r.h+r.top)/2-cam.y*cam.z)+"px) scale("+cam.z.toFixed(3)+")";view.dataset.far=String(cam.z<.62)};
+      const r=seen();plane.classList.toggle("glide",glide);plane.style.transform="translate("+Math.round(r.w/2-cam.x*cam.z)+"px,"+Math.round((r.h+r.top)/2-cam.y*cam.z)+"px) scale("+cam.z.toFixed(3)+")";view.dataset.far=String(cam.z<.57);plane.style.setProperty("--name",Math.max(13,Math.min(small?18:15,10.4/cam.z)).toFixed(1)+"px")};
     const look=(x,y,z=cam.z)=>{cam.x=x;cam.y=y;cam.z=z;lay(true)};
     const reveal=n=>{const r=seen(),x=(n.x-cam.x)*cam.z,y=(n.y-cam.y)*cam.z,mx=r.w/2-60,my=(r.h-r.top)/2-50;if(Math.abs(x)>mx||Math.abs(y)>my)look(n.x-Math.sign(x)*Math.min(Math.abs(x),mx)/cam.z,n.y-Math.sign(y)*Math.min(Math.abs(y),my)/cam.z)};
     const zoom=(f,px,py)=>{const r=seen(),a=(px??r.w/2)-r.w/2,b=(py??(r.h+r.top)/2)-(r.h+r.top)/2,was=cam.z;cam.z=Math.max(small?.22:.35,Math.min(1.8,cam.z*f));cam.x+=a/was-a/cam.z;cam.y+=b/was-b/cam.z;lay(px==null)};
     const home=()=>look(0,small?0:(reach.top+reach.low)/2,small?.62:whole());
     const whole=()=>{const r=seen();return Math.min((r.w-(nav.offsetWidth?330:0))/2/reach.x,(r.h-r.top)/(reach.low-reach.top))};
-    // One branch fills the view, with the room its names need.
+    // The branch's own picture stands in the middle, as large as the studies around it allow.
     const frame=id=>{
-      const own=nodes.filter(n=>n.group===id),xs=own.map(n=>n.x),ys=own.map(n=>n.y),l=Math.min(...xs)-75,q=Math.max(...xs)+75,u=Math.min(...ys)-55,d=Math.max(...ys)+70,r=seen(),side=nav.offsetWidth?165:0;
-      const z=Math.max(small?.5:.6,Math.min(1.1,(r.w-side*2)/(q-l),(r.h-r.top)/(d-u)));look((l+q)/2,(u+d)/2,z)};
+      const hub=at["#"+id],own=nodes.filter(n=>n.group===id),far=(f,room)=>Math.max(...own.map(f))+room,r=seen(),side=nav.offsetWidth?165:0;
+      const z=Math.min((r.w/2-side)/far(n=>Math.abs(n.x-hub.x),70),(r.h-r.top)/2/Math.max(far(n=>hub.y-n.y,45),far(n=>n.y-hub.y,65)));look(hub.x,hub.y,Math.max(small?.5:.68,Math.min(1.1,z)))};
     const hands=new Map;let start=null;
     const middle=()=>{const p=[...hands.values()],x=p.reduce((n,q)=>n+q.x,0)/p.length,y=p.reduce((n,q)=>n+q.y,0)/p.length;return {x,y,d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0}};
     view.addEventListener("pointerdown",e=>{if(e.button>0)return;if(!hands.size)dragged=false;hands.set(e.pointerId,{x:e.clientX,y:e.clientY});start={...middle(),x0:e.clientX,y0:e.clientY}});
