@@ -4,7 +4,7 @@ function tickVenom(p,dt){
   const source=run.enemies.find(e=>e.venomActive && e.hp>0 && e.enraged) || run.enemies.find(e=>e.venomActive && e.hp>0);
   p.venom=!!source;
   if(!source){p.venomTick=0;return}
-  const period=source.enraged?1:2;
+  const period=source.enraged?(run.ex?1.5:1):2;
   p.venomTick=Math.min(period,p.venomTick||period)-dt;
   if(p.venomTick<=0){
     statusLoss(p,p.maxHp*.025,"toxin");
@@ -18,7 +18,7 @@ function frontMove(e,a,d){
 function tankSalvo(e,p,dt){
   e.reload=(e.reload||0)-dt;
   if(e.reload>0)return;
-  e.reload=(run.ex||e.enraged)?.075:.25;
+  e.reload=run.ex?.1:e.enraged?.075:.25;
   const x=e.x+(e.right?1:-1)*78,y=e.y+43;
   addShot(x,y,Math.atan2(p.y-y,p.x-x)+.095*Math.sin(run.t*17),345,10,"basic",7);
   run.threats.at(-1).tint="#ff8029";
@@ -30,6 +30,26 @@ function scatterBombs(e){
     e.bombs.push({x:e.x+r*Math.cos(a),y:e.y+r*Math.sin(a),sx:e.x,sy:e.y,t:-.55,tear:run.ex});
   }
 }
+// EX beams. The three chasing rays all start on one side of the hero, and the way out on the other side stays free
+// of the fixed rays. A chasing ray sweeps past the hero at less than half of the walking speed, however far off it is.
+const rayPace=85,rayTurn=.72,rayLock=2.7;
+function hydraRays(e,p){
+  const d=Math.max(80,distance(e,p)),a=Math.atan2(p.y-e.y,p.x-e.x);
+  const room=s=>{
+    const x=p.x-s*Math.sin(a)*240,y=p.y+s*Math.cos(a)*240;
+    return Math.hypot(fieldBound(x,arena.x)-p.x,fieldBound(y,arena.y)-p.y);
+  };
+  const gap=room(1)-room(-1),side=Math.abs(gap)>20?Math.sign(gap):Math.random()<.5?-1:1;
+  const lead=clamp(70/d,.24,.6),wide=Math.min(.8,90/d);
+  const free=Math.min(rayTurn,rayPace/d)*(rayLock-.95)+.35+wide,rest=2*Math.PI-free-lead-.6-wide;
+  return mouths.map(([u,v],i)=>{
+    const x=e.x+(u-160)*.56,y=e.y+(v-160)*.56,track=i%2===0,n=i>>1;
+    const aim=track?Math.atan2(p.y-y,p.x-x)-side*(lead+n*.3):a+side*(free+(n+Math.random())*rest/3);
+    return {x,y,track,aim,length:1150};
+  });
+}
+// The EX rush warns a little longer and shows its whole width.
+const windUp=()=>run.ex?.85:.65;
 function hydraMove(e){
   if(!e.venomActive)return "aura";
   const cycle=run.ex?["beam","breath","spin"]:["beam","spin"];
@@ -60,12 +80,14 @@ function tickFront(e,p,dt){
     }
     return b.t<3.4;
   });
-  areaHurt(e.action?.kind==="spin" && e.action.t>.65?22:16,h=>distance(h,e)<e.type.size+8);
+  areaHurt(e.action?.kind==="spin" && e.action.t>windUp()?22:16,h=>distance(h,e)<e.type.size+8);
   if(!e.action){
     tickBossBasic(e,p,dt);
     if(d>(tank?245:155))frontMove(e,aim,dt*e.type.speed*(e.slow ? .5 : 1)*(d>450?3:1));
     e.fire-=dt*e.tuning.tempo;
     if(e.fire>0)return;
+    // The EX beams never overlap a floor pattern.
+    if(run.ex&&!tank&&e.venomActive&&e.phase%3===0&&bossArts.active())return;
     const cycle=laser?["naga","bomb","track","salvo"]:["salvo","bomb","track"];
     if(laser&&!e.laserStarted){e.phase=0;e.laserStarted=true}
     const kind=tank?cycle[e.phase++%cycle.length]:hydraMove(e);
@@ -77,13 +99,9 @@ function tickFront(e,p,dt){
       c.length=Math.max(950,Math.hypot(width,height));
       announce("なが砲",1);
     }
-    if(kind==="beam")c.rays=mouths.map(([u,v],i)=>{
+    if(kind==="beam")c.rays=run.ex?hydraRays(e,p):mouths.map(([u,v],i)=>{
       const x=e.x+(u-160)*.56,y=e.y+(v-160)*.56;
       const aim=Math.atan2(p.y-y,p.x-x);
-      if(run.ex){
-        const track=i%2===0;
-        return {x,y,track,aim:track?aim+(i-2)*.23:Math.random()*2*Math.PI,length:1150};
-      }
       return {x,y,aim:aim+[0,-.28,.28,.55,-.55,.13][i],length:1150};
     });
     if(kind==="bomb")scatterBombs(e);
@@ -112,24 +130,24 @@ function tickFront(e,p,dt){
       break;
     case "beam":
       end=run.ex?3.15:1.5;
-      if(t>.95)for(const ray of c.rays){
+      if(t>.95&&t<rayLock)for(const ray of c.rays){
         if(!ray.track)continue;
         const delta=wyrmAim(ray,p)-ray.aim;
-        const turn=dt*.72;
+        const turn=dt*Math.min(rayTurn,rayPace/Math.max(60,distance(ray,p)));
         ray.aim+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-turn,turn);
       }
       if(t>.95)areaHurt(19,h=>c.rays.some(r=>lineGap(h,r)<20));
       break;
     case "spin":
-      end=1.25;
-      if(t>.65){
-        frontMove(e,c.aim,c.length*Math.min(dt,t-.65,end-t+dt)/.6);
-        e.spin=(t-.65)*Math.PI*10;
+      end=windUp()+.6;
+      if(t>windUp()){
+        frontMove(e,c.aim,c.length*Math.min(dt,t-windUp(),end-t+dt)/.6);
+        e.spin=(t-windUp())*Math.PI*10;
         areaHurt(22,h=>distance(h,e)<93);
       }break;
     case "naga":
-      end=5.2;
-      c.aim=c.start+2*Math.PI*clamp((t-1)/4.2,0,1);
+      end=run.ex?6.2:5.2;
+      c.aim=c.start+2*Math.PI*clamp((t-1)/(end-1),0,1);
       if(t>=1)areaHurt(19,h=>lineGap(h,c)<21);
       break;
     case "salvo":end=2.2;tankSalvo(e,p,dt);break;
@@ -139,7 +157,7 @@ function tickFront(e,p,dt){
       if(c.segment!==segment){
         c.segment=segment;
         c.heading=aim+Math.PI+(segment%2?1.15:-1.15);
-        if(rage)scatterBombs(e);
+        if(rage&&!(run.ex&&segment%2))scatterBombs(e);
       }
       if(d<410)frontMove(e,c.heading,dt*(rage?545:280));
       else {
@@ -150,7 +168,7 @@ function tickFront(e,p,dt){
       break;
     }
   }
-  if(t>=end){e.action=null;e.spin=0;e.fire=rage?.85:1.55}
+  if(t>=end){e.action=null;e.spin=0;e.fire=rage?(run.ex?1.05:.85):1.55}
 }
 function frontLine(c,active,color){
   const x=c.x+c.length*Math.cos(c.aim),y=c.y+c.length*Math.sin(c.aim);
@@ -196,7 +214,15 @@ function drawFront(e){
       }
     }
   }
-  if(c?.kind==="spin"&&t<.65)frontLine({...c,x:e.x,y:e.y},false);
+  if(c?.kind==="spin"&&t<windUp()){
+    if(run.ex){
+      ctx.save();ctx.translate(e.x,e.y);ctx.rotate(c.aim);
+      plot(c.length/2,0,c.length,186,"#9def4122");
+      for(const side of [-1,1])plot(c.length/2,side*93,c.length,3,"#c9ff7a");
+      ctx.restore();
+    }
+    frontLine({...c,x:e.x,y:e.y},false);
+  }
   if(c?.kind==="aura")pixelRing(e.x,e.y,800*t,"#bcff75",8);
   ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.spin||0);
   if(tank&&e.right)ctx.scale(-1,1);

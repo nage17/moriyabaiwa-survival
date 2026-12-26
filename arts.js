@@ -314,7 +314,7 @@ const bossArts=(()=>{
       }
     }
     state.fx=state.fx.filter(f=>f.t<f.life);
-    if(p.hp<=0||p.bound>0||distance(e,p)>620||e.over&&overlord.busy(e))return;
+    if(p.hp<=0||p.bound>0||distance(e,p)>620||e.over&&overlord.busy(e)||run.ex&&e.type.skill==="hydra"&&e.action?.rays)return;
     if((state.wait-=dt)>0)return;
     const rank=run.op?.rank||3;
     state.wait=(worn(e)?6.1:7.6)*(1.14-.045*rank)*(e.over?.9:1);
