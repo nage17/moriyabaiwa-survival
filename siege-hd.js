@@ -1,7 +1,7 @@
 "use strict";
 // 工区対抗戦「最大」画質の素材。選んだ人だけがダウンロードし、端末に残る。描き方は siege-art.js の quality()。
 const siegeHD=(()=>{
-  // [file, bytes]. tools: siege-art-source/pack_hd.py. A new set of files gets a new number here and in the names below.
+  // [file, bytes at least: a copy may carry a note of its origin at its end]. tools: siege-art-source/pack_hd.py. A new set of files gets a new number here and in the names below.
   const list=[["siege-ultra.js",69806],["siege-ultra-a0.webp",3878924],["siege-ultra-a1.webp",2808632],["siege-ultra-b0.webp",3721726]],store="soviet-siege-hd-1",stamp="?v=1",home=location.protocol==="file:",total=list.reduce((n,l)=>n+l[1],0);
   // none: not here. loading. ready: on this device. open: in use. error: the last attempt broke off; what has arrived is kept.
   let state="none",got=0,stop=null,pack=null,opening=null,kept=true;const mem=new Map(),hear=new Set(),tell=()=>{for(const fn of [...hear])fn()};
@@ -10,10 +10,10 @@ const siegeHD=(()=>{
   const have=async name=>mem.get(name)||await(await(await box())?.match(name+stamp))?.blob()||null;
   const known=(async()=>{if(home){state="ready";return}for(const [name] of list)if(!await have(name))return;state="ready"})().catch(()=>{}).then(tell);
   async function one(name,size,signal){
-    const old=await have(name);if(old?.size===size){got+=size;tell();return}
+    const old=await have(name);if(old?.size>=size){got+=size;tell();return}
     const from=got,r=await fetch(name+stamp,{signal});if(!r.ok)throw Error(name+" "+r.status);
     let blob;if(r.body?.getReader){const parts=[],pipe=r.body.getReader();for(let at=0;;){const {done,value}=await pipe.read();if(done)break;parts.push(value);got+=value.length;if(got-at>1e5){at=got;tell()}}blob=new Blob(parts)}else blob=await r.blob();
-    if(blob.size!==size)throw Error(name+" は途中で切れました");got=from+size;
+    if(blob.size<size)throw Error(name+" は途中で切れました");got=from+size;
     const c=await box();try{if(!c)throw 0;await c.put(name+stamp,new Response(blob))}catch{kept=false;mem.set(name,blob)}tell();
   }
   // Goes on where the last attempt ended. Resolves to true when everything is here.
