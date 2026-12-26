@@ -615,3 +615,17 @@
 /* Soldiers in the menu of a furnace */
 #siege .sg-call .sg-men { grid-template-columns: 1fr 1fr; } #siege .sg-men button { border-color: #6f9a86; } #siege .sg-boss.full { color: #ffd36b; } #siege .sg-call .sg-boss { margin: 0; }
 #siege .sg-post { grid-template-columns: repeat(3, 1fr); margin: 0; } #siege .sg-post button { font-size: 12px; }
+/* In the field: the rack makes way for the band and its orders. */
+#siege[data-fight=true] :is(.sg-dock, .sg-pad) { visibility: hidden; pointer-events: none; }
+#siege .sg-army { left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 6px; width: min(620px, calc(100vw - 260px)); }
+#siege .sg-army[hidden] { display: none; }
+#siege .sg-army button { position: relative; display: grid; align-content: center; justify-items: center; min-height: 58px; padding: 4px 6px; color: #fffbe8; background: #2b3648f2; border: 3px solid #56677f; box-shadow: none; touch-action: manipulation; }
+#siege .sg-army .sg-rally { background: #1f6a4cf2; border-color: #8dffb0; }
+#siege .sg-army .sg-order[aria-pressed=true] { background: #a8571f; border-color: #ffe678; }
+.sg-army b { font-weight: 400; font-size: 18px; line-height: 1.25; white-space: nowrap; } .sg-army span { font-size: 12px; line-height: 1.25; color: #d9e2d4; white-space: nowrap; }
+#siege .sg-army kbd { position: absolute; right: -4px; top: -10px; min-width: 20px; text-align: center; }
+.sg-duty { grid-column: 1 / -1; margin: 0; padding: 3px 10px; font-size: 14px; line-height: 1.35; text-align: center; color: #fff4dc; background: #17141fe0; }
+#siege .sg-fight.far { opacity: .6; }
+@media (pointer: coarse) { #siege .sg-army kbd { display: none; } }
+@media (max-width: 759px) and (min-height: 540px), (max-width: 559px) { #siege .sg-army { left: 5px; right: 58px; bottom: calc(5px + env(safe-area-inset-bottom)); width: auto; transform: none; gap: 4px; } #siege .sg-army button { min-height: 52px; padding: 2px; } .sg-army b { font-size: 16px; } .sg-army span { font-size: 11px; } .sg-duty { font-size: 12px; padding: 2px 6px; } }
+@media (max-height: 539px) and (min-width: 560px) { #siege .sg-army { left: calc(8px + env(safe-area-inset-left)); bottom: 6px; transform: none; width: min(430px, calc(100vw - 330px)); gap: 4px; } #siege .sg-army button { min-height: 46px; padding: 2px; } .sg-army b { font-size: 14px; } .sg-army span { font-size: 10px; } .sg-duty { font-size: 11px; padding: 1px 6px; } }

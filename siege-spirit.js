@@ -41,12 +41,12 @@ const siegeSpirit=(()=>{
   // A cut along a line: a the direction, l its length, w half its width.
   function line(s,x,y,a,l,w,power){
     const u=Math.cos(a),v=Math.sin(a);
-    for(const o of living(s)){const dx=o.x-x,dy=o.y-y,m=u*dx+v*dy;if(m>-.4&&m<l+.3&&Math.abs(u*dy-v*dx)<w+S.troops[o.type].size*.15)hit(s,o,power)}
+    for(const o of living(s)){const dx=o.x-x,dy=o.y-y,m=u*dx+v*dy;if(m>-.4&&m<l+.3&&Math.abs(u*dy-v*dx)<w+F.sizeOf(o)*.15)hit(s,o,power)}
   }
   const round=(s,x,y,from,to,power)=>{for(const o of living(s)){const d=reachOf(o,x,y);if(d>=from&&d<to+.2)hit(s,o,power)}};
 
   function strike(s){
-    const h=s.hero,f=forms[h.form],near=living(s).map(o=>[reachOf(o,h.x,h.y)-S.troops[o.type].size*.3,o]).filter(v=>v[0]<f.reach).sort((a,b)=>a[0]-b[0]);
+    const h=s.hero,f=forms[h.form],near=living(s).map(o=>[reachOf(o,h.x,h.y)-F.sizeOf(o)*.3,o]).filter(v=>v[0]<f.reach).sort((a,b)=>a[0]-b[0]);
     if(!near.length){h.cd=.08;return}
     const o=near[0][1],a=Math.atan2(o.y-h.y,o.x-h.x);h.cd=f.rest;h.fx=Math.cos(a);h.fy=Math.sin(a);h.swing=.24;h.beat=(h.beat||0)+1;const at={x:h.x,y:h.y,a,flip:h.odd=!h.odd};
     if(h.form==="legend"){

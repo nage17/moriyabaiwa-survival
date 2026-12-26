@@ -355,6 +355,8 @@ const gamepad=(()=>{
    if([confirmIndex(),6,7].some(i=>fresh.has(i)))tap("Space");
    arts().forEach((i,n)=>{if(fresh.has(i))tap("Digit"+(n+1))});
    if(fresh.has(4))tap("Digit4");
+   // The cross gives the band its orders, a press on the right stick calls it.
+   [12,15,13,14].forEach((i,n)=>{if(fresh.has(i))tap("Key"+"ZXCV"[n])});if(fresh.has(11))tap("KeyR");
    if(fresh.has(5))tap("Digit5");
    if(fresh.has(9))tap("Escape");
    if(fresh.has(8))tap("KeyT");
@@ -426,7 +428,7 @@ const gamepad=(()=>{
    const label=()=>{b.textContent="決定ボタン "+okName()};
    label();return [b];
  }
- return {get on(){return on},get lean(){return lean},get ok(){return okName()},get arts(){return arts().map(i=>names().face[i])},get souls(){return names().side.slice(0,2)},ask,controls,setting,
+ return {get on(){return on},get lean(){return lean},get ok(){return okName()},get arts(){return arts().map(i=>names().face[i])},get souls(){return names().side.slice(0,2)},get band(){return ["↑","→","↓","←","R3"]},ask,controls,setting,
    // register(fn): while fn() is true, the pad types keys for that screen. See board(), and field() for fn() === "field".
    register(wants){boards.push(wants)}};
 })();
