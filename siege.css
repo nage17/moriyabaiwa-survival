@@ -127,6 +127,17 @@
 .sg-head span { font-size: 14px; line-height: 1.35; color: var(--muted); }
 .sg-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .sg-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sg-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sg-quality { display: grid; gap: 8px; }
+.sg-hd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 12px; background: #141a26; border: 2px solid #46546c; }
+.sg-hd[hidden], .sg-hd progress[hidden] { display: none; }
+#siege-sheet .sg-hd p { margin: 0; font-size: 14px; line-height: 1.5; text-align: left; }
+.sg-hd progress { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 12px; appearance: none; border: 2px solid #0a0a12; background: #2a3446; accent-color: #ffca70; }
+.sg-hd progress::-webkit-progress-bar { background: #2a3446; }
+.sg-hd progress::-webkit-progress-value { background: #ffca70; }
+.sg-hd progress::-moz-progress-bar { background: #ffca70; }
+#siege-sheet .sg-hdkeys button { min-height: 44px; margin: 0; padding: 6px 14px; white-space: nowrap; }
+@media (max-width: 559px) { .sg-hd { grid-template-columns: minmax(0, 1fr); } #siege-sheet .sg-hdkeys button { width: 100%; } }
 #siege-sheet .sg-row button { padding-inline: 4px; }
 #siege-sheet .sg-look button { min-height: 46px; padding: 3px; }
 #siege-sheet button span { display: block; }
