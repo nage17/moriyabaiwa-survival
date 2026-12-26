@@ -31,7 +31,7 @@ const siegeArt=(()=>{
   // ---- Shapes, for the light of 最大 (siege-lux.js) ----------------------
   // front: the canvas of the match. deep: its twin of half the size, where every dot says which way it faces and how high it is.
   let front=null,deep=null;const traces=(g,d)=>{front=d?g:null;deep=d},solid=g=>deep&&g===front&&g.globalAlpha>.5&&g.globalCompositeOperation==="source-over";
-  const align=g=>{const m=g.getTransform();deep.setTransform(m.a/2,m.b/2,m.c/2,m.d/2,m.e/2,m.f/2)};
+  const align=g=>{const m=g.getTransform();deep.setTransform(m.a/2,m.b/2,m.c/2,m.d/2,m.e/2+(deep.pad||0),m.f/2+(deep.pad||0))};
   function trace(g,name,x,y,k=1,part=1){
     const u=big(name),p=u&&(rich.base.map[name]?rich.base:rich.ranks).shapes[u[0]];if(!p||!solid(g))return;
     const h=u[4]*part,t=u[4]-h;align(g);deep.drawImage(p,u[1]/2,(u[2]+t)/2,u[3]/2,h/2,x-u[5]*k,y+(t/2-u[6])*k,u[3]/2*k,h/2*k);

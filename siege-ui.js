@@ -1821,7 +1821,7 @@ const siegeGame=(()=>{
     for(const m of s.men)if(!m.away&&sight(m.x*Z,m.y*Z))row.push([m.y*Z+H,()=>{m.ring=inks[m.role];A.man(g,m,team,time,between(m,"x"),between(m,"y"),tiny)}]);
     if(sight(S.C*Z,s.g.cy*Z)||sight(S.C*Z,s.g.cy*Z-160)||sight(S.C*Z,s.g.cy*Z+100))row.push([s.g.cy*Z+H+84,()=>{
       const x=S.C*Z+H,y=s.g.cy*Z+H;if(o.fell<Infinity){g.globalAlpha=.75;A.core(g,s,team,time);g.globalAlpha=.55;g.fillStyle="#0a0810";g.fillRect(x-92,y-150,184,240);g.globalAlpha=1;if(often(9))puff(x+o.ox*Z+Math.random()*150-75,y+o.oy*Z-Math.random()*90,1.5);glow(x,y,190,"#ff5a20",.5+.3*Math.random());return}
-      A.core(g,s,team,time);glow(x,y+20,250,team?"#8fd0ff":"#ffc080",.95);glow(x,y-112,90,team?"#60c8ff":"#ff5040",.8+.2*Math.sin(time*2));for(const q of [-68,68])glow(x+q,y+20,80,"#ffc050",.6);
+      A.core(g,s,team,time);if(look>2&&A.rich)glow(x,y+64,110,team?"#8fd0ff":"#ffc080",.6);else glow(x,y+20,250,team?"#8fd0ff":"#ffc080",.95);glow(x,y-112,90,team?"#60c8ff":"#ff5040",.8+.2*Math.sin(time*2));for(const q of [-68,68])glow(x+q,y+20,80,"#ffc050",.6);
       if(often(3))puff(x+(Math.random()<.5?-40:40)+o.ox*Z,y-112+o.oy*Z,.8);if(s.hp<s.max*.4&&often(6))puff(x+o.ox*Z+Math.random()*100-50,y+o.oy*Z-40,1.2);
     }]);
     row.sort((a,b)=>a[0]-b[0]);for(const [,fn] of row)fn();
