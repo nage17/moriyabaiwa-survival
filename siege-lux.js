@@ -79,6 +79,8 @@ float puff(vec2 p){return texture(C,(p+vec2(time*13.,time*4.))/1900.).r*.62+text
 float bank(vec2 uv,float r){vec2 e=r*zoom/full;return (texture(F,uv+e*vec2(.9,.3)).a+texture(F,uv+e*vec2(-.3,.9)).a+texture(F,uv-e*vec2(.9,.3)).a+texture(F,uv-e*vec2(-.3,.9)).a)*.25;}
 vec3 cloudy(vec2 uv,vec3 c,out float m){
   vec2 p=land(uv);float h=puff(p);vec2 w=vec2(h-.45,texture(C,p/530.).r-.45)*zoom/full;m=bank(uv+w*70.,13.);vec2 e=min(p,map-p);float in_=min(e.x,e.y);
+  // At the rim of the map the cloud inside joins the sea outside without a seam.
+  if(in_<60.)m=max(m,texture(F,(clamp(p,vec2(12.),map-12.)*zoom+org)/full).a);
   m=clamp(m+(h-.47)*2.6*m*(1.-m),0.,1.);
   m=max(m,1.-smoothstep(-12.+90.*(h-.3),12.+90.*(h-.3),in_));m=max(m,smoothstep(h*.9,h*.9+.3,cover*1.05));vec2 s=normalize(SUN.xy);
   // The bank throws its shadow on the land beside it.

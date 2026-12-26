@@ -57,17 +57,8 @@ const siegeArt=(()=>{
   const above=g=>{if(!deep?.fog||g!==front)return null;const m=g.getTransform();deep.fog.setTransform(m.a/4,m.b/4,m.c/4,m.d/4,m.e/4,m.f/4);return deep.fog};
   function cloud(g,c,x,y,w,h){const q=above(g);if(q)q.drawImage(c,x,y,w,h);return !!q}
   // From x, y: only the lowest part of a picture, 0 to 1.
-  // Seen from above the middle of the screen, what stands high leans a little outward, as before a real camera.
-  const FAR=3200;
   function rich1(g,name,x,y,k=1,part=1){
     const u=big(name);
-    if(deep&&g===front){
-      const m=g.getTransform();g.setTransform(m.a,m.b,m.c+(g.canvas.width/2-m.a*x-m.c*y-m.e)/FAR,m.d+(g.canvas.height/2-m.b*x-m.d*y-m.f)/FAR,0,0);
-      const n=g.getTransform(),a=m.a*x+m.c*y+m.e,b=m.b*x+m.d*y+m.f;g.setTransform(n.a,n.b,n.c,n.d,a-n.a*x-n.c*y,b-n.b*x-n.d*y);rich2(g,u,name,x,y,k,part);g.setTransform(m);return;
-    }
-    rich2(g,u,name,x,y,k,part);
-  }
-  function rich2(g,u,name,x,y,k,part){
     const p=(rich.base.map[name]?rich.base:rich.ranks).pages[u[0]],h=u[4]*part,t=u[4]-h,d=near?0:1,q=d?.5:1;
     g.drawImage(p[d],u[1]*q,(u[2]+t)*q,u[3]*q,h*q,x-u[5]*k,y+(t/2-u[6])*k,u[3]/2*k,h/2*k);if(deep)trace(g,name,x,y,k,part);
   }
