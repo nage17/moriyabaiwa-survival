@@ -21,7 +21,7 @@ const siegeArmy=(()=>{
   // Whom the foreman can strike over there: buildings, soldiers, the other foreman and the headquarters.
   function targets(s,t){
     const old=s.quarry||(s.quarry=new Map()),list=[],seen=new Set();
-    const add=(id,kind,ref,x,y,size,hp,max)=>{let o=old.get(id);if(!o)old.set(id,o={id,fixed:true,type:"raider",slow:0,ice:0,hit:0});Object.assign(o,{kind,ref,x,y,size,hp,max});seen.add(id);list.push(o)};
+    const add=(id,kind,ref,x,y,size,hp,max)=>{let o=old.get(id);if(!o)old.set(id,o={id,fixed:true,type:"yopi",slow:0,ice:0,hit:0});Object.assign(o,{kind,ref,x,y,size,hp,max});seen.add(id);list.push(o)};
     for(const b of t.b)if(b)add(1e6+b.i,0,b.i,X(b.i),Y(b.i),1.2,b.hp,b.max);
     for(const m of t.men||[])if(m.hp>0&&!m.away)add(2e6+m.id,1,m.id,m.x,m.y,1,m.hp,m.max);
     if(t.hero?.out&&!t.hero.away)add(3e6,2,0,t.hero.x,t.hero.y,1,t.hero.hp,t.hero.max);

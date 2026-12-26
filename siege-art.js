@@ -401,50 +401,11 @@ const siegeArt=(()=>{
     });
     g.drawImage(c,x-w,y-t,w*2,t*2);
   }
-  // ---- Soldiers: a raider with a sledgehammer, a guard behind a shield ----
-  // pose: 0 and 1 the two steps, 2 the blow. They look to the right. The feet stand on [18,38].
-  const coats=[["#f0803c","#b04a20","#6f2a18"],["#46c4b4","#24867e","#174f52"]];
-  function trooper(k,team,pose){
-    return make("man"+k+team+pose,40,42,(g,c)=>{
-      const [hi,mid,low]=coats[team],p=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},step=pose===1?2:0,hit=pose===2,lean=hit?2:0;
-      // boots and legs
-      p(12-step/2,30,5,6,"#3a3448");p(20+step/2,30,5,6,"#3a3448");p(11-step/2,35,7,3,"#241d2c");p(20+step/2,35,7,3,"#241d2c");
-      // greatcoat, belt, buttons
-      p(10+lean,17,17,14,mid);p(10+lean,17,4,14,low);p(22+lean,17,5,10,hi);p(10+lean,26,17,2,"#4a2f22");p(17+lean,26,3,2,"#ffd36b");p(18+lean,19,2,2,"#ffd36b");p(18+lean,23,2,2,"#ffd36b");
-      // face
-      p(13+lean,9,13,9,"#f0c49a");p(13+lean,9,3,9,"#c98f68");p(20+lean,12,2,3,"#241d2c");p(24+lean,12,2,3,"#241d2c");p(22+lean,16,3,1,"#9c5a48");
-      if(k==="raider"){
-        // a pointed cloth helmet with a star
-        p(11+lean,6,16,4,mid);p(13+lean,3,12,3,hi);p(17+lean,0,4,3,hi);p(11+lean,9,3,8,low);p(20+lean,5,4,4,"#e8413c");p(21+lean,4,2,6,"#e8413c");
-        if(hit){p(24,20,8,3,"#8a5a34");p(30,22,3,9,"#8a5a34");p(28,29,11,8,"#aeb6c6");p(28,29,11,2,"#e6edf5");p(28,35,11,2,"#6b7387");p(25+lean,19,4,5,"#f0c49a")}
-        else{p(5,8,3,20,"#8a5a34");p(1,2,11,8,"#aeb6c6");p(1,2,11,2,"#e6edf5");p(1,8,11,2,"#6b7387");p(5,20,5,5,low);p(5,24,4,4,"#f0c49a")}
-      }else{
-        // a steel helmet, a spear and a tall shield
-        p(11+lean,4,16,6,"#8d97aa");p(13+lean,2,12,2,"#c6cfdd");p(13+lean,4,6,2,"#c6cfdd");p(10+lean,9,18,2,"#5b6478");
-        const far=hit?6:0;if(hit){p(22,14,17,2,"#8a5a34");p(35,12,5,6,"#e6edf5")}else{p(7,3,2,33,"#8a5a34");p(6,0,4,6,"#e6edf5");p(5,20,5,5,low)}
-        p(22+far/3,17,12,16,"#5b6478");p(23+far/3,18,10,14,mid);p(23+far/3,18,3,14,hi);p(24+far/3,32,8,3,"#5b6478");p(27+far/3,22,3,7,"#ffd36b");p(25+far/3,24,7,3,"#ffd36b");
-      }
-      // a dark line around it all
-      const all=g.getImageData(0,0,c.width,c.height),d=all.data,w=c.width,solid=(x,y)=>x>=0&&y>=0&&x<w&&y<c.height&&d[(y*w+x)*4+3]>0,edge=[];
-      for(let y=0;y<c.height;y++)for(let x=0;x<w;x++)if(!solid(x,y)&&(solid(x-1,y)||solid(x+1,y)||solid(x,y-1)||solid(x,y+1)))edge.push([x,y]);
-      for(const [x,y] of edge)p(x,y,1,1,ink);
-    });
-  }
-  // m: one of s.men, or a soldier on the march. x and y: plots.
-  function soldier(g,m,k,team,x=m.x,y=m.y,plain=false){
-    const px=x*Z+H,foot=y*Z+H+16,pose=m.swing>0?2:Math.floor(m.step*4)&1,c=trooper(k,team,pose),size=1.45,lift=pose===1?2:0;
-    g.imageSmoothingEnabled=true;footing(g,px,foot-1,44,m.ring||glow[team]);g.imageSmoothingEnabled=false;
-    g.save();g.translate(Math.round(px),Math.round(foot-lift));g.scale((m.face||1)*size,size);g.drawImage(c,-18,-38);if(m.hit>0){g.globalCompositeOperation="lighter";g.globalAlpha=.6;g.drawImage(c,-18,-38)}g.restore();
-    if(m.hp<m.max){const t=Math.round(foot-62);g.fillStyle=ink;g.fillRect(Math.round(px-17),t,34,6);g.fillStyle=glow[team];g.fillRect(Math.round(px-16),t+1,Math.ceil(32*Math.max(0,m.hp)/m.max),4)}
-    if(m.lv>1&&!plain){const l=level(m.lv,"#e2b4ff");g.drawImage(l,Math.round(px-l.width/2),Math.round(foot-78))}
-  }
-  // One of s.men, whatever it is: the two in uniform by their own drawing, the others as they always look.
+  // One of s.men, as it always looks.
   function man(g,m,team,time,x=m.x,y=m.y,plain=false){
-    if(m.k==="raider"||m.k==="guard"){soldier(g,m,m.k,team,x,y,plain);return}
     foe(g,{...m,type:m.k,sent:true,hp:m.hp,slow:0,ice:0,dir:[m.face,0]},team,time,x+(m.swing>0?(m.face||1)*.14:0),y,plain);
   }
   function foe(g,f,team,time,fx=f.x,fy=f.y,plain=false){
-    if(f.type==="raider"||f.type==="guard"){soldier(g,{...f,swing:f.biting>0&&time*2.4%1<.45?1:0,face:(f.dir?f.dir[0]:f.X!=null?f.X-f.x:0)<-.02?-1:(f.dir?f.dir[0]:0)>0?1:team?-1:1},f.type,team,fx,fy,plain);return}
     const d=S.troops[f.type],air=f.air>0?Math.sin((1-f.air/.35)*Math.PI)*30:0,x=fx*Z+H,y=fy*Z+H,walk=f.step*7,hop=Math.abs(Math.sin(walk))*3.4+air,h=46*d.size,art=face(f.type),foot=y+h*.36,lv=f.lv||0;
     // Those who were summoned stand on a ring of their side's colour, and a high level burns.
     g.imageSmoothingEnabled=true;footing(g,x,foot-2,h,f.ring||(f.sent?glow[team]:""));
@@ -493,7 +454,6 @@ const siegeArt=(()=>{
       const a=map[name],top=gun?a[5]-56:a[5]-88,w=gun?88:80,h=gun?88:104;c.width=w;c.height=h;
       then(()=>{const g=c.getContext("2d"),x=w/2,y=a[5]-top;put(g,name,x,y);if(gun)put(g,kind+"T"+tag[team]+shape+".21",x,y+turrets[kind]);c.painted?.forEach(fn=>fn())});return c;
     }
-    if(k==="raider"||k==="guard")return make("icon"+k+team,40,42,g=>g.drawImage(trooper(k,team,0),0,0));
     if(k.startsWith("altar"))return make("icon"+k+team,92,106,g=>{g.fillStyle="#3d2070";g.beginPath();g.arc(46,46,20,0,7);g.fill();g.drawImage(shrine(team,+k.split("@")[1]*10||1),0,0)});
     if(k.startsWith("magazine"))return make("icon"+k+team,84,90,g=>g.drawImage(vault(team,+k.split("@")[1]*10||1),0,0));
     const troop=faceOf(k),art=troop&&face(troop);

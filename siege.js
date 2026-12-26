@@ -141,9 +141,6 @@ const siege=(()=>{
     rocks:{name:"まじきも石ころ兄弟",hp:3600,speed:.48,bite:120,size:2.3,pay:180,armor:12,boss:true,bold:true,moves:[{reach:2.6,r:2.4,hit:90,n:1,self:true,tint:"blue"}]},
     fusion:{name:"三竜融合",hp:4600,speed:.52,bite:110,size:2.9,pay:260,armor:6,boss:true,bold:true,moves:[{reach:4.6,r:1.5,hit:75,n:2,sick:6,tint:"green"},{reach:5,r:1,hit:80,n:4,tint:"orange"}]},
     naito:{name:"最終古代兵器 たいT Naito",hp:7200,speed:.5,bite:170,size:3,pay:420,armor:9,boss:true,bold:true,moves:[{reach:4.6,r:2,hit:125,n:1,tint:"violet"},{reach:7,r:1,hit:95,n:4,guns:true,tint:"red"},{reach:3.2,r:3,hit:80,n:1,self:true,sick:5,tint:"violet"}]},
-    // The two in uniform. They walk like all the others.
-    raider:{name:"ハンマー兵",hp:170,speed:1,bite:38,size:1,pay:6,armor:2},
-    guard:{name:"盾兵",hp:300,speed:.85,bite:16,size:1,pay:6,armor:5},
     // The other foreman, come over in person: moved from its own machine (see siege-army.js).
     captain:{name:"敵の工区長",hp:300,speed:2,bite:0,size:1,pay:0}
   };
@@ -152,12 +149,10 @@ const siege=(()=>{
   // What a furnace can summon. "small" comes out as all three of them in turn.
   const recruits={
     small:{name:"よぴなが・いずみ・ふせ",icon:"yopi",ore:9,rice:1,time:5.5,best:"attack",note:"安くて数で押せる。範囲攻撃に弱い"},
-    claw:{name:"左手で描いた布施",icon:"claw",ore:16,rice:1,time:8,best:"army",note:"足が速い。攻めでは、最初の防壁を跳びこえる"},
-    rice:{name:"おにぎり",icon:"rice",ore:28,rice:2,time:13,best:"guard",note:"硬い。銃弾に強く、大砲と熱線に弱い"},
+    claw:{name:"左手で描いた布施",icon:"claw",ore:16,rice:1,time:8,best:"army",note:"足が速い。攻めでは最初の防壁を跳びこえ、軍では施設を壊すのが得意"},
+    rice:{name:"おにぎり",icon:"rice",ore:28,rice:2,time:13,best:"guard",note:"硬くて、敵を足止めするのが得意。大砲と熱線に弱い"},
     poison:{name:"毒素を含んだヨピナガ",icon:"poison",ore:24,rice:2,time:10.5,need:"camp2",best:"guard",note:"離れて毒を撃つ。敵の足を鈍らせ、施設の働きを半分にする"},
-    water:{name:"水術のいずみ",icon:"water",ore:34,rice:3,time:14,need:"camp2",best:"attack",note:"離れて水を撃ち、となりの施設にも続けて当てる"},
-    raider:{name:"ハンマー兵",icon:"raider",ore:26,rice:2,time:11,best:"army",note:"施設を壊すのが得意。軍に入れると、施設に2.2倍の傷を与える"},
-    guard:{name:"盾兵",icon:"guard",ore:24,rice:2,time:11,best:"guard",note:"とても打たれ強い。敵を足止めするのが得意"}
+    water:{name:"水術のいずみ",icon:"water",ore:34,rice:3,time:14,need:"camp2",best:"attack",note:"離れて水を撃ち、となりの施設にも続けて当てる"}
   };
   // What everybody from one furnace does. Any of the summoned can take any part.
   const roles={
@@ -170,12 +165,10 @@ const siege=(()=>{
     yopi:{hp:52,pace:1.6,reach:.7,power:11,pierce:1,wreck:1,hurt:1},
     izumi:{hp:52,pace:1.6,reach:.7,power:11,pierce:1,wreck:1,hurt:1},
     fuse:{hp:52,pace:1.6,reach:.7,power:11,pierce:1,wreck:1,hurt:1},
-    claw:{hp:90,pace:2.3,reach:.75,power:21,pierce:2,wreck:1.1,hurt:1},
-    rice:{hp:210,pace:1.2,reach:.8,power:22,pierce:4,wreck:1,hurt:.85},
+    claw:{hp:95,pace:2.3,reach:.75,power:22,pierce:2,wreck:1.7,hurt:1},
+    rice:{hp:240,pace:1.2,reach:.8,power:24,pierce:4,wreck:1,hurt:.8},
     poison:{hp:110,pace:1.25,reach:2.2,power:14,pierce:3,wreck:.8,hurt:1,shot:"venom"},
-    water:{hp:130,pace:1.2,reach:2.6,power:21,pierce:3,wreck:1.1,hurt:1,shot:"water"},
-    raider:{hp:150,pace:1.5,reach:.75,power:24,pierce:2,wreck:2.2,hurt:1},
-    guard:{hp:260,pace:1.3,reach:.8,power:26,pierce:4,wreck:.5,hurt:.75}
+    water:{hp:130,pace:1.2,reach:2.6,power:21,pierce:3,wreck:1.1,hurt:1,shot:"water"}
   };
   const party=Object.keys(recruits),mostMen=40,kindOf=type=>small.includes(type)?"small":type;
   // How the attackers leave. auto: as soon as a squad has gathered. night: all at once at nightfall. hand: only when told.
