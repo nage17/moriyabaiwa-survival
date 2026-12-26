@@ -27,14 +27,14 @@ const siegeAI=(()=>{
     const list=[],duel=s.solo?0:s.spans.length;
     for(let k=0;k<3;k++){const p=S.nightPlan(s,s.night+k);for(const g of p.gates)list.push([X(g),Y(g),1/(k+1)/p.gates.length])}
     // Whoever crosses a bridge heads straight for the headquarters; the nearest bridges are used most.
-    for(const g of S.landings(s))if(duel)list.push([X(g),Y(g),1.5/duel*(Math.abs(Y(g)-s.g.cy)<12?1.3:.6)]);
+    for(const g of S.landings(s))if(duel)list.push([X(g),Y(g),1.5/duel*(Math.abs(Y(g)-s.g.cy)<8?1.3:.6)]);
     s.lanes={n:s.night,list};return list;
   }
-  function threat(s,i,at=5){
+  function threat(s,i,at=3.6){
     let v=0;
     // The place its partner asked it to hold.
-    if(s.heed?.until>s.t)v+=Math.max(0,5-Math.hypot(X(i)-s.heed.x,Y(i)-s.heed.y))*1.2;
-    for(const [gx,gy,w] of lanes(s)){const cy=s.g.cy,d=Math.hypot(gx-C,gy-cy),x=C+(gx-C)*at/d,y=cy+(gy-cy)*at/d;v+=Math.max(0,5-Math.sqrt((X(i)-x)**2+(Y(i)-y)**2))*w}return v;
+    if(s.heed?.until>s.t)v+=Math.max(0,4-Math.hypot(X(i)-s.heed.x,Y(i)-s.heed.y))*1.2;
+    for(const [gx,gy,w] of lanes(s)){const cy=s.g.cy,d=Math.hypot(gx-C,gy-cy),x=C+(gx-C)*at/d,y=cy+(gy-cy)*at/d;v+=Math.max(0,4-Math.sqrt((X(i)-x)**2+(Y(i)-y)**2))*w}return v;
   }
   function site(s,k){
     const d=S.kinds[k],{hook,posts}=S.network(s);let best=-1,score=-1e9;
@@ -44,12 +44,12 @@ const siegeAI=(()=>{
       // The plots against a deposit are for diggers.
       if(d.on?S.vein(s,k,i)<0:s.map[i]===S.RAIL)continue;
       let v;
-      if(S.towers.includes(k))v=threat(s,i)*2-Math.abs(r-(k==="laser"?3.4:4.6))-s.g.around[i].reduce((n,a)=>n+(s.b[a]?.k===k),0)*.8;
+      if(S.towers.includes(k))v=threat(s,i)*2-Math.abs(r-(k==="laser"?2.8:3.5))-s.g.around[i].reduce((n,a)=>n+(s.b[a]?.k===k),0)*.8;
       else if(d.on)v=-r;
-      else if(k==="lamp")v=threat(s,i,4)-Math.abs(r-4);
-      else if(k==="shield")v=threat(s,i,3)-Math.abs(r-3);
-      else v=-threat(s,i)*1.1-Math.abs(r-3.4);
-      if(k!=="relay"&&!d.on&&posts.length<3&&r<2.3)v-=2;
+      else if(k==="lamp")v=threat(s,i,3)-Math.abs(r-3);
+      else if(k==="shield")v=threat(s,i,2.5)-Math.abs(r-2.5);
+      else v=-threat(s,i)*1.1-Math.abs(r-3);
+      if(k!=="relay"&&!d.on&&posts.length<3&&r<2.1)v-=2;
       if(v>score){score=v;best=i}
     }
     return best;
@@ -119,7 +119,7 @@ const siegeAI=(()=>{
     let v=ai.roll()*list.reduce((n,o)=>n+o.w,0),n=0;while(n<list.length-1&&(v-=list[n].w)>0)n++;return list[n];
   }
   // How well a yard is guarded where bridge n lands: the worth of its towers there.
-  const guard=(rival,r)=>rival.b.reduce((v,b)=>v+(b&&worth[b.k]&&!b.raise?worth[b.k]*(1+.6*(b.lv-1))*Math.max(0,1-Math.abs(Y(b.i)-(r+rival.g.cy)/2)/9):0),0);
+  const guard=(rival,r)=>rival.b.reduce((v,b)=>v+(b&&worth[b.k]&&!b.raise?worth[b.k]*(1+.6*(b.lv-1))*Math.max(0,1-Math.abs(Y(b.i)-(r+rival.g.cy)/2)/6.5):0),0);
   // Orders for the furnaces: whatever the rival's towers handle worst.
   function muster(s,ai,rival){
     if(!rival)return;const n=k=>S.count(rival,k);
@@ -139,7 +139,7 @@ const siegeAI=(()=>{
     // The night keeps the rival's towers busy: worth a short wait.
     if(hard&&s.phase==="day"&&s.timer<14&&have<S.room(s))return;
     ai.since=s.t;if(easy){S.launch(s,{form:"fast"});return}
-    const list=s.spans.map((r,n)=>[guard(rival,r)+Math.abs(r-s.g.cy)*4+ai.roll()*(hard?20:120),n]).sort((a,b)=>a[0]-b[0]);
+    const list=s.spans.map((r,n)=>[guard(rival,r)+Math.abs(r-s.g.cy)*5.7+ai.roll()*(hard?20:120),n]).sort((a,b)=>a[0]-b[0]);
     const n=k=>S.count(rival,k),two=have>=18&&ai.roll()<(hard?.4:.25),blast=n("cannon")>n("gun")+n("tesla")+n("laser");
     const form=blast&&ai.roll()<.5?"wave":ai.roll()<.2?"fast":"line",cries=["guard","smoke","charge"];
     const cry=cries[ai.roll()<.5?0:1+ai.roll(2)],rich=s.rice>=S.cryPrice(cry,have+chief)+(ai.power?S.powers.feast.rice*.6:0);
@@ -152,7 +152,7 @@ const siegeAI=(()=>{
     // Waiting a little may bring a greater one within reach.
     const top=S.bosses[can[can.length-1]].ore;ai.vow??=s.t;if(S.bosses[best].ore<top*.8&&s.t-ai.vow<(ai.level==="hard"?20:35))return;
     ai.vow=null;const same=can.filter(k=>!S.bossBar(s,k)&&S.bosses[k].need===S.bosses[best].need),pick=best==="naito"?best:same[ai.roll(same.length)];
-    const way=s.spans.map((r,n)=>[guard(rival,r)+Math.abs(r-s.g.cy)*4+ai.roll()*90,n]).sort((a,b)=>a[0]-b[0])[0][1];S.callBoss(s,pick,ai.level==="easy"?-1:way);
+    const way=s.spans.map((r,n)=>[guard(rival,r)+Math.abs(r-s.g.cy)*5.7+ai.roll()*90,n]).sort((a,b)=>a[0]-b[0])[0][1];S.callBoss(s,pick,ai.level==="easy"?-1:way);
   }
   function think(s,ai,rival,dt){
     if(s.over)return;ai.wait-=dt;if(ai.wait>0)return;
@@ -164,7 +164,7 @@ const siegeAI=(()=>{
       if(s.hp<s.max*.55&&s.rice>=S.powers.feast.rice)S.use(s,"feast");
       if(s.rice>=S.powers.raid.rice+(s.hp<s.max*.7?S.powers.feast.rice:0)&&!s.cool.raid){
         let best,score=ai.level==="hard"?5:7;
-        for(const o of s.foes)if(Math.hypot(o.x-C,o.y-s.g.cy)<9){const n=s.foes.reduce((v,q)=>v+(Math.hypot(q.x-o.x,q.y-o.y)<1.4)*(q.max>400?2:1),0);if(n>score){score=n;best=o}}
+        for(const o of s.foes)if(Math.hypot(o.x-C,o.y-s.g.cy)<6.5){const n=s.foes.reduce((v,q)=>v+(Math.hypot(q.x-o.x,q.y-o.y)<1.4)*(q.max>400?2:1),0);if(n>score){score=n;best=o}}
         if(best)S.use(s,"raid",best.x,best.y);
       }
     }

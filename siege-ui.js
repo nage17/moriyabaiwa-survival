@@ -1,7 +1,7 @@
 "use strict";
 // 工区対抗戦: screen, controls and the match itself.
 const siegeGame=(()=>{
-  const E=siegeEvo,S=siege,A=siegeArt,F=siegeHero,M=siegeMate,{Z,ink}=A,{N,X,Y,BANK}=S,H=Z/2,FAR=N+BANK;
+  const E=siegeEvo,S=siege,A=siegeArt,F=siegeHero,M=siegeMate,{Z,ink}=A,{N,X,Y,BANK}=S,H=Z/2,FAR=N+BANK,DOT=4;
   const saveKey="soviet-siege-1",yardKey="soviet-siege-solo",names=["第一工区","第二工区","第七工区","第八工区"];
   const tools=Object.values(S.groups).flat(),about=k=>S.kinds[k]||S.powers[k];
   const shelves={Q:"守り",W:"採掘",E:"工場",R:"支援"},brief={mine:"採掘機",altar:"ボス召喚",raid:"砲撃",feast:"炊き出し"};
@@ -145,14 +145,14 @@ const siegeGame=(()=>{
     shopping=on;dom.root.dataset.shop=String(on);for(const n of dom.rack.querySelectorAll(".sg-word"))n.hidden=true;turn(key||shelf);dom.rack.scrollTop=0;hudAt=0;play("tap");
   }
   // Dots always land on whole screen dots, so the steps are whole numbers.
-  const steps=()=>[.25,.375,.5,.625,.75,1,1.25,1.5,1.75,2,2.5,3,4].filter(z=>{const cell=z*Z/dpr;return cell>=18&&cell<=162});
+  const steps=()=>[.25,.375,.5,.625,.75,1,1.25,1.5,1.75,2,2.5,3,4].filter(z=>{const cell=z*Z/dpr;return cell>=26&&cell<=232});
   function fit(){
     if(!dom?.root.open)return;
     const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;
     // Beyond two dots per point, or on a very large screen, more dots cost a lot and show nothing.
     const old=dpr,[most,dots]=[[1,1.5e6],[1.5,2.6e6],[2,4.2e6]][look];dpr=Math.min(window.devicePixelRatio||1,most,Math.max(look?1:.75,Math.sqrt(dots/(w*h))));if(old!==dpr&&!cam.fresh)cam.fresh=cam.z*Z/old;
     dom.view.width=Math.round(w*dpr);dom.view.height=Math.round(h*dpr);
-    if(!steps().includes(cam.z)||cam.fresh){const want=cam.fresh>1?cam.fresh:Math.min(w,h)<560?56:80;goal=null;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
+    if(!steps().includes(cam.z)||cam.fresh){const want=cam.fresh>1?cam.fresh:Math.min(w,h)<560?80:116;goal=null;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
     hold();draw();
   }
   // Any plot, up to the corners of the map, can be brought to the middle of the screen.
@@ -287,13 +287,13 @@ const siegeGame=(()=>{
   function setup(){
     const maps=make("div","sg-maps"),hard=make("div","sg-row"),best=make("p","sg-best");
     const show=()=>{[...maps.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===pickMap)));[...hard.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===pickHard)));const v=bag.best[mark(pickMap,pickHard,bag.rest)];best.textContent=v?"最高記録　"+v+"夜":"まだ記録がありません"};
-    S.maps.forEach((m,n)=>{const b=push("","tool",()=>{pickMap=n;show()}),c=make("canvas");c.width=c.height=N*2;chart(c.getContext("2d"),S.create(n*7+5,{map:n,solo:true}),2);const t=make("span");t.append(make("b","",m.name),make("small","",m.note));b.append(c,t);maps.append(b)});
+    S.maps.forEach((m,n)=>{const b=push("","tool",()=>{pickMap=n;show()}),c=make("canvas");c.width=c.height=N*3;chart(c.getContext("2d"),S.create(n*7+5,{map:n,solo:true}),3);const t=make("span");t.append(make("b","",m.name),make("small","",m.note));b.append(c,t);maps.append(b)});
     for(const [id,h] of Object.entries(S.hardness)){const b=push(h.name,"tool",()=>{pickHard=id;show()});b.dataset.id=id;hard.append(b)}
     const start=free=>{if(kept()&&!start.sure){start.sure=true;best.textContent="続きのデータは消えます。よければ、もう一度押してください。";return}keep(null);begin({solo:true,map:pickMap,hard:pickHard,free,rest:bag.rest})};
     const go=make("div","sg-row two");go.append(push("ソロ防衛を始める","primary",()=>start(false),true),push("自由建設（資源無限）","tool",()=>start(true)));
     show();panel({title:"ソロ防衛",tag:"地図と難しさを選ぶ",kind:"setup",escape:()=>lobby(),body:[maps,hard,make("h3","","準備時間"),quiet(show),best,go,push("戻る","tool",()=>lobby())]});
   }
-  function resume(){const s=kept();if(s)begin({solo:true,yard:s});else lobby("続きのデータを読めませんでした。")}
+  function resume(){const s=kept();if(s){const moved=s.moved;delete s.moved;begin({solo:true,yard:s});if(moved)say("マスが大きくなったので、建てた施設の代金をジェムで全額戻しました。新しい戦場に建て直してください",9)}else lobby("続きのデータを読めませんでした。")}
 
   // seat: 0 and 1 are one side (upper, lower), 2 and 3 the other. A 1-on-1 uses 0 and 2.
   function begin({level="",seed=1+Math.floor(Math.random()*9e8),solo=false,map=seed%S.maps.length,hard="normal",free=false,yard=null,pair=false,net=false,seat=0,who=[1,0,0,0],tags=[],rest=5}){
@@ -309,7 +309,7 @@ const siegeGame=(()=>{
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
     my.s.hero=F.clean(my.s.hero);my.s.hero.skills=[...bag.skills];my.s.hero.who=typeof siegeAvatar==="undefined"?0:siegeAvatar.mine;F.arm(my.s,bag.weapon);stickAt=null;d.stick.hidden=true;
     cur=my.s.g.core;aimed=false;chosen=-1;wand="";shopping=false;d.root.dataset.shop=d.root.dataset.chosen="false";turn(shelf);desk=false;plan={want:{},gates:[],form:"line",cry:"none"};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;match.stamps=new Map();match.said=[];d.talk.replaceChildren();ranges=0;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
-    d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*3;d.map.height=match.rows*3;d.squad.dataset.v="";
+    d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*DOT;d.map.height=match.rows*DOT;d.squad.dataset.v="";
     for(const [box,team] of [[d.me,0],[d.foe,1]])box.rows.forEach((r,n)=>{r.y=yards.filter(y=>y.team===team).sort((a,b)=>a.oy-b.oy)[n];r.r.hidden=!r.y;if(r.y)r.p.setAttribute("aria-label",r.y.name+"の本部の体力")});
     if(d.sheet.open)shut();
     if(!d.root.open)d.root.showModal();
@@ -1399,7 +1399,7 @@ const siegeGame=(()=>{
   const landInk={0:"#33402f",1:"#e06cf0",2:"#3c9e5e",3:"#7f8a9c",4:"#e9e6d4",5:"#12111a",6:"#2b66b4",7:"#5a4630"};
   function chart(g,s,k){for(let i=0;i<s.g.cells;i++){const v=s.map[i];g.fillStyle=landInk[v===S.RAIL?0:v];g.fillRect(X(i)*k,Y(i)*k,k,k);if(S.deposit(v)&&k>1)g.fillRect(X(i)*k-1,Y(i)*k-1,k+2,k+2)}}
   function sketch(g,y,now){
-    const k=3,s=y.s,h=s.g.h,t=y.team;g.save();g.translate(y.ox*k,y.oy*k);
+    const k=DOT,s=y.s,h=s.g.h,t=y.team;g.save();g.translate(y.ox*k,y.oy*k);
     if(!s.chart){const c=make("canvas");c.width=N*k;c.height=h*k;chart(c.getContext("2d"),s,k);Object.defineProperty(s,"chart",{value:c,configurable:true,enumerable:false})}
     g.drawImage(s.chart,0,0);if(!s.free)g.drawImage(clouds(s),0,0,N*k,h*k);
     for(const b of s.b)if(b){g.fillStyle=b.flash>0||b.hp<b.max*.4?"#fff":S.towers.includes(b.k)?A.glow[t]:b.k==="wall"?"#8fa6ba":b.k==="camp"||b.k==="altar"?"#ff5cf0":"#d2a4ff";g.fillRect(X(b.i)*k,Y(b.i)*k,k,k)}
@@ -1410,7 +1410,7 @@ const siegeGame=(()=>{
     g.restore();
   }
   function minimap(now){
-    const g=dom.m,k=3;for(const y of match.yards)sketch(g,y,now);
+    const g=dom.m,k=DOT;for(const y of match.yards)sketch(g,y,now);
     if(!match.solo){g.fillStyle="#2b66b4";g.fillRect(N*k,0,BANK*k,match.rows*k);g.fillStyle="#c49a64";for(const y of match.yards)if(!y.team)for(const r of y.s.spans)g.fillRect(N*k-1,(y.oy+r)*k-1,BANK*k+2,4);if(match.pair){g.fillStyle="#e9e6d4";g.fillRect(0,N*k-1,N*k,1);g.fillRect(FAR*k,N*k-1,N*k,1)}}
     const w=dom.view.width/cam.z/Z*k,h=dom.view.height/cam.z/Z*k;if(match.pair&&Math.floor(now/250)%2)for(const f of match.flags)if(now<f.until&&f.spot){g.fillStyle=ink;g.fillRect(f.x*k-5,f.y*k-5,10,10);g.fillStyle=M.signals[f.k].ink;g.fillRect(f.x*k-4,f.y*k-4,8,8)}
     g.strokeStyle="#fff";g.lineWidth=1;g.strokeRect(Math.round(cam.x/Z*k-w/2)+.5,Math.round(cam.y/Z*k-h/2)+.5,Math.round(w),Math.round(h));

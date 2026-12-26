@@ -3,8 +3,9 @@
 // Each side runs only its own yard; in a duel the sides meet through the squads they launch.
 const siege=(()=>{
   const E=siegeEvo;
-  // A yard is 33 plots wide. Solo and 2-on-2 yards are 33 deep; in a 1-on-1 it is twice as deep.
-  const N=33,C=16,BANK=4,STEP=1/20,coreHp=1000,maxLevel=50;
+  // A yard is 23 large plots wide. Solo and 2-on-2 yards are 23 deep; in a 1-on-1 it is twice as deep.
+  // It used to be 33 smaller plots for the same ground, so whatever walks covers fewer plots a second (stride).
+  const N=23,C=11,BANK=3,stride=.7,STEP=1/20,coreHp=1000,maxLevel=50;
   const at=(x,y)=>y*N+x,X=i=>i%N,Y=i=>Math.floor(i/N),lands={};
   function land(h){
     if(lands[h])return lands[h];
@@ -22,20 +23,20 @@ const siege=(()=>{
     relay:{name:"索道塔",cost:45,hp:110,time:1.5,note:"荷を運ぶ範囲を広げる。施設は範囲の中にだけ建つ"},
     quarry:{name:"石切場",cost:50,hp:120,on:STONE,time:1.5,note:"石の上下左右に、くっつけて置く。切り出した石を砲弾工場へ送る"},
     shells:{name:"砲弾工場",cost:70,hp:150,time:2,note:"石から砲弾を作り、大砲へ配る"},
-    cannon:{name:"大砲",cost:70,hp:190,time:2,range:4.5,ammo:"shell",note:"爆発する砲弾で群れを撃つ。砲弾が必要"},
+    cannon:{name:"大砲",cost:70,hp:190,time:2,range:3.5,ammo:"shell",note:"爆発する砲弾で群れを撃つ。砲弾が必要"},
     wall:{name:"防壁",cost:12,hp:340,time:.6,note:"敵を足止めする。なぞって続けて置ける"},
     lab:{name:"研究所",cost:120,hp:150,time:3,note:"研究点を生む。研究そのものは、中央の本部を選んで行う"},
     paddy:{name:"米田",cost:50,hp:100,on:PADDY,time:1.5,note:"湿地の上下左右に、くっつけて置く。米は召喚と、非常時の命令に使う"},
     camp:{name:"召喚炉",cost:110,hp:180,time:3,duel:true,note:"注文した敵を召喚してためる。好きな時に、好きな橋から出撃させる"},
     coal:{name:"炭鉱",cost:60,hp:120,on:COAL,time:1.5,any:["arms","electro"],note:"石炭の上下左右に、くっつけて置く。銃弾工場と発電所で使う"},
     rounds:{name:"銃弾工場",cost:100,hp:150,time:2,need:"arms",note:"石と石炭から銃弾を作り、機銃塔へ配る"},
-    gun:{name:"機銃塔",cost:90,hp:190,time:2,range:3.5,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
+    gun:{name:"機銃塔",cost:90,hp:190,time:2,range:3,ammo:"round",need:"arms",note:"とても速く撃つ。装甲には弱い。銃弾が必要"},
     power:{name:"発電所",cost:130,hp:160,time:3,need:"electro",note:"石炭を燃やして電力をためる"},
-    tesla:{name:"電磁塔",cost:160,hp:180,time:3,range:3.5,need:"electro",note:"電撃が敵から敵へ飛び移り、動きを遅くする。電力を使う"},
-    laser:{name:"熱線塔",cost:260,hp:180,time:3,range:5.5,need:"laser",note:"遠くまで届く熱線で、装甲ごと焼く。電力を使う"},
+    tesla:{name:"電磁塔",cost:160,hp:180,time:3,range:3,need:"electro",note:"電撃が敵から敵へ飛び移り、動きを遅くする。電力を使う"},
+    laser:{name:"熱線塔",cost:260,hp:180,time:3,range:4.5,need:"laser",note:"遠くまで届く熱線で、装甲ごと焼く。電力を使う"},
     spikes:{name:"鉄条網",cost:18,hp:160,time:.6,need:"spikes",note:"踏んだ敵を傷つけ、遅くする。なぞって続けて置ける"},
-    lamp:{name:"探照灯",cost:80,hp:120,time:2,range:3,need:"lamp",note:"まわりの塔の射程を伸ばし、撃つ速さを25%上げる"},
-    shield:{name:"結界塔",cost:220,hp:180,time:3,range:3.5,need:"shield",note:"範囲内の施設への攻撃を、電力で受け止める"},
+    lamp:{name:"探照灯",cost:80,hp:120,time:2,range:2.5,need:"lamp",note:"まわりの塔の射程を伸ばし、撃つ速さを25%上げる"},
+    shield:{name:"結界塔",cost:220,hp:180,time:3,range:3,need:"shield",note:"範囲内の施設への攻撃を、電力で受け止める"},
     altar:{name:"ボス召喚施設",cost:240,hp:380,time:5,need:"boss1",duel:true,single:true,note:"ボスを召喚して相手の工区へ送る。倒されるまで次は召喚できず、倒されたあとも待ち時間がある。1つだけ建つ"}
   };
   // The rack: four groups, one key each. Pressing it again moves on inside the group.
@@ -136,6 +137,7 @@ const siege=(()=>{
     fusion:{name:"三竜融合",hp:4600,speed:.52,bite:110,size:2.9,pay:260,armor:6,boss:true,bold:true,moves:[{reach:4.6,r:1.5,hit:75,n:2,sick:6,tint:"green"},{reach:5,r:1,hit:80,n:4,tint:"orange"}]},
     naito:{name:"最終古代兵器 たいT Naito",hp:7200,speed:.5,bite:170,size:3,pay:420,armor:9,boss:true,bold:true,moves:[{reach:4.6,r:2,hit:125,n:1,tint:"violet"},{reach:7,r:1,hit:95,n:4,guns:true,tint:"red"},{reach:3.2,r:3,hit:80,n:1,self:true,sick:5,tint:"violet"}]}
   };
+  for(const t of Object.values(troops)){t.speed*=stride;if(t.cast)t.cast*=.85;for(const m of t.moves||[])if(m.reach){m.reach*=.8;m.r*=.85}}
   const small=["yopi","izumi","fuse"];
   // What a furnace can summon. "small" comes out as all three of them in turn.
   const recruits={
@@ -203,45 +205,45 @@ const siege=(()=>{
         // A frozen river around two sides, with fords.
         const turn=roll(2),long=turn?h:N,mid=turn?C:cy;
         for(const side of [-1,1]){
-          let y=mid+side*(8+roll(2));
+          let y=mid+side*(6+roll(2));
           for(let x=0;x<long;x++){
-            if(roll(3)===0)y+=roll(3)-1;y=side<0?Math.max(mid-12,Math.min(mid-6,y)):Math.min(mid+11,Math.max(mid+6,y));
-            if(x%11>=4&&x%11<=6)continue;
+            if(roll(3)===0)y+=roll(3)-1;y=side<0?Math.max(mid-8,Math.min(mid-6,y)):Math.min(mid+7,Math.max(mid+5,y));
+            if(x%8>=3&&x%8<=5)continue;
             for(const w of [0,1])map[turn?at(y+w,x):at(x,y+w)]=WATER;
           }
         }
       }
-      // A deposit is one big lump with a rail bed on each side; a digger stands at the end of each rail.
+      // A deposit is one big lump with a bed on each side, where the diggers stand.
       const keep=new Set(spans.flatMap(r=>[-1,0,1].flatMap(d=>[1,2,3,4].map(n=>at(N-n,r+d)))));for(const i of keep)map[i]=GROUND;
       const nodes=[],node=(kind,near,out,n)=>{
         for(let tries=0;n&&tries<1500;tries++){
           const i=roll(ALL),x=X(i),y=Y(i),d=far(i);
-          if(d<near||d>out||x<4||y<4||x>N-5||y>h-5||nodes.some(o=>Math.hypot(X(o)-x,Y(o)-y)<4.4))continue;
-          const beds=around[i],ends=beds.map(b=>at(2*X(b)-x,2*Y(b)-y));
-          if([i,...beds,...ends].some(c=>map[c]||keep.has(c)||inCore(c)))continue;
-          map[i]=kind;for(const b of beds)map[b]=RAIL;for(const e of ends)keep.add(e);nodes.push(i);n--;
+          if(d<near||d>out||x<3||y<3||x>N-4||y>h-4||nodes.some(o=>Math.hypot(X(o)-x,Y(o)-y)<3.1))continue;
+          const beds=around[i];if([i,...beds].some(c=>map[c]||keep.has(c)||inCore(c)))continue;
+          map[i]=kind;for(const b of beds)map[b]=RAIL;nodes.push(i);n--;
         }
       };
-      node(ORE,4.4,5.6,2);node(STONE,4.4,6,1);node(PADDY,4.4,6.6,1);node(COAL,4.8,7.4,1);
-      node(ORE,8,12,style===2?5:4);node(STONE,8,13,2);node(COAL,8,13,2);node(PADDY,8,13,2);
-      node(ORE,12,17,style===2?5:4);node(COAL,12,17,2);node(STONE,12,17,2);
-      if(h>N){node(ORE,17,32,style===2?11:9);node(STONE,17,32,4);node(COAL,17,32,4);node(PADDY,17,32,4)}
+      const rich=style===2;
+      node(ORE,3.1,4.6,2);node(STONE,3.1,4.6,1);node(PADDY,3.1,5,1);node(COAL,3.5,5.4,1);
+      node(ORE,5.6,8.5,rich?4:3);node(STONE,5.6,9,1);node(COAL,5.6,9,1);node(PADDY,5.6,9,1);
+      node(ORE,8.4,12,rich?3:2);node(COAL,8.4,12,1);node(STONE,8.4,12,1);
+      if(h>N){node(ORE,12,22,rich?6:5);node(STONE,12,22,2);node(COAL,12,22,2);node(PADDY,12,22,2)}
       const size=style===2?4:2;
-      for(let n=(style===2?20:style===1?7:11)*(h>N?2:1),tries=0;n&&tries<1800;tries++){
-        const i=roll(ALL);if(map[i]||keep.has(i)||far(i)<4.5)continue;
-        const cells=[i];for(let k=0;cells.length<size&&k<40;k++){const c=cells[roll(cells.length)],a=around[c][roll(around[c].length)];if(!map[a]&&!keep.has(a)&&!cells.includes(a)&&far(a)>4)cells.push(a)}
+      for(let n=(style===2?10:style===1?4:6)*(h>N?2:1),tries=0;n&&tries<1800;tries++){
+        const i=roll(ALL);if(map[i]||keep.has(i)||far(i)<3.2)continue;
+        const cells=[i];for(let k=0;cells.length<size&&k<40;k++){const c=cells[roll(cells.length)],a=around[c][roll(around[c].length)];if(!map[a]&&!keep.has(a)&&!cells.includes(a)&&far(a)>3)cells.push(a)}
         for(const c of cells)map[c]=ROCK;n--;
       }
       // Every border must reach the headquarters without breaking anything.
       const seen=new Uint8Array(ALL),line=[coreAt];seen[coreAt]=1;
       for(let n=0;n<line.length;n++)for(const a of around[line[n]])if(!seen[a]&&!blocked(map[a])){seen[a]=1;line.push(a)}
-      const rim=[0,1,2,3].every(side=>Array.from({length:(side%2?h:N)-8},(_,k)=>edge(side,k+4,h)).filter(i=>seen[i]).length>12)&&spans.every(r=>seen[at(N-1,r)]);
-      if(rim&&[ORE,ORE,STONE,PADDY,COAL].every((k,n,l)=>map.filter((v,i)=>v===k&&far(i)<7.5).length>=(k===ORE?2:1)))return flip?map.map((_,i)=>map[mirrored(i)]):map;
+      const rim=[0,1,2,3].every(side=>Array.from({length:(side%2?h:N)-6},(_,k)=>edge(side,k+3,h)).filter(i=>seen[i]).length>8)&&spans.every(r=>seen[at(N-1,r)]);
+      if(rim&&[ORE,ORE,STONE,PADDY,COAL].every((k,n,l)=>map.filter((v,i)=>v===k&&far(i)<5.5).length>=(k===ORE?2:1)))return flip?map.map((_,i)=>map[mirrored(i)]):map;
     }
   }
   const edge=(side,k,h)=>[at(k,0),at(N-1,k),at(k,h-1),at(0,k)][side];
   // The bridges over the river: the same rows for both banks.
-  function bridges(seed,h){const roll=dice(seed*13+7);return h>N?[5,18,32,45,58].map(r=>r+roll(4)):[5,15,25].map(r=>r+roll(3))}
+  function bridges(seed,h){const roll=dice(seed*13+7);return h>N?[4,13,22,31,40].map(r=>r+roll(3)):[3,10,17].map(r=>r+roll(3))}
   // Which way the night comes from, and with what. Same seed, same nights for both sides.
   function nightPlan(s,n=s.night){
     // The sides open one after another and stay open, so a defence is never wasted.
@@ -250,7 +252,7 @@ const siege=(()=>{
     // In a duel the river belongs to the other foreman, and nothing comes through a partner's yard.
     if(!s.solo)sides.splice(sides.indexOf(1),1);if(s.side)sides.splice(sides.indexOf(s.side===1?2:0),1);
     const spot=dice(s.seed*31+n*7919),gates=sides.slice(0,n<4?1:n<7?2:n<11?3:4).map(side=>{
-      for(let t=0;t<200;t++){const long=side%2?H:N,e=edge(side,8+spot(long-16),H),i=s.flip?mirrored(e):e;if(!blocked(s.map[i])&&!(s.shut||(s.shut=closed(s)))[i])return i}
+      for(let t=0;t<200;t++){const long=side%2?H:N,e=edge(side,5+spot(long-10),H),i=s.flip?mirrored(e):e;if(!blocked(s.map[i])&&!(s.shut||(s.shut=closed(s)))[i])return i}
       return s.flip?mirrored(edge(side,C,H)):edge(side,C,H);
     });
     // The same order as a sortie: small fry, then the ones with tricks, then onigiri, then their chief.
@@ -271,21 +273,29 @@ const siege=(()=>{
   // tall: twice as deep. side: 1 the upper half of a pair, 2 the lower half.
   function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false,tall=false,side=0,rest=5}={}){
     const g=land(tall?N*2:N);rest=restOf(rest);
-    return {v:5,seed,style:map,hard,solo,free,flip,tall,side,rest,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
+    return {v:6,seed,style:map,hard,solo,free,flip,tall,side,rest,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
       night:1,phase:"day",timer:rest*60||dayLength,t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],lining:[],sortie:null,boss:null,bossWait:0,bossSpan:1,omens:[],
       done:{},dug:[],cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
   // Only plain data is kept; everything derived is worked out again.
   function save(s){const {g,map,net,way,road,aura,shut,crews,events,fx,...rest}=s;return JSON.stringify(rest)}
   function load(text){
-    const s=JSON.parse(text),g=land(N);
-    if(!s||![4,5].includes(s.v)||s.tall||!Array.isArray(s.b)||s.b.length!==g.cells||!hardness[s.hard]||!maps[s.style]||!Number.isInteger(s.seed))throw Error("save");
+    const s=JSON.parse(text),g=land(N),old=s?.v<6;
+    if(!s||![4,5,6].includes(s.v)||s.tall||!Array.isArray(s.b)||s.b.length!==(old?33*33:g.cells)||!hardness[s.hard]||!maps[s.style]||!Number.isInteger(s.seed))throw Error("save");
     for(const b of s.b)if(b){if(!kinds[b.k])throw Error("save");const evo=E.clean(b.k,b.evo);delete b.evo;if(evo)b.evo=evo}
     // The fast ropeway used to reach one plot further as well.
-    if(s.v===4&&s.done.rope)s.done.signal=1;s.v=5;
+    if(s.v===4&&s.done.rope)s.done.signal=1;
     for(const id in s.done)if(!study[id]){s.rp+=former[id]||0;delete s.done[id]}
+    if(old)return resettle(s);
     const map=survey(s.seed,s.style);s.dug=(s.dug||[]).filter(i=>map[i]===ROCK);for(const i of s.dug)map[i]=GROUND;
     return Object.assign(s,{stock:[],lining:[],sortie:null,boss:null,bossWait:0,bossSpan:1,omens:[],g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
+  }
+  // A yard from the time of the small plots: its buildings do not fit the new ground, so all they cost comes back.
+  // Night, studies, headquarters and stores stay, and the night begins again from a full day.
+  function resettle(was){
+    const s=create(was.seed,{map:was.style,hard:was.hard,solo:true,free:!!was.free,rest:0});
+    for(const k of ["rice","rp","power","hp","max","lv","night","t","done","tally"])if(was[k]!=null)s[k]=was[k];
+    s.ore=was.ore+was.b.reduce((v,b)=>v+(b?invested(was,b):0),0);if(was.hero)s.hero=was.hero;s.moved=true;return s;
   }
 
   // The plots with something on them, in order. Most of a yard is empty, and the clock asks many times in one step.
@@ -341,10 +351,10 @@ const siege=(()=>{
   }
   const calling=lv=>1+.05*(lv-1),coreMax=(lv,s)=>Math.round(coreHp*(1+.2*(lv-1))*(1+.25*(s?rank(s,"hull"):0)));
   // Plots a second that a load travels on the ropeway.
-  const haste=s=>6.5*(1+.4*rank(s,"rope"));
+  const haste=s=>6.5*stride*(1+.4*rank(s,"rope"));
   // Every range is a circle of whole plots: a plot is inside when its middle is. Radii go in halves.
   const covers=(a,i,r)=>(X(a)-X(i))**2+(Y(a)-Y(i))**2<=r*r+.01;
-  const span=(s,b)=>(b.k==="relay"?5.5:7.5)+rank(s,"signal")+E.of(b).range;
+  const span=(s,b)=>(b.k==="relay"?4.5:6)+rank(s,"signal")+E.of(b).range;
   function reach(s,b){
     let r=kinds[b.k].range||0;if(!r)return 0;
     r+=b.lv>=10?1:b.lv>=5?.5:0;
@@ -879,7 +889,7 @@ const siege=(()=>{
     }
     s.coreGun-=dt;
     if(s.coreGun<=0){
-      let best,far=4.6;for(const o of s.foes)if(!o.dead){const g=off(o,C,s.g.cy);if(g<far){far=g;best=o}}
+      let best,far=3.6;for(const o of s.foes)if(!o.dead){const g=off(o,C,s.g.cy);if(g<far){far=g;best=o}}
       if(best){s.coreGun=.5;wound(s,best,13*might(s.lv)*(1+.6*rank(s,"coregun"))*1.05**(s.night-1),3);s.fx.push({k:"trace",x:C,y:s.g.cy-1.2,X:best.x,Y:best.y,t:0})}
     }
     const fast=haste(s);

@@ -8,7 +8,7 @@ const siegeHero=(()=>{
   const weapons={
     fist:{name:"拳",power:13,rest:.4,reach:1.45,pierce:2,note:"研究なしで使える。目の前の敵を殴る"},
     sword:{study:"arm1",name:"剣",power:20,rest:.42,reach:1.75,pierce:3,note:"前をなぎ払う。速く、扱いやすい"},
-    bow:{study:"arm2",name:"弓",power:24,rest:.62,reach:7,pierce:4,note:"遠くの敵を、一直線に4体まで貫く"},
+    bow:{study:"arm2",name:"弓",power:24,rest:.62,reach:5.5,pierce:4,note:"遠くの敵を、一直線に4体まで貫く"},
     hammer:{study:"arm3",name:"槌",power:50,rest:1.15,reach:1.7,pierce:99,note:"遅いが重い。装甲ごと砕き、まわりの敵の足を止める"},
     sickle:{study:"arm4",name:"鎌",power:22,rest:.72,reach:1.6,pierce:2,note:"まわりをすべて刈る。倒すたびに体力が少し戻る"}
   };
@@ -22,11 +22,11 @@ const siegeHero=(()=>{
     phoenix:{name:"紅蓮の再臨",wait:24,art:[1],note:"敵の群れで不死鳥が3回爆発する。自分の体力も20%戻る"},
     bombs:{name:"赤星空襲",wait:26,art:[4],note:"体力の多い敵から順に、5体を爆撃する"},
     orbit:{name:"星環防衛線",wait:24,art:["halo",true],note:"6秒間、光の輪が攻撃を防ぎ、近づく敵を焼く"},
-    siren:{name:"出撃サイレン",wait:28,art:["siren",true],note:"8秒間、まわり6マスの塔の攻撃が1.6倍速くなる"},
-    ration:{name:"前線の配給",wait:28,art:["ration",true],note:"自分の体力を40%、まわり5マスの施設を30%直す"}
+    siren:{name:"出撃サイレン",wait:28,art:["siren",true],note:"8秒間、まわり5マスの塔の攻撃が1.6倍速くなる"},
+    ration:{name:"前線の配給",wait:28,art:["ration",true],note:"自分の体力を40%、まわり4マスの施設を30%直す"}
   },slots=3,usual=["rush","dogs","frost"];
   const cleanSkills=v=>Array.isArray(v)?[...new Set(v.filter(k=>Object.hasOwn(skills,k)))].slice(0,slots):[...usual];
-  const pace=3.6,roll={time:.24,speed:11,rest:1.05,safe:.32},justTime=.3,bonusTime=3,blowRest=.55;
+  const pace=2.9,roll={time:.24,speed:11,rest:1.05,safe:.32},justTime=.3,bonusTime=3,blowRest=.55;
   // What each enemy does to the foreman: wind (warning time), r (size of the marked ground), hurt, from (how near it must be).
   const blows={yopi:[.62,.7,8,1.15],izumi:[.62,.7,8,1.15],fuse:[.62,.7,8,1.15],claw:[.5,.75,12,1.3],rice:[.8,.95,17,1.35],poison:[1,.85,10,4.4],water:[1.05,.95,13,4.8],chief:[1.25,2,34,3]};
   const far=new Set(["poison","water"]);
@@ -126,10 +126,10 @@ const siegeHero=(()=>{
     }else if(id==="phoenix"){h.hp=Math.min(h.max,h.hp+h.max*.2);h.acts.push({k:id,t:0,n:0,...at})}
     else if(id==="bombs"){const list=living(s).filter(o=>reachOf(o,h.x,h.y)<8.5).sort((a,b)=>b.hp-a.hp).slice(0,5).map(o=>({id:o.id,x:o.x,y:o.y}));h.acts.push({k:id,t:0,n:0,list})}
     else if(id==="orbit"){h.orbit=6;h.acts.push({k:id,t:0,n:0})}
-    else if(id==="siren"){h.siren=8;show(s,{k:"heroSiren",...at,r:6,life:.8})}
+    else if(id==="siren"){h.siren=8;show(s,{k:"heroSiren",...at,r:5,life:.8})}
     else{
-      h.hp=Math.min(h.max,h.hp+h.max*.4);for(const b of s.b)if(b&&Math.hypot(X(b.i)-h.x,Y(b.i)-h.y)<=5)b.hp=Math.min(b.max,b.hp+b.max*.3);
-      show(s,{k:"heroFeed",...at,r:5,life:.9});
+      h.hp=Math.min(h.max,h.hp+h.max*.4);for(const b of s.b)if(b&&Math.hypot(X(b.i)-h.x,Y(b.i)-h.y)<=4)b.hp=Math.min(b.max,b.hp+b.max*.3);
+      show(s,{k:"heroFeed",...at,r:4,life:.9});
     }
     s.events.push(["hero","skill",id]);return true;
   }
@@ -181,7 +181,7 @@ const siegeHero=(()=>{
   function carry(s,dt){
     const h=s.hero;
     for(const k in h.rest)if(h.rest[k]>0)h.rest[k]-=dt;spirit?.tick(s,dt);if(!h.out)return;
-    if(h.siren>0){h.siren-=dt;for(const b of s.b)if(b&&S.towers.includes(b.k)&&b.cd>0&&Math.hypot(X(b.i)-h.x,Y(b.i)-h.y)<=6)b.cd-=dt*.6}
+    if(h.siren>0){h.siren-=dt;for(const b of s.b)if(b&&S.towers.includes(b.k)&&b.cd>0&&Math.hypot(X(b.i)-h.x,Y(b.i)-h.y)<=5)b.cd-=dt*.6}
     if(h.orbit>0)h.orbit-=dt;
     if(h.rush){for(const o of living(s))if(!h.rush.includes(o.id)&&reachOf(o,h.x,h.y)<1.1){h.rush.push(o.id);hit(s,o,46)}if(h.roll<=0)h.rush=null}
     const list=h.acts;h.acts=[];for(const q of list){q.t+=dt;if(!goes[q.k](s,q,dt)&&h.out)h.acts.push(q)}
