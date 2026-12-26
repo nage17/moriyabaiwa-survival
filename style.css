@@ -32,6 +32,11 @@
 #protocols .protocol:disabled small{color:#aaa}
 .protocol:enabled:is(:hover,:focus-visible){border-color:white;box-shadow:0 0 18px #dd87ff,inset 0 0 22px #9832f9}
 .protocol:enabled:is(:hover,:focus-visible)::after,.charged:has(#intro:not([hidden]))::after{content:"";position:absolute;pointer-events:none;background:#eddcff;inset:0;clip-path:polygon(0 65%,24% 14%,22% 43%,56% 0,26% 34%,28% 6%);animation:spark .32s steps(3) infinite}
+#protocols .ex{grid-column:1/-1;background:linear-gradient(130deg,#6b1020,#1c0818);border-color:#ffc351;box-shadow:inset 0 0 13px #e0352f,0 0 8px #ff6a3c;text-shadow:2px 0 #d8322f,-1px 0 #ffb02e}
+#protocols .ex small{color:#ffe6b8}
+#protocols .ex span{display:inline-block}
+#breach.ex .protocol{border-color:#ffe2a8;box-shadow:0 0 0 3px #b3202c,0 6px 0 3px #4a0a14,inset 0 0 0 4px #7a1a22;background:repeating-linear-gradient(#5a1020 0 4px,#450b18 4px 8px)}
+#breach.ex .drops{grid-template-columns:minmax(0,420px);justify-content:center}
 #warning-line{font:12px/1.4 var(--mono);color:#e4baff;min-height:1.5em;margin:0 0 4px}
 .charged:has(#intro:not([hidden]))::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#e0baff 1px,transparent 2px) 0 0/97px 83px,radial-gradient(circle,#a060ed 1px,transparent 2px) 0 0/127px 117px;animation:drift 12s linear infinite;opacity:.5}
 .charged:has(#intro:not([hidden]))::after{inset:4% 0 auto;height:18%;opacity:.28;animation-duration:5s}

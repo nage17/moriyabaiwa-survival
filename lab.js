@@ -140,7 +140,7 @@ for(const [id,seconds] of exPractice){
 }
 const practiceMode=document.getElementById("practice-mode"),practiceTier=document.getElementById("practice-tier");
 function practiceRoster(current){
-  const profile=practiceMode.value,limit=+profile,ex=limit===1200,rush=limit===-1;
+  const profile=practiceMode.value,limit=+profile,gauntlet=limit===rushEx.limit,ex=limit===1200,rush=limit<0;
   practiceMode.parentElement.hidden=!labAllWeapons;
   practiceTier.parentElement.hidden=!profile;
   practiceTier.disabled=ex||rush;
@@ -154,10 +154,10 @@ function practiceRoster(current){
     if(labAllWeapons)labEnemy.append(exGroup);
   }else{
     const add=(id,time,label)=>{
-      const option=new Option(label+"　"+enemyTypes[id].name+(ex&&exPractice.has(String(id))?" EX":""),String(id));
+      const option=new Option(label+"　"+enemyTypes[id].name+((ex||gauntlet)&&exPractice.has(String(id))?" EX":""),String(id));
       option.dataset.time=time;labEnemy.add(option);
     };
-    if(rush)rushList.forEach((id,i)=>add(id,0,"第"+(i+1)+"戦"));
+    if(rush)(gauntlet?rushEx.list:rushList).forEach((id,i)=>add(id,0,"第"+(i+1)+"戦"));
     else{
       const order=tiers[practiceTier.value].order;
       for(let n=1;n<=(ex?9:limit?Math.floor((limit-1)/120):12);n++){
@@ -196,7 +196,7 @@ function labFields(){
   awaken.hidden=labAllWeapons||(!fusion&&!warrior&&!naito);
   awaken.textContent=fusion?"HP40％・激昂から開始":naito?"HP40％・"+naitoPhase+"から開始":"HP50％から開始";
   const front=["15","16","17","18","19","21","22","23","24"].includes(labEnemy.value);
-  const dummy=(practiceMode.value&&(enemyTypes[id]?.boss||practiceMode.value==="-1"))||isEx || front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
+  const dummy=(practiceMode.value&&(enemyTypes[id]?.boss||practiceMode.value<0))||isEx || front || warrior || labEnemy.value==="dummy" || labEnemy.value==="13";
   for(const field of [ui["lab-count"],ui["lab-delay"]]){
     field.disabled=dummy;
     field.parentElement.hidden=dummy;
@@ -207,11 +207,14 @@ function labFields(){
   }
   ui["lab-help"].textContent=labEnemy.value==="22"?"EX 18分の剣士。HP40%で覚醒、25%で秘奥義解禁。":labEnemy.value==="21"?"部員18体を召喚。HP・移動速度・攻撃力が通常の3倍。":labEnemy.value==="18"?"三竜を倒すと中央で合体します。":labEnemy.value==="19"?"撃破時に○か✖へ移動して解答します。":naito?"ハード相当のたいTと直接対決。専用BGM・再生阻害あり。":front?"1体で出現。残りHP40%で激昂します。":warrior?"一騎打ち。距離を取ると瞬間移動から専用技を発動。":labEnemy.value==="13"?"兄弟2体で登場。両方を倒すと再出現します。":dummy?"攻撃しない不死の的を1体設置。停止ボタンで再設定できます。":"最初に上限まで出現。撃破後は指定間隔で1体ずつ補充します。";
 }
-const sealSwitch=document.getElementById("seal-switch");
+const sealSwitch=document.getElementById("seal-switch"),rushExSwitch=document.getElementById("rush-ex-switch");
+rushExSwitch.onclick=()=>{showSealState(rushEx.force(!rushEx.open));refreshProtocol()};
 function showSealState(saved=true){
   document.getElementById("seal-state").textContent=(protocolOpen?"解放済み":"ロック中")+
     (saved?"":"（保存できないため今回のみ）");
   sealSwitch.textContent=protocolOpen?"両方を再ロック":"両方を解放";
+  document.getElementById("rush-ex-state").textContent=rushEx.name+"："+(rushEx.open?"解放済み":"ロック中")+(saved?"":"（保存できないため今回のみ）");
+  rushExSwitch.textContent=rushEx.name+(rushEx.open?"を再ロック":"を解放");
 }
 sealSwitch.onclick=()=>{
   protocolOpen=!protocolOpen;
@@ -220,6 +223,7 @@ sealSwitch.onclick=()=>{
   showSealState(saved);
   refreshProtocol();
 };
+document.getElementById("rush-ex-test").onclick=()=>{ui.lab.close();intro();playProtocol(false,true)};
 document.getElementById("seal-test").onclick=()=>{
   ui.lab.close();
   intro();
@@ -306,7 +310,7 @@ function startLabTest(tree){
   if(practice){config.count=1;config.delay=1}
   if(labAllWeapons&&practiceMode.value){
     Object.assign(config,{profile:practiceMode.value,tier:practiceTier.value,slot:labEnemy.selectedIndex,time:+labEnemy.selectedOptions[0].dataset.time});
-    if(enemyTypes[type].boss||config.profile==="-1")config.count=config.delay=1;
+    if(enemyTypes[type].boss||config.profile<0)config.count=config.delay=1;
   }
   config.tree=tree;
   ui.lab.close();
@@ -317,7 +321,7 @@ function startLabTest(tree){
 function initLab(config){
   if(config.profile){
     const limit=+config.profile;
-    Object.assign(run,{ex:limit===1200,rush:limit===-1,round:limit===-1?config.slot:0,endless:limit===0,limit,difficulty:config.tier,t:config.time,wave:limit===0?Math.floor(config.time/60):0});
+    Object.assign(run,{ex:limit===1200||limit===rushEx.limit,rush:limit<0,rushEx:limit===rushEx.limit,round:limit<0?config.slot:0,endless:limit===0,limit,difficulty:config.tier,t:config.time,wave:limit===0?Math.floor(config.time/60):0});
     if(limit>0)run.polarStop=config.time;
   }
   if(config.exPractice){

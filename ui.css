@@ -664,3 +664,7 @@ dialog::backdrop { background: #0b0a12d9 !important; }
 #crypt-art.on { animation: crypt-art 1.05s steps(21) both; }
 @keyframes crypt-art { 0% { opacity: 0; transform: scaleY(.1); } 14% { opacity: 1; transform: none; } 76% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scaleY(.1); } }
 @media (prefers-reduced-motion: reduce) { #crypt-art.on { animation-timing-function: step-end; } }
+/* BOSS RUSH EX: the card that trades an evolution for health. */
+.choice.aid { grid-column: 1 / -1; display: block; min-height: 0; padding: 0; background: #1d4038; border-color: #6fc7a4; text-align: left; }
+.choice.aid::before { content: none; }
+.choice.aid > span:last-child { display: block; padding: 9px 16px; }

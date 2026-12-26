@@ -429,5 +429,5 @@ const saga=(()=>{
   // Every scene by id, for the debug window. play([id],then,true) shows one without touching the record.
   const catalogue=()=>[...Object.keys(scenes).filter(id=>/^s\d/.test(id)).map(id=>["地上",id]),...diary.map((_,i)=>["日誌","d"+(i+1)]),
     ...["after","black","gate","road","final","end"].map(id=>["結末",id])].map(([group,id])=>({group,id,title:scene(id)[0]}));
-  return {unlock,catalogue,newJourney,get active(){return box.open},get hush(){return hush},get won(){return book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,ignite,camp,finalResult,shelf,mapCard,load};
+  return {unlock,catalogue,newJourney,get active(){return box.open},get hush(){return hush},get won(){if(!book)load();return !!book.won},ready,pages,hold,play,queue,enterStage,vaultOpened,blackSun,mainCleared,startFinal,ignite,camp,finalResult,shelf,mapCard,load};
 })();

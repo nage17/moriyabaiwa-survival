@@ -7,7 +7,7 @@ function polarTrack(p,a,d){
   return {x:p.x,y:p.y,aim:a,length:d};
 }
 function polarStart(e){
-  if(run.ex)run.polarStop=1080;
+  if(run.ex&&!run.rush)run.polarStop=1080;
   run.enemies=[e];run.exam=null;run.threats=[];run.waves=[];run.summons=0;
   e.trail=[];e.prev={x:e.x,y:e.y};e.fx=[];e.fire=1.25;e.turn=0;e.aim=wyrmAim(e,run.player);
   Object.assign(e,polarPoint(run.player,e.aim+Math.PI,155));

@@ -33,7 +33,8 @@ const medals=(()=>{
       ["t15","最終決戦の生還者","15分モードをクリアする",did("t15"),1],
       ["seal","封印を破りし者","ハードの15分モードをクリアする",did("seal"),1],
       ["endless","終わらない夜勤","エンドレスで10分生き延びる",()=>Math.floor(marathon()/60),10,"分"],
-      ["rush","ボスの天敵","BOSS RUSHを制覇する",did("rush"),1,"",()=>protocolOpen]]],
+      ["rush","ボスの天敵","BOSS RUSHを制覇する",did("rush"),1,"",()=>protocolOpen],
+      ["rushex","三つの門を越えし者","BOSS RUSH EXを制覇する",did("rushex"),1,"",()=>rushEx.open]]],
     ["工区対抗戦",[
       ["cpu1","見習い工区長","CPU戦の1対1で「新米」に勝つ",()=>whole(yard().wins?.easy),1],
       ["cpu2","熟練工区長","CPU戦の1対1で「熟練」に勝つ",()=>whole(yard().wins?.normal),1],
@@ -60,7 +61,7 @@ const medals=(()=>{
   {
     const v=read(key);me.name=tidy(typeof v.name==="string"?v.name:"");
     for(const id of byId.keys())if(v.got?.[id])me.got[id]=1;
-    for(const k of ["lives","forge","dodge","eight","sun","t15","seal","rush","full","horde","coop","rescue","net"])me.n[k]=whole(v.n?.[k]);
+    for(const k of ["lives","forge","dodge","eight","sun","t15","seal","rush","rushex","full","horde","coop","rescue","net"])me.n[k]=whole(v.n?.[k]);
     if(me.got[v.title])me.title=v.title;
   }
 
@@ -91,7 +92,7 @@ const medals=(()=>{
   function stage(o,win){if(o.practice)return;proof(o.bag);if(win&&o.i===15&&o.lives>=2)best("lives",1)}
   function timed(win){
     if(!win||run.lab)return;
-    if(run.limit===900&&!run.rush)best("t15",1);if(run.sealVictory)best("seal",1);if(run.rush)best("rush",1);
+    if(run.limit===900&&!run.rush)best("t15",1);if(run.sealVictory)best("seal",1);if(run.rush)best(run.rushEx?"rushex":"rush",1);
     if(run.partner){add("coop");coop.conn?.open&&coop.conn.send({medal:"coop"})}else review();
   }
   // Only these two reach a guest from the host's battlefield.

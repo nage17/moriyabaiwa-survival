@@ -1,6 +1,8 @@
 "use strict";
 const rushList=[3,4,8,21,5,6,9,7,10,11,13,15,16,19,12,18,14,17];
 const exList=[7,11,13,16,15,19,12,18,22];
+// The running rush: BOSS RUSH EX brings its own list.
+const rushOrder=()=>run?.rushEx?rushEx.list:rushList;
 function extraId(index,weapon){
   return Object.keys(starterLabels).filter(id=>id!=="random"&&id!==weapon)[index-extraStart];
 }
@@ -29,15 +31,17 @@ function rushSkill(index){
     while(skill[kind]<5)applySkill(p,{index,kind});
   }
   skill.evolved=true;
-  p.hp=run.round<9?p.maxHp:hp;
+  p.hp=run.round<9&&!run.rushEx?p.maxHp:hp;
   updateSkillBar();
 }
 function rushSpawn(){
-  const id=rushList[run.round];
+  const id=rushOrder()[run.round];
   run.cue=null;
   run.exam=null;
   run.player.hurt=1;
   run.player.x=run.player.y=0;
+  // From here on the EX bosses fight without the walls of the yard, as they do in EX MODE.
+  if(run.rushEx&&id===23)run.finalBattle=true;
   if(id===17){
     run.finalBattle=true;
     beginFinale();
@@ -45,16 +49,17 @@ function rushSpawn(){
     spawnEnemy(id,230);
     if(enemyTypes[id].boss&&id!==14)bossCue(run.enemies.at(-1),"enter");
   }
-  announce("BOSS RUSH　"+(run.round+1)+" / "+rushList.length+"　"+enemyTypes[id].name,2);
+  announce(run.rushEx?rushEx.title(run.round)+"　"+rushEx.boss(id):"BOSS RUSH　"+(run.round+1)+" / "+rushList.length+"　"+enemyTypes[id].name,2);
 }
 function rushReward(){
-  if(run.enemies.length||run.wyrms||run.fall)return;
+  if(run.enemies.length||run.wyrms||run.fall||run.guard||run.morph||run.exam)return;
   const p=run.player;
-  if(run.round<9)p.hp=p.maxHp;
-  if(run.round===rushList.length-1)return finish(true);
+  if(run.round<9&&!run.rushEx)p.hp=p.maxHp;
+  if(run.round===rushOrder().length-1)return finish(true);
   for(const k of ["threats","waves","bullets","effects","spells","tools","embers","decals","gems"])run[k]=[];
   run.dive=null;
   if(p.resonance)p.resonance.fx=[];
+  if(run.rushEx)return rushEx.won();
   p.level++;
   const pool=p.skills.flatMap((s,i)=>s.evolved?[]:[i]);
   run.offer=[];
@@ -77,7 +82,7 @@ let protocolOpen=false,protocolPlaying=false,protocolMusic=false;
 try{protocolOpen=localStorage.getItem(sealKey)==="1"}catch{}
 const protocolNames=["EX MODE","BOSS RUSH"];
 const protocolInfo=["真・最終古代兵器","連戦プロトコル"];
-const protocolWarnings=["警告：生存確率 0.01%未満。後悔しても知りません","警告：連続戦闘プロトコル起動。装備を構築せよ"];
+const protocolWarnings=["警告：生存確率 0.01%未満。後悔しても知りません","警告：連続戦闘プロトコル起動。装備を構築せよ","警告：EXボス全員が待機中。門を越えるまで、HPは全回復しない"];
 const protocols=document.getElementById("protocols"),warningLine=document.getElementById("warning-line");
 let typing;
 function warnProtocol(i){
@@ -90,7 +95,7 @@ function warnProtocol(i){
   },28);
 }
 function refreshProtocol(){
-  protocols.classList.toggle("released",protocolOpen);
+  protocols.classList.toggle("released",protocolOpen||rushEx.open);
   document.getElementById("overlay").classList.toggle("charged",protocolOpen);
   warnProtocol(-1);
   warningLine.hidden=false;
@@ -106,6 +111,13 @@ function refreshProtocol(){
     b.onmouseleave=b.onblur=()=>{if(protocolOpen)warnProtocol(-1)};
     protocols.append(b);
   });
+  const b=button(protocolOpen||rushEx.open?rushEx.name:"???","protocol ex",()=>startGame(false,resolveStarter(),null,rushEx.limit)),sub=document.createElement("small");
+  if(rushEx.open)sub.textContent="全"+rushEx.list.length+"戦・EXボス・全武器解禁";
+  else for(const text of ["開放条件",...rushEx.steps().map(([text,done])=>(done?"✓ ":"□ ")+text)]){const part=document.createElement("span");part.textContent=text+"　";sub.append(part)}
+  b.append(sub);b.disabled=!rushEx.open;
+  b.onmouseenter=b.onfocus=()=>{if(rushEx.open)warnProtocol(2)};
+  b.onmouseleave=b.onblur=()=>{if(rushEx.open)warnProtocol(-1)};
+  protocols.append(b);
 }
 function sealLettering(node){
   const font={N:"9ddbb99",E:"f88e88f",W:"9999ff9",M:"9ff9999",O:"6999996",D:"e99999e",S:"788611e",U:"9999996",L:"888888f",C:"7888887",K:"99aca99"};
@@ -124,12 +136,15 @@ function sealLettering(node){
   }
   node.style.backgroundImage="url("+canvas.toDataURL()+")";
 }
-function playProtocol(real=false){
+// ex: the seal of BOSS RUSH EX, which has a single card.
+function playProtocol(real=false,ex=false){
   if(protocolPlaying)return;
   protocolPlaying=true;
   if(real){
-    protocolOpen=true;
-    try{localStorage.setItem(sealKey,"1")}catch{}
+    if(!ex){
+      protocolOpen=true;
+      try{localStorage.setItem(sealKey,"1")}catch{}
+    }
     protocolMusic=true;
   }
   const root=document.createElement("div");
@@ -137,18 +152,19 @@ function playProtocol(real=false){
   root.setAttribute("role","dialog");
   root.setAttribute("aria-modal","true");
   root.innerHTML='<canvas></canvas><section><b>WARNING: UNKNOWN DATA DETECTED</b><pre></pre><div class="drops"></div><strong>NEW MODES UNLOCKED</strong><small></small></section>';
+  if(ex){root.classList.add("ex");root.querySelector("strong").textContent="NEW MODE UNLOCKED"}
   document.body.append(root);
   sealLettering(root.querySelector("strong"));
   const old=document.activeElement,overlay=document.getElementById("overlay");
   overlay.inert=true;
   const c=root.querySelector("canvas"),g=c.getContext("2d"),log=root.querySelector("pre");
   const drops=root.querySelector(".drops");
-  const cards=protocolNames.map((name,i)=>{
+  const cards=(ex?[rushEx.name]:protocolNames).map((name,i)=>{
     const b=button(name,"protocol",ev=>{
       if(!ready||!real||coop.peer)return;
-      ev.stopPropagation();close();startGame(false,resolveStarter(),null,i?-1:1200);
+      ev.stopPropagation();close();startGame(false,resolveStarter(),null,ex?rushEx.limit:i?-1:1200);
     });
-    b.innerHTML=name+"<br>－"+protocolInfo[i]+"－<small>"+(i?"休む暇なき歴代ボス連戦":"不可能レベルの極限戦闘")+"</small>";
+    b.innerHTML=name+"<br>－"+(ex?"三つの門":protocolInfo[i])+"－<small>"+(ex?"EXボス"+rushEx.list.length+"連戦":i?"休む暇なき歴代ボス連戦":"不可能レベルの極限戦闘")+"</small>";
     b.disabled=true;drops.append(b);return b;
   });
   const begin=performance.now();
@@ -237,11 +253,11 @@ function playProtocol(real=false){
     if(age>=0){
       if(!reduced&&age<.16){g.globalAlpha=.8-age*5;box(0,0,w,h,"#edd4ff");g.globalAlpha=1}
       burst(x,y,age,span);
-      for(let i=0;i<2;i++){
+      for(let i=0;i<cards.length;i++){
         const hit=age-.31-i*.38;
         if(hit>=0&&impacts===i){impacts++;sample("shock",.24);playTone(i?138:98,.16,"triangle")}
         const vertical=innerWidth<=520;
-        burst(vertical?x:x+(i?1:-1)*Math.min(x*.48,180/scale),y+(vertical?(i?9:-32):-12),hit,Math.min(125,span*.78));
+        burst(vertical||ex?x:x+(i?1:-1)*Math.min(x*.48,180/scale),y+(vertical?(i?9:-32):-12),hit,Math.min(125,span*.78));
       }
       burst(x,y+22,t-3.82,94);
     }
