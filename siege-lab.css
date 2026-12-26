@@ -1,6 +1,6 @@
 @charset "UTF-8";
 /* 工区対抗戦: the research chart, a dark sheet over the whole yard. */
-#siege-sheet[data-kind=study] { inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: clip; background: #0e0d17e8; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#siege-sheet[data-kind=study] { inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: clip; background: #0e0d17f2; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #siege-sheet[data-kind=study][open] { display: block; }
 #siege-sheet[data-kind=study]::backdrop { background: none !important; }
 #siege-sheet[data-kind=study] > header { display: none; }
@@ -9,9 +9,9 @@
 .lb-plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; } .lb-plane.glide { transition: transform .22s ease-out; }
 .lb-plane svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 /* Pipes: dark while closed, brass when open, running with light once studied. */
-.lb-plane line { stroke: #07060d; stroke-width: 9; } .lb-plane .pipe { stroke: #3d3a4b; stroke-width: 4; }
-.lb-plane .pipe[data-state=hub] { stroke: #8c6a4b; } .lb-plane .pipe:is([data-state=go], [data-state=wait]) { stroke: #7d6049; }
-.lb-plane .pipe[data-state=done] { stroke: #5fe0c4; stroke-width: 5; stroke-dasharray: 10 4; animation: lb-run 1s linear infinite; } @keyframes lb-run { to { stroke-dashoffset: 14; } }
+.lb-plane line { stroke: #07060d; stroke-width: 7; } .lb-plane .pipe { stroke: #34313f; stroke-width: 3; }
+.lb-plane .pipe[data-state=hub] { stroke: #6d5442; } .lb-plane .pipe:is([data-state=go], [data-state=wait]) { stroke: #5d4a40; }
+.lb-plane .pipe[data-state=done] { stroke: #45b39d; stroke-width: 4; }
 #siege-sheet .lb-node { position: absolute; width: var(--s); height: var(--s); min-height: 0; margin: 0; padding: 0; transform: translate(-50%, -50%); background: none; border: 0; box-shadow: none; filter: none; touch-action: none; overflow: visible; --rim: #4d4a5c; --fill-a: #1b1a27; }
 #siege-sheet .lb-node:is(:hover, :focus-visible, [data-on=true]) { z-index: 3; outline: none; }
 #siege-sheet .lb-face, #siege-sheet .lb-face::before { clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%); }
@@ -23,18 +23,23 @@
 #siege-sheet .lb-node[data-kind=root] { --rim: #ffd182; --fill-a: #5a1c22; } .lb-face .star { position: absolute; width: 88%; height: 88%; }
 #siege-sheet .lb-node[data-kind=root] canvas { width: 46%; height: 46%; filter: drop-shadow(0 0 3px #0b0a14) drop-shadow(0 0 3px #0b0a14); }
 #siege-sheet .lb-node[data-state=done] { --rim: #5fe0c4; --fill-a: #17544f; }
-#siege-sheet .lb-node[data-state=go] { --rim: #ffd182; --fill-a: #63351f; }
-#siege-sheet .lb-node[data-state=wait] { --rim: #9a7350; --fill-a: linear-gradient(0deg, #5a3a26 var(--fill, 0%), #221f2c 0); } .lb-node[data-state=wait] .lb-face canvas { opacity: .85; }
+#siege-sheet .lb-node[data-state=go] { --rim: #e0b06a; --fill-a: #3a2a26; }
+#siege-sheet .lb-node[data-state=wait] { --rim: #6f5a4c; --fill-a: linear-gradient(0deg, #46342c var(--fill, 0%), #1f1d28 0); } .lb-node[data-state=wait] .lb-face canvas { opacity: .85; }
 #siege-sheet .lb-node[data-state=shut] .lb-face canvas { filter: grayscale(1) brightness(.75); } .lb-node[data-state=shut] .lb-sign { opacity: .55; }
-.lb-node[data-state=go] .lb-face { animation: lb-glow 1.4s steps(4) infinite alternate; } @keyframes lb-glow { to { background: #fff6c9; } }
+/* Only the open branch tells names, points and steps. The others stay quiet pictures. */
+#siege-sheet .lb-view:not([data-branch=""]) .lb-node[data-in=false] { opacity: .3; } #siege-sheet .lb-view .lb-node[data-in=false]:is(:hover, :focus-visible) { opacity: 1; }
+.lb-view:not([data-branch=""]) line[data-in=false] { opacity: .35; }
+#siege-sheet .lb-node[data-kind=study][data-in=false] :is(em, .lb-pips), #siege-sheet .lb-node[data-kind=study][data-in=false] .lb-sign { display: none; }
+#siege-sheet .lb-view[data-far=true] .lb-node[data-kind=hub] small { font-size: 24px; line-height: 30px; top: calc(100% + 2px); } #siege-sheet .lb-view[data-far=true] .lb-node[data-kind=hub] em { font-size: 22px; line-height: 28px; min-width: 32px; }
+#siege-sheet .lb-view[data-far=true] .lb-node[data-kind=study]:hover small { font-size: 24px; line-height: 30px; }
 #siege-sheet .lb-node::before { content: ""; position: absolute; inset: -7px; border: 3px solid transparent; pointer-events: none; }
 #siege-sheet .lb-node[data-on=true]::before { border-color: #fff9e6; clip-path: polygon(0 0, 30% 0, 30% 100%, 0 100%, 0 70%, 100% 70%, 100% 100%, 70% 100%, 70% 0, 100% 0, 100% 30%, 0 30%); }
 #siege-sheet .lb-node:hover .lb-face { filter: brightness(1.2); }
 #siege-sheet .lb-node em { position: absolute; left: -8px; top: -7px; min-width: 22px; padding: 0 4px; font-style: normal; font-size: 13px; line-height: 17px; text-align: center; color: #cfc4c0; background: #0b0a14; border: 1px solid #4d4a5c; text-shadow: none; } #siege-sheet .lb-node em:empty { display: none; }
 #siege-sheet .lb-node[data-state=go] em { color: #331816; background: #ffd182; border-color: #fff8c8; } #siege-sheet .lb-node[data-kind=hub] em { left: auto; right: -8px; color: #0e2a22; background: #8dffb0; border-color: #0b0a14; }
 #siege-sheet .lb-pips { position: absolute; left: 0; right: 0; bottom: -7px; display: flex; justify-content: center; gap: 2px; } .lb-pips i { width: 8px; height: 8px; background: #0b0a14; border: 1px solid #8f7a55; box-sizing: border-box; } .lb-pips .on { background: #5fe0c4; border-color: #d8fff4; }
-#siege-sheet .lb-node small { position: absolute; left: 50%; top: calc(100% + 5px); display: none; width: max-content; padding: 0 5px; transform: translateX(-50%); font-size: 13px; line-height: 18px; color: #fff0d1; background: #0b0a14d9; pointer-events: none; }
-#siege-sheet :is(.lb-node[data-kind=hub], .lb-view[data-near=true] .lb-node, .lb-node:is(:hover, [data-on=true])) small { display: block; } #siege-sheet .lb-node[data-kind=hub] small { top: calc(100% - 4px); color: #ffd182; }
+#siege-sheet .lb-node small { position: absolute; left: 50%; top: calc(100% + 7px); display: none; width: max-content; padding: 0 5px; transform: translateX(-50%); font-size: 13px; line-height: 18px; color: #fff0d1; background: #0b0a14d9; pointer-events: none; }
+#siege-sheet :is(.lb-node[data-kind=hub], .lb-node[data-in=true], .lb-node:hover) small { display: block; } #siege-sheet .lb-node[data-kind=hub] small { top: calc(100% + 1px); font-size: 15px; line-height: 20px; color: #ffd182; }
 .lb-node.got .lb-face { animation: lb-got .5s steps(6); } @keyframes lb-got { 0% { filter: brightness(4); transform: scale(1.35); } } .lb-node.no { animation: lb-no .25s steps(4); } @keyframes lb-no { 25%, 75% { margin-left: -5px; } 50% { margin-left: 5px; } }
 .lb-node.seek .lb-face { filter: drop-shadow(0 0 6px #8cf3d0); }
 /* Edges */
@@ -54,6 +59,7 @@
 #siege-sheet .lb-go[hidden] { display: none; }
 @media (max-width: 1040px), (max-height: 539px) { #siege-sheet .lb-nav { display: none; } }
 @media (max-width: 759px) {
+  #siege-sheet .lb-node[data-kind=study] small { font-size: 16px; line-height: 20px; } #siege-sheet .lb-node[data-kind=hub] small { font-size: 18px; line-height: 23px; } #siege-sheet .lb-node em { font-size: 16px; line-height: 20px; }
   #siege-sheet .lb-bar { gap: 8px; } #siege-sheet .lb-bar h2, #siege-sheet .lb-net { display: none; } #siege-sheet .lb-next { font-size: 14px; padding: 2px 8px; }
   #siege-sheet .lb-card { grid-template-columns: 48px minmax(0, 1fr); padding: 9px 11px; bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); min-height: 158px; align-content: start; } .lb-art { width: 48px; height: 48px; grid-row: 1 / 3; align-self: start; } #siege-sheet .lb-card > small { grid-column: 1 / -1; } #siege-sheet .lb-go { grid-column: 1 / -1; grid-row: auto; min-height: 48px; margin-top: 5px; }
   #siege-sheet .lb-zoom { top: calc(66px + env(safe-area-inset-top)); right: 8px; transform: none; }
