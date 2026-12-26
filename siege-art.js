@@ -53,9 +53,21 @@ const siegeArt=(()=>{
     if(!deep||g!==front)return;let f=flats.get(c);if(!f){f=document.createElement("canvas");f.width=c.width;f.height=c.height;const q=f.getContext("2d");q.fillStyle="rgb(128,128,0)";q.fillRect(0,0,f.width,f.height);q.globalCompositeOperation="destination-in";q.drawImage(c,0,0);flats.set(c,f)}
     align(g);deep.imageSmoothingEnabled=true;deep.drawImage(f,x,y,w,h);
   }
+  // At 最大 the clouds are not painted here: siege-lux.js only learns where they lie. False when it is not at work.
+  const above=g=>{if(!deep?.fog||g!==front)return null;const m=g.getTransform();deep.fog.setTransform(m.a/4,m.b/4,m.c/4,m.d/4,m.e/4,m.f/4);return deep.fog};
+  function cloud(g,c,x,y,w,h){const q=above(g);if(q)q.drawImage(c,x,y,w,h);return !!q}
   // From x, y: only the lowest part of a picture, 0 to 1.
+  // Seen from above the middle of the screen, what stands high leans a little outward, as before a real camera.
+  const FAR=3200;
   function rich1(g,name,x,y,k=1,part=1){
     const u=big(name);
+    if(deep&&g===front){
+      const m=g.getTransform();g.setTransform(m.a,m.b,m.c+(g.canvas.width/2-m.a*x-m.c*y-m.e)/FAR,m.d+(g.canvas.height/2-m.b*x-m.d*y-m.f)/FAR,0,0);
+      const n=g.getTransform(),a=m.a*x+m.c*y+m.e,b=m.b*x+m.d*y+m.f;g.setTransform(n.a,n.b,n.c,n.d,a-n.a*x-n.c*y,b-n.b*x-n.d*y);rich2(g,u,name,x,y,k,part);g.setTransform(m);return;
+    }
+    rich2(g,u,name,x,y,k,part);
+  }
+  function rich2(g,u,name,x,y,k,part){
     const p=(rich.base.map[name]?rich.base:rich.ranks).pages[u[0]],h=u[4]*part,t=u[4]-h,d=near?0:1,q=d?.5:1;
     g.drawImage(p[d],u[1]*q,(u[2]+t)*q,u[3]*q,h*q,x-u[5]*k,y+(t/2-u[6])*k,u[3]/2*k,h/2*k);if(deep)trace(g,name,x,y,k,part);
   }
@@ -581,5 +593,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!own(k)&&!src.done)(src.painted||=[]).push(draw);return c}
-  return {auras,Z,quality,fresh,traces,ground,within,without,flatten,get rich(){return !!rich},get dense(){return U},soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {auras,Z,quality,fresh,traces,ground,cloud,within,without,flatten,get rich(){return !!rich},get dense(){return U},soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
 })();

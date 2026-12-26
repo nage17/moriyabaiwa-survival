@@ -436,7 +436,9 @@
 #siege .sg-tools button kbd { position: absolute; display: none; right: 1px; top: 1px; }
 #siege .sg-group.hot { background: #24405cf2; border-color: #8cf3d0; } #siege .sg-group.hot button kbd { display: block; } #siege .sg-group.hot h3 kbd { background: #8cf3d0; }
 /* A building is chosen: the yard darkens at its edges, the rack steps back. */
-.sg-veil { inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: radial-gradient(ellipse at 50% 45%, #0000 35%, #060812b0 100%); } #siege[data-chosen=true] .sg-veil { opacity: 1; }
+.sg-veil { inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: radial-gradient(ellipse at 50% 45%, #0000 35%, #060812b0 100%); }
+/* 最大 has a sun and a moon of its own: nothing may make the middle of the screen look lit. */
+#siege[data-look="3"] .sg-veil { background: none; } #siege[data-chosen=true] .sg-veil { opacity: 1; }
 #siege[data-chosen=true] .sg-tools { opacity: .22; pointer-events: none; }
 .sg-plot { inset: 0; z-index: 3; pointer-events: none; } .sg-plot > * { position: absolute; left: 50%; transform: translateX(-50%); }
 .sg-plot :is(.sg-name, .sg-life, .sg-role, section) { pointer-events: auto; }

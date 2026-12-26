@@ -150,7 +150,7 @@ const siegeGame=(()=>{
   // Dots always land on whole screen dots, so the steps are whole numbers.
   const steps=()=>[.25,.375,.5,.625,.75,1,1.25,1.5,1.75,2,2.5,3,4].filter(z=>{const cell=z*Z/dpr;return cell>=26&&cell<=232});
   function fit(){
-    if(!dom?.root.open)return;
+    if(!dom?.root.open)return;landed();
     const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;
     // Beyond two dots per point, or on a very large screen, more dots cost a lot and show nothing.
     // 低 draws few dots, so that at the usual size one dot of the art is one dot of the canvas; the browser enlarges the rest.
@@ -163,7 +163,7 @@ const siegeGame=(()=>{
   // Any plot, up to the corners of the map, can be brought to the middle of the screen.
   function hold(){cam.x=clamp(cam.x,0,wide());cam.y=clamp(cam.y,0,tall())}
   function zoom(dir,cx,cy){
-    if(!dom)return;const list=steps(),from=goal?.z??cam.z,n=clamp(list.indexOf(from)+dir,0,list.length-1),z=list[n]??from;if(z===from)return;
+    if(!dom)return;landed();const list=steps(),from=goal?.z??cam.z,n=clamp(list.indexOf(from)+dir,0,list.length-1),z=list[n]??from;if(z===from)return;
     const w=dom.view.width,h=dom.view.height,px=cx==null?w/2:cx*dpr,py=cy==null?h/2:cy*dpr,wx=cam.x+(px-w/2)/cam.z,wy=cam.y+(py-h/2)/cam.z;
     goal={z,wx,wy,px,py};
   }
@@ -329,7 +329,7 @@ const siegeGame=(()=>{
     for(const y of yards)if(!solo)y.s.rivals=yards.filter(o=>o.team!==y.team&&(!pair||o.oy===y.oy)).map(o=>o.s);
     for(const y of yards)y.s.yard=n=>yards.find(o=>o.seat===n)?.s;
     my.s.hero=F.clean(my.s.hero);my.s.hero.skills=[...bag.skills];my.s.hero.who=typeof siegeAvatar==="undefined"?0:siegeAvatar.mine;F.arm(my.s,bag.weapon);stickAt=null;d.stick.hidden=true;
-    cur=my.s.g.core;aimed=false;chosen=-1;wand="";shopping=false;d.root.dataset.shop=d.root.dataset.chosen="false";turn(shelf);desk=false;plan={view:"attack",more:false};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;match.stamps=new Map();match.said=[];d.talk.replaceChildren();ranges=0;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;centre(cur);
+    cur=my.s.g.core;aimed=false;chosen=-1;wand="";shopping=false;d.root.dataset.shop=d.root.dataset.chosen="false";turn(shelf);desk=false;plan={view:"attack",more:false};d.board.hidden=d.pact.hidden=true;aiding=false;flagging="";match.flights=[];match.flags=[];match.loaded=-99;match.flagged=0;match.stamps=new Map();match.said=[];d.talk.replaceChildren();ranges=0;over="";clock=0;last=performance.now();bits.length=0;cam.fresh=true;fall=null;centre(cur);
     d.root.dataset.mode=solo?"solo":net?"net":"cpu";d.root.dataset.pair=String(pair);d.plot.hidden=true;d.map.width=(solo?N:N+FAR)*DOT;d.map.height=match.rows*DOT;d.squad.dataset.v="";
     for(const [box,team] of [[d.me,0],[d.foe,1]])box.rows.forEach((r,n)=>{r.y=yards.filter(y=>y.team===team).sort((a,b)=>a.oy-b.oy)[n];r.r.hidden=!r.y;if(r.y)r.p.setAttribute("aria-label",r.y.name+"の本部の体力")});
     if(d.sheet.open)shut();
@@ -408,7 +408,7 @@ const siegeGame=(()=>{
     if(match?.net)soft=clamp((now-match.start)/1000/S.STEP-match.steps,0,1);
     if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.men)if(f.X!=null){if(Math.hypot(f.X-f.x,f.Y-f.y)>.06)f.step+=dt*1.3;else f.step=0;f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3);F.glide(y.s,dt)}
     if(!match)return;
-    glide(dt);if(fighting()&&!waiting())follow(dt);else if(held.size&&!waiting()){goal=null;const v=dt*700*dpr/cam.z;for(const k of held)if(moves[k]){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
+    descend(now/1000);glide(dt);if(fighting()&&!waiting())follow(dt);else if(held.size&&!waiting()){goal=null;const v=dt*700*dpr/cam.z;for(const k of held)if(moves[k]){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
     drift(dt);if(now-hudAt>(look?90:180)||dom.told!==tool+chosen){hudAt=now;dom.low=dom.dock.offsetHeight;dom.told=tool+chosen;hud(now)}draw(now/1000);requestAnimationFrame(loop);
   }
   // Online, both yards follow the wall clock, even in a tab that is not in front.
@@ -1204,6 +1204,7 @@ const siegeGame=(()=>{
       if(button===0&&(boxing()||e.shiftKey&&mouse&&S.kinds[tool])){stroke.box=true;stroke.paint=false;stroke.first=nearCell(e.clientX,e.clientY)}
       if(button===0){cur=i;aimed=i>=0}
     });
+    v.addEventListener("pointerdown",landed,{capture:true});
     const spread=()=>{const [a,b]=[...down.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])},middle=()=>{const [a,b]=[...down.values()];return [(a[0]+b[0])/2,(a[1]+b[1])/2]};
     v.addEventListener("pointermove",e=>{
       if(stickAt?.id===e.pointerId){const dx=e.clientX-stickAt.sx,dy=e.clientY-stickAt.sy,n=Math.hypot(dx,dy),k=n<8?0:Math.min(1,n/46)/n;stickAt.x=dx*k;stickAt.y=dy*k;stickAt.moved||=n>12;showStick();return}
@@ -1636,6 +1637,16 @@ const siegeGame=(()=>{
   const chimneys={shells:[19,-70],rounds:[20,-54],power:[-13,-52]},lamps={mine:["#ec7cf0",16,-8,52],shells:["#ff8a30",-14,2,80],rounds:["#ffb040",-8,-4,56],lab:["#50ffb8",0,-20,86],power:["#7fe0ff",0,4,70],camp:["#a050ff",0,-18,120],tesla:["#54a8ff",0,-52,96],shield:["#6cffe0",0,-26,96],lamp:["#ffe08a",0,-38,240],laser:["#ff9a40",0,-16,70],altar:["#c060ff",0,-20,150],relay:["#6cdcff",0,-58,90],cannon:["#ffb060",0,-4,44],gun:["#ffb060",0,-4,44],coal:["#ffc060",-8,-14,44],paddy:["#ffd080",2,-6,44]};
 
   const dusk=s=>s.phase!=="night"?0:s.mirror?1:Math.min(1,(S.nightLength-s.timer)/2.5,Math.max(0,s.timer)/2.5);
+  // How long the day or the night has lasted, and what is left of it.
+  function hour(s){const key=s.phase+s.night;if(match.hour?.key!==key)match.hour={key,full:s.timer};const h=match.hour;h.full=Math.max(h.full,s.timer);return {night:s.phase==="night",gone:h.full-s.timer,left:s.free&&s.phase==="day"?Infinity:Math.max(0,s.timer)}}
+  // 最大 opens a match by coming down through the clouds to the headquarters. Any touch ends it.
+  const FALL=3.4;let fall=null;
+  function arrive(time){
+    if(match.arrived==null){match.arrived=true;if(performance.now()-match.start<6000&&!goal&&!matchMedia("(prefers-reduced-motion: reduce)").matches)fall={from:time,z:cam.z}}
+    return fall?Math.max(0,1-(time-fall.from)/(FALL*.75)):0;
+  }
+  function descend(time){if(!fall)return;const t=(time-fall.from)/FALL;if(t>=1||goal||fighting()||held.size){landed();return}const k=1-(1-Math.max(0,t))**3;cam.z=fall.z*(.6+.4*k);hold()}
+  function landed(){if(fall){cam.z=fall.z;fall=null;hold()}}
   function draw(time=performance.now()/1000){
     if(!match||!dom)return;
     const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=dom.sheet.open?50:12;A.far(z<=.55,z);
@@ -1654,9 +1665,11 @@ const siegeGame=(()=>{
     for(const b of bits){const a=1-b.t/b.life;if(b.smoke)A.put(g,"puff"+Math.min(7,Math.floor(b.t/b.life*8)),b.x,b.y,b.z);else{g.globalAlpha=Math.min(1,a*2);g.fillStyle=b.c;g.fillRect(Math.round(b.x),Math.round(b.y),b.z,b.z)}}g.globalAlpha=1;
     A.traces(g,null);
     if(deep&&!match.solo)for(const y of match.yards)if(!y.team)for(const r of y.s.spans)for(const x of [N*Z+14,(N+BANK)*Z-14])light(x,(r+y.oy)*Z-22,150,"#ffc070",.8);
-    if(deep&&siegeLux.paint(g,{ox,oy,z,time,dusk:dusk(match.me),lights}));
+    if(deep&&siegeLux.paint(g,{ox,oy,z,time,...hour(match.me),kind:match.me.style,map:[wide(),tall()],cover:arrive(time),lights}));
     else if(look)glowing(g,time,W,V,ox,oy);
     else{const n=dusk(match.me);if(n){g.setTransform(1,0,0,1,0,0);g.globalAlpha=.42*n;g.fillStyle="#1c2466";g.fillRect(0,0,W,V);g.globalAlpha=1}}
+    // Still among the clouds: no marks yet.
+    if(fall&&time-fall.from<FALL*.45){A.far(false);return}
     signs(g,time);if(match.pair)flags(g,time);A.far(false);ahead();
     const s=match.me,v=at(0,match.my.oy);
     if(!s.free&&!s.over&&(s.phase==="day"||s.timer>S.nightLength-5)&&cam.x<FAR*Z)gates(g,s,time,...v);
@@ -1853,7 +1866,7 @@ const siegeGame=(()=>{
     }
     for(const e of s.fx)if(e.t>=0)effect(g,e,o,glow);
     if(o.fell<Infinity||s.mirror){for(const e of s.fx)if(o.kind==="net"||o.fell<Infinity)e.t+=dt;s.fx=s.fx.filter(e=>e.t<(e.life||.75))}
-    if(!s.free&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;const all=clouds(s),mist=torch?lantern(all,torch,HT):all;if(look){g.drawImage(mist,0,0,WD,HT);A.flatten(g,all,0,0,WD,HT)}else veil(g,mist,all.thick,vx,vy,vw,vh);g.imageSmoothingEnabled=soft}
+    if(!s.free&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;const all=clouds(s),mist=torch?lantern(all,torch,HT):all;if(look){if(!A.cloud(g,mist,0,0,WD,HT))g.drawImage(mist,0,0,WD,HT);A.flatten(g,all,0,0,WD,HT)}else veil(g,mist,all.thick,vx,vy,vw,vh);g.imageSmoothingEnabled=soft}
     A.without(g);g.restore();
   }
   // Ground a boss is about to strike: it fills up until the blow falls.
