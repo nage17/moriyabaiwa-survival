@@ -552,6 +552,8 @@ const siegeArt=(()=>{
     g.globalAlpha=1;const veiled=f.cry==="smoke"&&!(f.veil<=0);if(veiled)g.globalAlpha=.5;
     g.save();g.translate(x,foot-hop);g.rotate(Math.sin(walk)*.07);if(!air){const q=Math.sin(walk*2)*.035;g.scale(1+q,1-q)}
     let tall=h*1.35;
+    // Every third small one carries the banner of its army on its back.
+    if(f.id%3===0&&d.size<1.2){const top=-h*1.5,c=f.sent?glow[team]:"#b3202e",w=plain?0:Math.round(Math.sin(time*5+f.id)*2);g.fillStyle="#2a1c18";g.fillRect(-h*.3,top,3,h*1.3);g.fillStyle=ink;g.fillRect(-h*.3+2,top-1,15,27);g.fillStyle=c;g.fillRect(-h*.3+3,top,12+w,25);g.fillStyle=f.sent?"#fff6e0":"#ffd873";g.fillRect(-h*.3+6,top+8,6,6)}
     if(art&&d.boss){
       // Wide figures are held to the same room as tall ones. The dragon looks left in its picture.
       const pair=f.type==="rocks"&&enemyArt.rock1?[enemyArt.rock1,art]:[art];g.imageSmoothingEnabled=true;

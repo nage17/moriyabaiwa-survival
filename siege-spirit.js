@@ -2,27 +2,27 @@
 // 工区対抗戦: for a short time the foreman becomes one of two warlords of the main game, blows and skills included.
 // The rules lean on siegeHero (it lends its tools below); the pictures are the ones the main game draws in its own duels.
 const siegeSpirit=(()=>{
-  const S=siege,F=siegeHero,{hit,show,slide,living,reachOf,crowd,facing}=F.tools;
-  const span=16,more=4,tire=60,shield=.4;
+  const S=siege,F=siegeHero,{hit:blow,show,slide,living,reachOf,crowd,facing}=F.tools;
+  const span=12,more=3,tire=100,shield=.65,force=.62,hit=(s,o,power)=>blow(s,o,power*force);
   // rest: seconds between blows, reach in plots, pace: how much faster the feet are.
   const forms={
     legend:{study:"spirit1",name:"伝説の戦士",rest:.52,reach:2.5,pace:1.2,ink:"#ffcf5c",arts:["flash","crescent","finale"],blow:"大剣のなぎ払い。3回に1回、斬撃が飛ぶ"},
     polar:{study:"spirit2",name:"スターリン",rest:.32,reach:3.3,pace:1.45,ink:"#ff4a5c",arts:["triple","bloom","star"],blow:"目にも留まらぬ居合。4回に1回、円く斬る"}
   };
   const arts={
-    flash:{name:"瞬歩・一閃",wait:4.5,note:"一瞬で駆け抜け、通り道をすべて斬る"},
-    crescent:{name:"絶空・三連斬波",wait:8,note:"三日月の斬撃を3つずつ、3回飛ばす"},
-    finale:{name:"奥義・無明神楽",wait:14,note:"まわりを4回斬り、最後に十字の大斬撃"},
-    triple:{name:"極夜・三連抜刀",wait:5.5,note:"敵の群れへ3回続けて斬りこむ"},
-    bloom:{name:"冬宮・八重桜",wait:9,note:"内側と外側に、桜の刃が交互に4回咲く"},
-    star:{name:"秘奥義・星砕き",wait:14,note:"少し間を置き、あたり一面を8本の線で断つ"}
+    flash:{name:"瞬歩・一閃",wait:6,note:"一瞬で駆け抜け、通り道をすべて斬る"},
+    crescent:{name:"絶空・三連斬波",wait:11,note:"三日月の斬撃を3つずつ、3回飛ばす"},
+    finale:{name:"奥義・無明神楽",wait:19,note:"まわりを4回斬り、最後に十字の大斬撃"},
+    triple:{name:"極夜・三連抜刀",wait:7.5,note:"敵の群れへ3回続けて斬りこむ"},
+    bloom:{name:"冬宮・八重桜",wait:12,note:"内側と外側に、桜の刃が交互に4回咲く"},
+    star:{name:"秘奥義・星砕き",wait:19,note:"少し間を置き、あたり一面を8本の線で断つ"}
   };
   const has=(s,id)=>Object.hasOwn(forms,id)&&S.has(s,forms[id].study),lasts=s=>span+more*S.rank(s,"spirit3");
   const known=s=>Object.keys(forms).filter(id=>has(s,id));
 
   function possess(s,id){
     const h=s.hero;if(!h?.out||s.over||h.form||h.tired>0||h.roll>0||!has(s,id))return false;
-    Object.assign(h,{form:id,left:lasts(s),full:lasts(s),hp:h.max,safe:Math.max(h.safe,1),marks:[],cd:.35,beat:0});for(const k of forms[id].arts)h.rest[k]=0;
+    Object.assign(h,{form:id,left:lasts(s),full:lasts(s),hp:Math.min(h.max,h.hp+h.max*.5),safe:Math.max(h.safe,1),marks:[],cd:.35,beat:0});for(const k of forms[id].arts)h.rest[k]=0;
     show(s,{k:"soulRise",x:h.x,y:h.y,r:3,gold:id==="legend",life:.9});
     for(const o of living(s))if(reachOf(o,h.x,h.y)<3){o.slow=Math.max(o.slow,2);hit(s,o,30)}
     s.events.push(["hero","possess",id]);return true;

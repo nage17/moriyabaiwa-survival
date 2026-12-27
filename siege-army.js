@@ -33,7 +33,7 @@ const siegeArmy=(()=>{
     const t=s.yonder;if(!t)return s;
     const w=s.over_there?.t===t?s.over_there.w:null,v=w||{hero:s.hero,raid:(o,n)=>strike(s,t,o,n),g:t.g,map:t.map,b:Array(t.g.cells).fill(null),flip:t.flip,spans:t.spans,fx:t.fx,tally:{killed:0},solo:false,foes:[]};
     if(!w)s.over_there={t,w:v};
-    Object.assign(v,{hero:s.hero,map:t.map,fx:t.fx,events:s.events,done:s.done,lv:s.lv,night:s.night,hard:s.hard,phase:s.phase,t:s.t,over:s.over});v.foes=targets(s,t);return v;
+    Object.assign(v,{hero:s.hero,map:t.map,fx:t.fx,events:s.events,done:s.done,lv:s.lv,night:s.night,age:s.age,hard:s.hard,phase:s.phase,t:s.t,over:s.over});v.foes=targets(s,t);return v;
   }
   // Blows are added up and leave for the other machine a few times a second.
   function strike(s,t,o,n){
@@ -131,7 +131,7 @@ const siegeArmy=(()=>{
     const men=t.foes.filter(o=>o.army===from&&!o.dead).map(o=>[o.mid,r2(o.hp/o.max)]);for(const o of t.ferry)if(o.army===from)men.push([o.mid,o.part]);
     const back=v.back||[];v.back=[];
     // However many towers fire, one blow is felt at a time, and it is never more than a good knock.
-    const n=sum>0?Math.min(15,4+sum/(11*S.hardness[t.hard].grow**(t.night-1))):0;if(!v.out&&!men.length&&!back.length&&t.t-v.heard>2)t.guests.delete(from);
+    const n=sum>0?Math.min(15,4+sum/(11*S.hardness[t.hard].grow**(t.age-1))):0;if(!v.out&&!men.length&&!back.length&&t.t-v.heard>2)t.guests.delete(from);
     return {n:r2(n),men:men.slice(0,60),back};
   }
   // The way to a plot, round rocks and through whatever has to be broken down.

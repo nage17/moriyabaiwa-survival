@@ -69,6 +69,7 @@ const siegeSound=(()=>{
     else if(e==="boom"){const b=s.fx.findLast(e=>e.k==="boom");from(b&&[b.x,b.y],"burst",b?.r>1.1?{rate:.72,loud:1.35}:{})}
     else if(e==="kill"){const d=siege.troops[v]?.size||1;from(mark(s,"puff"),"pop",{rate:1.25-.35*d,loud:d>1.2?1.8:1})}
     else if(e==="slam"){const b=s.fx.findLast(e=>e.k==="slam");from(b&&[b.x,b.y],"burst",{rate:.55,loud:1.8})}
+    else if(e==="battle")from(v,"steel",{loud:1.6});
     else if(e==="hex")from(mark(s,"venom","water"),"hex");
     // Works with their own voice: {cue, i} from the rules.
     else if(e==="sound"){if(v&&cues[v.cue]){const spot=v.i>=0?where(s,v.i):null;(v.cue==="evolve"?mine?news:null:from)?.(spot,v.cue)}}

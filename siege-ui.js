@@ -17,15 +17,17 @@ const siegeGame=(()=>{
   const wide=()=>(match?.solo===false?N+FAR:N)*Z,tall=()=>(match?.rows||N)*Z,myTop=()=>match?.my.oy||0,core=()=>match.me.g.core;
   // tap: how many taps of a finger build. wide: the stock shows what comes in and goes out as well.
   let bag={wins:{},pairs:{},best:{},taught:false,look:null,rest:5,tap:2,wide:null,skills:[...F.usual]};
+  // span: how many of the short nights of before make one night now; "before" keeps the old records as they were.
   // Nights held are remembered apart for every length of the preparation.
   const mark=(map,hard,rest)=>map+hard+(S.restOf(rest)===5?"":"-"+rest);
   try{
     const v=JSON.parse(localStorage.getItem(saveKey))||{};
     bag.look=[-1,0,1,2,3].includes(v.look)?v.look:null;for(const id in siegeAI.levels){bag.wins[id]=Math.max(0,Math.floor(Number(v.wins?.[id])||0));bag.pairs[id]=Math.max(0,Math.floor(Number(v.pairs?.[id])||0))}
-    for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)for(const r of S.rests){const k=mark(m,h,r);bag.best[k]=Math.max(0,Math.floor(Number(v.best?.[k])||0))}
+    for(let m=0;m<S.maps.length;m++)for(const h in S.hardness)for(const r of S.rests){const k=mark(m,h,r);bag.best[k]=Math.max(0,Math.floor(Number(v.best?.[k])||0));if(v.span!==S.ages&&bag.best[k])bag.best[k]=Math.max(1,Math.round(bag.best[k]/S.ages))}
+    if(v.span!==S.ages)bag.before=v.best;else bag.before=v.before;
     bag.taught=!!v.trained;bag.tap=v.tap===1?1:2;bag.wide=typeof v.wide==="boolean"?v.wide:null;bag.rest=S.restOf(v.rest);bag.mix=v.mix===true;bag.weapon=F.weapons[v.weapon]?v.weapon:"";bag.skills=F.cleanSkills(v.skills);
   }catch{}
-  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,tap:bag.tap,wide:bag.wide??undefined,rest:bag.rest,mix:bag.mix,wins:bag.wins,pairs:bag.pairs,best:bag.best,taught:true,trained:bag.taught,weapon:bag.weapon||undefined,skills:bag.skills}))}catch{}};
+  const store=()=>{try{localStorage.setItem(saveKey,JSON.stringify({look:bag.look,tap:bag.tap,wide:bag.wide??undefined,rest:bag.rest,mix:bag.mix,wins:bag.wins,pairs:bag.pairs,best:bag.best,span:S.ages,before:bag.before,taught:true,trained:bag.taught,weapon:bag.weapon||undefined,skills:bag.skills}))}catch{}};
   const kept=()=>{try{const t=localStorage.getItem(yardKey);return t?S.load(t):null}catch{return null}};
   const keep=s=>{try{s?localStorage.setItem(yardKey,S.save(s)):localStorage.removeItem(yardKey)}catch{}};
   const padOn=()=>typeof gamepad!=="undefined"&&gamepad.on,coarse=matchMedia("(pointer: coarse)"),touch=()=>coarse.matches;
@@ -503,6 +505,11 @@ const siegeGame=(()=>{
         else if(e==="lost"&&v!=="wall"&&v!=="spikes"){say(S.kinds[v].name+"が壊された",2.4)}
         else if(e==="core"){if(!(m.alarm>s.t)){m.alarm=s.t+6;say("本部が攻撃されている！",2.4)}}
         else if(e==="night"){say("第"+s.night+"夜　敵が来る"+(s.hero&&!s.hero.out?touch()||padOn()?"　「出陣」で自分も戦える":"　Tで自分も出陣できる":""),3)}
+        else if(e==="wave"){if(v>1){const last=v===S.marches.length;say(S.marches[v-1][2]+(last?"が動いた！　敵の総大将が来る":"が攻めてくる"),last?3.4:2.2);play(last?"chief":"drums");if(last)play("drums")}}
+        else if(e==="battle"){say("合戦だ！　味方が奮い立ち、攻撃が上がる",2.6);play("start",{rate:.7});play("drums")}
+        else if(e==="cheer"){say("勝どき！　"+(v>0?v+"体を倒した。":"")+"味方の傷が治った",2.8);play("win",{rate:1.25,loud:.6})}
+        else if(e==="routed"){say("守りの部隊が全滅した。召喚炉で立て直そう",2.8)}
+        else if(e==="scouts")say("敵の物見が来た",2);
         else if(e==="day"){if(m.solo){if(!s.free&&s.night-1>(bag.best[mark(s.style,s.hard,s.rest)]||0)){bag.best[mark(s.style,s.hard,s.rest)]=s.night-1;store()}keep(s)}}
       }
     }
@@ -622,13 +629,15 @@ const siegeGame=(()=>{
   function help(){
     const list=make("dl","sg-help"),duel=!match?.solo;
     for(const [a,b] of [
-      ["準備期間","始める前に、0分・5分・10分から選ぶ。その間は、夜の敵も相手の召喚も来ない。0分では、始まってすぐに出撃でき、26秒で最初の夜が来る。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
-      ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。5夜ごとに、おにぎり部長が来る。"],
-      ["出陣","左の「出陣」か{fight}キーで、工区長が自分の工区の戦場に出る。武器は1つだけ持てる。はじめは拳で、研究の「出陣」の列で剣、弓、槌、鎌を解禁する。武器の攻撃は自動。赤い円は敵の攻撃で、円が黄色く光った時に回避すると、3秒間強くなる。倒れると次の夜まで戻れない。出陣中は、研究と施設の設置ができない。帰還できるのは、自分の工区にいる時だけ。"],
+      ["準備期間","始める前に、0分・5分・10分から選ぶ。その間は、夜の敵も相手の召喚も来ない。0分では、始まってすぐに出撃でき、4分で最初の夜が来る。CPU戦とソロでは、夜を呼ぶボタンで早く終えられる。"],
+      ["目的",duel?match?.pair?"相手2人の本部を両方とも壊すと勝ち。味方の本部が落ちても、もう1つが残っていれば続く。":"相手の本部を壊すと勝ち。毎晩の敵は両方の工区を同じように襲う。":"毎晩来る敵から本部を守り、できるだけ多くの夜を越える。召喚炉を建てると、「守り」と「軍」のキャラも戦う。"],
+      ["昼と夜","昼は4分、夜は3分。夜の敵は、先陣、二番備えから五番備え、本陣の6つに分かれて、続けて攻めてくる。本陣には、おにぎり部長がいる。敵は時間とともに強くなり、夜ごとに来る方角が増える。1分ごとに補給が届き、ジェムと研究点が入って、施設が少し直る。夜を早く呼んでも、残りの補給はまとめて届く。"+(match?.solo?"昼にも、少数の物見が来る。":"")],
+      ["合戦","守りのキャラに近づいた敵は、道を外れて斬りかかってくる。大勢がぶつかると合戦になり、味方の攻撃が25%上がる。敵を退けると勝どきが上がり、傷が25%治って、12秒間、攻撃が上がったままになる。"],
+      ["出陣","左の「出陣」か{fight}キーで、工区長が自分の工区の戦場に出る。武器は1つだけ持てる。はじめは拳で、研究の「出陣」の列で剣、弓、槌、鎌を解禁する。武器の攻撃は自動。赤い円は敵の攻撃で、円が黄色く光った時に回避すると、3秒間強くなる。倒れると、60秒たつまで戻れない。出陣中は、研究と施設の設置ができない。帰還できるのは、自分の工区にいる時だけ。"],
       ["出陣の技","10種類の技から3つを選んで出る。好きな時に使え、使うと、技ごとの時間がたつまで次を使えない。"+(padOn()?"ボタンは"+gamepad.arts.join("、")+"。":touch()?"右下の3つのボタンで使う。":"{skill1}、{skill2}、{skill3}のキーで使う。")],
       ["攻め込む","相手がいる対戦では、準備期間が終われば昼でも出陣できる。橋を渡ると、相手の工区に入れる。武器と技で施設、相手のキャラと工区長、本部を攻撃できるが、塔にも狙われる。出陣中は研究と施設の設置ができず、帰還できるのは自分の工区にいる時だけ。"],
       ["軍への命令","役割を「軍」にした召喚炉のキャラは、出陣すると工区長についてくる。はじめは10人まで、研究「軍の統率」で22人まで。命令は4つ。"+Object.values(R.orders).map(o=>o.name+"命令は、"+o.note).join("。")+"。出陣中は、下のボタンか、"+(padOn()?"十字キー":"{order0}、{order1}、{order2}、{order3}")+"で変える。工区長が倒れると、軍は自分の工区へ引き返す。"],
-      ["憑依","研究の「出陣」で解禁すると、出陣中に、伝説の戦士か、伝説の剣士スターリンに変身できる。16秒の間、体力が全快し、傷は4割に減り、通常攻撃と3つの技がそのボスのものに変わる。力尽きても、元の姿に戻るだけ。解けた後は、60秒たつまで憑依できない。"+(padOn()?"ボタンは"+gamepad.souls.join("、")+"。":touch()?"技のボタンの近くの「憑依」で使う。":"{soul1}、{soul2}のキーで使う。")],
+      ["憑依","研究の「出陣」で解禁すると、出陣中に、伝説の戦士か、伝説の剣士スターリンに変身できる。12秒の間、体力が半分戻り、傷は3分の2に減り、通常攻撃と3つの技がそのボスのものに変わる。力尽きても、元の姿に戻るだけ。解けた後は、100秒たつまで憑依できない。"+(padOn()?"ボタンは"+gamepad.souls.join("、")+"。":touch()?"技のボタンの近くの「憑依」で使う。":"{soul1}、{soul2}のキーで使う。")],
       ["掘る","ジェム採掘機は、鉱脈の上下左右に、くっつけて置く。1つの鉱脈に4基まで。石、石炭、湿地も同じ。"],
       ["置ける場所","施設を選ぶと、置けるマスが緑、置けないマスが赤になる。岩や木は、上に建てると片付く。置けないのは、川、鉱脈、ほかの施設の上、いちばん端の列、索道の範囲の外だけ。"],
       ["範囲を広げる","施設は、明るい範囲にだけ建つ。索道塔を建てると霧が晴れて範囲が広がり、遠くの鉱脈に届く。"],
@@ -638,6 +647,7 @@ const siegeGame=(()=>{
       ["まとめて置く、撤去する",(padOn()?"メニューから選び、角を2つ決めて囲む。":touch()?"施設を選んで「囲んで置く」を押し、指でなぞって囲む。地図は2本指で動かす。撤去は、下の「支援」を押して「撤去」から。":"施設を選び、Shiftを押しながらドラッグして囲む。{mass}キーか「囲んで置く」で、囲む置き方のままにできる。撤去は{clear}キーか左下の「撤去」から。")+"置ける場所にだけ、ジェムの足りる分まで建つ。採掘機は鉱脈のまわりに、防壁は囲んだ線の上に並ぶ。撤去は、種類ごとに外してから決められる。"],
       ["資源の増減","右上にジェムと研究点、左上に米や電力などの、持っている量と1秒ごとの増減が出る。緑のプラスは増え、赤のマイナスは減る。押すと、増える量と使う量も出る。石と石炭は工場、弾は塔と砲弾庫にある合計。弾と電力は、塔が撃ち続けた時の量で計算する。"],
       ["範囲","攻撃や索道の届く範囲は、マス目に沿った円で示す。色の付いたマスが範囲の中。敵は、立っているマスで判定する。左の「射程」か{ranges}キーで、すべての範囲を表示する。もう一度押すと「稼働」になり、動いている施設は緑、余って待つ施設は黄、足りずに止まった施設は赤になる。"],
+      ...(!duel?[["召喚","召喚炉を建ててキャラを押すと、その場でジェムと米を払い、ストックに入る。「守り」は自分の工区で敵と戦い、「軍」は工区長の出陣についてくる。左の「指揮」で、守る場所と、敵を追う距離を決められる。"]]:[]),
       ...(duel?[["召喚と役割","召喚炉でキャラを押すと、その場でジェムと米を払い、ストックに入る。ストックはキャラの種類ごとに分かれ、それぞれのゲージがたまるたびに1体ずつ出てくる。違う種類は同時に進み、かかる時間は種類ごとに違う。下に並んだストックを押すと、取り消して素材が全部戻る。「くり返す」を入れると、召喚が終わるたびに同じキャラを買い足す。召喚炉ごとに、役割を1つ決める。「軍」は工区長の出陣についてくる。「攻め」はまとまると自動で攻め込む。「守り」は自分の工区で戦う。どのキャラも、どの役割にも就ける。役割はいつでも変えられ、もう召喚したキャラも、いっしょに変わる。"],
         ["指揮","左の「指揮」か{sortie}キーで開く。3つの部隊の人数、命令、召喚炉の役割を、まとめて見て変えられる。召喚炉を選んで「指示」を開くと、その炉だけに別の命令を出せる。守りなら、全体、橋、本部、地図で選んだ場所、敵を追う距離まで決められる。人数の上限は、召喚炉ごとに決まり、レベルと研究で増える。"],
 ["攻めの出撃","攻めの部隊は、はじめは"+S.squad+"体そろうたびに自動で出撃する。数は4体、8体、12体、満員から選べる。「夜に合わせて」や「自分で合図」にも変えられる。渡る橋は、指揮の画面か、地図の橋で選ぶ。橋は2つ以上選べて、均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」から開く。{give}キーは物資、{say}キーは連絡。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。連絡では、スタンプ、地図の場所を指す合図、文字のチャット、マイクが使える（チャットとマイクは味方が人の時）。どれも相手の組には届かない。CPUの味方もスタンプと合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
@@ -716,7 +726,7 @@ const siegeGame=(()=>{
   // Three buttons, one of them pressed. small: only the signs, for the list of all furnaces.
   function parts(b,then,small=false){
     const g=make("div",small?"sg-part small":"sg-part");g.setAttribute("role","group");g.setAttribute("aria-label",campName(b)+"の役割");
-    for(const [k,v] of Object.entries(S.roles)){const o=push("","",()=>{appoint(b,k);then()});o.dataset.role=k;o.title=v.note;o.setAttribute("aria-label",v.name);o.setAttribute("aria-pressed",String(b.role===k));o.append(emblem(k),make("b","",v.name));g.append(o)}
+    for(const [k,v] of Object.entries(S.roles)){if(match.solo&&k==="attack")continue;const o=push("","",()=>{appoint(b,k);then()});o.dataset.role=k;o.title=v.note;o.setAttribute("aria-label",v.name);o.setAttribute("aria-pressed",String(b.role===k));o.append(emblem(k),make("b","",v.name));g.append(o)}
     return g;
   }
   // The orders of one furnace. Folded they are one line; any press gives the furnace orders of its own.
@@ -876,7 +886,7 @@ const siegeGame=(()=>{
     const group=(title,cls="")=>{const g=make("div","sg-pick "+cls);g.setAttribute("role","group");g.setAttribute("aria-label",title);box.append(make("h4","",title),g);return g};
     const choice=(g,label,on,change)=>{const v=push("","tool",again(()=>set(typeof change==="function"?change():change))),small=make("small");v.append(make("span","",label),small);v.setAttribute("aria-pressed",String(on));g.append(v);return small},note=text=>box.append(make("p","sg-note",text));
     if(role==="army"){
-      const g=group("命令（いつでも変えられる）");for(const [k,v] of Object.entries(R.orders))choice(g,v.name,o.order===k,{order:k});note(R.orders[o.order].note);
+      const g=group("命令（いつでも変えられる）");for(const [k,v] of Object.entries(R.orders))if(!s.solo||k!=="break")choice(g,v.name,o.order===k,{order:k});note(R.orders[o.order].note);
     }else if(role==="attack"){
       const g=group("出撃のしかた");for(const [k,v] of Object.entries(S.starts))choice(g,v.name,o.start===k,{start:k});
       if(o.start==="auto"){const n=group("何体そろったら出撃するか");for(const k of S.sizes)choice(n,k?k+"体":"満員",o.size===k,{size:k})}else note(S.starts[o.start].note);
@@ -888,7 +898,7 @@ const siegeGame=(()=>{
         const cry=group("号令（出撃のたびに米を使う）","cry");seen.cries=Object.entries(S.cries).map(([k,v])=>[k,choice(cry,v.name,o.cry===k,{cry:k})]);note(S.cries[o.cry].note);
       }
     }else{
-      const g=group("持ち場","posts");for(const [k,v] of Object.entries(S.posts))if(b||!v.own){
+      const g=group("持ち場","posts");for(const [k,v] of Object.entries(S.posts))if((b||!v.own)&&!(s.solo&&k==="bridge")){
         if(k!=="spot"){choice(g,v.name,o.post===k,{post:k});continue}
         const v2=push("","tool",()=>pinpoint(b));v2.append(make("span","",v.name),make("small"));v2.setAttribute("aria-pressed",String(o.post==="spot"));g.append(v2)}
       note(S.posts[o.post].note);
@@ -912,15 +922,15 @@ const siegeGame=(()=>{
   }
   const spotWord={name:"守る場所",ink:"#62b8ff"},flagWord=()=>flagging==="post"?spotWord:M.signals[flagging];
   function sortie(on=true,view=""){
-    if(!dom)return;const s=match?.me;if(!on||!match||match.solo||match.done||waiting()||s.over){desk=false;dom.board.hidden=true;dom.root.dataset.desk="false";return}
-    if(tool||flagging)select("");choose(-1);allies(false);desk=true;dom.board.hidden=false;dom.root.dataset.desk="true";if(view)plan.view=view;else if(s.hero?.out)plan.view="army";outfit();
+    if(!dom)return;const s=match?.me;if(!on||!match||match.done||waiting()||s.over){desk=false;dom.board.hidden=true;dom.root.dataset.desk="false";return}
+    if(tool||flagging)select("");choose(-1);allies(false);desk=true;dom.board.hidden=false;dom.root.dataset.desk="true";if(view)plan.view=view;else if(s.hero?.out)plan.view="army";if(match.solo&&plan.view==="attack")plan.view="guard";outfit();
   }
   const mostOf=(s,role)=>S.camps(s).reduce((n,b)=>n+(b.role===role?S.holdOf(s,b):0),0);
   function outfit(){
     const p=dom.board,s=match.me,h=s.hero,at=p.contains(document.activeElement)?chosenButtons().indexOf(document.activeElement):-1,again=fn=>()=>{fn();play("tap");outfit()},view=plan.view;
     p.replaceChildren();p.sign=signDesk(s);p.dataset.role=view;p.watch=p.cries=p.go=null;
     const head=make("header"),close=push("×","sg-close",()=>sortie(false));close.setAttribute("aria-label","閉じる");head.append(make("h3","","指揮"),close);p.append(head);
-    const tabs=make("div","sg-corps");p.tabs=S.roleNames.map(k=>{const o=push("","",again(()=>{plan.view=k})),n=make("b"),small=make("small");o.dataset.role=k;o.setAttribute("aria-pressed",String(k===view));o.append(emblem(k,4),make("span","",S.roles[k].name),n,small);tabs.append(o);return {k,n,small}});p.append(tabs);
+    const tabs=make("div","sg-corps");p.tabs=S.roleNames.filter(k=>!match.solo||k!=="attack").map(k=>{const o=push("","",again(()=>{plan.view=k})),n=make("b"),small=make("small");o.dataset.role=k;o.setAttribute("aria-pressed",String(k===view));o.append(emblem(k,4),make("span","",S.roles[k].name),n,small);tabs.append(o);return {k,n,small}});p.append(tabs);
     const now=make("section","sg-orders");now.dataset.role=view;p.append(now);
     p.faces=make("div","sg-faces");now.append(p.faces);
     // The common orders. Furnaces with their own do not hear them.
@@ -938,7 +948,7 @@ const siegeGame=(()=>{
   const signDesk=s=>S.camps(s).map(b=>b.i+b.role+!!S.ownOf(b)+gist(s,b)+(b.calls[0]?.u||b.queue[0])).join()+!!s.hero?.out;
   // The numbers on the board.
   function muster(){
-    const p=dom.board,s=match.me,h=s.hero;if(match.done||s.over||match.solo){sortie(false);return}if(p.sign!==signDesk(s)){outfit();return}
+    const p=dom.board,s=match.me,h=s.hero;if(match.done||s.over){sortie(false);return}if(p.sign!==signDesk(s)){outfit();return}
     for(const {k,n,small} of p.tabs){put(n,"textContent",S.forces(s,k)+"体");put(small,"textContent",mostOf(s,k)?"上限 "+mostOf(s,k):"炉なし")}
     for(const {b,n} of p.rows)put(n,"textContent","Lv."+b.lv+"　"+S.ofCamp(s,b.i)+"/"+S.holdOf(s,b)+({order:"　ストックなし",rice:"　米不足",ore:"　ジェム不足"}[S.idle(s,b)]||""));
     // Who is there, by kind.
@@ -1341,7 +1351,7 @@ const siegeGame=(()=>{
   function muscle(){
     if(!match||match.done||waiting()||match.me.over||!match.me.hero)return;const s=match.me,h=s.hero,later=!F.season(s);
     if(h.out){h.ready=false;if(!F.leave(s)){say("戻れるのは、自分の工区にいる時だけ。橋を渡って帰ろう",2.4);play("deny")}drain();return}
-    if(h.down&&!later){say("工区長は手当て中。次の夜に出陣できる",2);play("deny");return}
+    if(h.down&&!later){say("工区長は手当て中。あと"+Math.ceil(h.wait)+"秒で出陣できる",2);play("deny");return}
     if(!later&&match.geared){sally();return}
     const list=make("div","sg-row sg-arms"),kit=make("div","sg-row sg-kit"),count=make("small","sg-count");
     const mark=()=>{
@@ -1360,11 +1370,12 @@ const siegeGame=(()=>{
     const leaveIt=()=>{if(h.skills.length<F.slots)h.skills=[...bag.skills];shut()};
     const go=push("出陣する","primary sg-go",()=>{shut();match.geared=true;if(later){h.ready=true;say("夜になったら出陣する",2.4);play("cable")}else sally()},true);
     const head=(text,more)=>{const n=make("h3","",text);if(more)n.append(more);return n};mark();
-    panel({title:"工区長の出陣",tag:match.net?"オンライン中は時間が止まりません":"",kind:"arms",light:true,escape:leaveIt,body:[head("武器　1つ持つ"),list,head("技　3つ選ぶ　",count),kit,make("p","","武器の攻撃は自動、技は自分で使う。"+fists()+"。\n赤い円は敵の攻撃。円が黄色く光った時に回避すると、3秒間強くなる。倒れると次の夜まで戻れない。\n出陣中は、研究と施設の設置ができない。戻れるのは、自分の工区にいる時だけ。"+(s.solo?"":"\n橋を渡ると、相手の工区を攻められる。「軍」で兵を集めれば、一緒に戦う。")),go,...(later&&h.ready?[push("出陣をやめる","tool",()=>{h.ready=false;leaveIt();say("次の夜は出陣しない",1.8)})]:[]),push("戻る","tool",leaveIt)]});
+    panel({title:"工区長の出陣",tag:match.net?"オンライン中は時間が止まりません":"",kind:"arms",light:true,escape:leaveIt,body:[head("武器　1つ持つ"),list,head("技　3つ選ぶ　",count),kit,make("p","","武器の攻撃は自動、技は自分で使う。"+fists()+"。\n赤い円は敵の攻撃。円が黄色く光った時に回避すると、3秒間強くなる。倒れると、60秒たつまで戻れない。\n出陣中は、研究と施設の設置ができない。戻れるのは、自分の工区にいる時だけ。"+(s.solo?"":"\n橋を渡ると、相手の工区を攻められる。「軍」で兵を集めれば、一緒に戦う。")),go,...(later&&h.ready?[push("出陣をやめる","tool",()=>{h.ready=false;leaveIt();say("次の夜は出陣しない",1.8)})]:[]),push("戻る","tool",leaveIt)]});
   }
   function news(v,s,more){
     const h=s.hero;
     if(v==="across"){say(landOf(match.my).name+"に攻め込んだ！",2.4);play("drums")}
+    else if(v==="healed"){if(!h.out)say("工区長の手当てが終わった。また出陣できる",2.4)}
     else if(v==="homeward")say("自分の工区へ戻る橋に出た",1.8);
     else if(v==="out"){if(match.speed>1)setSpeed(1);select("");choose(-1);sortie(false);held.clear();goal=null;play("start");if(!match.fought){match.fought=true;say(fists()+"。攻撃は自動",5)}}
     else if(v==="skill"){const id=more;play({rush:"rapid",ball:"heavy",dogs:"summon",rail:"volt",frost:"frost",phoenix:"flame",bombs:"raid",orbit:"evolve",siren:"start",ration:"feast",finale:"heavy",star:"volt",bloom:"flame"}[id]||"ready",{loud:/^(rush|ball|frost|phoenix|rail)$/.test(id)?2:1});say(F.art(id).name+"！",.9);if(siegeSpirit.arts[id]&&typeof sample==="function")sample("cut",.2,.05)}
@@ -1377,7 +1388,7 @@ const siegeGame=(()=>{
     else if(v==="roll"){if(typeof sample==="function")sample("evade",.14,.1);else play("cable",{rate:1.6})}
     else if(v==="just"){if(typeof sample==="function")sample("evade",.24,.1);play("ready",{rate:1.5,loud:1.6});say("ジャスト回避！",1)}
     else if(v==="hurt")play("strike",{rate:1.4,loud:.7});
-    else{held.clear();stickAt=null;if(v==="down"){play("crumble");say("工区長が倒れた。次の夜まで戻れない",3.4)}else if(v==="dawn")say("敵を退けた。工区長が本部へ戻った　倒した数 "+h.kills,2.8)}
+    else{held.clear();stickAt=null;if(v==="down"){play("crumble");say("工区長が倒れた。60秒後に、また出陣できる",3.4)}else if(v==="dawn")say("敵を退けた。工区長が本部へ戻った　倒した数 "+h.kills,2.8)}
   }
   const downs={},moves={ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0]};
   window.addEventListener("keydown",e=>{
@@ -1501,7 +1512,7 @@ const siegeGame=(()=>{
     if(!match.done&&!s.over){
       add("dry","shells","弾切れ",up.filter(b=>S.kinds[b.k].ammo&&b.ammo<=0));add("volt","volt","電力不足",up.filter(b=>b.dry));
       add("off","relay","範囲の外",up.filter(b=>b.k!=="relay"&&!S.flat(b.k)&&!S.linked(s,b.i)));
-      if(!match.solo){const idle=up.filter(b=>b.k==="camp");add("rice","riceSack","米不足",idle.filter(b=>S.idle(s,b)==="rice"));add("order","camp","召喚が空",idle.filter(b=>S.idle(s,b)==="order"));add("full","camp","攻めが満員",idle.filter(b=>b.role==="attack"&&S.orderOf(s,b).start==="hand"&&S.idle(s,b)==="full").slice(0,1))}
+      {const idle=up.filter(b=>b.k==="camp");add("rice","riceSack","米不足",idle.filter(b=>S.idle(s,b)==="rice"));add("order","camp","召喚が空",idle.filter(b=>S.idle(s,b)==="order"));add("full","camp","攻めが満員",idle.filter(b=>b.role==="attack"&&S.orderOf(s,b).start==="hand"&&S.idle(s,b)==="full").slice(0,1))}
     }
     // A partner's last signal stays here for a while; pressing it goes there, or opens what was asked for.
     const f=match.done?null:match.flags.findLast(f=>!f.mine&&now<f.until&&(M.signals[f.k].spot||M.signals[f.k].want));if(f)list.unshift(["sign",M.signals[f.k].icon,"味方："+M.signals[f.k].name,[f]]);
@@ -1515,7 +1526,7 @@ const siegeGame=(()=>{
     if(!d.notice.hidden&&now>noticeUntil)put(d.notice,"hidden",true);
     for(const box of [d.me,d.foe])for(const {y,b,v,p,r} of box.rows)if(y){put(p,"max",y.s.max);put(p,"value",y.s.hp);put(b,"textContent",match.solo?"本部":match.pair&&y===match.my&&!y.tag?.name?"あなた":y.name);put(v,"textContent",y.fell<Infinity?"陥落":Math.ceil(y.s.hp/y.s.max*100)+"%");put(r.dataset,"hit",y.s.coreFlash>0)}
     const left=Math.max(0,Math.ceil(s.timer));
-    const calm=S.prep(s);if(d.phase!==s.phase+s.night){d.phase=s.phase+s.night;d.span.max=Math.max(1,s.timer)}put(d.span,"value",s.free&&s.phase==="day"?0:bare?left:s.timer);alarm(now);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
+    const calm=S.prep(s);if(d.phase!==s.phase+s.night){d.phase=s.phase+s.night;d.span.max=Math.max(1,s.timer)}put(d.span,"value",s.free&&s.phase==="day"?0:bare?left:s.timer);alarm(now);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜"+(s.phase==="night"&&s.wave?"　"+S.marches[s.wave-1][2]:""));put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"));
     put(d.root.dataset,"phase",s.phase);put(d.root.dataset,"soon",s.phase==="day"&&left<=5&&!s.free);
     const full=wideStock();for(const b of [d.stock,d.main])if(b.dataset.wide!==String(full)){b.dataset.wide=String(full);b.title=full?"増える量と使う量をかくす":"増える量と使う量も出す";attr(b,"aria-expanded",String(full))}
     const has={rice:true,ore:true,rp:true,volt:S.has(s,"electro")||s.free,stone:["quarry","shells","rounds"],coal:["coal","rounds","power"],shell:["shells","cannon"],round:["rounds","gun"]};
@@ -1526,9 +1537,9 @@ const siegeGame=(()=>{
     }
     d.speed.forEach((b,n)=>attr(b,"aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");attr(d.aim,"aria-pressed",String(ranges>0));put(d.aim.children[1],"textContent",ranges===2?"稼働":"射程");attr(d.wipe,"aria-pressed",String(clearing));extras();
     const h=s.hero;put(d.fight,"hidden",!h);put(d.evade,"hidden",!h?.out||!touch()||padOn());if(h){const word=h.out?F.home(s)?"戻る":"戻れない":h.down?"手当て中":"出陣";put(d.fight.children[1],"textContent",word);attr(d.fight,"aria-pressed",String(h.out||h.ready));d.fight.classList.toggle("ready",!h.out&&!h.down&&(s.phase==="night"||s.foes.some(o=>o.sent)));d.fight.classList.toggle("far",h.out&&!F.home(s));put(d.root.dataset,"fight",String(h.out));d.evade.classList.toggle("rest",h.rollCd>0);put(d.arts,"hidden",!h.out);if(h.out)[...d.arts.children].forEach((b,n)=>{const id=F.artsOf(h)[n],k=F.art(id),left=Math.max(0,h.rest[id]||0);if(b.dataset.id!==id){b.dataset.id=id;b.firstChild.replaceChildren(copied(F.icon(id)));b.title=k.name;b.setAttribute("aria-label",k.name)}b.style.setProperty("--k",(left/k.wait*100).toFixed(1)+"%");put(b.dataset,"rest",String(left>0));put(b.children[1],"textContent",padOn()?gamepad.arts[n]:K.label("skill"+(n+1)));put(b.lastChild,"textContent",left>0?String(Math.ceil(left)):"")});put(d.souls,"hidden",!h.out);if(h.out)[...d.souls.children].forEach((b,n)=>{const id=b.dataset.id,here=h.form===id,left=here?h.left:h.form?0:Math.max(0,h.tired);put(b,"hidden",!siegeSpirit.has(s,id));if(b.hidden)return;if(!b.firstChild.firstChild)b.firstChild.append(copied(siegeSpirit.icon(id)));put(b.dataset,"on",String(here));b.dataset.rest=String(!here&&(!!h.form||h.tired>0));b.style.setProperty("--k",(here?100-h.left/h.full*100:h.form?100:left/60*100).toFixed(1)+"%");put(b.children[1],"textContent",padOn()?gamepad.souls[n]:K.label("soul"+(n+1)));put(b.children[2],"textContent",left>0?String(Math.ceil(left)):"")})
-      put(d.army,"hidden",!h.out||match.solo);if(!d.army.hidden){const band=R.members(s).length,wait=S.stocked(s)+S.stocked(s,"chief"),[go,...rest]=d.army.children,note=rest.pop();put(go.children[0],"textContent","攻め "+wait+"体");put(go.children[1],"textContent",S.prep(s)?"準備期間":wait?"今すぐ出撃":"召喚中");go.disabled=!wait||S.prep(s);put(go.children[2],"textContent",padOn()?gamepad.band[4]:K.label("rally"));for(const [n,b] of rest.entries()){attr(b,"aria-pressed",String(h.order===b.dataset.id));put(b.lastChild,"textContent",padOn()?gamepad.band[n]:K.label("order"+n))}put(note,"textContent",band?"軍 "+band+"体："+R.orders[h.order].note:"軍がいない。召喚炉の役割を「軍」にすると、ついてくる")}
+      put(d.army,"hidden",!h.out||match.solo&&!S.forces(s,"army"));put(d.army.children[0],"hidden",match.solo);if(!d.army.hidden){const band=R.members(s).length,wait=S.stocked(s)+S.stocked(s,"chief"),[go,...rest]=d.army.children,note=rest.pop();put(go.children[0],"textContent","攻め "+wait+"体");put(go.children[1],"textContent",S.prep(s)?"準備期間":wait?"今すぐ出撃":"召喚中");go.disabled=!wait||S.prep(s);put(go.children[2],"textContent",padOn()?gamepad.band[4]:K.label("rally"));for(const [n,b] of rest.entries()){put(b,"hidden",match.solo&&b.dataset.id==="break");attr(b,"aria-pressed",String(h.order===b.dataset.id));put(b.lastChild,"textContent",padOn()?gamepad.band[n]:K.label("order"+n))}put(note,"textContent",band?"軍 "+band+"体："+R.orders[h.order].note:"軍がいない。召喚炉の役割を「軍」にすると、ついてくる")}
     }else put(d.root.dataset,"fight","false");
-    put(d.call,"hidden",match.net||s.phase!=="day");put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");put(d.gather,"hidden",match.solo);put(d.spy,"hidden",match.solo||!!h?.out);put(d.mate,"hidden",!match.pair);voice();if(match.pair){attr(d.mate,"aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){attr(d.gather,"aria-pressed",String(desk));for(const n of d.reserve.children)put(n,"textContent",String(S.forces(s,n.dataset.role)));d.gather.classList.toggle("ready",!S.prep(s)&&s.assault.start==="hand"&&S.room(s)>0&&S.stocked(s)>=S.room(s));if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
+    put(d.call,"hidden",match.net||s.phase!=="day");put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");put(d.gather,"hidden",match.solo&&!S.count(s,"camp"));put(d.spy,"hidden",match.solo||!!h?.out);put(d.mate,"hidden",!match.pair);voice();if(match.pair){attr(d.mate,"aria-pressed",String(aiding));if(aiding)pledge()}if(!d.gather.hidden){attr(d.gather,"aria-pressed",String(desk));for(const n of d.reserve.children){put(n,"hidden",match.solo&&n.dataset.role==="attack");put(n,"textContent",String(S.forces(s,n.dataset.role)))}d.gather.classList.toggle("ready",!S.prep(s)&&s.assault.start==="hand"&&S.room(s)>0&&S.stocked(s)>=S.room(s));if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
       const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=o.type;n[k]=(n[k]||0)+1}
       const text=JSON.stringify(n);
@@ -1594,7 +1605,7 @@ const siegeGame=(()=>{
     g.fillStyle="#ff4d3d";for(const f of s.foes)g.fillRect(Math.round(f.x*k),Math.round(f.y*k),2,2);
     g.fillStyle=t?"#ff9cf6":"#fff27a";for(const f of s.out)g.fillRect(Math.round(f.x*k),Math.round(f.y*k),2,2);
     g.fillStyle="#8dffb0";for(const f of s.men)if(!f.away)g.fillRect(Math.round(f.x*k),Math.round(f.y*k),2,2);
-    if(!s.free&&y===match.my&&(s.phase==="day"||s.timer>25)&&Math.floor(now/300)%2)for(const i of S.nightPlan(s).gates){g.fillStyle="#ff4d3d";g.fillRect(clamp(X(i)-1,0,N-3)*k,clamp(Y(i)-1,0,h-3)*k,k*3,k*3)}
+    if(!s.free&&y===match.my&&(s.phase==="day"||s.timer>S.nightLength-10)&&Math.floor(now/300)%2)for(const i of S.nightPlan(s).gates){g.fillStyle="#ff4d3d";g.fillRect(clamp(X(i)-1,0,N-3)*k,clamp(Y(i)-1,0,h-3)*k,k*3,k*3)}
     g.restore();
   }
   function minimap(now){
@@ -2038,6 +2049,7 @@ const siegeGame=(()=>{
   function effect(g,e,o,glow){
     if(F.effect(g,e,o,glow))return;
     const x=e.x*Z+H,y=e.y*Z+H,u=e.X*Z+H,v=e.Y*Z+H-8,add=fn=>{g.globalCompositeOperation="lighter";fn();g.globalCompositeOperation="source-over"},fly=(n,cs,q,z=4,f=300)=>{if(e.lit)return;e.lit=true;for(let i=0;i<n;i++){const a=Math.random()*6.283,w=q*(.4+Math.random());throwBit(x+o.ox*Z,y+o.oy*Z-10,Math.cos(a)*w,Math.sin(a)*w*.7-q*.5,.35+Math.random()*.4,cs[i%cs.length],z,f)}};
+    if(e.k==="clash"){if(bare)return;const a=1-e.t/.22;g.globalAlpha=a;g.fillStyle="#fff6c8";g.fillRect(x-9*a,y-21,18*a,3);g.fillRect(x-1.5,y-20-9*a,3,18*a);g.globalAlpha=1;if(look&&!e.lit&&often(20))fly(3,["#ffe08a","#ffffff"],110,3);return}
     if(e.k==="trace"){add(()=>{streak(g,[[x,y-20],[u,v]],"#ffb050",4,.35);streak(g,[[x+(u-x)*.35,y-20+(v-y+20)*.35],[u,v]],"#fff4c0",2,.95)});A.shine(g,u,v,16,"#ffd873",.9)}
     else if(e.k==="bolt"){add(()=>{const p=zigzag(x,y-(e.x%1?8:50),u,v,18);streak(g,p,"#2b66f4",10,.35);streak(g,p,"#86d8fb",4,.8);streak(g,p,"#ffffff",1.6,1)});glow(u,v,90,"#60b8ff",1)}
     else if(e.k==="snipe"){const a=1-e.t/.28,p=[[x,y-22],[u,v]];add(()=>{streak(g,p,"#54aaec",12*a+1,.4*a);streak(g,p,"#ffffff",4*a+1,a)});if(!e.lit){e.lit=true;for(let n=0;n<10;n++)throwBit(u+o.ox*Z,v+o.oy*Z,Math.random()*200-100,-140*Math.random(),.4,n%2?"#ffffff":"#94dffa",4,300)}glow(u,v,100,"#a0d8ff",a)}

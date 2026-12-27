@@ -669,7 +669,7 @@ body.sg-only > :not(dialog) { visibility: hidden; }
 #siege .sg-forces { position: absolute; left: calc(100% + 3px); top: 50%; transform: translateY(-50%); display: grid; gap: 1px; font-style: normal; pointer-events: none; }
 .sg-forces b { min-width: 20px; padding: 0 3px; font-weight: 400; font-size: 12px; line-height: 15px; text-align: center; color: #17131d; background: var(--r); }
 #siege .sg-desk { width: 384px; }
-.sg-corps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: -6px; }
+.sg-corps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-bottom: -6px; }
 #siege .sg-corps button { display: grid; grid-template-columns: auto auto; align-content: center; justify-content: center; align-items: center; gap: 0 5px; min-width: 0; min-height: 60px; padding: 4px 2px 7px; color: #e9e2d6; background: #202436; border: 2px solid #56607a; border-top: 5px solid var(--r); box-shadow: none; }
 #siege .sg-corps button[aria-pressed=true] { color: #fffbe8; background: #343c57; border-color: var(--r); border-bottom-color: #343c57; }
 .sg-corps span { font-size: 17px; line-height: 1.2; } .sg-corps .sg-crest { width: 26px; height: 26px; } .sg-corps b { font-weight: 400; font-size: 17px; line-height: 1.2; color: var(--r); } .sg-corps small { font-size: 11.5px; color: #cfc8d2; white-space: nowrap; }

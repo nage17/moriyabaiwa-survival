@@ -77,14 +77,16 @@ const siegeAI=(()=>{
   // The road a tower takes: a foreman mixes them, but always decides the same for the same plot.
   const road=(b,ai)=>E.at(b,"base")<E.trees[b.k].base.length?"base":E.at(b,"b")||!E.at(b,"a")&&(b.i*7+ai.path.length+ai.bent)%2?"b":"a";
   function need(s,ai){
-    const p=S.nightPlan(s);let hp=0;for(const k in p.list)hp+=p.list[k]*S.troops[k].hp*(k==="chief"?.7:1)*p.vigor;
+    const p=S.nightPlan(s);let hp=0;
+    // A seventh of the night: what comes in one minute of it.
+    for(const w of p.waves)for(const k in w.list)hp+=w.list[k]*S.troops[k].hp*(k==="chief"?.7:1)*w.vigor/S.ages;
     if(!s.solo)hp=hp*.7+(s.rivals||[]).reduce((v,r)=>v+r.b.reduce((n,b)=>n+(b?.k==="camp"?420*S.brood(b.lv)*S.heat(r):0),0)+Math.min(40,r.stock.length)*35*S.heat(r),0)+300*S.heat(s)+(s.rivals||[]).reduce((v,r)=>v+(r.boss?S.troops[r.boss.type].hp*.6:S.altar(r)?500:0)*S.heat(r),0);
     return hp/17*ai.guard*(s.heed?.until>s.t?1.35:1);
   }
   function wish(s,ai){
     const have=Object.fromEntries(S.order.map(k=>[k,S.count(s,k)])),want={};
     const get=k=>{if(!S.open(s,k))return null;const i=site(s,k);if(i>=0)return {k};const on=S.kinds[k].on,j=on?extend(s,on):-1;return j>=0?{k:"relay",i:j}:null};
-    for(const k of opening){want[k]=(want[k]||0)+1;if(have[k]<want[k]){const g=get(k);if(g)return g}}
+    for(const k of opening){if(s.solo&&k==="camp")continue;want[k]=(want[k]||0)+1;if(have[k]<want[k]){const g=get(k);if(g)return g}}
     // Supplies keep pace with what they feed.
     const lv=k=>s.b.reduce((n,b)=>n+(b?.k===k?1+.5*(b.lv-1):0),0),feed=(k,n)=>{if(lv(k)>=n)return null;const low=s.b.find(b=>b?.k===k&&!b.raise&&b.lv<3);if(have[k]&&low&&ai.roll(2))return {up:low.i};return get(k)||(low?{up:low.i}:null)};
     let g=feed("shells",have.cannon/7)||feed("quarry",have.cannon/6+have.gun/9);if(g)return g;
@@ -93,8 +95,8 @@ const siegeAI=(()=>{
     const strong=strength(s),must=need(s,ai);
     // The best foreman grows first: more and better diggers while the line still holds.
     if(ai.grow&&strong>must*.55){
-      const low=s.b.filter(b=>b?.k==="mine"&&!b.raise&&b.lv<Math.min(8,1+s.night*ai.grow)).sort((a,b)=>a.lv-b.lv)[0];
-      if(have.mine<Math.min(16,4+s.night*1.5)&&(g=get("mine")))return g;
+      const low=s.b.filter(b=>b?.k==="mine"&&!b.raise&&b.lv<Math.min(8,1+s.age*ai.grow)).sort((a,b)=>a.lv-b.lv)[0];
+      if(have.mine<Math.min(16,4+s.age*1.5)&&(g=get("mine")))return g;
       if(low)return {up:low.i};
     }
     if(strong<must){
@@ -106,9 +108,9 @@ const siegeAI=(()=>{
       if(ai.level!=="easy")for(const b of s.b)if(b&&worth[b.k]&&!b.raise&&b.lv>2){const r=road(b,ai),{step,shut}=E.next(b,r);if(step&&!shut){const c=worth[b.k]*(1+.6*(b.lv-1))*E.worth(b)*step.gain*(r==="base"?1.7:1)/S.evolvePrice(s,b,r)*(.9+threat(s,b.i)*.12);if(c>v){v=c;best={up:b.i,road:r}}}}
       if(best)return best;
     }
-    if(s.night>=3&&ai.level!=="easy"&&have.magazine<Math.min(3,Math.floor((have.cannon+have.gun)/5))&&(g=get("magazine")))return g;
-    if(s.night>=5&&S.open(s,"lamp")&&have.lamp<2&&(g=get("lamp")))return g;
-    if(s.night>=8&&S.open(s,"shield")&&have.shield<2&&(g=get("shield")))return g;
+    if(s.age>=3&&ai.level!=="easy"&&have.magazine<Math.min(3,Math.floor((have.cannon+have.gun)/5))&&(g=get("magazine")))return g;
+    if(s.age>=5&&S.open(s,"lamp")&&have.lamp<2&&(g=get("lamp")))return g;
+    if(s.age>=8&&S.open(s,"shield")&&have.shield<2&&(g=get("shield")))return g;
     const list=[],ups=k=>s.b.filter(b=>b?.k===k&&!b.raise&&b.lv<S.maxLevel).sort((a,b)=>a.lv-b.lv)[0];
     const add=(g,w)=>{if(g)list.push({...g,w})},up=(k,w)=>{const b=ups(k);if(b)list.push({up:b.i,w:w*60/S.upgradePrice(s,b)})};
     if(have.mine<16)add(get("mine"),3*ai.dig);up("mine",4*ai.dig);up("lab",1.6);if(s.lv<S.maxLevel)list.push({up:s.g.core,w:1.8*60/S.upgradePrice(s,S.centre(s))});up("paddy",.5);
@@ -133,13 +135,15 @@ const siegeAI=(()=>{
   function muster(s,ai,rival){
     if(!rival)return;const n=k=>S.count(rival,k);
     const v={yopi:2.8-n("cannon")*.12-n("tesla")*.4,fuse:2.7-n("cannon")*.06-n("tesla")*.3+n("wall")*.05,izumi:2.3+n("gun")*.08-n("laser")*.1,claw:2.2+n("cannon")*.1+n("wall")*.05-n("tesla")*.4,rice:2+n("gun")*.5-n("laser")*.9,poison:2.4+n("laser")*.4+n("tesla")*.3,water:2.6+n("wall")*.1+n("tesla")*.3};
-    const can=ai.level==="easy"||s.night<3?S.small:Object.keys(v).filter(k=>S.canCall(s,k)).sort((a,b)=>v[b]-v[a]).slice(0,4);
+    const can=ai.level==="easy"||s.age<3?S.small:Object.keys(v).filter(k=>S.canCall(s,k)).sort((a,b)=>v[b]-v[a]).slice(0,4);
     // Gems go to the towers first while the first day lasts, and whenever they are short.
     if(s.ore<60&&s.phase==="night"||S.prep(s)&&s.timer>35)return;
-    // The second furnace keeps the yard, all the others fill the squads.
+    // The second furnace (and the fifth) keeps the yard, all the others fill the squads.
+    // At home a wall of onigiri with a crowd behind it.
+    const keep=["rice","yopi","fuse",...(S.canCall(s,"poison")?["poison"]:[])];
     s.assault.start="hand";s.post=ai.level==="hard"?"core":"bridge";S.camps(s).forEach((b,n)=>{
-      const home=n===1&&!(ai.level==="easy"&&s.night<3);S.assign(s,b.i,home?"guard":"attack");if(home&&[...b.queue,...b.calls.map(c=>c.u)].some(u=>u!=="rice"&&u!=="poison"))S.cancel(s,b.i);
-      while(b.queue.length<2&&S.enlist(s,b.i,home?S.canCall(s,"poison")&&!ai.roll(3)?"poison":"rice":can[ai.turn=((ai.turn||0)+1)%can.length]));
+      const home=(n===1||n===4)&&!(ai.level==="easy"&&s.age<3);S.assign(s,b.i,home?"guard":"attack");if(home&&[...b.queue,...b.calls.map(c=>c.u)].some(u=>!keep.includes(u)))S.cancel(s,b.i);
+      while(b.queue.length<2&&S.enlist(s,b.i,home?keep[ai.watch=((ai.watch||0)+1)%keep.length]:can[ai.turn=((ai.turn||0)+1)%can.length]));
     });
   }
   // Saves up a squad, then picks the bridge, the order of march and the cry.
@@ -147,7 +151,7 @@ const siegeAI=(()=>{
     const have=S.stocked(s),chief=S.stocked(s,"chief");if(!rival||S.prep(s)||!have&&!chief){ai.since=s.t;return}
     // Its partner asked it to wait.
     if(s.halt>s.t)return;
-    const hard=ai.level==="hard",easy=ai.level==="easy",want=Math.min(S.room(s)*.9,(hard?12:easy?4:8)+s.night*(easy?.5:1.4));
+    const hard=ai.level==="hard",easy=ai.level==="easy",want=Math.min(S.room(s)*.9,(hard?12:easy?4:8)+s.age*(easy?.5:1.4));
     if(have<want&&s.t-(ai.since??=s.t)<(hard?55:45))return;
     // The night keeps the rival's towers busy: worth a short wait.
     if(hard&&s.phase==="day"&&s.timer<14&&have<S.room(s))return;
@@ -156,7 +160,7 @@ const siegeAI=(()=>{
     const n=k=>S.count(rival,k),two=have>=18&&ai.roll()<(hard?.4:.25),blast=n("cannon")>n("gun")+n("tesla")+n("laser");
     const form=blast&&ai.roll()<.5?"wave":ai.roll()<.2?"fast":"line",cries=["guard","smoke","charge"];
     const cry=cries[ai.roll()<.5?0:1+ai.roll(2)],rich=s.rice>=S.cryPrice(cry,have+chief)+(ai.power?S.powers.feast.rice*.6:0);
-    S.launch(s,{gates:list.slice(0,two?2:1).map(v=>v[1]),form,cry:rich&&s.night>(hard?1:3)?cry:"none"});
+    S.launch(s,{gates:list.slice(0,two?2:1).map(v=>v[1]),form,cry:rich&&s.age>(hard?1:3)?cry:"none"});
   }
   // A boss: the strongest it can pay for, over the bridge that is held the thinnest. It saves up for one now and then.
   function loose(s,ai,rival){
@@ -170,7 +174,7 @@ const siegeAI=(()=>{
   function think(s,ai,rival,dt){
     if(s.over)return;ai.wait-=dt;if(ai.wait>0)return;
     ai.wait=ai.pace*(.7+.6*ai.roll());ai.n++;if(ai.roll()<ai.slip)return;
-    const seen={},id=ai.path.find(id=>(seen[id]=(seen[id]||0)+1)>S.rank(s,id)&&S.ready(s,id));if(id&&s.rp>=S.fee(s,id))S.learn(s,id);
+    const seen={},id=ai.path.find(id=>!(s.solo&&S.study[id].row==="召喚")&&(seen[id]=(seen[id]||0)+1)>S.rank(s,id)&&S.ready(s,id));if(id&&s.rp>=S.fee(s,id))S.learn(s,id);
     if(ai.n%(ai.level==="hard"?6:3)===0)muster(s,ai,rival);
     if(!s.solo){strike(s,ai,rival);loose(s,ai,rival)}
     if(ai.power){

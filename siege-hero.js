@@ -26,7 +26,7 @@ const siegeHero=(()=>{
     ration:{name:"前線の配給",wait:28,art:["ration",true],note:"自分の体力を40%、まわり4マスの施設を30%直す"}
   },slots=3,usual=["rush","dogs","frost"];
   const cleanSkills=v=>Array.isArray(v)?[...new Set(v.filter(k=>Object.hasOwn(skills,k)))].slice(0,slots):[...usual];
-  const pace=2.9,roll={time:.24,speed:11,rest:1.05,safe:.32},justTime=.3,bonusTime=3,blowRest=.55;
+  const pace=2.9,roll={time:.24,speed:11,rest:1.05,safe:.32},justTime=.3,bonusTime=3,blowRest=.55,downTime=60;
   // What each enemy does to the foreman: wind (warning time), r (size of the marked ground), hurt, from (how near it must be).
   const blows={yopi:[.62,.7,8,1.15],izumi:[.62,.7,8,1.15],fuse:[.62,.7,8,1.15],claw:[.5,.75,12,1.3],rice:[.8,.95,17,1.35],poison:[1,.85,10,4.4],water:[1.05,.95,13,4.8],chief:[1.25,2,34,3]};
   const far=new Set(["poison","water"]);
@@ -47,7 +47,7 @@ const siegeHero=(()=>{
   const open=(s,x,y)=>{if(s.flip?x<-.5:x>N-.5)return (s.flip?x>-1:x<N+BANK)&&bridge(s,x,y);const a=Math.round(x),b=Math.round(y);if(!s.g.inside(a,b))return false;const i=S.at(a,b);return !S.blocked(s.map[i])&&!s.g.inCore(i)};
   const vigour=s=>Math.round((100+8*(s.lv-1))*(1+.15*S.rank(s,"hero1")));
   // The foreman keeps pace with the nights the way the shelling does, and with the level of the headquarters.
-  const might=s=>S.hardness[s.hard].grow**(s.night-1)*(1+.08*(s.lv-1))*(1+.15*S.rank(s,"hero1"));
+  const might=s=>S.hardness[s.hard].grow**(s.age-1)*(1+.08*(s.lv-1))*(1+.15*S.rank(s,"hero1"));
   // season: is there anything to go out for? Against another foreman always, once the quiet first day is over.
   const season=s=>s.phase==="night"||s.foes.length>0||!s.solo&&!S.prep(s),can=s=>!s.over&&!s.hero.down&&s.hero.wait<=0&&season(s);
   // The way back into the headquarters is only open in the own yard, not on a bridge and not over there.
@@ -198,11 +198,11 @@ const siegeHero=(()=>{
   // One blow lands on the foreman, unless a roll, a skill or the last blow still protects them. True when it ended the fight or the possession.
   function harm(s,amount){
     const h=s.hero;if(!h?.out||h.safe>0||h.orbit>0||h.hurt>0)return false;
-    h.hp-=amount*S.hardness[s.hard].grow**((s.night-1)*.35)*(h.form?spirit.shield:1);h.hurt=blowRest;s.events.push(["hero","hurt"]);
+    h.hp-=amount*S.hardness[s.hard].grow**((s.age-1)*.35)*(h.form?spirit.shield:1);h.hurt=blowRest;s.events.push(["hero","hurt"]);
     if(h.hp>0)return false;
     // A possessed body that gives out only throws the spirit off.
     if(h.form){h.hp=h.max*.35;h.marks=[];spirit.release(s);return true}
-    h.hp=0;h.down=true;s.fx.push({k:"wreck",x:h.x,y:h.y,t:0});leave(s,"down");return true;
+    h.hp=0;h.down=true;h.wait=downTime;s.fx.push({k:"wreck",x:h.x,y:h.y,t:0});leave(s,"down");return true;
   }
   // Enemies beside the foreman raise their arm: the marked ground is struck when the mark runs out.
   function threaten(s,dt){
@@ -227,7 +227,7 @@ const siegeHero=(()=>{
     const h=s.hero;if(!h)return;h.px=h.x;h.py=h.y;
     const top=vigour(s);if(top!==h.max){h.hp+=Math.max(0,top-h.max);h.max=top}
     if(h.phase!==s.phase){h.phase=s.phase;if(s.phase==="night"){h.down=false;h.wait=0;if(!h.out)h.hp=h.max;if(h.ready)enter(s)}}
-    const w=stage(s);if(h.wait>0)h.wait-=dt;carry(w,dt);if(s.over){h.out=h.away=false;return}if(!h.out)return;
+    const w=stage(s);if(h.wait>0)h.wait-=dt;if(h.down&&h.wait<=0){h.down=false;h.hp=h.max;s.events.push(["hero","healed"]);if(h.ready)enter(s)}carry(w,dt);if(s.over){h.out=h.away=false;return}if(!h.out)return;
     if(s.solo&&s.phase==="day"&&!s.foes.length&&!s.spawns.length){leave(s,"dawn");return}
     for(const k of ["rollCd","safe","hurt","just","swing"])if(h[k]>0)h[k]-=dt;
     if(h.roll>0){h.roll-=dt;const v=(h.dash?h.dash.v:h.rush?19:roll.speed)*dt;slide(w,h.rx*v,h.ry*v)}
@@ -366,5 +366,5 @@ const siegeHero=(()=>{
       g.globalAlpha=q;stamp(g,tile(feed?"ration":"siren"),x,y-70-40*k,72);g.globalAlpha=1;glow(x,y,240,c,q);
     }
   }
-  return {home,season,stage,sizeOf,harm,join,tools:{hit,show,slide,living,reachOf,crowd,facing},get spirit(){return spirit},artsOf:h=>h.form?spirit.forms[h.form].arts:h.skills,art:id=>skills[id]||spirit.arts[id],icon:id=>skills[id]?tile(id):spirit.icon(id),weapons,skills,slots,usual,cleanSkills,owns,arm,cast,tile,blade,picture,mirror,glide,create,clean,enter,leave,can,dodge,step,ground,body,effect,roll,might};
+  return {home,season,stage,sizeOf,harm,join,tools:{hit,show,slide,living,reachOf,crowd,facing},get spirit(){return spirit},artsOf:h=>h.form?spirit.forms[h.form].arts:h.skills,downTime,art:id=>skills[id]||spirit.arts[id],icon:id=>skills[id]?tile(id):spirit.icon(id),weapons,skills,slots,usual,cleanSkills,owns,arm,cast,tile,blade,picture,mirror,glide,create,clean,enter,leave,can,dodge,step,ground,body,effect,roll,might};
 })();
