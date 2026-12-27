@@ -441,7 +441,9 @@
 .sg-veil { inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: radial-gradient(ellipse at 50% 45%, #0000 35%, #060812b0 100%); }
 /* 最大 has a sun and a moon of its own: nothing may make the middle of the screen look lit. */
 /* 最小: nothing on the panels moves by itself, so the browser has nothing to paint between two pictures. */
-#siege[data-look=min] :is(.sg-chip, .sg-tools *, .sg-tabs *, .sg-mid span) { animation: none !important; transition: none !important; } #siege[data-look=min] .sg-veil { display: none; }
+#siege[data-look=min] :is(.sg-chip, .sg-tools *, .sg-tabs *, .sg-mid span) { animation: none !important; transition: none !important; } #siege[data-look=min] .sg-veil { display: none; } #siege[data-look=min] > :not(.sg-view) { contain: layout; }
+/* The page of the main game lies behind the whole time. */
+body.sg-only > :not(dialog) { visibility: hidden; }
 #siege[data-look="3"] .sg-veil { background: none; } #siege[data-chosen=true] .sg-veil { opacity: 1; }
 #siege[data-chosen=true] .sg-tools { opacity: .22; pointer-events: none; }
 .sg-plot { inset: 0; z-index: 3; pointer-events: none; } .sg-plot > * { position: absolute; left: 50%; transform: translateX(-50%); }

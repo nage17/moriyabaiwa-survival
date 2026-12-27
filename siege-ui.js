@@ -6,7 +6,7 @@ const siegeGame=(()=>{
   const tools=Object.values(S.groups).flat(),about=k=>S.kinds[k]||S.powers[k];
   const shelves={Q:"守り",W:"採掘",E:"工場",R:"支援"},brief={mine:"採掘機",altar:"ボス召喚",raid:"砲撃",feast:"炊き出し"};
   const make=(tag,cls="",text="")=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
-  const put=(n,k,v)=>{if(n[k]!==v)n[k]=v};
+  const put=(n,k,v)=>{if(typeof n[k]==="string")v=String(v);else if(k==="hidden")v=!!v;if(n[k]!==v)n[k]=v},attr=(n,k,v)=>{if(n.getAttribute(k)!==v)n.setAttribute(k,v)};
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   // tool: what the next press builds ("" = nothing). chosen: the building whose panel is open.
   // lane: the group of the rack whose number keys are live. wand: a kind of upgrade that goes to every building pressed.
@@ -152,10 +152,10 @@ const siegeGame=(()=>{
   const steps=()=>[.25,.375,.5,.625,.75,1,1.25,1.5,1.75,2,2.5,3,4].filter(z=>{const cell=z*Z/dpr;return cell>=26&&cell<=232});
   function fit(){
     if(!dom?.root.open)return;landed();
-    const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;roomyStock=null;stage=null;
+    const w=dom.root.clientWidth,h=dom.root.clientHeight;if(w<10||h<10)return;roomyStock=null;
     // Beyond two dots per point, or on a very large screen, more dots cost a lot and show nothing.
     // 低 draws few dots, so that at the usual size one dot of the art is one dot of the canvas; the browser enlarges the rest.
-    const old=dpr,[most,dots]=bare?[.6,.3e6]:[[Math.min(w,h)<560?.8:.7,.55e6],[1.5,2.6e6],[2,4.2e6],[3,8.3e6]][look];// 最大 is drawn finer than an ordinary screen, and the browser brings it down: smooth edges without a blur.
+    const old=dpr,[most,dots]=bare?[.6,.3e6*thin]:[[Math.min(w,h)<560?.8:.7,.55e6],[1.5,2.6e6],[2,4.2e6],[3,8.3e6]][look];// 最大 is drawn finer than an ordinary screen, and the browser brings it down: smooth edges without a blur.
     const own=window.devicePixelRatio||1,fine=look>2&&siegeHD.pack&&siegeLux.works?Math.max(1.5,own):own;dpr=Math.min(fine,most,Math.max(look?1:bare?.4:.5,Math.sqrt(dots/(w*h))));if(old!==dpr&&!cam.fresh)cam.fresh=cam.z*Z/old;
     dom.view.width=Math.round(w*dpr);dom.view.height=Math.round(h*dpr);
     if(!steps().includes(cam.z)||cam.fresh){const want=cam.fresh>1?cam.fresh:!look?bare?92:Z/dpr:Math.min(w,h)<560?80:116;goal=null;cam.z=steps().reduce((a,z)=>Math.abs(z*Z/dpr-want)<Math.abs(a*Z/dpr-want)?z:a);cam.fresh=false}
@@ -388,12 +388,12 @@ const siegeGame=(()=>{
   const between=(f,k)=>{const o=f["p"+k];return o==null||Math.abs(f[k]-o)>1?f[k]:o+(f[k]-o)*soft};
   // Picture quality: -1 the least, 0 light, 1 middle, 2 full, 3 with the big sheets.
   function setLook(n,keepIt=true){
-    if(n===3)siegeLux.retry();look=Math.max(0,n);bare=n<0;stage=null;if(keepIt){bag.look=n;store()}
+    if(n===3)siegeLux.retry();look=Math.max(0,n);bare=n<0;stage=null;thin=1;if(keepIt){bag.look=n;store()}
     if(match&&n===3&&!siegeHD.pack)siegeHD.open().then(pack=>{if(look!==3||!match){siegeHD.close();return}if(pack)dress();else{look=2;dress()}});
     dress();
   }
   // Until the big sheets are open, 最大 is drawn like 高.
-  function dress(){const on=!!match;siegeArt.quality(look,on&&look===3?siegeHD.pack:null);if(!on||look!==3){siegeHD.close();siegeLux.sleep()}if(match)for(const y of match.yards)y.slabs=null;if(dom){dom.root.dataset.look=bare?"min":look;if(dom.root.open)fit()}}
+  function dress(){const on=!!match;document.body.classList.toggle("sg-only",on&&bare);siegeArt.quality(look,on&&look===3?siegeHD.pack:null);if(!on||look!==3){siegeHD.close();siegeLux.sleep()}if(match)for(const y of match.yards)y.slabs=null;if(dom){dom.root.dataset.look=bare?"min":look;if(dom.root.open)fit()}}
   // A machine that cannot keep up is told, once, where the lighter picture is.
   function weary(ms){
     if(match.done||document.hidden||dom.sheet.open||bare||tired<0)return;
@@ -402,17 +402,24 @@ const siegeGame=(()=>{
   }
   // A machine that falls behind lets the clock go a little slower. Making up for everything at once would freeze the picture.
   const TURN=20;
+  // 最小 aims at 30 pictures a second. Where the time goes into filling the screen rather than into the match, fewer dots are drawn: twice at most.
+  // turned: the match has moved on in this picture.
+  let turned=false,thin=1,gaps=0,work=0,seen=0;
+  function lighten(gap,ms){
+    if(!bare||dom.sheet.open||document.hidden||gap>400||thin<.6)return;gaps+=gap;work+=ms;if(++seen<120)return;
+    const slow=gaps/seen>37&&work<gaps*.45;gaps=work=seen=0;if(slow){thin*=.75;fit()}
+  }
   function loop(now){
     if(!match)return;
-    // 低 keeps an even 30 pictures a second. Fast screens would draw every picture twice, and nothing moves behind an open panel.
-    if(now-last<(dom.sheet.open?120:look?11:bare?46:30)){requestAnimationFrame(loop);return}
-    const dt=Math.min(.1,(now-last)/1000);weary(now-last);last=now;
-    if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);const from=performance.now();while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;advance();if(clock>=S.STEP&&performance.now()-from>TURN*match.speed){clock%=S.STEP;break}}soft=clamp(clock/S.STEP,0,1)}
+    // 最小 draws as often as it can, so that it stays above 30. 低 keeps an even 30 pictures a second. Fast screens would draw every picture twice, and nothing moves behind an open panel.
+    if(now-last<(dom.sheet.open?120:look?11:bare?14:30)){requestAnimationFrame(loop);return}
+    const dt=Math.min(.1,(now-last)/1000),begun=performance.now(),gap=now-last;weary(gap);last=now;turned=false;
+    if(!match.net&&!match.done&&!waiting()){clock=Math.min(.35,clock+dt*match.speed);const from=performance.now();while(clock>=S.STEP&&!match.done&&!dom.sheet.open){clock-=S.STEP;turned=true;advance();if(clock>=S.STEP&&performance.now()-from>TURN*match.speed){clock%=S.STEP;break}}soft=clamp(clock/S.STEP,0,1)}
     if(match?.net)soft=clamp((now-match.start)/1000/S.STEP-match.steps,0,1);
     if(match?.net)for(const y of match.yards)if(y.kind==="net"){const k=Math.min(1,dt*(match.pair?4:6));for(const f of [...y.s.foes,...y.s.out])if(f.X!=null){f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k;f.step+=dt*S.troops[f.type].speed}for(const f of y.s.men)if(f.X!=null){if(Math.hypot(f.X-f.x,f.Y-f.y)>.06)f.step+=dt*1.3;else f.step=0;f.x+=(f.X-f.x)*k;f.y+=(f.Y-f.y)*k}for(const f of y.s.ferry)f.t=Math.min(1,f.t+dt/3);F.glide(y.s,dt)}
     if(!match)return;
     descend(now/1000);glide(dt);if(fighting()&&!waiting())follow(dt);else if(held.size&&!waiting()){goal=null;const v=dt*700*dpr/cam.z;for(const k of held)if(moves[k]){cam.x+=moves[k][0]*v;cam.y+=moves[k][1]*v}hold()}
-    drift(dt);if(now-hudAt>(look?90:bare?300:180)||dom.told!==tool+chosen){hudAt=now;dom.told=tool+chosen;hud(now)}draw(now/1000);requestAnimationFrame(loop);
+    drift(dt);if(now-hudAt>(look?90:bare?500:180)||dom.told!==tool+chosen){hudAt=now;dom.told=tool+chosen;hud(now)}else if(bare&&now-mapAt>1000){mapAt=now;minimap(now)}draw(now/1000);lighten(gap,performance.now()-begun);requestAnimationFrame(loop);
   }
   // Online, both yards follow the wall clock, even in a tab that is not in front.
   function online(){
@@ -1466,29 +1473,34 @@ const siegeGame=(()=>{
   let mapAt=0;
   function hud(now){
     const s=match.me,d=dom,them=match.yards.filter(y=>y.team);
-    if(!d.notice.hidden&&now>noticeUntil)d.notice.hidden=true;
-    for(const box of [d.me,d.foe])for(const {y,b,v,p,r} of box.rows)if(y){put(p,"max",y.s.max);put(p,"value",y.s.hp);put(b,"textContent",match.solo?"本部":match.pair&&y===match.my&&!y.tag?.name?"あなた":y.name);put(v,"textContent",y.fell<Infinity?"陥落":Math.ceil(y.s.hp/y.s.max*100)+"%");r.dataset.hit=y.s.coreFlash>0}
+    if(!d.notice.hidden&&now>noticeUntil)put(d.notice,"hidden",true);
+    for(const box of [d.me,d.foe])for(const {y,b,v,p,r} of box.rows)if(y){put(p,"max",y.s.max);put(p,"value",y.s.hp);put(b,"textContent",match.solo?"本部":match.pair&&y===match.my&&!y.tag?.name?"あなた":y.name);put(v,"textContent",y.fell<Infinity?"陥落":Math.ceil(y.s.hp/y.s.max*100)+"%");put(r.dataset,"hit",y.s.coreFlash>0)}
     const left=Math.max(0,Math.ceil(s.timer));
-    const calm=S.prep(s);if(d.phase!==s.phase+s.night){d.phase=s.phase+s.night;d.span.max=Math.max(1,s.timer)}put(d.span,"value",s.free&&s.phase==="day"?0:s.timer);alarm(now);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
-    d.root.dataset.phase=s.phase;d.root.dataset.soon=s.phase==="day"&&left<=5&&!s.free;
-    const full=wideStock();for(const b of [d.stock,d.main])if(b.dataset.wide!==String(full)){b.dataset.wide=String(full);b.title=full?"増える量と使う量をかくす":"増える量と使う量も出す";b.setAttribute("aria-expanded",String(full))}
+    const calm=S.prep(s);if(d.phase!==s.phase+s.night){d.phase=s.phase+s.night;d.span.max=Math.max(1,s.timer)}put(d.span,"value",s.free&&s.phase==="day"?0:bare?left:s.timer);alarm(now);put(d.night,"textContent",calm?"準備期間":"第"+s.night+"夜");put(d.timer,"textContent",calm?"残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):s.free&&s.phase==="day"&&!s.call?"昼":(s.phase==="day"?"夜まで ":"朝まで ")+left);
+    put(d.root.dataset,"phase",s.phase);put(d.root.dataset,"soon",s.phase==="day"&&left<=5&&!s.free);
+    const full=wideStock();for(const b of [d.stock,d.main])if(b.dataset.wide!==String(full)){b.dataset.wide=String(full);b.title=full?"増える量と使う量をかくす":"増える量と使う量も出す";attr(b,"aria-expanded",String(full))}
     const has={rice:true,ore:true,rp:true,volt:S.has(s,"electro")||s.free,stone:["quarry","shells","rounds"],coal:["coal","rounds","power"],shell:["shells","cannon"],round:["rounds","gun"]};
     for(const [k,made,used,held] of S.rates(s)){
       const r=d.stat[k],on=has[k]===true||Array.isArray(has[k])&&has[k].some(w=>S.count(s,w));put(r.row,"hidden",!on);if(!on)continue;
       put(r.n,"textContent",s.free&&(k==="ore"||k==="rp")?"∞":short(held));put(r.made,"textContent",made>=.05?"+"+tenth(made):"");put(r.used,"textContent",used>=.05?"−"+tenth(used):"");put(r.net,"textContent",signed(made-used));
-      const v=made-used;r.row.dataset.net=v<-.05?"minus":v>.05?"plus":"even";
+      const v=made-used;put(r.row.dataset,"net",v<-.05?"minus":v>.05?"plus":"even");
     }
-    d.speed.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");d.aim.setAttribute("aria-pressed",String(ranges>0));put(d.aim.children[1],"textContent",ranges===2?"稼働":"射程");d.wipe.setAttribute("aria-pressed",String(clearing));extras();
-    const h=s.hero;d.fight.hidden=!h;d.evade.hidden=!h?.out||!touch()||padOn();if(h){const word=h.out?F.home(s)?"戻る":"戻れない":h.down?"手当て中":"出陣";put(d.fight.children[1],"textContent",word);d.fight.setAttribute("aria-pressed",String(h.out||h.ready));d.fight.classList.toggle("ready",!h.out&&!h.down&&(s.phase==="night"||s.foes.some(o=>o.sent)));d.fight.classList.toggle("far",h.out&&!F.home(s));d.root.dataset.fight=String(h.out);d.evade.classList.toggle("rest",h.rollCd>0);d.arts.hidden=!h.out;if(h.out)[...d.arts.children].forEach((b,n)=>{const id=F.artsOf(h)[n],k=F.art(id),left=Math.max(0,h.rest[id]||0);if(b.dataset.id!==id){b.dataset.id=id;b.firstChild.replaceChildren(copied(F.icon(id)));b.title=k.name;b.setAttribute("aria-label",k.name)}b.style.setProperty("--k",(left/k.wait*100).toFixed(1)+"%");b.dataset.rest=String(left>0);put(b.children[1],"textContent",padOn()?gamepad.arts[n]:K.label("skill"+(n+1)));put(b.lastChild,"textContent",left>0?String(Math.ceil(left)):"")});d.souls.hidden=!h.out;if(h.out)[...d.souls.children].forEach((b,n)=>{const id=b.dataset.id,here=h.form===id,left=here?h.left:h.form?0:Math.max(0,h.tired);b.hidden=!siegeSpirit.has(s,id);if(b.hidden)return;if(!b.firstChild.firstChild)b.firstChild.append(copied(siegeSpirit.icon(id)));b.dataset.on=String(here);b.dataset.rest=String(!here&&(!!h.form||h.tired>0));b.style.setProperty("--k",(here?100-h.left/h.full*100:h.form?100:left/60*100).toFixed(1)+"%");put(b.children[1],"textContent",padOn()?gamepad.souls[n]:K.label("soul"+(n+1)));put(b.children[2],"textContent",left>0?String(Math.ceil(left)):"")})
-      d.army.hidden=!h.out||match.solo;if(!d.army.hidden){const band=R.members(s).length,wait=S.stocked(s)+S.stocked(s,"chief"),[go,...rest]=d.army.children,note=rest.pop();put(go.children[0],"textContent","攻め "+wait+"体");put(go.children[1],"textContent",S.prep(s)?"準備期間":wait?"今すぐ出撃":"召喚中");go.disabled=!wait||S.prep(s);put(go.children[2],"textContent",padOn()?gamepad.band[4]:K.label("rally"));for(const [n,b] of rest.entries()){b.setAttribute("aria-pressed",String(h.order===b.dataset.id));put(b.lastChild,"textContent",padOn()?gamepad.band[n]:K.label("order"+n))}put(note,"textContent",band?"軍 "+band+"体："+R.orders[h.order].note:"軍がいない。召喚炉の役割を「軍」にすると、ついてくる")}
-    }else d.root.dataset.fight="false";
-    d.call.hidden=match.net||s.phase!=="day";put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");d.gather.hidden=match.solo;d.spy.hidden=match.solo||!!h?.out;d.mate.hidden=!match.pair;voice();if(match.pair){d.mate.setAttribute("aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){d.gather.setAttribute("aria-pressed",String(desk));for(const n of d.reserve.children)put(n,"textContent",String(S.forces(s,n.dataset.role)));d.gather.classList.toggle("ready",!S.prep(s)&&s.assault.start==="hand"&&S.room(s)>0&&S.stocked(s)>=S.room(s));if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
+    d.speed.forEach((b,n)=>attr(b,"aria-pressed",String(n===2?match.speed>1:match.speed===n)));put(d.fast,"textContent",match.speed>1?"×"+match.speed:"");attr(d.aim,"aria-pressed",String(ranges>0));put(d.aim.children[1],"textContent",ranges===2?"稼働":"射程");attr(d.wipe,"aria-pressed",String(clearing));extras();
+    const h=s.hero;put(d.fight,"hidden",!h);put(d.evade,"hidden",!h?.out||!touch()||padOn());if(h){const word=h.out?F.home(s)?"戻る":"戻れない":h.down?"手当て中":"出陣";put(d.fight.children[1],"textContent",word);attr(d.fight,"aria-pressed",String(h.out||h.ready));d.fight.classList.toggle("ready",!h.out&&!h.down&&(s.phase==="night"||s.foes.some(o=>o.sent)));d.fight.classList.toggle("far",h.out&&!F.home(s));put(d.root.dataset,"fight",String(h.out));d.evade.classList.toggle("rest",h.rollCd>0);put(d.arts,"hidden",!h.out);if(h.out)[...d.arts.children].forEach((b,n)=>{const id=F.artsOf(h)[n],k=F.art(id),left=Math.max(0,h.rest[id]||0);if(b.dataset.id!==id){b.dataset.id=id;b.firstChild.replaceChildren(copied(F.icon(id)));b.title=k.name;b.setAttribute("aria-label",k.name)}b.style.setProperty("--k",(left/k.wait*100).toFixed(1)+"%");put(b.dataset,"rest",String(left>0));put(b.children[1],"textContent",padOn()?gamepad.arts[n]:K.label("skill"+(n+1)));put(b.lastChild,"textContent",left>0?String(Math.ceil(left)):"")});put(d.souls,"hidden",!h.out);if(h.out)[...d.souls.children].forEach((b,n)=>{const id=b.dataset.id,here=h.form===id,left=here?h.left:h.form?0:Math.max(0,h.tired);put(b,"hidden",!siegeSpirit.has(s,id));if(b.hidden)return;if(!b.firstChild.firstChild)b.firstChild.append(copied(siegeSpirit.icon(id)));put(b.dataset,"on",String(here));b.dataset.rest=String(!here&&(!!h.form||h.tired>0));b.style.setProperty("--k",(here?100-h.left/h.full*100:h.form?100:left/60*100).toFixed(1)+"%");put(b.children[1],"textContent",padOn()?gamepad.souls[n]:K.label("soul"+(n+1)));put(b.children[2],"textContent",left>0?String(Math.ceil(left)):"")})
+      put(d.army,"hidden",!h.out||match.solo);if(!d.army.hidden){const band=R.members(s).length,wait=S.stocked(s)+S.stocked(s,"chief"),[go,...rest]=d.army.children,note=rest.pop();put(go.children[0],"textContent","攻め "+wait+"体");put(go.children[1],"textContent",S.prep(s)?"準備期間":wait?"今すぐ出撃":"召喚中");go.disabled=!wait||S.prep(s);put(go.children[2],"textContent",padOn()?gamepad.band[4]:K.label("rally"));for(const [n,b] of rest.entries()){attr(b,"aria-pressed",String(h.order===b.dataset.id));put(b.lastChild,"textContent",padOn()?gamepad.band[n]:K.label("order"+n))}put(note,"textContent",band?"軍 "+band+"体："+R.orders[h.order].note:"軍がいない。召喚炉の役割を「軍」にすると、ついてくる")}
+    }else put(d.root.dataset,"fight","false");
+    put(d.call,"hidden",match.net||s.phase!=="day");put(d.call,"title",calm?"準備を終えて、夜を呼ぶ":"夜を呼ぶ");put(d.gather,"hidden",match.solo);put(d.spy,"hidden",match.solo||!!h?.out);put(d.mate,"hidden",!match.pair);voice();if(match.pair){attr(d.mate,"aria-pressed",String(aiding));if(aiding)pledge()}if(!match.solo){attr(d.gather,"aria-pressed",String(desk));for(const n of d.reserve.children)put(n,"textContent",String(S.forces(s,n.dataset.role)));d.gather.classList.toggle("ready",!S.prep(s)&&s.assault.start==="hand"&&S.room(s)>0&&S.stocked(s)>=S.room(s));if(desk)muster()}d.study.classList.toggle("ready",S.studies.some(v=>S.ready(s,v.id)&&s.rp>=v.cost)&&!s.free);
     if(!match.solo){
       const n={};for(const y of them)for(const o of [...y.s.out,...y.s.ferry,...s.foes.filter(f=>f.sent)].slice(0,300))if(y===them[0]||!s.foes.includes(o)){const k=o.type;n[k]=(n[k]||0)+1}
       const text=JSON.stringify(n);
-      if(d.squad.dataset.v!==text&&now-(d.squad.at||0)>400){d.squad.at=now;d.squad.dataset.v=text;d.squad.replaceChildren();
-        const some=[...S.party,"chief",...S.lair].filter(k=>n[k]);if(some.length)d.squad.append(make("small","","攻めてくる敵"));
-        for(const k of some){const o=make("span");o.append(picture(k,1),make("b","",String(n[k])));d.squad.append(o)}}
+      if(d.squad.dataset.v!==text&&now-(d.squad.at||0)>400){d.squad.at=now;d.squad.dataset.v=text;
+        // While the same kinds are on their way, only the numbers change.
+        const some=[...S.party,"chief",...S.lair].filter(k=>n[k]),kinds=some.join();
+        if(d.squad.kinds!==kinds||d.squad.children.length!==some.length+1){
+          d.squad.kinds=kinds;d.squad.replaceChildren();if(some.length)d.squad.append(make("small","","攻めてくる敵"));
+          for(const k of some){const o=make("span");o.append(picture(k,1),make("b"));d.squad.append(o)}
+        }
+        some.forEach((k,i)=>put(d.squad.children[i+1].lastChild,"textContent",n[k]))}
     }else if(d.squad.dataset.v!==String(s.night)+s.phase){
       // Alone: what tonight brings.
       d.squad.dataset.v=String(s.night)+s.phase;d.squad.replaceChildren();if(!s.free||s.phase==="night"){d.squad.append(make("small","","今夜の敵"));
@@ -1525,9 +1537,9 @@ const siegeGame=(()=>{
     else if(lane&&!padOn()&&!touch()){title=shelves[lane];line="数字を押すと、マウスの位置に置く。もう一度"+K.label("group"+lane)+"で、置かずに選ぶ"}
     else if(aimed&&s.b[cur]&&!padOn()&&!touch()){const o=s.b[cur];title=S.kinds[o.k].name+(o.k==="relay"?"":"　Lv."+o.lv);line=S.stats(s,o).slice(0,3).map(([w,v])=>w+" "+fine(v)).join("　")||S.kinds[o.k].note;if(o.k!=="relay"&&!o.raise&&o.lv<S.maxLevel)line+=K.tell("　{up}で強化 ")+short(S.upgradePrice(s,o))}
     else if(hint){title="次は「"+S.kinds[hint[0]].name+"」";line=hint[1]}
-    d.info.hidden=!title||shopping;put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);d.drop.hidden=!tool&&!flagging&&!clearing&&!wand;for(const [id,o] of Object.entries(d.doing))o.setAttribute("aria-pressed",String(id==="out"?clearing:wand===id));d.rise.setAttribute("aria-pressed",String(!!wand));
-    d.flag.hidden=match.speed!==0;
-    if(now-mapAt>(look?200:bare?900:400)){mapAt=now;minimap(now)}
+    put(d.info,"hidden",!title||shopping);put(d.title,"textContent",title);put(d.text,"textContent",line);d.info.classList.toggle("bad",!!line&&aimed&&cur>=0&&!!S.kinds[tool]&&!!S.bar(match.me,tool,cur)&&!match.me.b[cur]);put(d.drop,"hidden",!tool&&!flagging&&!clearing&&!wand);for(const [id,o] of Object.entries(d.doing))attr(o,"aria-pressed",String(id==="out"?clearing:wand===id));attr(d.rise,"aria-pressed",String(!!wand));
+    put(d.flag,"hidden",match.speed!==0);
+    if(!bare&&now-mapAt>(look?200:400)){mapAt=now;minimap(now)}
   }
 
   // ---- The yard ----------------------------------------------------------
@@ -1652,10 +1664,10 @@ const siegeGame=(()=>{
   function landed(){if(fall){cam.z=fall.z;fall=null;hold()}}
   function draw(time=performance.now()/1000){
     if(!match||!dom)return;
-    const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=dom.sheet.open?50:12;A.far(z<=.55,z);
+    const g=dom.g,W=dom.view.width,V=dom.view.height,[ox,oy]=origin(),z=cam.z;lights.length=0;spare=dom.sheet.open?50:bare?5:12;A.far(z<=.55,z);
     // 最大 with its sheets: everything is drawn twice, once as a picture and once as a shape, for siege-lux.js.
     const deep=look>2&&A.rich?siegeLux.begin(W,V):null;A.traces(g,deep);
-    g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;if(bare)scenery(g,time,ox,oy,z,W,V);else{g.fillStyle="#1a1d28";g.fillRect(0,0,W,V)}
+    g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;if(bare)scenery(g,ox,oy,z,W,V);else{g.fillStyle="#1a1d28";g.fillRect(0,0,W,V)}
     // Beyond the map lies nothing but cloud.
     if(!bare)if(ox>0||oy>0||ox+wide()*z<W||oy+tall()*z<V)A.beyond(g,ox,oy,z,W,V);
     g.imageSmoothingEnabled=z%1!==0||look>2;
@@ -1682,7 +1694,7 @@ const siegeGame=(()=>{
   // At 最小 the ground, the buildings and the clouds are painted once, on square tiles that stay where they are on the map.
   // A picture of the match is those tiles and whoever moves on top of them. When something changes, only its own spot is painted again,
   // and only a few spots at a time, so that no single picture takes long.
-  let stage=null;const TILE=160,KEEP=70,MOST=4;
+  let stage=null;const TILE=160,KEEP=70,MOST=2;
   // Whoever stands deeper in the clouds than this cannot be seen.
   function hidden(s){const rounds=S.network(s).posts.map(p=>[X(p),Y(p),(lit(s,p)+2)**2]);return f=>!rounds.some(([x,y,r])=>(f.x-x)**2+(f.y-y)**2<r)}
   // What can be seen of a building from the outside, as one number.
@@ -1706,33 +1718,41 @@ const siegeGame=(()=>{
   // The whole scenery hangs on these: pillars and clouds, a fallen headquarters, whether a foreman carries a torch.
   const broad=()=>match.yards.map(o=>[S.network(o.s).posts.map(p=>p+":"+lit(o.s,p)).join(),o.s.hero?.out?o.s.hero.away?2:1:0,o.fell<Infinity,o.s.over,o.s.free].join()).join("|")+A.ready+A.crowned;
   const inView=q=>{const [l,t,r,b]=stage.see;return q.x<r&&q.x+TILE>l&&q.y<b&&q.y+TILE>t};
-  function scenery(g,time,ox,oy,z,W,V){
-    if(stage?.m===match&&stage.z!==z&&goal&&stage.z/z<1.6&&z/stage.z<1.6){
+  // busy: something was painted in this picture, so whatever can wait should.
+  let busy=false;
+  function scenery(g,ox,oy,z,W,V){
+    const stretch=(from,k)=>{g.imageSmoothingEnabled=true;for(const q of from)g.drawImage(q.c,q.x*k+ox,q.y*k+oy,TILE*k+1,TILE*k+1)};busy=true;
+    if(stage?.m===match&&stage.z!==z&&goal){
       // While the view glides to another size, the old tiles are stretched.
-      const k=z/stage.z;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);g.imageSmoothingEnabled=true;for(const q of stage.tiles.values())g.drawImage(q.c,q.x*k+ox,q.y*k+oy,TILE*k+1,TILE*k+1);return;
+      const k=z/stage.z;g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);plain(g,ox,oy,z);stretch(stage.tiles.values(),k);return;
     }
-    const all=broad(),fresh=stage?.m!==match||stage.z!==z;
+    const all=broad(),first=stage?.m!==match,fresh=first||stage.z!==z;
     // Other clouds or pillars: every tile is painted again, one after the other.
     if(!fresh&&stage.all!==all){stage.all=all;for(const q of stage.tiles.values())q.done=false}
-    if(fresh)stage={m:match,z,all,tiles:new Map(),spare:stage?[...stage.tiles.values(),...stage.spare].slice(0,KEEP):[],signs:new Map(),blocks:new Map(),turn:0};
-    const see=stage.see=[-ox,-oy,W-ox,V-oy],from=performance.now(),{tiles,spare}=stage;let busy=false;
-    const tile=(u,v,far)=>{
-      const n=u*1000+v;let q=tiles.get(n);if(q){tiles.delete(n);tiles.set(n,q);return q}
-      q=spare.pop();if(!q&&tiles.size>=KEEP){const [k,old]=tiles.entries().next().value;if(!inView(old)){tiles.delete(k);q=old}}
+    // After a change of size the old tiles stay below the new ones until those cover the view.
+    if(fresh)stage={m:match,z,all,tiles:new Map(),spare:[],old:first?null:{z:stage.z,tiles:stage.tiles},signs:new Map(),blocks:new Map(),turn:0};
+    const see=stage.see=[-ox,-oy,W-ox,V-oy],from=performance.now(),soon=ms=>performance.now()-from<ms,{tiles,spare}=stage;busy=false;
+    const tile=(u,v,done)=>{
+      let q=spare.pop();if(!q&&tiles.size>=KEEP){const [k,old]=tiles.entries().next().value;if(!inView(old)){tiles.delete(k);q=old}}
       if(!q){const c=make("canvas");c.width=c.height=TILE;q={c,g:c.getContext("2d",{alpha:false})}}
-      q.x=u*TILE;q.y=v*TILE;q.done=fresh&&!far;tiles.set(n,q);paint(q,q.x,q.y,TILE,TILE,q.done?1:3);return q;
+      q.x=u*TILE;q.y=v*TILE;q.done=done;tiles.set(u*1000+v,q);paint(q,q.x,q.y,TILE,TILE,done?1:3);return q;
     };
-    const u0=Math.floor(see[0]/TILE),u1=Math.ceil(see[2]/TILE),v0=Math.floor(see[1]/TILE),v1=Math.ceil(see[3]/TILE),shown=[];
-    for(let v=v0;v<v1;v++)for(let u=u0;u<u1;u++)shown.push(tile(u,v,false));
+    const u0=Math.floor(see[0]/TILE),u1=Math.ceil(see[2]/TILE),v0=Math.floor(see[1]/TILE),v1=Math.ceil(see[3]/TILE),shown=[],finish=q=>{busy=q.done=true;paint(q,q.x,q.y,TILE,TILE)};let holes=0;
     if(fresh)note();
-    // New ground is there at once; its buildings follow within a few pictures, and then those just outside the view.
-    else{
-      for(const q of shown)if(!q.done&&(!busy||performance.now()-from<8)){busy=q.done=true;paint(q,q.x,q.y,TILE,TILE)}
-      if(!busy)for(let v=v0-1;v<=v1&&!busy;v++)for(let u=u0-1;u<=u1&&!busy;u++)if(v<v0||v===v1||u<u0||u===u1){const q=tiles.get(u*1000+v)||tile(u,v,true);if(!q.done){busy=q.done=true;paint(q,q.x,q.y,TILE,TILE)}}
-      if(!busy)mend();
+    // New ground comes first, a few tiles in a picture; its buildings follow, and then the tiles just outside the view.
+    for(let v=v0;v<v1;v++)for(let u=u0;u<u1;u++){
+      const n=u*1000+v;let q=tiles.get(n);if(q){tiles.delete(n);tiles.set(n,q)}else if(first||!busy||soon(6)){q=tile(u,v,first||!!stage.old);busy=true}
+      if(q)shown.push(q);else holes++;
     }
+    if(!busy)for(const q of shown)if(!q.done){finish(q);if(!soon(5))break}
+    if(!busy)for(let v=v0-1;v<=v1&&!busy;v++)for(let u=u0-1;u<=u1&&!busy;u++)if(v<v0||v===v1||u<u0||u===u1){const q=tiles.get(u*1000+v);if(!q){tile(u,v,true);busy=true}else if(!q.done)finish(q)}
+    if(holes){g.fillStyle="#1a1d28";g.fillRect(0,0,W,V);plain(g,ox,oy,z);if(stage.old)stretch(stage.old.tiles.values(),z/stage.old.z)}
+    else if(stage.old){spare.push(...[...stage.old.tiles.values()].slice(0,KEEP-tiles.size));stage.old=null}
+    if(!busy)mend();
     g.imageSmoothingEnabled=false;for(const q of shown)g.drawImage(q.c,q.x+ox,q.y+oy);
   }
+  // What the small map shows, enlarged: it stands in for ground that has not been painted yet.
+  function plain(g,ox,oy,z){const k=Z/DOT*z;g.imageSmoothingEnabled=true;g.drawImage(dom.m.canvas,ox,oy,dom.m.canvas.width*k,dom.m.canvas.height*k)}
   const headOf=o=>o.s.lv*2+(o.fell<Infinity);
   // Remembers how every building looks that has just been painted.
   function note(){for(const o of match.yards){const v=new Float64Array(o.s.g.cells),mine=o===match.my;for(let i=0;i<v.length;i++)if(o.s.b[i])v[i]=imprint(o.s,o.s.b[i],mine);v.head=headOf(o);stage.signs.set(o,v)}}
@@ -1855,8 +1875,8 @@ const siegeGame=(()=>{
   }
   // Between pictures, the soil nobody has looked at yet is laid ahead of time, so that moving and shrinking the view never waits.
   function ahead(){
-    if(!match||!look&&A.warm())return;spare=Math.min(4,spare);if(spare<=0)return;const n=A.BLOCK;
-    for(const y of match.yards)for(let by=0;by*n<y.s.g.h;by++)for(let bx=0;bx*n<N;bx++)if(!A.soilAt(y.s,bx,by,.25,false)){const t=performance.now();A.soilAt(y.s,bx,by,.25,true,t+spare);spare-=performance.now()-t;if(spare<=0)return}
+    if(!match||bare&&(busy||turned)||!look&&A.warm())return;spare=Math.min(4,spare);if(spare<=0)return;const n=A.BLOCK,q=bare?detail():.25;
+    for(const y of match.yards)for(let by=0;by*n<y.s.g.h;by++)for(let bx=0;bx*n<N;bx++)if(!A.soilAt(y.s,bx,by,q,false)){const t=performance.now();A.soilAt(y.s,bx,by,q,true,t+spare);spare-=performance.now()-t;if(spare<=0)return}
   }
   // At 低 only the parts of the cloud that hide something are drawn, row by row. thick: squares of two plots.
   function veil(g,mist,thick,vx,vy,vw,vh){
@@ -1864,11 +1884,16 @@ const siegeGame=(()=>{
       if(!thick[y*W+x])continue;const from=x;while(x+1<to&&thick[y*W+x+1])x++;const w=Math.min(mist.width-from*8,(x+1-from)*8),h=Math.min(8,mist.height-y*8);g.drawImage(mist,from*8,y*8,w,h,from*q,y*q,w*16,h*16);
     }
   }
+  // The buildings whose corner lies between these lines, row by row.
+  function within(s,x0,y0,x1,y1){
+    const list=[],l=Math.max(0,Math.floor(x0/Z)+1),r=Math.min(N-1,Math.ceil(x1/Z)-1),low=Math.min(s.g.h-1,Math.ceil(y1/Z)-1);
+    for(let y=Math.max(0,Math.floor(y0/Z)+1);y<=low;y++)for(let x=l;x<=r;x++){const b=s.b[y*N+x];if(b)list.push(b)}return list;
+  }
   const ores=new WeakMap(),oresOf=s=>{let v=ores.get(s.map);if(!v){v=[];s.map.forEach((k,i)=>{if(k===S.ORE)v.push(i)});ores.set(s.map,v)}return v};
   // One yard, in its own coordinates. view: the part of it on the screen.
   // part: 0 everything, 1 only what stands still, 2 only what moves, 3 only the ground and the clouds (all three for 最小).
   function yard(g,o,time,[vx,vy,vw,vh],part=0){
-    const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-90,y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,tiny=cam.z<.55||!look,close=cam.z>.4,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,still=part!==2,moving=!(part&1),dt=moving?Math.min(.1,Math.max(0,time-(o.drawn||time))):0;if(moving)o.drawn=time;
+    const s=o.s,team=o.team,WD=N*Z,HT=s.g.h*Z,x0=vx-(part?100:90),y0=vy-90,x1=vx+vw+60,y1=vy+vh+110,tiny=cam.z<.55||!look,close=cam.z>.4,sight=(x,y)=>x>x0&&x<x1&&y>y0&&y<y1,mine=o===match.my,still=part!==2,moving=!(part&1),dt=moving?Math.min(.1,Math.max(0,time-(o.drawn||time))):0;if(moving)o.drawn=time;
     const glow=(x,y,r,c,a)=>light(x+o.ox*Z,y+o.oy*Z,r,c,a),often=n=>Math.random()<n*dt&&(match.speed>0);
     g.save();g.beginPath();g.rect(0,0,WD,HT);g.clip();A.within(g,WD,HT);
     const L=A.BLOCK*Z,sharp=g.imageSmoothingEnabled;if(A.dense<1)g.imageSmoothingEnabled=true;if(still)for(let by=Math.max(0,Math.floor(vy/L));by*L<Math.min(vy+vh,HT);by++)for(let bx=Math.max(0,Math.floor(vx/L));bx*L<Math.min(vx+vw,WD);bx++){const c=slab(o,bx,by);if(c){g.drawImage(c,bx*L,by*L,L,L);A.ground(g,c,bx*L,by*L,L,L)}else{if(part&&stage)stage.blocks.set(o.seat*1e4+by*99+bx,"");const dim=A.soilAt(s,bx,by,.25,false);if(dim){g.drawImage(dim,bx*L,by*L,L,L);A.ground(g,dim,bx*L,by*L,L,L);continue}g.fillStyle=["#3c5038","#a0b2c4","#5a4742"][s.style];g.fillRect(bx*L,by*L,L,L)}}g.imageSmoothingEnabled=sharp;
@@ -1886,7 +1911,7 @@ const siegeGame=(()=>{
       zone(g,s,served(s),"#6cdcff",0);
       if(kind.on){const c=Math.floor(time*3)%2?"#fff6bd":"#eda236";for(const i of p.lumps)if(sight(X(i)*Z,Y(i)*Z))frame(g,X(i)*Z,Y(i)*Z,S.crew(s,i)>=4?"#8f8990":c,.25)}
     }
-    const near=part>2?[]:s.b.filter(b=>b&&sight(X(b.i)*Z,Y(b.i)*Z)),boss=s.hero?.out&&!s.hero.away&&!s.over?s.hero:null,guests=match.yards.filter(y=>y!==o&&y.s.hero?.out&&y.s.hero.away&&y.s.hero.there===o.seat),torch=boss||guests.find(y=>y===match.my)?.s.hero;
+    const near=part>2?[]:within(s,x0,y0,x1,y1),boss=s.hero?.out&&!s.hero.away&&!s.over?s.hero:null,guests=match.yards.filter(y=>y!==o&&y.s.hero?.out&&y.s.hero.away&&y.s.hero.there===o.seat),torch=boss||guests.find(y=>y===match.my)?.s.hero;
     const pace=S.haste(s)*S.STEP*soft,on=(c,a,b)=>Math.min(1,c.t+pace/Math.max(1,S.gap(a,b)));
     if(close&&!bare)for(const c of s.crates){
       const a=c.path[c.n],b=c.path[Math.min(c.n+1,c.path.length-1)],post=i=>net.link.has(i);if(post(a)&&post(b))continue;
@@ -1914,7 +1939,7 @@ const siegeGame=(()=>{
     if(moving)for(const f of s.foes)if(f.guest==null&&sight(f.x*Z,f.y*Z)&&!under?.(f))row.push([f.y*Z+H,()=>{if(f.army!=null)ringed(g,between(f,"x"),between(f,"y"),f.army===match.my.seat?"#8dffb0":team?"#8fd0ff":"#ff6657");A.foe(g,f,1-team,time,between(f,"x"),between(f,"y"),tiny);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
     if(moving)for(const f of s.out)if(sight(f.x*Z,f.y*Z))row.push([f.y*Z+H,()=>{f.hp=f.max=1;f.sent=true;A.foe(g,f,team,time,between(f,"x"),between(f,"y"),tiny);if(f.lv>=4)glow(f.x*Z+H,f.y*Z+H-16,60,f.lv>=7?"#ff7a2a":"#b060ff",.6)}]);
     if(moving)for(const m of s.men)if(!m.away&&sight(m.x*Z,m.y*Z))row.push([m.y*Z+H,()=>{m.ring=inks[m.role];A.man(g,m,team,time,between(m,"x"),between(m,"y"),tiny)}]);
-    if(still&&(sight(S.C*Z,s.g.cy*Z)||sight(S.C*Z,s.g.cy*Z-160)||sight(S.C*Z,s.g.cy*Z+100)))row.push([s.g.cy*Z+H+84,()=>{
+    if(still&&S.C*Z+170>vx&&S.C*Z-90<vx+vw&&s.g.cy*Z+150>vy&&s.g.cy*Z-140<vy+vh)row.push([s.g.cy*Z+H+84,()=>{
       const x=S.C*Z+H,y=s.g.cy*Z+H;if(o.fell<Infinity){g.globalAlpha=.75;A.core(g,s,team,time);g.globalAlpha=.55;g.fillStyle="#0a0810";g.fillRect(x-92,y-150,184,240);g.globalAlpha=1;if(often(9))puff(x+o.ox*Z+Math.random()*150-75,y+o.oy*Z-Math.random()*90,1.5);glow(x,y,190,"#ff5a20",.5+.3*Math.random());return}
       A.core(g,s,team,time);if(look>2&&A.rich)glow(x,y+64,110,team?"#8fd0ff":"#ffc080",.6);else glow(x,y+20,250,team?"#8fd0ff":"#ffc080",.95);glow(x,y-112,90,team?"#60c8ff":"#ff5040",.8+.2*Math.sin(time*2));for(const q of [-68,68])glow(x+q,y+20,80,"#ffc050",.6);
       if(often(3))puff(x+(Math.random()<.5?-40:40)+o.ox*Z,y-112+o.oy*Z,.8);if(s.hp<s.max*.4&&often(6))puff(x+o.ox*Z+Math.random()*100-50,y+o.oy*Z-40,1.2);
@@ -1950,7 +1975,7 @@ const siegeGame=(()=>{
     for(const e of s.fx)if(e.t>=0)effect(g,e,o,glow);
     if(o.fell<Infinity||s.mirror){for(const e of s.fx)if(o.kind==="net"||o.fell<Infinity)e.t+=dt;s.fx=s.fx.filter(e=>e.t<(e.life||.75))}
     }
-    if(!s.free&&(!part||torch?part!==1&&part!==3:still)&&hazy(s,vx,vy,vw,vh)){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;const all=clouds(s),mist=torch?lantern(all,torch,HT):all;if(look){if(!A.cloud(g,mist,0,0,WD,HT))g.drawImage(mist,0,0,WD,HT);A.flatten(g,all,0,0,WD,HT)}else veil(g,mist,all.thick,vx,vy,vw,vh);g.imageSmoothingEnabled=soft}
+    if(!s.free&&(!part||torch?part!==1&&part!==3:still)&&(still&&part||hazy(s,vx,vy,vw,vh))){const soft=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;const all=clouds(s),mist=torch?lantern(all,torch,HT):all;if(look){if(!A.cloud(g,mist,0,0,WD,HT))g.drawImage(mist,0,0,WD,HT);A.flatten(g,all,0,0,WD,HT)}else veil(g,mist,all.thick,vx,vy,vw,vh);g.imageSmoothingEnabled=soft}
     A.without(g);g.restore();
   }
   // Ground a boss is about to strike: it fills up until the blow falls.
