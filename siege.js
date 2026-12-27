@@ -176,9 +176,12 @@ const siege=(()=>{
   };
   const party=Object.keys(recruits),mostMen=40;
   // How the attackers leave. auto: as soon as a squad has gathered. night: all at once at nightfall. hand: only when told.
-  const starts={auto:{name:"まとまったら自動",note:"そろうたびに、自動で出撃する"},night:{name:"夜に合わせて",note:"夜が来るたびに、たまった全員で出撃する"},hand:{name:"自分で合図",note:"「今すぐ出撃」を押すまで、炉にためておく"}},squad=8;
+  const starts={auto:{name:"まとまったら自動",note:"そろうたびに、自動で出撃する"},night:{name:"夜に合わせて",note:"夜が来るたびに、たまった全員で出撃する"},hand:{name:"自分で合図",note:"「今すぐ出撃」を押すまで、炉にためておく"}},squad=8,sizes=[4,8,12,0];
   // Where the guards stand while nobody attacks.
-  const posts={bridge:{name:"橋の前",note:"橋ごとに分かれて、渡ってくる敵を迎えうつ"},core:{name:"本部",note:"本部を囲んで守る"},camp:{name:"召喚炉",note:"それぞれの召喚炉のまわりを守る"}};
+  const posts={all:{name:"全体を守る",note:"工区の全体に散らばり、どこに敵が来ても駆けつける。持ち場を離れる時間は長くなる"},bridge:{name:"橋の前",note:"橋ごとに分かれて、渡ってくる敵を迎えうつ"},core:{name:"本部",note:"本部を囲んで守る"},camp:{name:"召喚炉",note:"それぞれの召喚炉のまわりを守る"},
+    spot:{name:"場所を指定",note:"地図で選んだ場所のまわりを守る",own:true}};
+  // How far a guard leaves its place to meet an enemy, in plots.
+  const chases={hold:{name:"動かない",far:1.8,note:"持ち場のすぐ近くに来た敵とだけ戦う"},near:{name:"ふつう",far:4.5,note:"持ち場に近づいた敵を迎えうち、終わると戻る"},far:{name:"遠くまで",far:9,note:"遠くの敵も追いかける。持ち場が空きやすい"}};
   // What the bosses' building can call, one at a time. rest: seconds after its fall until the next may come.
   const bosses={
     dragon:{need:"boss1",ore:260,rice:22,rest:45,note:"毒の息で、まわりの施設の働きを半分にする"},
@@ -305,7 +308,7 @@ const siege=(()=>{
   function create(seed,{map=0,hard="normal",solo=false,free=false,flip=false,tall=false,side=0,rest=5}={}){
     const g=land(tall?N*2:N);rest=restOf(rest);
     return {v:6,seed,style:map,hard,solo,free,flip,tall,side,rest,g,spans:bridges(seed,g.h),map:survey(seed,map,flip,g.h),b:Array(g.cells).fill(null),ore:free?99999:solo?hardness[hard].start:340,rice:20,rp:free?9999:0,power:20,hp:coreHp,max:coreHp,lv:1,
-      night:1,phase:"day",timer:rest*60||dayLength,t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],men:[],post:"bridge",assault:{start:"auto",gates:[],form:"line",cry:"none"},lining:[],boss:null,bossWait:0,bossSpan:1,omens:[],
+      night:1,phase:"day",timer:rest*60||dayLength,t:0,rnd:seedOf(seed^Math.floor(Math.random()*1e9)),foes:[],out:[],ferry:[],crates:[],shells:[],fx:[],spawns:[],stock:[],men:[],post:"bridge",chase:"near",assault:{start:"auto",size:squad,gates:[],form:"line",cry:"none"},lining:[],boss:null,bossWait:0,bossSpan:1,omens:[],
       done:{},dug:[],cool:{raid:0,feast:0},events:[],rev:1,coreGun:0,next:1,income:0,gain:0,tally:{sent:0,killed:0,built:0},over:false};
   }
   // Only plain data is kept; everything derived is worked out again.
@@ -319,7 +322,7 @@ const siege=(()=>{
     for(const id in s.done)if(!study[id]){s.rp+=former[id]||0;delete s.done[id]}
     if(old)return resettle(s);
     const map=survey(s.seed,s.style);s.dug=(s.dug||[]).filter(i=>map[i]===ROCK);for(const i of s.dug)map[i]=GROUND;
-    return Object.assign(s,{stock:[],men:[],post:"bridge",assault:{start:"auto",gates:[],form:"line",cry:"none"},lining:[],boss:null,bossWait:0,bossSpan:1,omens:[],g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
+    return Object.assign(s,{stock:[],men:[],post:"bridge",chase:"near",assault:{start:"auto",size:squad,gates:[],form:"line",cry:"none"},lining:[],boss:null,bossWait:0,bossSpan:1,omens:[],g,spans:bridges(s.seed,g.h),map,events:[],fx:[]});
   }
   // A yard from the time of the small plots: its buildings do not fit the new ground, so all they cost comes back.
   // Night, studies, headquarters and stores stay, and the night begins again from a full day.
@@ -474,7 +477,7 @@ const siege=(()=>{
     const p=plan(s,k,i);if(!p.ok||s.over)return p;
     s.ore-=p.cost;const max=sturdy(s,k,1),time=s.free?.2:kinds[k].time*(has(s,"rush")?.5:1);
     const at=kinds[k].on?vein(s,k,i):null;clear(s,i);
-    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"yopi",no:[1,2,3,4,5,6,7,8,9].find(n=>!s.b.some(c=>c?.no===n))||9,queue:[],calls:[],owed:[],loop:false,role:["attack","guard","army"].find(v=>!s.b.some(c=>c?.role===v))||"attack"}:k==="magazine"?{shell:0,round:0}:{})};
+    s.b[i]={k,i,...(at==null?{}:{vein:at}),lv:1,hp:max,max,cd:.5,raise:time,span:time,ammo:0,due:0,stone:0,coal:0,rice:0,aim:0,flash:0,...(k==="camp"?{unit:"yopi",no:[1,2,3,4,5,6,7,8,9].find(n=>!s.b.some(c=>c?.no===n))||9,queue:[],calls:[],owed:[],own:{},loop:false,role:["attack","guard","army"].find(v=>!s.b.some(c=>c?.role===v))||"attack"}:k==="magazine"?{shell:0,round:0}:{})};
     s.rev++;s.tally.built++;s.events.push(["build",i]);return p;
   }
   function upgrade(s,i){
@@ -581,9 +584,23 @@ const siege=(()=>{
   const room=s=>camps(s).reduce((n,b)=>n+(inYard(b)?0:holdOf(s,b)),0),menRoom=s=>Math.min(mostMen,camps(s).reduce((n,b)=>n+(inYard(b)?holdOf(s,b):0),0));
   // The attackers who wait, all of them or one kind. They are kept by type.
   const waits=o=>o.role==="attack"||o.k==="chief";
-  const stocked=(s,k)=>s.stock.reduce((n,o)=>n+(waits(o)&&(k?o.k===k:o.k!=="chief")),0)+s.men.reduce((n,m)=>n+(m.role==="attack"&&!m.away&&m.hp>0&&(!k||m.k===k)),0);
+  const stocked=(s,k,only=null)=>s.stock.reduce((n,o)=>n+(waits(o)&&(k?o.k===k:o.k!=="chief")&&(!only||only(o))),0)+s.men.reduce((n,m)=>n+(m.role==="attack"&&!m.away&&m.hp>0&&(!k||m.k===k)&&(!only||only(m))),0);
   const forces=(s,role)=>s.men.filter(m=>m.role===role&&m.hp>0).length+s.stock.filter(o=>o.role===role||role==="attack"&&o.k==="chief").length;
   const packed=(s,b)=>ofCamp(s,b.i)+b.calls.length>=holdOf(s,b)||inYard(b)&&s.men.length+camps(s).reduce((n,c)=>n+(inYard(c)?c.calls.length:0),0)>=mostMen;
+  // ---- Orders -------------------------------------------------------------
+  // Everybody follows the orders of its part: s.post and s.chase, s.assault, the foreman's order. A furnace may have its own instead,
+  // kept for each part in b.own: guard {post,gate,spot,chase}, attack {start,size,gates,form,cry}, army {order}.
+  const common=(s,role)=>role==="guard"?{post:s.post,gate:-1,spot:-1,chase:s.chase}:role==="attack"?{...s.assault,gates:[...s.assault.gates]}:{order:s.hero?.order||"follow"};
+  const ownOf=(b,role=b?.role)=>b?.k==="camp"&&b.role===role&&b.own?.[role]||null;
+  const orderOf=(s,b,role=b.role)=>ownOf(b,role)||common(s,role);
+  // on: its own orders, which begin as the common ones; off: back to those.
+  function detach(s,i,on=true){const b=s.b[i];if(b?.k!=="camp")return;if(!on)delete b.own[b.role];else b.own[b.role]||=common(s,b.role);rouse(s,i)}
+  function direct(s,i,change){const b=s.b[i];if(b?.k!=="camp")return;detach(s,i);Object.assign(b.own[b.role],change);rouse(s,i)}
+  // The same orders for every furnace that has the same part.
+  function copyOwn(s,i){const b=s.b[i];let n=0;if(b?.k==="camp")for(const c of camps(s))if(c!==b&&c.role===b.role){if(ownOf(b))c.own[c.role]=JSON.parse(JSON.stringify(ownOf(b)));else delete c.own[c.role];rouse(s,c.i);n++}return n}
+  function rouse(s,i){for(const m of s.men)if(m.from===i){m.home=null;m.foe=0}}
+  // The attackers of one furnace with its own orders, or (null) all who go by the common ones.
+  const ofGroup=(s,i)=>o=>{const own=ownOf(s.b[o.from],"attack");return i==null?!own:o.from===i&&!!own};
   const canCall=(s,u)=>!!recruits[u]&&(!recruits[u].need||has(s,recruits[u].need));
   // Gives a furnace its part. Those it has called already take it as well; whoever is over the river first comes home with the foreman.
   function assign(s,i,role){
@@ -733,9 +750,12 @@ const siege=(()=>{
   const inWay=(s,o)=>{let best=null,far=.75;for(const m of s.men){const a=o.x-m.x,b=o.y-m.y;if(a>.75||a<-.75||b>.75||b<-.75||m.away||!(m.hp>0))continue;const g=Math.sqrt(a*a+b*b);if(g<far){far=g;best=m}}return best};
   // The plot where soldier n of all stands: the nearest one that is free.
   function stand(s,m,n,all){
-    const ends=landings(s),b=s.b[m.from]?.k==="camp"?m.from:s.g.core,post=m.role==="guard"?s.post:m.role;let x,y;
+    const land=landings(s),b=s.b[m.from]?.k==="camp"?m.from:s.g.core,o=m.role==="guard"&&(ownOf(s.b[m.from],"guard")||common(s,"guard")),post=o?o.post==="spot"&&o.spot<0?"camp":o.post:m.role,ends=land[o?.gate]!=null?[land[o.gate]]:land;let x,y;
     if(post==="bridge"&&ends.length){const e=ends[n%ends.length],row=Math.floor(n/ends.length),side=Math.sign(C-X(e))||1;x=X(e)+side*(1+Math.floor(row/3));y=Y(e)+[0,1,-1][row%3]}
     else if(post==="core"){const a=n/all*Math.PI*2;x=C+Math.cos(a)*2.6;y=s.g.cy+Math.sin(a)*2.6}
+    // All round the yard, a little towards the river, where the other side lands.
+    else if(post==="all"){const a=(n+.5)/all*Math.PI*2;x=C+Math.cos(a)*N*.3;y=s.g.cy+Math.sin(a)*s.g.h*.3}
+    else if(post==="spot"){const a=n*2.4,r=n?.55+n*.09:0;x=X(o.spot)+Math.cos(a)*r;y=Y(o.spot)+Math.sin(a)*r}
     else if(post==="army"){x=C+n%5-2;y=s.g.cy+3+Math.floor(n/5)}
     else{const a=n*2.4;x=X(b)+Math.cos(a)*(1.1+n*.05);y=Y(b)+Math.sin(a)*(1.1+n*.05)}
     let best=null,far=1e9;for(let v=-3;v<4;v++)for(let u=-3;u<4;u++){const a=Math.round(x)+u,c=Math.round(y)+v;if(!s.g.inside(a,c))continue;const i=at(a,c);if(blocked(s.map[i])||s.g.inCore(i)||solid(s.b[i]))continue;const g=Math.hypot(a-x,c-y);if(g<far){far=g;best=[a+(n%3-1)*.16,c+(n%2)*.2-.1]}}
@@ -743,16 +763,18 @@ const siege=(()=>{
   }
   function guardYard(s,dt){
     if(!s.men.length)return;
-    const top=camps(s).reduce((n,b)=>Math.max(n,b.lv),0),seen={},all={};for(const m of s.men)if(!m.army)all[m.role]=(all[m.role]||0)+1;let inside=false;
+    const top=camps(s).reduce((n,b)=>Math.max(n,b.lv),0),seen={},all={};const part=m=>ownOf(s.b[m.from],"guard")&&m.role==="guard"?m.from:m.role,claims=new Map();for(const m of s.men)if(!m.army){all[part(m)]=(all[part(m)]||0)+1;if(m.foe)claims.set(m.foe,(claims.get(m.foe)||0)+1)}let inside=false;
     for(const m of s.men){
       if(m.hp<=0)continue;if(m.away)continue;
       if(m.hit>0)m.hit-=dt;if(m.swing>0)m.swing-=dt;if(m.calm>0)m.calm-=dt;else if(m.hp<m.max)m.hp=Math.min(m.max,m.hp+m.max*.03*dt);
       // At home everybody is trained up to the best furnace.
       const lv=Math.max(m.lv,top),v=vigorOf(s,lv);if(v!==m.vigor){const max=soldiers[m.k].hp*v;m.hp*=max/m.max;m.max=max;m.vigor=v;m.lv=lv}
-      mend(s,m,m.k,m.vigor,s.men,dt);if(m.army)continue;const n=seen[m.role]=(seen[m.role]??-1)+1;
+      mend(s,m,m.k,m.vigor,s.men,dt);if(m.army)continue;const g=part(m),n=seen[g]=(seen[g]??-1)+1;
       if((m.look=(m.look||0)-dt)<=0||m.home==null){
-        m.look=.4+m.id%5*.03;m.home=stand(s,m,n,all[m.role]);const leash={guard:4.5,army:3.5,attack:1.8}[m.role];let far=1e9;m.foe=0;
-        for(const o of s.foes)if(!o.dead&&off(o,m.home[0],m.home[1])<leash){const g=off(o,m.x,m.y);if(g<far){far=g;m.foe=o.id}}
+        m.look=.4+m.id%5*.03;m.home=stand(s,m,n,all[g]);const o=m.role==="guard"&&(ownOf(s.b[m.from],"guard")||common(s,"guard")),whole=o&&o.post==="all",leash=whole?99:o?chases[o.chase].far:{army:3.5,attack:1.8}[m.role],was=m.foe;let far=1e9;m.foe=0;
+        for(const o of s.foes)if(!o.dead&&off(o,m.home[0],m.home[1])<leash){const g=off(o,m.x,m.y)+(whole?1.6*((claims.get(o.id)||0)-(o.id===was)):0);if(g<far){far=g;m.foe=o.id}}
+        // Those who hold the whole yard share the enemies out among themselves.
+        if(m.foe!==was){if(was)claims.set(was,claims.get(was)-1);if(m.foe)claims.set(m.foe,(claims.get(m.foe)||0)+1)}
       }
       const o=m.foe&&s.foes.find(o=>o.id===m.foe&&!o.dead);if(o)fight(s,m,o,dt);else{
         m.foe=0;const there=walk(s,m,...m.home,dt);
@@ -764,13 +786,25 @@ const siege=(()=>{
     if(s.men.some(m=>m.hp<=0))s.men=s.men.filter(m=>m.hp>0);
   }
 
-  // Sends the summoned out. pick: {kind: how many}, or null for all. gates: bridges, shared evenly; none = the nearest.
+  // Squads that need no signal. nightfall: those who go by the night.
+  function sallies(s,start){
+    if(s.solo||prep(s)||!s.stock.length)return;const list=camps(s).filter(b=>b.role==="attack"),alone=list.filter(b=>ownOf(b));
+    for(const [i,a,hold] of [[null,s.assault,list.filter(b=>!ownOf(b)).reduce((n,b)=>n+holdOf(s,b),0)],...alone.map(b=>[b.i,ownOf(b),holdOf(s,b)])]){
+      if(a.start!==start)continue;const only=ofGroup(s,i);if(start==="night"||stocked(s,null,only)>=Math.max(1,Math.min(a.size||hold,hold)))launch(s,{...a,only});
+    }
+  }
+  // Everybody at once: each group by its own orders. i: only the group of that furnace.
+  function launchAll(s,i=null){
+    const groups=i!=null?[[i,orderOf(s,s.b[i])]]:[[null,s.assault],...camps(s).filter(b=>ownOf(b,"attack")).map(b=>[b.i,ownOf(b)])];
+    return groups.reduce((n,[at,a])=>n+launch(s,{...a,only:i!=null&&!ownOf(s.b[i])?o=>o.from===i:ofGroup(s,at)}),0);
+  }
+  // Sends the summoned out. only: whom. pick: {kind: how many}, or null for all. gates: bridges, shared evenly; none = the nearest.
   // Returns how many set out.
-  function launch(s,{pick=null,gates=[],form="line",cry="none"}={}){
+  function launch(s,{only=null,pick=null,gates=[],form="line",cry="none"}={}){
     if(s.over||s.solo||prep(s))return 0;
     if(!forms[form])form="line";
     const left={},gone=[];for(const k of [...party,"chief"])left[k]=pick?Math.max(0,Math.floor(pick[k]||0)):Infinity;
-    const goes=o=>{return left[o.k]>0&&(left[o.k]--,gone.push(o))};s.stock.sort((a,b)=>b.lv-a.lv);s.stock=s.stock.filter(o=>!(waits(o)&&goes(o)));
+    const goes=o=>{return (!only||only(o))&&left[o.k]>0&&(left[o.k]--,gone.push(o))};s.stock.sort((a,b)=>b.lv-a.lv);s.stock=s.stock.filter(o=>!(waits(o)&&goes(o)));
     // Attackers who are still on their way in set out from where they stand.
     s.men=s.men.filter(m=>!(m.role==="attack"&&!m.army&&!m.away&&m.hp>0&&goes(m)));
     if(!gone.length)return 0;
@@ -1049,7 +1083,7 @@ const siege=(()=>{
     s.spawns.push(...list);
     if(!s.solo&&has(s,"camp3")){const b=camps(s).sort((a,c)=>c.lv-a.lv)[0];if(b&&stocked(s,"chief")<mostChiefs)s.stock.push({k:"chief",lv:b.lv,from:b.i,role:"attack"})}
     s.events.push(["night"]);
-    if(s.assault.start==="night")launch(s,s.assault);
+    sallies(s,"night");
   }
   function dawn(s){
     s.phase="day";s.night++;s.timer=dayLength;s.rp+=4+s.night;s.ore+=30+12*s.night;
@@ -1074,7 +1108,7 @@ const siege=(()=>{
     for(const o of s.ferry)if((o.t+=dt)>=o.span){spawn(s,o.type,at(s.flip?0:N-1,o.row),o.vigor,true);const q=s.foes[s.foes.length-1];q.lv=o.lv;q.y=o.row+o.lane;q.from=o.from;if(o.pace)q.pace=o.pace;if(o.cry){q.cry=o.cry;if(o.cry==="smoke")q.veil=cries.smoke.veil}if(o.army!=null)siegeArmy.landed(q,o)}
     s.ferry=s.ferry.filter(o=>o.t<o.span);
     rite(s,dt);for(const q of s.omens)q.t=Math.max(0,q.t-dt);
-    if(!s.solo){changeOver(s);if(s.assault.start==="auto"&&s.stock.length&&stocked(s)>=Math.min(squad,Math.max(1,room(s)))&&!prep(s))launch(s,s.assault)}
+    if(!s.solo){changeOver(s);sallies(s,"auto")}
     if(s.lining.length){for(const o of s.lining)if((o.at-=dt)<=0)depart(s,o);s.lining=s.lining.filter(o=>o.at>0)}
     if(s.out.length)gather(s);for(const o of s.out)leaveBy(s,o,dt);
     s.out=s.out.filter(o=>!o.gone);s.rp+=.4*f(s.lv)*wits(s)*dt;
@@ -1161,6 +1195,6 @@ const siege=(()=>{
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,400),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:"",w:whole(o?.w,0,3)});
 
-  return {holds,flood,solid,harm,damageCore,soldiers,roles,roleNames,starts,squad,mend,packed:crowd,rushed,assign,holdOf,ofCamp,forces,waits,posts,menRoom,mostMen,walk,fight,hurtMan,vigorOf,bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,repeat,short,ordered,callPace,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
+  return {holds,flood,solid,harm,damageCore,soldiers,roles,roleNames,starts,squad,sizes,chases,common,ownOf,orderOf,detach,direct,copyOwn,ofGroup,launchAll,mend,packed:crowd,rushed,assign,holdOf,ofCamp,forces,waits,posts,menRoom,mostMen,walk,fight,hurtMan,vigorOf,bosses,lair,riteOf,altar,canBoss,bossBar,callBoss,bossDown,calm,wits,oreOf,prep,rests,restOf,forms,cries,cryPrice,mostOrders,camps,room,stocked,canCall,enlist,cancel,repeat,short,ordered,callPace,copyOrders,idle,launch,bar,crew,rank,steps,fee,covers,haste,N,C,STEP,GROUND,ORE,PADDY,ROCK,STONE,COAL,WATER,RAIL,BANK,X,Y,at,land,landings,mirrored,blocked,kinds,order,flat,towers,studies,study,troops,small,recruits,party,powers,maps,hardness,maxLevel,coreHp,coreMax,centre,stats,might,brood,heat,cap,store,
     create,wound,save,load,open,has,ready,learn,plan,build,upgrade,upgradeAll,upgradeMax,forecast,evolve,evolveAll,evolvePrice,support,covered,upgradePrice,price,refund,sell,network,vein,fits,deposit,groups,linked,span,reach,gap,count,step,hurry,use,receive,nightPlan,nightLength,rates,picture,mirror,cleanForce,dice};
 })();

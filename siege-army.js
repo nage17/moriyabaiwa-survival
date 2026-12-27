@@ -61,6 +61,8 @@ const siegeArmy=(()=>{
     if(n<most(s))for(const m of men.filter(m=>m.role==="army"&&!m.army&&!m.away).sort((a,b)=>off(a,h.x,h.y)-off(b,h.x,h.y)).slice(0,most(s)-n))m.army=true;
   }
   function command(s,id){if(!s.hero||!orders[id])return false;s.hero.order=id;return true}
+  // The order a soldier goes by: that of its furnace if it has its own, or the foreman's.
+  const orderFor=(s,m)=>S.ownOf(s.b[m.from],"army")?.order||s.hero.order;
   // Where soldier n of the band walks: rings around the foreman.
   const place=(h,n,tight)=>{const ring=n<6?0:1,a=n*(ring?.63:1.05)+(ring?.3:0),r=(tight?.8:1.15)+ring*.75;return [h.x+Math.cos(a)*r,h.y+Math.sin(a)*r]};
   // The band inside its own yard.
@@ -77,7 +79,7 @@ const siegeArmy=(()=>{
         if(S.walk(s,m,x,y,dt,2.4)||off(m,x,y)<.35){if(h.away){m.away=true;m.known=false;m.gate=g;s.events.push(["troop",{k:m.k,v:m.vigor,y,lv:m.lv,m:m.id%100000,h:r2(m.hp/m.max)}])}}
         continue;
       }
-      let foe=null,far=1e9;const o=h.order,reach=o==="fight"?11:o==="break"?5:3.2;
+      let foe=null,far=1e9;const o=orderFor(s,m),reach=o==="fight"?11:o==="break"?5:3.2;
       for(const q of s.foes)if(!q.dead){const near=o==="guard"?off(q,h.x,h.y)<2.8:off(q,m.x,m.y)<reach&&(o==="fight"||off(q,h.x,h.y)<6);if(near){const g=off(q,m.x,m.y);if(g<far){far=g;foe=q}}}
       if(foe)S.fight(s,m,foe,dt);else S.walk(s,m,...clear(s,place(h,k,o==="guard"),h),dt,off(m,h.x,h.y)>3?3:2.4);
     }
@@ -88,11 +90,11 @@ const siegeArmy=(()=>{
     const h=s.hero,t=s.yonder;if(!h||!t)return null;const men=(s.men||[]).some(m=>m.away);// One last word when the last of them has come home.
     if(!h.away&&!men){s.blows?.clear();if(!s.met)return null;s.met=false}else s.met=true;
     const hits=[...(s.blows?.values()||[])].map(([k,r,n])=>[k,r,r2(n)]);s.blows?.clear();
-    return {o:h.out&&h.away?1:0,x:r2(side(t,h.x)),y:r2(h.y),c:names.indexOf(h.order),z:S.rank(s,"army2"),h:hits};
+    return {o:h.out&&h.away?1:0,x:r2(side(t,h.x)),y:r2(h.y),c:names.indexOf(h.order),z:S.rank(s,"army2"),h:hits,s:(s.men||[]).filter(m=>m.away&&m.hp>0&&orderFor(s,m)!==h.order).slice(0,40).map(m=>[m.id%100000,names.indexOf(orderFor(s,m))])};
   }
   // The answer: how hard the foreman was struck, how the soldiers fare, and who has come home.
   function told(s,p){
-    const h=s.hero;if(!p||!h)return;if(p.n>0&&h.out&&h.away)F.harm(F.stage(s),p.n*(h.order==="guard"&&p.men.length>1?.6:1));
+    const h=s.hero;if(!p||!h)return;if(p.n>0&&h.out&&h.away)F.harm(F.stage(s),p.n*(p.men.length>1&&(s.men||[]).some(m=>m.away&&orderFor(s,m)==="guard")?.6:1));
     const live=new Map(p.men),back=new Set(p.back);
     for(const m of s.men||[])if(m.away){const id=m.id%100000;if(back.has(id)){bring(s,m,m.gate??0);m.army=false}else if(live.has(id)){m.known=true;m.hp=Math.max(1,m.max*live.get(id))}else if(m.known){m.hp=0;s.events.push(["manlost",m.k,m.role])}}
   }
@@ -102,7 +104,7 @@ const siegeArmy=(()=>{
   // News of a visitor. from: the seat it belongs to.
   function visited(t,from,p){
     if(t.over)return;let v=guests(t).get(from);if(!v)guests(t).set(from,v={order:"follow",out:false,x:0,y:0});
-    v.heard=t.t;v.order=names[p.c];v.zeal=1+.2*p.z;const x=side(t,p.x);
+    v.heard=t.t;v.order=names[p.c];v.own=new Map(p.s.map(([m,c])=>[m,names[c]]));v.zeal=1+.2*p.z;const x=side(t,p.x);
     if(p.o){
       let o=t.foes.find(o=>o.guest===from);
       if(!o){t.foes.push(o={id:t.next++,type:"captain",guest:from,hp:300,max:300,x,y:p.y,cell:0,lane:0,slow:0,ice:0,hit:0,vigor:1,sent:true,step:0,lv:0});t.events.push(["intruder",from])}
@@ -151,7 +153,7 @@ const siegeArmy=(()=>{
       const end=S.landings(t).reduce((a,b)=>Math.abs(Y(b)-o.y)<Math.abs(Y(a)-o.y)?b:a);
       if(off(o,X(end),Y(end))<.6){o.dead=true;(v.back||=[]).push(o.mid);return true}go(t,o,end,2.6*pace,power,dt);return true;
     }
-    if((o.look=(o.look||0)-dt)<=0){o.look=.35+o.id%5*.03;o.prey=seek(t,o,cap,v.order)}
+    const word=v.own?.get(o.mid)||v.order;if((o.look=(o.look||0)-dt)<=0){o.look=.35+o.id%5*.03;o.prey=seek(t,o,cap,word)}
     const p=o.prey;let q=null;
     if(p){if(p.k===0)q=t.b[p.r]&&{x:X(p.r),y:Y(p.r),b:t.b[p.r],r:Math.max(.95,d.reach)};else if(p.k===1){const m=t.men.find(m=>m.id===p.r&&m.hp>0&&!m.away);q=m&&{x:m.x,y:m.y,m,r:d.reach+.15}}else if(p.k===2)q=t.hero?.out&&!t.hero.away&&{x:t.hero.x,y:t.hero.y,h:true,r:d.reach+.1};else q={x:C,y:t.g.cy,core:true,r:2.25}}
     if(q){
@@ -159,7 +161,7 @@ const siegeArmy=(()=>{
       if(off(o,q.x,q.y)<1.4&&!q.b&&!q.core){step(t,o,q.x,q.y,2.4*pace);return true}
       go(t,o,q.core?t.g.core:at(clamp(Math.round(q.x),0,N-1),clamp(Math.round(q.y),0,t.g.h-1)),2.4*pace,power,dt,q.b);return true;
     }
-    o.prey=null;const n=o.mid%12,[x,y]=clear(t,place(cap,n,v.order==="guard"),cap),far=off(o,x,y);
+    o.prey=null;const n=o.mid%12,[x,y]=clear(t,place(cap,n,word==="guard"),cap),far=off(o,x,y);
     if(far<.12)return true;if(far<1.1)step(t,o,x,y,Math.min(far,2.4*pace));else go(t,o,at(clamp(Math.round(x),0,N-1),clamp(Math.round(y),0,t.g.h-1)),(far>3?3:2.4)*pace,power,dt);return true;
   }
   function hit(t,o,q,power,dt){
@@ -193,8 +195,8 @@ const siegeArmy=(()=>{
 
   // ---- What comes over the line is held to its range ----------------------
   const rows=(v,n)=>Array.isArray(v)?v.slice(0,n).filter(Array.isArray):[];
-  const cleanVisit=p=>({o:p?.o?1:0,x:num(p?.x,-1,N),y:num(p?.y,-1,N*2),c:whole(p?.c,0,names.length-1),z:whole(p?.z,0,2),h:rows(p?.h,40).map(v=>[whole(v[0],0,3),whole(v[1],0,1e5),num(v[2],0,v[0]===2?blow:6000)])});
+  const cleanVisit=p=>({o:p?.o?1:0,x:num(p?.x,-1,N),y:num(p?.y,-1,N*2),c:whole(p?.c,0,names.length-1),z:whole(p?.z,0,2),h:rows(p?.h,40).map(v=>[whole(v[0],0,3),whole(v[1],0,1e5),num(v[2],0,v[0]===2?blow:6000)]),s:rows(p?.s,40).map(v=>[whole(v[0],0,1e5),whole(v[1],0,names.length-1)])});
   const cleanTroop=o=>({k:typeof o?.k==="string"&&Object.hasOwn(S.soldiers,o.k)?o.k:"yopi",v:num(o?.v,.5,400),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,S.maxLevel),m:whole(o?.m,0,1e5),h:num(o?.h,.01,1)});
   const cleanTold=p=>({n:num(p?.n,0,15),men:rows(p?.men,60).map(v=>[whole(v[0],0,1e5),num(v[1],0,1)]),back:Array.isArray(p?.back)?p.back.slice(0,60).map(v=>whole(v,0,1e5)):[]});
-  return {orders,names,most,members,stage,cross,recall,command,drill,visit,told,visited,arrive,landed,report,march,cleanVisit,cleanTroop,cleanTold};
+  return {orders,names,orderFor,most,members,stage,cross,recall,command,drill,visit,told,visited,arrive,landed,report,march,cleanVisit,cleanTroop,cleanTold};
 })();
