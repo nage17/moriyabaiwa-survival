@@ -158,13 +158,19 @@ const siegeAI=(()=>{
     const cry=cries[ai.roll()<.5?0:1+ai.roll(2)],rich=s.rice>=S.cryPrice(cry,have+chief)+(ai.power?S.powers.feast.rice*.6:0);
     S.launch(s,{gates:list.slice(0,two?2:1).map(v=>v[1]),form,cry:rich&&s.night>(hard?1:3)?cry:"none"});
   }
-  // A boss: the strongest it can pay for, over the bridge that is held the thinnest. It saves up for one now and then.
+  // How well each boss suits the rival's yard, 1 for an ordinary choice.
+  function suits(s,rival){
+    const n=k=>S.count(rival,k),flats=n("wall")+n("spikes"),guns=n("cannon")+n("gun"),volts=n("tesla")+n("laser")*1.3+n("shield"),army=s.stock.length+(rival.foes?.length||0);
+    return {dragon:.9+Math.min(.5,(guns+volts)*.02),myth:.6+Math.min(.9,flats*.02)+Math.min(.7,(rival.men?.length||0)*.05),tank:.6+Math.min(.8,guns*.05),master:.7+Math.min(1.1,army*.05),
+      intelli:.6+Math.min(1.6,volts*.16),rocks:.8+Math.min(.6,army*.03),fusion:1.5,naito:rival.hp<rival.max*.6||s.night>8?1.8:1.4};
+  }
+  // A boss that suits the rival, over the bridge that is held the thinnest. It saves up a little for one it cannot pay yet.
   function loose(s,ai,rival){
     if(!rival||s.boss||s.bossWait>0||S.prep(s)||s.halt>s.t||!S.altar(s)||s.hp<s.max*.35)return;
-    const can=S.lair.filter(k=>S.canBoss(s,k)),best=can.filter(k=>!S.bossBar(s,k)).pop();if(!best){ai.vow=null;return}
-    // Waiting a little may bring a greater one within reach.
-    const top=S.bosses[can[can.length-1]].ore;ai.vow??=s.t;if(S.bosses[best].ore<top*.8&&s.t-ai.vow<(ai.level==="hard"?20:35))return;
-    ai.vow=null;const same=can.filter(k=>!S.bossBar(s,k)&&S.bosses[k].need===S.bosses[best].need),pick=best==="naito"?best:same[ai.roll(same.length)];
+    const can=S.lair.filter(k=>S.canBoss(s,k)),now=can.filter(k=>!S.bossBar(s,k));if(!now.length){ai.vow=null;return}
+    const fit=suits(s,rival),luck=ai.level==="easy"?1.5:.35;ai.vow??={t:s.t,pick:can.map(k=>[fit[k]+ai.roll()*luck,k]).sort((a,b)=>b[0]-a[0])[0][1]};
+    let pick=ai.vow.pick;if(!now.includes(pick)){if(s.t-ai.vow.t<(ai.level==="hard"?20:35))return;pick=now.sort((a,b)=>fit[b]-fit[a])[0]}
+    ai.vow=null;
     const way=s.spans.map((r,n)=>[guard(rival,r)+Math.abs(r-s.g.cy)*5.7+ai.roll()*90,n]).sort((a,b)=>a[0]-b[0])[0][1];S.callBoss(s,pick,ai.level==="easy"?-1:way);
   }
   function think(s,ai,rival,dt){

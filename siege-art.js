@@ -497,6 +497,8 @@ const siegeArt=(()=>{
       putGun(g,k+"T"+tag[team]+(shape||Math.min(2,n))+"."+face24(a),n,Math.round(x-Math.cos(a)*kick),Math.round(y+turrets[k]-lift-Math.sin(a)*kick));
       if(b.fire>0&&k!=="laser"){const r=k==="cannon"?48:40;g.save();g.translate(x+Math.cos(a)*r,y-21-lift+Math.sin(a)*r);g.rotate(a);put(g,"muzzle"+Math.min(2,Math.floor((.12-b.fire)*25)),0,0,k==="cannon"?1.2:.7);g.restore()}
     }
+    // Stopped by a boss: a cold light and small sparks.
+    if(b.numb>0){g.globalAlpha=.75;g.strokeStyle="#9fe4ff";g.lineWidth=3;g.beginPath();g.ellipse(x,y+8,24,11,0,0,7);g.stroke();g.fillStyle="#e8fbff";for(let n=0;n<4;n++){const a=time*3+n*1.57;g.fillRect(Math.round(x+Math.cos(a)*22)-2,Math.round(y-12+Math.sin(a)*14)-2,4,4)}g.globalAlpha=1}
     if(b.sick>0){g.fillStyle="#b4e070";for(let n=0;n<4;n++){const t=(time*1.4+n/4)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x-18+n*11),Math.round(y-t*34),5,5)}g.globalAlpha=1}
     if(b.guard>0){g.globalAlpha=.5;putFlash(g,name,x,y,"#8cf3d0");g.globalAlpha=1}
     if(!S.flat(k)&&k!=="relay"&&!small)rank(g,x,y,b.lv);
@@ -569,6 +571,10 @@ const siegeArt=(()=>{
       else{g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);if(deep)board(g,f.type,art.image,c,-w/2,-tall,w,tall)}
     }else{const name="foe_"+f.type+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):put(g,name,0,-4);tall=h*1.15}
     g.restore();g.imageSmoothingEnabled=!!rich;g.globalAlpha=1;
+    // Overheated: steam, and more damage. Broken open: red sparks. Under a banner: a small gold flag.
+    if(f.hot>0)for(let n=0;n<5;n++){const t=(time*.9+n/5)%1;g.globalAlpha=.55*(1-t);g.fillStyle=n%2?"#ffffff":"#ffc9a0";g.beginPath();g.arc(x+Math.sin(n*2.4+time)*h*.4,foot-h*(.6+t*.9),h*(.07+t*.1),0,7);g.fill();g.globalAlpha=1}
+    if(f.torn){g.fillStyle="#ff6a49";for(let n=0;n<5;n++){const t=(time*1.8+n/5)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x-h*.4+n*h*.2),Math.round(foot-t*h*.7),5,5)}g.globalAlpha=1}
+    if(f.led&&!plain){g.fillStyle=ink;g.fillRect(Math.round(x+h*.3),Math.round(foot-h*1.1),4,Math.round(h*.6));g.fillStyle="#ffd36b";g.fillRect(Math.round(x+h*.3)+4,Math.round(foot-h*1.1),11,8)}
     if(veiled)for(let n=0;n<(plain?2:4);n++){const a=time*1.1+n*1.7+f.id;g.globalAlpha=.42;g.fillStyle=n%2?"#c9c4d6":"#8f8aa2";g.beginPath();g.arc(x+Math.cos(a)*h*.32,foot-h*.4+Math.sin(a*1.3)*h*.3,h*.27,0,7);g.fill();g.globalAlpha=1}
     if(f.ice>0||f.slow>0){g.globalAlpha=f.ice>0?.55:.3;g.fillStyle="#86d8fb";g.beginPath();g.ellipse(x,foot-2,h*.46,h*.2,0,0,7);g.fill();if(f.ice>0){g.fillRect(x-h*.3,foot-h,h*.6,h*.9)}g.globalAlpha=1}
     if(f.hp<f.max||lv>0){const w=Math.max(24,h*.8),t=Math.round(foot-tall-10);if(f.hp<f.max&&d.boss){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-2),t-3,w+4,11);g.fillStyle=auras[f.type];g.fillRect(Math.round(x-w/2),t-1,Math.ceil(w*f.hp/f.max),7)}else if(f.hp<f.max){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-1),t,w+2,6);g.fillStyle=f.sent?glow[team]:"#ffd36b";g.fillRect(Math.round(x-w/2),t+1,Math.ceil(w*f.hp/f.max),4)}

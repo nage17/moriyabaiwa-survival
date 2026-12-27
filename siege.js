@@ -112,10 +112,10 @@ const siege=(()=>{
     {id:"cheap",row:"召喚",name:"召喚の節約",cost:[60,150],from:"camp1",duel:true,note:"1段階ごとに、召喚に使うジェムが10%減る"},
     {id:"ranks",row:"召喚",name:"兵舎の増設",cost:[60,140,280],duel:true,note:"1段階ごとに、軍と守りの召喚炉1つにつき、上限が2人増える"},
     {id:"drill",row:"召喚",name:"戦いの訓練",cost:[80,200],from:"ranks",duel:true,note:"1段階ごとに、軍と守りのキャラの体力と攻撃が15%上がる"},
-    {id:"boss1",row:"ボス",name:"ボス召喚施設",cost:90,duel:true,note:"ボス召喚施設を解禁。フセゴン、イズミャル、ながTSUKA＆タイ-Tを召喚できる"},
-    {id:"boss2",row:"ボス",name:"強敵の召喚",cost:170,from:"boss1",duel:true,note:"マスター吉永んにゅ、インテリズミ、石ころ兄弟を召喚できる"},
-    {id:"boss3",row:"ボス",name:"三竜融合の召喚",cost:300,from:"boss2",duel:true,note:"三竜融合を召喚できる"},
-    {id:"boss4",row:"ボス",name:"最終古代兵器",cost:460,from:"boss3",duel:true,note:"最終古代兵器たいT Naitoを召喚できる"},
+    {id:"boss1",row:"ボス",name:"ボス召喚施設",cost:90,duel:true,note:"ボス召喚施設を解禁。速攻のフセゴン、壁と兵を流すイズミャル、塔を砲撃するながTSUKA＆タイ-Tを召喚できる"},
+    {id:"boss2",row:"ボス",name:"強敵の召喚",cost:170,from:"boss1",duel:true,note:"総大将のマスター吉永んにゅ、電気を止めるインテリズミ、味方の盾になる石ころ兄弟を召喚できる"},
+    {id:"boss3",row:"ボス",name:"三竜融合の召喚",cost:300,from:"boss2",duel:true,note:"体力が減るたびに技が変わる三竜融合を召喚できる"},
+    {id:"boss4",row:"ボス",name:"最終古代兵器",cost:460,from:"boss3",duel:true,note:"決戦用の最終古代兵器たいT Naitoを召喚できる。強いが、費用と待ち時間が大きい"},
     {id:"boss5",row:"ボス",name:"再召喚の準備",cost:[90,220],from:"boss1",duel:true,note:"1段階ごとに、ボスが倒されたあとの待ち時間が15%短くなる"}
   ];
   // Studies that are gone. A yard saved with one of them gets its points back.
@@ -135,14 +135,17 @@ const siege=(()=>{
     water:{name:"水術のいずみ",hp:140,speed:.75,bite:30,size:1.05,pay:8,cast:2.7},
     chief:{name:"おにぎり部長",hp:1100,speed:.5,bite:70,size:1.7,pay:80,armor:4,bold:true},
     // The bosses of the timed game on hard. moves: what they do in turn, each after a warning on the ground (see act).
-    dragon:{name:"超陰湿悪魔龍 フセゴン",hp:2000,speed:.62,bite:80,size:2.2,pay:110,armor:3,boss:true,bold:true,moves:[{reach:4,r:1.5,hit:60,n:1,sick:6,tint:"green"}]},
-    myth:{name:"深淵神話 イズミャル",hp:2200,speed:.55,bite:70,size:2.3,pay:110,armor:3,boss:true,bold:true,moves:[{reach:4.6,r:.95,hit:48,n:4,tint:"blue"}]},
-    tank:{name:"ながTSUKA＆タイ-T",hp:2500,speed:.5,bite:90,size:2.4,pay:120,armor:8,boss:true,bold:true,moves:[{reach:5.6,r:1.05,hit:58,n:3,guns:true,tint:"orange"}]},
-    master:{name:"マスター吉永んにゅ",hp:3100,speed:.52,bite:90,size:2.6,pay:170,armor:5,boss:true,bold:true,moves:[{reach:4.4,r:.95,hit:70,n:5,tint:"red"},{call:6}]},
-    intelli:{name:"超難問龍王 インテリズミ",hp:3000,speed:.6,bite:70,size:2.4,pay:170,armor:4,boss:true,bold:true,moves:[{reach:5,r:1.7,hit:40,n:2,sick:6,drain:50,tint:"gold"},{heal:.07}]},
-    rocks:{name:"まじきも石ころ兄弟",hp:3600,speed:.48,bite:120,size:2.3,pay:180,armor:12,boss:true,bold:true,moves:[{reach:2.6,r:2.4,hit:90,n:1,self:true,tint:"blue"}]},
-    fusion:{name:"三竜融合",hp:4600,speed:.52,bite:110,size:2.9,pay:260,armor:6,boss:true,bold:true,moves:[{reach:4.6,r:1.5,hit:75,n:2,sick:6,tint:"green"},{reach:5,r:1,hit:80,n:4,tint:"orange"}]},
-    naito:{name:"最終古代兵器 たいT Naito",hp:7200,speed:.5,bite:170,size:3,pay:420,armor:9,boss:true,bold:true,moves:[{reach:4.6,r:2,hit:125,n:1,tint:"violet"},{reach:7,r:1,hit:95,n:4,guns:true,tint:"red"},{reach:3.2,r:3,hit:80,n:1,self:true,sick:5,tint:"violet"}]},
+    // In a move: wash and tower multiply the blow on walls and on towers, men the blow on soldiers, sick halves a building's work, numb stops those named in "stops" (or all).
+    // proof: how much of a blow of that tower gets through. hold: stands still while a tower is in reach. lead: allies nearby are faster and hit harder. taunt: towers shoot at it first.
+    // split: below half its health it breaks its armor and runs. heads: one move for each third of its health. last: the blow it deals when it falls. hot: seconds after a blow in which it takes more damage.
+    dragon:{name:"超陰湿悪魔龍 フセゴン",hp:2300,speed:.95,bite:70,size:2.2,pay:110,armor:3,boss:true,bold:true,moves:[{reach:5,r:2.1,hit:40,n:2,sick:11,men:1.5,tint:"green"}]},
+    myth:{name:"深淵神話 イズミャル",hp:2700,speed:.6,bite:80,size:2.3,pay:110,armor:3,boss:true,bold:true,moves:[{reach:5,r:1.25,hit:22,n:5,wash:9,men:5,tint:"blue"}]},
+    tank:{name:"ながTSUKA＆タイ-T",hp:2300,speed:.55,bite:45,size:2.4,pay:120,armor:8,boss:true,bold:true,hold:true,moves:[{reach:6.8,r:1.05,hit:14,n:3,guns:true,tower:3.2,tint:"orange"}]},
+    master:{name:"マスター吉永んにゅ",hp:4200,speed:.55,bite:90,size:2.6,pay:170,armor:5,boss:true,bold:true,lead:5,moves:[{call:8},{reach:4.4,r:.95,hit:62,n:4,tint:"red"}]},
+    intelli:{name:"超難問龍王 インテリズミ",hp:2700,speed:.6,bite:55,size:2.4,pay:170,armor:4,boss:true,bold:true,proof:{tesla:.35,laser:.35},moves:[{reach:6,r:1.8,hit:22,n:3,drain:160,numb:7,stops:["tesla","laser","shield","power"],tint:"gold"},{heal:.06}]},
+    rocks:{name:"まじきも石ころ兄弟",hp:4600,speed:.5,bite:115,size:2.3,pay:180,armor:13,boss:true,bold:true,taunt:true,split:1.8,moves:[{reach:2.6,r:2.3,hit:70,n:1,self:true,tint:"blue"}]},
+    fusion:{name:"三竜融合",hp:4100,speed:.52,bite:100,size:2.9,pay:260,armor:6,boss:true,bold:true,heads:true,last:{r:3.2,hit:210},moves:[{reach:4.8,r:1.7,hit:52,n:2,sick:8,tint:"green"},{reach:5,r:1.1,hit:74,n:4,tint:"orange"},{reach:5,r:1.5,hit:50,n:3,numb:4,tint:"blue"}]},
+    naito:{name:"最終古代兵器 たいT Naito",hp:7600,speed:.45,bite:150,size:3,pay:420,armor:9,boss:true,bold:true,hot:3,moves:[{reach:4.6,r:2,hit:165,n:1,tint:"violet"},{reach:7,r:1,hit:108,n:4,guns:true,tint:"red"},{reach:3.2,r:3,hit:100,n:1,self:true,sick:5,tint:"violet"}]},
     // The other foreman, come over in person: moved from its own machine (see siege-army.js).
     captain:{name:"敵の工区長",hp:300,speed:2,bite:0,size:1,pay:0}
   };
@@ -182,18 +185,19 @@ const siege=(()=>{
     spot:{name:"場所を指定",note:"地図で選んだ場所のまわりを守る",own:true}};
   // How far a guard leaves its place to meet an enemy, in plots.
   const chases={hold:{name:"動かない",far:1.8,note:"持ち場のすぐ近くに来た敵とだけ戦う"},near:{name:"ふつう",far:4.5,note:"持ち場に近づいた敵を迎えうち、終わると戻る"},far:{name:"遠くまで",far:9,note:"遠くの敵も追いかける。持ち場が空きやすい"}};
-  // What the bosses' building can call, one at a time. rest: seconds after its fall until the next may come.
+  // What the bosses' building can call, one at a time. rite: seconds until it steps out. rest: seconds after its fall until the next may come.
+  // sort: what it is for, in a word. good and bad: whom it beats, and what beats it.
   const bosses={
-    dragon:{need:"boss1",ore:260,rice:22,rest:45,note:"毒の息で、まわりの施設の働きを半分にする"},
-    myth:{need:"boss1",ore:280,rice:24,rest:45,note:"4か所に大波を落とす"},
-    tank:{need:"boss1",ore:320,rice:26,rest:50,note:"装甲が厚い。遠くから塔を砲撃する"},
-    master:{need:"boss2",ore:440,rice:34,rest:60,note:"5か所を同時に焼き、仲間も呼ぶ"},
-    intelli:{need:"boss2",ore:440,rice:36,rest:60,note:"電力を奪い、施設を鈍らせ、自分を治す"},
-    rocks:{need:"boss2",ore:480,rice:36,rest:60,note:"とても硬い。足元のまわりをまとめて砕く"},
-    fusion:{need:"boss3",ore:720,rice:50,rest:75,note:"毒の息と火の玉を、交互に放つ"},
-    naito:{need:"boss4",ore:1200,rice:80,rest:100,note:"最強のボス。踏みつけ、熱線、衝撃波で攻める"}
+    dragon:{need:"boss1",ore:260,rice:20,rite:5,rest:35,sort:"速攻",note:"足が速く、儀式も待ち時間も短い。毒の霧で、広い範囲の施設の働きを11秒間、半分にする",good:"塔が固まった守り",bad:"体力が低い"},
+    myth:{need:"boss1",ore:300,rice:24,rite:8,rest:45,sort:"壁と兵を流す",note:"5か所に大波を落とす。防壁と鉄条網には5倍、兵には2倍よく効く",good:"防壁と防衛兵",bad:"塔には効きにくい"},
+    tank:{need:"boss1",ore:340,rice:26,rite:8,rest:40,sort:"塔を砲撃",note:"遠くで止まり、塔の射程の外から砲撃する。塔には2倍よく効く",good:"大砲や機銃塔",bad:"近づいてくる兵と工区長"},
+    master:{need:"boss2",ore:440,rice:34,rite:8,rest:55,sort:"総大将",note:"仲間を何度も呼ぶ。近くの味方は足と攻撃が40%上がり、受ける傷が30%減る",good:"味方の大軍と一緒に出す時",bad:"1体だけで出すと弱い"},
+    intelli:{need:"boss2",ore:440,rice:34,rite:8,rest:55,sort:"電気を止める",note:"電力を奪い、電磁塔、熱線塔、結界塔、発電所を7秒間止める。電気の攻撃は3分の1しか効かず、自分の傷も治す",good:"電気の塔",bad:"大砲と機銃塔"},
+    rocks:{need:"boss2",ore:420,rice:32,rite:8,rest:35,sort:"味方の盾",note:"とても硬く、塔の攻撃を引き受ける。体力が半分を切ると、岩が割れて走り出す",good:"味方を無傷で通したい時",bad:"割れた後と、熱線塔"},
+    fusion:{need:"boss3",ore:720,rice:50,rite:10,rest:95,sort:"三段変化",note:"体力が減るたびに頭が変わる。毒で鈍らせ、火で焼き、氷で施設を止める。倒れる時に大爆発する",good:"本部の近くまで届く時",bad:"遠くで倒されると爆発が無駄になる"},
+    naito:{need:"boss4",ore:1200,rice:80,rite:12,rest:125,sort:"決戦",note:"いちばん頑丈で、重い一撃を放つ。足が遅く、技のあと3秒は冷却中で、受ける傷が1.6倍になる。儀式も待ち時間も長い",good:"勝負を決めたい時",bad:"冷却中のすき、時間と費用"}
   };
-  const lair=Object.keys(bosses),riteOf=type=>type==="naito"?12:8;
+  const lair=Object.keys(bosses),riteOf=type=>bosses[type].rite;
   // How a squad moves once it is sent. line: gathers at the bridge and keeps one pace, the tough in front. wave: three parts, one after another.
   const forms={
     line:{name:"足並みをそろえる",note:"橋の手前で集まり、いちばん遅い者に合わせて進む。硬い敵が前、術者が後ろ"},
@@ -676,23 +680,27 @@ const siege=(()=>{
   // A boss takes its moves in turn: it stops, marks the ground, and strikes when the mark runs out. Returns true while it stands still.
   function act(s,o,d,dt){
     const root=Math.sqrt(o.vigor);
+    if(d.lead&&(o.horn=(o.horn||0)-dt)<=0){o.horn=.5;for(const q of s.foes)if(q!==o&&q.sent&&!troops[q.type].boss&&off(q,o.x,o.y)<d.lead)q.led=s.t+.7}
     if(o.cast){
       if((o.cast.t-=dt)>0)return true;const m=o.cast.m;
       for(const q of o.cast.marks){
-        for(const n of sites(s)){const b=s.b[n];if(!b||off(q,X(n),Y(n))>q.r+.1)continue;if(m.sick)b.sick=Math.max(b.sick||0,m.sick);harm(s,b,m.hit*root)}
-        const h=s.hero;if(h?.out&&off(q,h.x,h.y)<=q.r+.12)siegeHero.harm?.(s,30);for(const p of s.men)if(!p.away&&off(q,p.x,p.y)<=q.r+.1)hurtMan(s,p,m.hit*root*.6);s.fx.push({k:"slam",x:q.x,y:q.y,r:q.r,tint:q.tint,t:0});
+        for(const n of sites(s)){const b=s.b[n];if(!b||off(q,X(n),Y(n))>q.r+.1)continue;if(m.sick)b.sick=Math.max(b.sick||0,m.sick);if(m.numb&&(!m.stops||m.stops.includes(b.k)))b.numb=Math.max(b.numb||0,m.numb);harm(s,b,m.hit*root*(flat(b.k)?m.wash||1:towers.includes(b.k)?m.tower||1:1))}
+        const h=s.hero;if(h?.out&&off(q,h.x,h.y)<=q.r+.12)siegeHero.harm?.(s,30);for(const p of s.men)if(!p.away&&off(q,p.x,p.y)<=q.r+.1)hurtMan(s,p,m.hit*root*.6*(m.men||1));s.fx.push({k:"slam",x:q.x,y:q.y,r:q.r,tint:q.tint,t:0});
       }
       // However many marks touch the headquarters, it is one blow.
       if(o.cast.marks.some(q=>off(q,C,s.g.cy)<=q.r+1.2))damageCore(s,m.hit*root*.3);
       if(m.drain)s.power=Math.max(0,s.power-m.drain);
-      s.omens=s.omens.filter(q=>!o.cast.marks.includes(q));o.cast=null;o.rest=o.type==="naito"&&o.hp<o.max/2?2.6:4;s.events.push(["slam"]);return false;
+      s.omens=s.omens.filter(q=>!o.cast.marks.includes(q));o.cast=null;o.rest=4;if(d.hot)o.hot=d.hot;s.events.push(["slam"]);return false;
     }
-    if((o.rest=(o.rest??3)-dt)>0)return false;
-    const m=d.moves[(o.turn||0)%d.moves.length];o.rest=.6;
+    // Half a minute in one place is enough: then it moves up for a while.
+    if(o.stay&&(o.stood=(o.stood||0)+dt)>30)o.stay=false;else if(!o.stay&&o.stood>0)o.stood-=dt*3;
+    if((o.rest=(o.rest??3)-dt)>0)return !!o.stay;
+    const m=d.moves[d.heads?o.hp>o.max*2/3?0:o.hp>o.max/3?1:2:(o.turn||0)%d.moves.length];o.rest=.6;
     if(m.heal){o.turn=(o.turn||0)+1;if(o.hp<o.max){o.hp=Math.min(o.max,o.hp+o.max*m.heal);s.fx.push({k:"slam",x:o.x,y:o.y,r:1.2,tint:"green",t:0})}return false}
     if(m.call){o.turn=(o.turn||0)+1;for(let n=0;n<m.call;n++){spawn(s,small[n%3],o.cell,o.vigor*.6,true);const q=s.foes[s.foes.length-1];q.x=o.x+Math.cos(n*1.05)*.8;q.y=o.y+Math.sin(n*1.05)*.8}return false}
     const seen=[];for(const n of sites(s)){const b=s.b[n],g=off(o,X(n),Y(n));if(solid(b)&&g<=m.reach)seen.push([g-(m.guns&&towers.includes(b.k)?9:0)+(b.k==="wall"?4:0),X(n),Y(n)])}
     if(off(o,C,s.g.cy)<=m.reach+1)seen.push([2,C,s.g.cy]);const h=s.hero;if(h?.out&&off(o,h.x,h.y)<=m.reach)seen.push([m.guns?3:0,h.x,h.y]);
+    if(d.hold&&!(o.stood>0&&!o.stay))o.stay=sites(s).some(n=>s.b[n]&&!s.b[n].raise&&towers.includes(s.b[n].k)&&off(o,X(n),Y(n))<=m.reach);
     if(!seen.length)return false;
     // Marks keep a little apart, so that several of them do not fall on one plot.
     const marks=[],wind=m.wind||1.2;seen.sort((a,b)=>a[0]-b[0]);
@@ -850,13 +858,20 @@ const siege=(()=>{
   function wound(s,o,damage,pierce=0){
     if(s.raid){s.raid(o,damage);return}if(o.guest!=null){o.sum=(o.sum||0)+damage;o.hit=.1;return}
     if(o.cry==="guard")damage*=cries.guard.cut;if(troops[o.type].armor)damage*=1+.15*rank(s,"slug");
-    const armor=Math.max(0,(troops[o.type].armor||0)*Math.sqrt(o.vigor)-pierce);
+    const kin=troops[o.type];if(o.led>s.t)damage*=.7;if(kin.boss)damage*=(o.hot>0?1.6:1)*(kin.proof?.[s.by]||1);
+    const armor=Math.max(0,(o.torn?0:kin.armor||0)*Math.sqrt(o.vigor)-pierce);
     o.hp-=Math.max(damage*.2,damage-armor);o.hit=.1;
     if(o.hp<=0&&!o.dead){
       o.dead=true;s.ore+=troops[o.type].pay*(1+.5*rank(s,"loot"));s.rp+=.15*rank(s,"soul");s.tally.killed++;
       s.fx.push({k:"puff",x:o.x,y:o.y,t:0,big:troops[o.type].size>1.2});s.events.push(["kill",o.type]);
-      if(troops[o.type].boss){s.omens=s.omens.filter(q=>q.by!==o.id);for(let n=0;n<5;n++)s.fx.push({k:"boom",x:o.x+chance(s)*2-1,y:o.y+chance(s)*2-1,r:1.3,t:-n*.13});s.events.push(["felled",o.type,o.from])}
+      if(troops[o.type].boss){s.omens=s.omens.filter(q=>q.by!==o.id);for(let n=0;n<5;n++)s.fx.push({k:"boom",x:o.x+chance(s)*2-1,y:o.y+chance(s)*2-1,r:1.3,t:-n*.13});s.events.push(["felled",o.type,o.from]);if(kin.last)farewell(s,o,kin.last)}
     }
+  }
+  // The last blow of one that falls.
+  function farewell(s,o,q){
+    const n=q.hit*Math.sqrt(o.vigor);for(const i of sites(s)){const b=s.b[i];if(b&&off(o,X(i),Y(i))<=q.r)harm(s,b,n)}
+    for(const p of s.men)if(!p.away&&off(o,p.x,p.y)<=q.r)hurtMan(s,p,n*.5);if(off(o,C,s.g.cy)<=q.r+1.2)damageCore(s,n*.5);
+    for(const tint of ["green","orange","blue"])s.fx.push({k:"slam",x:o.x,y:o.y,r:q.r*(tint==="green"?1:tint==="orange"?.75:.5),tint,t:0});s.events.push(["slam"]);
   }
   function burst(s,x,y,r,damage,q={}){
     for(const o of s.foes)if(!o.dead){const d=off(o,x,y);if(d<r+.25){wound(s,o,damage*(d<r*.5?1:.65),99);if(q.stick)o.slow=Math.max(o.slow,q.stick)}}
@@ -890,6 +905,8 @@ const siege=(()=>{
     if(d.ammo&&b.ammo<=0)return;
     // Whoever stands on a plot of the circle is in range.
     const rr=r*r+.01,near=[];for(const o of s.foes){const a=Math.round(o.x)-x,b=Math.round(o.y)-y;if(a*a+b*b<=rr&&!o.dead&&!(o.veil>0))near.push(o)}if(!near.length){b.cd=.1;return}
+    // One that draws the fire is shot at before all others.
+    if(near.length>1&&near.some(o=>troops[o.type].taunt&&!o.torn)){const some=near.filter(o=>troops[o.type].taunt&&!o.torn);near.length=0;near.push(...some)}
     if(b.k==="cannon"){
       // Neighbours within one plot can only stand in the nine squares around.
       const box=new Map(),key=(x,y)=>(Math.floor(y)+2)*64+Math.floor(x)+2;for(const o of near){const k=key(o.x,o.y),l=box.get(k);l?l.push(o):box.set(k,[o])}
@@ -1023,7 +1040,8 @@ const siege=(()=>{
     if(o.air>0){const m=Math.min(1,dt/o.air);o.x+=(X(o.cell)-o.x)*m;o.y+=(Y(o.cell)-o.y)*m;o.air-=dt;return}
     const cost=field(s),i=o.cell,x=X(i),y=Y(i),wire=s.b[i]?.k==="spikes"&&!s.b[i].raise?s.b[i]:null;
     if(wire){wound(s,o,13*(1+.6*(wire.lv-1))*(1+.5*rank(s,"spikes2"))*dt,99);o.hit=0;wire.hp-=dt*4;if(wire.hp<=0){s.b[i]=null;s.rev++}if(o.dead)return}
-    const pace=(o.pace||d.speed)*(o.cry==="charge"?cries.charge.pace:1)*(o.slow>0?d.boss?.75:.5:1)*(wire?d.boss?.85:.6:1);
+    const pace=(o.pace||d.speed)*(o.cry==="charge"?cries.charge.pace:1)*(o.slow>0?d.boss?.75:.5:1)*(wire?d.boss?.85:.6:1)*(o.led>s.t?1.4:1)*(o.torn?d.split:1);
+    if(o.hot>0)o.hot-=dt;if(d.split&&!o.torn&&o.hp<o.max/2){o.torn=true;s.fx.push({k:"boom",x:o.x,y:o.y,r:1.6,t:0});s.events.push(["boom"])}
     if(d.boss&&act(s,o,d,dt))return;o.step+=dt*pace;if(o.sent&&d.mend)mend(s,o,o.type,o.vigor,s.foes,dt);
     // A soldier in the way is fought first; the great ones only push past.
     const man=s.men.length?inWay(s,o):null;if(man){o.biting=.2;hurtMan(s,man,d.bite*Math.sqrt(o.vigor)*dt);if(!d.bold){o.dir=[man.x-o.x,man.y-o.y];return}}
@@ -1054,7 +1072,7 @@ const siege=(()=>{
       const aim=target?[X(target.i)-x,Y(target.i)-y]:dir,gx=x+aim[0]*.3+(aim[0]?0:o.lane),gy=y+aim[1]*.3+(aim[1]?0:o.lane),far=Math.hypot(gx-o.x,gy-o.y);
       if(far>.06){const m=Math.min(1,pace*dt/far);o.x+=(gx-o.x)*m;o.y+=(gy-o.y)*m}
       if(far>=.35)return;
-      const n=d.bite*Math.sqrt(o.vigor)*(o.sent?crowd(o,o.type,s.foes,dt)*dt+rushed(s,o,o.type,o.x,o.y):dt);o.biting=.2;
+      const n=d.bite*(o.led>s.t?1.4:1)*Math.sqrt(o.vigor)*(o.sent?crowd(o,o.type,s.foes,dt)*dt+rushed(s,o,o.type,o.x,o.y):dt);o.biting=.2;
       if(core)damageCore(s,n*.32);else{harm(s,target,n);const sharp=rank(s,"thorn");if(sharp&&target.k==="wall"){wound(s,o,9*sharp*(1+.6*(target.lv-1))*dt,99);o.hit=0}}return;
     }
     const nx=X(to)+(dir[0]?0:o.lane),ny=Y(to)+(dir[1]?0:o.lane),far=Math.hypot(nx-o.x,ny-o.y),m=pace*dt;
@@ -1115,12 +1133,13 @@ const siege=(()=>{
     const by={cannon:[],gun:[],shells:[],rounds:[],power:[],camp:[],magazine:[]},mend=has(s,"repair"),lamps=[];
     const all=sites(s);for(const n of all){const b=s.b[n];if(!b)continue;by[b.k]?.push(b);if(b.k==="lamp"&&!b.raise)lamps.push(b)}
     for(const n of all){
-      const b=s.b[n];if(!b)continue;if(b.flash>0)b.flash-=dt;if(b.sick>0)b.sick-=dt;if(b.guard>0)b.guard-=dt;if(b.work>0)b.work-=dt;if(b.fire>0)b.fire-=dt;
+      const b=s.b[n];if(!b)continue;if(b.flash>0)b.flash-=dt;if(b.sick>0)b.sick-=dt;if(b.numb>0)b.numb-=dt;if(b.guard>0)b.guard-=dt;if(b.work>0)b.work-=dt;if(b.fire>0)b.fire-=dt;
       if(b.raise){b.raise-=dt;if(b.raise<=0){b.raise=0;s.rev++;s.fx.push({k:"dust",x:X(b.i),y:Y(b.i),t:0});s.events.push(["ready",b.i])}continue}
       if(mend&&b.hp<b.max)b.hp=Math.min(b.max,b.hp+b.max*.008*dt);
       if(flat(b.k)||b.k==="relay"||b.k==="lamp"||b.k==="shield"||b.k==="altar")continue;
       if(b.k==="magazine"){issue(s,b,dt,by);continue}
-      if(kinds[b.k].range){b.lit=lamps.some(l=>covers(l.i,b.i,reach(s,l)));shoot(s,b,dt)}else produce(s,b,dt,by);
+      if(b.numb>0)continue;
+      if(kinds[b.k].range){b.lit=lamps.some(l=>covers(l.i,b.i,reach(s,l)));s.by=b.k;shoot(s,b,dt);s.by=""}else produce(s,b,dt,by);
     }
     s.coreGun-=dt;
     if(s.coreGun<=0){
@@ -1144,7 +1163,7 @@ const siege=(()=>{
     }
     s.shells=s.shells.filter(q=>!q.done);
     guardYard(s,dt);for(const o of s.foes)if(!o.dead)march(s,o,dt);
-    s.foes=s.foes.filter(o=>!o.dead);
+    s.foes=s.foes.filter(o=>!o.dead);for(const o of s.foes)if(o.led&&o.led<=s.t)o.led=0;
     for(const e of s.fx)e.t+=dt;
     s.fx=s.fx.filter(e=>e.t<({trace:.08,bolt:.16,ray:.2,snipe:.28,water:.35,venom:.35,boom:.75,rise:.8,slam:.55}[e.k]||e.life||.5));
   }
@@ -1158,7 +1177,7 @@ const siege=(()=>{
     const r=n=>Math.round(n*100)/100,x=v=>r(s.flip?N-1-v:v),cell=i=>s.flip?mirrored(i):i;
     return {n:s.night,p:s.phase==="night"?1:0,h:Math.ceil(s.hp),m:s.max,l:s.lv,d:s.over?1:0,
       b:s.b.flatMap(b=>b?[[cell(b.i),order.indexOf(b.k),b.lv,Math.ceil(9*b.hp/b.max),r(s.flip?Math.PI-(b.aim||0):b.aim||0),b.raise?1:0,E.code(b)]]:[]),
-      f:[...s.foes.filter(o=>troops[o.type].boss),...s.foes.filter(o=>!troops[o.type].boss&&o.guest==null)].slice(0,140).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),Math.ceil(9*o.hp/o.max),o.id%100000,o.sent?1:0,o.lv||0,mark(o),o.army==null?0:o.army+1]),
+      f:[...s.foes.filter(o=>troops[o.type].boss),...s.foes.filter(o=>!troops[o.type].boss&&o.guest==null)].slice(0,140).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),Math.ceil(9*o.hp/o.max),o.id%100000,o.sent?1:0,o.lv||0,mark(o),o.army==null?0:o.army+1,...(o.hot>0?[1]:o.torn?[2]:o.led>s.t?[3]:[])]),
       o:s.out.slice(0,90).map(o=>[names.indexOf(o.type),x(o.x),r(o.y),9,o.id%100000,1,o.lv,mark(o)]),
       y:s.ferry.slice(0,60).map(o=>[names.indexOf(o.type),o.row,r(o.t/o.span),o.lv,r(o.lane),mark(o)]),a:siegeHero.picture(s),
       ...(s.men.length?{e:s.men.filter(m=>!m.away&&m.hp>0).slice(0,mostMen).map(m=>[names.indexOf(m.k),x(m.x),r(m.y),Math.ceil(9*m.hp/m.max),m.id%100000,m.lv,m.swing>0?1:0,(s.flip?-m.face:m.face)>0?1:0,roleNames.indexOf(m.role)])}:{}),
@@ -1179,7 +1198,7 @@ const siege=(()=>{
     }
     const crowd=(list,old,n)=>{const before=new Map(old.map(o=>[o.id,o]));return rows(list,n).map(v=>{
       const id=whole(v[4],0,1e5),x=side(num(v[1],-1,N)),y=num(v[2],-1,h),o=before.get(id);
-      return {id,type:names[whole(v[0],0,names.length-1)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,step:o?.step||0,slow:0,ice:0,hit:0,sent:!!v[5],lv:whole(v[6],0,maxLevel),...unmark(v[7]),...(v[8]?{army:whole(v[8],1,4)-1}:{})};
+      return {id,type:names[whole(v[0],0,names.length-1)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,step:o?.step||0,slow:0,ice:0,hit:0,sent:!!v[5],lv:whole(v[6],0,maxLevel),...unmark(v[7]),...(v[8]?{army:whole(v[8],1,4)-1}:{}),...(v[9]===1?{hot:1}:v[9]===2?{torn:true}:v[9]===3?{led:1}:{})};
     })};
     s.foes=crowd(p.f,s.foes,140);s.out=crowd(p.o,s.out,90);
     const were=new Map(s.men.map(m=>[m.id,m]));s.men=rows(p.e,mostMen).map(v=>{
@@ -1187,7 +1206,7 @@ const siege=(()=>{
       const k=names[whole(v[0],0,names.length-1)];return {id,k:soldiers[k]?k:"yopi",role:roleNames[whole(v[8],0,2)],x:o?o.x:x,y:o?o.y:y,X:x,Y:y,hp:whole(v[3],1,9),max:9,lv:whole(v[5],1,maxLevel),swing:v[6]?.2:0,face:(v[7]?1:-1)*(s.flip?-1:1),step:o?.step||0,hit:0};
     });
     s.ferry=rows(p.y,60).map(v=>({type:names[whole(v[0],0,names.length-1)],row:whole(v[1],0,h-1),t:num(v[2],0,1),span:1,lv:whole(v[3],1,maxLevel),lane:num(v[4],-.5,.5),...unmark(v[5])}));
-    const kind=Array.isArray(p.w)?names[whole(p.w[0],0,names.length-1)]:"";s.boss=troops[kind]?.boss?{type:kind,left:num(p.w[1],0,20)}:null;
+    const kind=Array.isArray(p.w)?names[whole(p.w[0],0,names.length-1)]:"";s.boss=troops[kind]?.boss?{type:kind,left:num(p.w[1],0,30)}:null;
     // A mark that has run out since the last picture is shown as a blow.
     const old=s.omens;s.omens=rows(p.q,12).map(v=>({x:side(num(v[0],-1,N)),y:num(v[1],-1,h),r:num(v[2],0,4),t:num(v[3],0,3),T:num(v[4],.2,3),tint:tints[whole(v[5],0,tints.length-1)]}));
     for(const q of old)if(s.fx.length<60&&!s.omens.some(v=>Math.abs(v.x-q.x)+Math.abs(v.y-q.y)<.1))s.fx.push({k:"slam",x:q.x,y:q.y,r:q.r,tint:q.tint,t:0});
