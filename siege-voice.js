@@ -2,7 +2,7 @@
 // 工区対抗戦: voice between the two partners of a 2-on-2. Sound goes straight from one browser to the other, never through the other side.
 // Each side sends its own voice by its own call, so a mic is only ever open while its owner has switched it on.
 const siegeVoice=(()=>{
-  let mate="",stream=null,out=null,into=null,busy=0,hear=true,on={},meterIn=null,meterOut=null,retry=0,tries=0;
+  let mate="",stream=null,out=null,into=null,busy=0,hear=true,on={},meterIn=null,meterOut=null,amp=null,retry=0,tries=0;
   const player=document.createElement("audio");player.autoplay=true;player.setAttribute("playsinline","");
   const can=()=>!!(navigator.mediaDevices?.getUserMedia&&window.RTCPeerConnection);
   const why=e=>({NotAllowedError:"マイクの使用が許可されていません。ブラウザの設定で、このページのマイクを許可してください",SecurityError:"このページではマイクを使えません",NotFoundError:"マイクが見つかりません",NotReadableError:"マイクを使えません。ほかのアプリが使っていないか確かめてください"}[e?.name]||"マイクを使えませんでした");
@@ -15,7 +15,24 @@ const siegeVoice=(()=>{
       return {loud(){a.getByteTimeDomainData(v);let m=0;for(const n of v)m=Math.max(m,Math.abs(n-128));if(m>6)till=performance.now()+450;return performance.now()<till},stop(){from.disconnect()}};
     }catch{return null}
   }
-  function hush(){const c=into;into=null;c?.close();meterIn?.stop();meterIn=null;player.pause();player.srcObject=null}
+  // How loud the partner is, apart from music and effects. The player itself can only go down from 100%, and on some phones
+  // not even that, so everything it cannot do goes through the sound engine of the game.
+  const fixed=(()=>{const a=document.createElement("audio");a.volume=.5;return a.volume!==.5})();
+  function boost(s){
+    try{
+      const from=audio.createMediaStreamSource(s),gain=audio.createGain(),press=audio.createDynamicsCompressor();
+      // Loud words are held back instead of tearing.
+      press.threshold.value=-6;press.knee.value=6;press.ratio.value=12;press.attack.value=.003;press.release.value=.2;
+      gain.gain.value=0;from.connect(gain).connect(press).connect(audio.destination);audio.addEventListener("statechange",mix);
+      return {gain:gain.gain,stop(){from.disconnect();gain.disconnect();press.disconnect();audio.removeEventListener("statechange",mix)}};
+    }catch{return null}
+  }
+  function mix(){
+    const level=loudness("vc"),s=player.srcObject,need=!!s&&hear&&level>0&&(level>1||fixed&&level<1),ready=typeof audio!=="undefined"&&audio?.state==="running";
+    if(need&&ready)amp||=boost(s);
+    const through=need&&ready&&!!amp;player.volume=Math.min(1,level);player.muted=!hear||!level||through;amp?.gain.setTargetAtTime(through?level:0,audio.currentTime,.02);
+  }
+  function hush(){amp?.stop();amp=null;const c=into;into=null;c?.close();meterIn?.stop();meterIn=null;player.pause();player.srcObject=null}
   function off(tell=true){
     const had=!!stream||busy;busy=0;clearTimeout(retry);const c=out;out=null;c?.close();for(const t of stream?.getTracks()||[])t.stop();stream=null;meterOut?.stop();meterOut=null;if(had&&tell)on.mic?.(false);
   }
@@ -44,16 +61,16 @@ const siegeVoice=(()=>{
   function ring(c){
     if(!mate||c.peer!==mate){c.close();return}
     const was=into;into=c;was?.close();
-    c.on("stream",s=>{if(into!==c)return;player.srcObject=s;player.muted=!hear;start();meterIn?.stop();meterIn=meter(s)});
+    c.on("stream",s=>{if(into!==c)return;amp?.stop();amp=null;player.srcObject=s;mix();start();meterIn?.stop();meterIn=meter(s)});
     c.on("close",()=>{if(into===c)hush()});c.on("error",()=>{if(into===c)hush()});c.answer();
   }
   const start=()=>player.play().catch(()=>{});
   // A browser that refuses to play by itself starts at the next press.
   window.addEventListener("pointerdown",()=>{if(into&&player.srcObject&&player.paused)start()},true);
-  function listen(v){hear=v;player.muted=!v}
+  function listen(v){hear=v;mix()}
   // on: {mic(isOn), fail(text)}
   function join(id,handlers){on=handlers;if(mate===id)return;leave();on=handlers;mate=id}
   function leave(){off(false);hush();mate="";on={}}
-  return {join,leave,mic,ring,listen,get ready(){return !!mate},get hearing(){return hear},get live(){return !!stream},get waiting(){return !!busy},get linked(){return !!into},
+  return {join,leave,mic,ring,listen,mix,get ready(){return !!mate},get hearing(){return hear},get live(){return !!stream},get waiting(){return !!busy},get linked(){return !!into},
     get talking(){return !!stream&&!!meterOut?.loud()},get heard(){return !!into&&!!meterIn?.loud()},stop:off};
 })();

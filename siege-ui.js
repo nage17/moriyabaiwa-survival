@@ -1090,18 +1090,18 @@ const siegeGame=(()=>{
   // A stamp or a line of text. Both go to the partner only.
   function stamp(from,k){
     const to=partner(from);if(!to)return;
-    if(from===match.my||to===match.my){match.stamps.set(from.seat,{k,from:performance.now(),until:performance.now()+4500});note(from,M.stamps[k].name,k);if(from!==match.my)play("ready")}
+    if(from===match.my||to===match.my){match.stamps.set(from.seat,{k,from:performance.now(),until:performance.now()+4500});jot(from,M.stamps[k].name,k);if(from!==match.my)play("ready")}
     if(to.kind==="net")siegeNet.send({t:"stamp",s:from.seat,k},match.host?to.seat:-1);
     else if(to.ai&&from.kind!=="cpu"&&to.fell===Infinity)M.reply(to,k,told(from),hands(to),from.oy+from.s.g.cy+.5);
   }
   function chat(from,text){
     const to=partner(from);if(!to)return;
     if(to.kind==="net")siegeNet.send({t:"chat",s:from.seat,text},match.host?to.seat:-1);
-    if(from!==match.my&&to!==match.my)return;note(from,text);if(from!==match.my)play("ready");
+    if(from!==match.my&&to!==match.my)return;jot(from,text);if(from!==match.my)play("ready");
   }
   // What was said: for some seconds over the map, and on the board for longer.
   const spoken=v=>{const p=make("p",v.mine?"mine":""),t=make("span","",v.text);if(v.face)p.append(siegeAvatar.portrait(...v.face));p.append(make("b","",v.mine?"あなた":v.name));if(v.k)p.append(siegeStamp.copy(v.k));p.append(t);return p};
-  function note(from,text,k=""){
+  function jot(from,text,k=""){
     const v={name:from.name,face:from.tag&&[from.tag.avatar,from.team],mine:from===match.my,text,k},p=spoken(v),list=match.said;list.push(v);if(list.length>30)list.shift();
     dom.talk.append(p);while(dom.talk.children.length>4)dom.talk.firstChild.remove();setTimeout(()=>p.remove(),9000);recall();
   }
@@ -1121,7 +1121,7 @@ const siegeGame=(()=>{
     const m=match,d=dom,p=m?.pair&&partner(m.my),on=!!p&&human(p);d.mike.hidden=!on;if(!on)return;
     const live=siegeVoice.live,far=!!p.mic;d.mic.setAttribute("aria-pressed",String(live));d.mic.classList.toggle("talking",siegeVoice.talking);put(d.mic.children[1],"textContent",siegeVoice.waiting?"準備中":live?"マイク入":"マイク切");
     d.mike.dataset.far=far?!siegeVoice.hearing?"mute":siegeVoice.heard?"talk":"on":"off";
-    const b=aiding&&d.pact.mic;if(b){b.setAttribute("aria-pressed",String(live));put(b,"textContent",siegeVoice.waiting?"準備中…":live?"マイクを切る":"マイクを入れる");d.pact.ear.setAttribute("aria-pressed",String(!siegeVoice.hearing));put(d.pact.ear,"textContent",siegeVoice.hearing?"味方の声を消す":"味方の声を出す");put(d.pact.far,"textContent","味方のマイク："+(far?"入":"切"))}
+    const b=aiding&&d.pact.mic;if(b){b.setAttribute("aria-pressed",String(live));put(b,"textContent",siegeVoice.waiting?"準備中…":live?"マイクを切る":"マイクを入れる");d.pact.ear.setAttribute("aria-pressed",String(!siegeVoice.hearing));put(d.pact.ear,"textContent",siegeVoice.hearing?"味方の声を消す":"味方の声を出す");put(d.pact.far,"textContent","味方のマイク："+(far?"入":"切"));d.pact.loud.refresh()}
   }
   // News from another machine. The host lets it through only between partners.
   function comrade(m,seat){
@@ -1172,7 +1172,7 @@ const siegeGame=(()=>{
   const doses={ore:[100,500],rice:[10,30],shell:[],round:[]};
   function allies(on=true,which=page){
     if(!dom)return;if(!on||!match?.pair||match.done||waiting()){aiding=false;dom.pact.hidden=true;return}
-    if(tool||flagging)select("");choose(-1);sortie(false);aiding=true;page=which;const p=dom.pact,y=partner(match.my);p.hidden=false;p.replaceChildren();p.rows=[];p.log=p.mic=p.line=null;
+    if(tool||flagging)select("");choose(-1);sortie(false);aiding=true;page=which;const p=dom.pact,y=partner(match.my);p.hidden=false;p.replaceChildren();p.rows=[];p.log=p.mic=p.line=p.loud=null;
     const head=make("header"),name=make("h3","","味方と助け合う"),close=push("×","sg-close",()=>allies(false));p.state=make("b");name.append(p.state);close.setAttribute("aria-label","閉じる");head.append(name,close);
     const tabs=make("div","sg-pages");for(const [id,text] of [["say","伝える"],["give","物資を送る"]]){const b=push(text,"tool",()=>{allies(true,id);play("tap")});b.append(K.cap(id));b.setAttribute("aria-pressed",String(page===id));tabs.append(b)}
     const signs=want=>{const box=make("div","sg-calls");for(const [k,v] of Object.entries(M.signals))if(!!v.want===want){const b=push("","tool",()=>speak(k));b.dataset.id=k;b.style.setProperty("--c",v.ink);b.append(picture(v.icon),make("span","",v.name));box.append(b)}return box};
@@ -1190,8 +1190,8 @@ const siegeGame=(()=>{
       if(human(y)){
         const log=p.log=make("div","sg-log"),form=make("div","sg-write"),line=p.line=make("input"),go=()=>{if(write(line.value))line.value=""},sure=push("送信","tool",()=>{go();if(!padOn())line.focus()});
         line.type="text";line.maxLength=M.longest;line.placeholder=touch()?"味方へ書く":"味方へ書く（Enter）";line.autocomplete="off";line.enterKeyHint="send";line.setAttribute("aria-label","味方へ書く");line.send=go;line.onfocus=()=>held.clear();form.append(line,sure);
-        const mics=make("div","sg-mics");p.mic=push("","tool",()=>siegeVoice.mic());p.ear=push("","tool",()=>{siegeVoice.listen(!siegeVoice.hearing);voice()});p.far=make("small");mics.append(p.mic,p.ear);const cap=make("h4","","ボイスチャット");cap.append(p.far);
-        p.append(make("h4","","チャット"),log,form,cap,mics);recall();voice();
+        const mics=make("div","sg-mics");p.mic=push("","tool",()=>siegeVoice.mic());p.ear=push("","tool",()=>{siegeVoice.listen(!siegeVoice.hearing);voice()});p.far=make("small");mics.append(p.mic,p.ear);const cap=make("h4","","ボイスチャット");cap.append(p.far);p.loud=volumeSlider("vc","味方の声");
+        p.append(make("h4","","チャット"),log,form,cap,mics,p.loud);recall();voice();
       }else p.append(make("small","sg-alone",y.gone?"味方は退出しました。":"チャットとマイクは、味方が人の時に使えます。"));
     }
     pledge();
@@ -1415,6 +1415,7 @@ const siegeGame=(()=>{
       if(e.code==="Escape"){e.preventDefault();allies(false)}else if(e.key==="Enter"){e.preventDefault();if(!e.repeat)e.target.send()}
       return;
     }
+    if(aiding&&e.isTrusted&&(moves[e.code]||e.code==="Home"||e.code==="End")&&e.target.matches?.(".sg-mate input[type=range]")){e.stopPropagation();return}
     if(!match||e.ctrlKey||e.metaKey||e.altKey)return;
     e.stopPropagation();const code=e.isTrusted?K.read(e.code,fighting()&&match.speed&&!desk?"field":chosen>=0?"chosen":"yard"):e.code;
     // From here on every key goes by the first key of what it does.

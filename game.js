@@ -862,7 +862,7 @@ function writeFlag(key,on){
 let sampleLoad,fxBus,fxOut,activeSamples=0,voiceTurn=0;
 const fxLevel=.5;
 // The player's own volumes, in percent. 100 is the balance the game is tuned for.
-const volumeKeys={bgm:"ussr-bgm-volume",fx:"ussr-sound-volume"},volumes={bgm:100,fx:100};
+const volumeKeys={bgm:"ussr-bgm-volume",fx:"ussr-sound-volume",vc:"ussr-voice-volume"},volumes={bgm:100,fx:100,vc:100};
 for(const id in volumes){
   try{
     const saved=parseInt(localStorage.getItem(volumeKeys[id]));
@@ -874,6 +874,7 @@ function setVolume(id,percent){
   volumes[id]=percent;
   try{localStorage.setItem(volumeKeys[id],percent)}catch{}
   if(id==="bgm")applyMusicVolume();
+  else if(id==="vc")siegeVoice.mix();
   else if(fxOut)fxOut.gain.setTargetAtTime(fxLevel*loudness("fx"),audio.currentTime,.02);
 }
 const fxHeat=new Map(),tuned=new Set(["click","gem","level","loot","research","win","fail","ring","chain","evade"]);
@@ -3339,16 +3340,19 @@ function volumeSlider(id,name,source){
   range.oninput=()=>{
     setVolume(id,+range.value);show();
     // Moving the slider means the player wants to hear it.
-    if(+range.value&&source.getAttribute("aria-pressed")==="false")source.click();
+    if(+range.value&&source?.getAttribute("aria-pressed")==="false")source.click();
+    if(id==="vc"&&+range.value)siegeVoice.listen(true);
   };
   if(id==="fx")range.onchange=()=>sample("crit",.2,.05);
+  // The same volume may have been changed in another window.
+  row.refresh=()=>{if(+range.value!==volumes[id]){range.value=volumes[id];show()}};
   show();row.append(title,range,out);
   return row;
 }
 // Every sound and display switch, for the settings window and the notebook.
 function settingSwitches(){
   const controls=document.createElement("div");controls.className="j-controls";
-  controls.append(volumeSlider("bgm","BGMの音量",ui.bgm),volumeSlider("fx","効果音の音量",ui.sound),sizeSwitch());
+  controls.append(volumeSlider("bgm","BGMの音量",ui.bgm),volumeSlider("fx","効果音の音量",ui.sound),volumeSlider("vc","味方の声（VC）"),sizeSwitch());
   for(const source of [ui.bgm,ui.sound,labEffects,...viewSwitches]){
     const copy=mirrorSwitch(source);copy.classList.add("switch");controls.append(copy);
   }

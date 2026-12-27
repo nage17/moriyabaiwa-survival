@@ -705,3 +705,6 @@ body.sg-only > :not(dialog) { visibility: hidden; }
 /* What each boss is for */
 .sg-lair .sg-sort { grid-column: 1 / -1; justify-self: start; padding: 0 5px; font-size: 11.5px; font-style: normal; line-height: 1.45; color: #1d2138; background: #ffd36b; } #siege .sg-lair button:disabled .sg-sort { background: #8d8794; }
 .sg-traits { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 8px; margin: 0; font-size: 12.5px; line-height: 1.35; } .sg-traits dt { color: #8cf3d0; } .sg-traits dt:nth-of-type(2) { color: #ff9c8a; } .sg-traits dt:nth-of-type(3) { color: #ffd36b; } .sg-traits dd { margin: 0; }
+/* How loud the partner is, next to the microphone. */
+#siege .sg-mate { z-index: 6; }
+.sg-mate .volume { grid-template-columns: 5em minmax(0, 1fr) 3em; gap: 8px; min-height: 34px; font-size: 14px; } .sg-mate .volume input { min-width: 0; height: 32px; }
