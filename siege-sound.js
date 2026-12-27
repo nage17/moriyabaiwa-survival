@@ -26,11 +26,13 @@ const siegeSound=(()=>{
     script=document.createElement("script");script.src="siege-bank.js?v=1";
     script.onerror=()=>{script.remove();script=null};
     script.onload=()=>{
-      for(const [id,data] of Object.entries(siegeSamples)){
+      // A few sounds at a time: all of them at once would hold up a slow machine for a moment.
+      const list=Object.entries(siegeSamples),some=()=>{const from=performance.now();while(list.length&&performance.now()-from<6)unpack(...list.shift());if(list.length)setTimeout(some,30)};
+      const unpack=(id,data)=>{
         const pcm=new Int16Array(fromBase64(data).buffer),b=audio.createBuffer(1,pcm.length,22050),out=b.getChannelData(0);
         for(let i=0;i<pcm.length;i++)out[i]=pcm[i]/32768;
         buffers.set(id,b);delete siegeSamples[id];
-      }
+      };some();
     };
     document.head.append(script);
   }

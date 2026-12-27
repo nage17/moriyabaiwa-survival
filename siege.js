@@ -10,7 +10,8 @@ const siege=(()=>{
   function land(h){
     if(lands[h])return lands[h];
     const cells=N*h,cy=h>>1,inside=(x,y)=>x>=0&&y>=0&&x<N&&y<h,core=at(C,cy);
-    return lands[h]={h,cells,cy,core,inside,inCore:i=>Math.abs(X(i)-C)<=1&&Math.abs(Y(i)-cy)<=1,
+    const middle=Uint8Array.from({length:cells},(_,i)=>Math.abs(X(i)-C)<=1&&Math.abs(Y(i)-cy)<=1);
+    return lands[h]={h,cells,cy,core,inside,inCore:i=>middle[i]===1,
       around:Array.from({length:cells},(_,i)=>[[0,-1],[1,0],[0,1],[-1,0]].filter(([x,y])=>inside(X(i)+x,Y(i)+y)).map(([x,y])=>at(X(i)+x,Y(i)+y))),
       rim:i=>X(i)<1||Y(i)<1||X(i)>N-2||Y(i)>h-2};
   }
@@ -334,12 +335,14 @@ const siege=(()=>{
   function sites(s){
     let v=built.get(s);if(v?.rev===s.rev&&v.list===s.b)return v.at;
     const at=[];for(let i=0;i<s.b.length;i++)if(s.b[i])at.push(i);
-    built.set(s,{rev:s.rev,list:s.b,at});return at;
+    const many={};for(const i of at)many[s.b[i].k]=(many[s.b[i].k]||0)+1;
+    built.set(s,{rev:s.rev,list:s.b,at,many,shields:at.filter(i=>s.b[i].k==="shield")});return at;
   }
+  const shields=s=>{sites(s);return built.get(s).shields};
 
   // ---- Prices and strength -----------------------------------------------
   const rank=(s,id)=>+s.done[id]||0,has=(s,id)=>rank(s,id)>0,steps=id=>[].concat(study[id].cost),fee=(s,id)=>steps(id)[rank(s,id)]??Infinity,
-    count=(s,k)=>{let n=0;for(const i of sites(s))if(s.b[i]?.k===k)n++;return n};
+    count=(s,k)=>{sites(s);return built.get(s).many[k]||0};
   function open(s,k){const d=kinds[k];return !(d.duel&&s.solo)&&(!!s.free||(!d.need||has(s,d.need))&&(!d.any||d.any.some(id=>has(s,id))))}
   const thrift=s=>has(s,"rush")?.88:1;
   // more: how many of the kind are planned before this one.
@@ -403,7 +406,7 @@ const siege=(()=>{
     const range=i=>span(s,i===coreAt?{k:"core"}:s.b[i]);
     for(let n=0;n<line.length;n++)for(const p of posts)if(!link.has(p)&&covers(p,line[n],Math.max(range(p),range(line[n])))){link.set(p,line[n]);line.push(p)}
     const hook=new Int16Array(cells).fill(-1);
-    for(let i=0;i<cells;i++){let d=1e9;for(const p of line){const g=gap(i,p);if(g<d&&covers(p,i,range(p))){d=g;hook[i]=p}}}
+    const far=line.map(range);for(let i=0;i<cells;i++){let d=1e9;for(let n=0;n<line.length;n++){const p=line[n],g=gap(i,p);if(g<d&&covers(p,i,far[n])){d=g;hook[i]=p}}}
     return s.net={rev:s.rev,posts:line,link,hook,range};
   }
   const linked=(s,i)=>network(s).hook[i]>=0;
@@ -528,28 +531,42 @@ const siege=(()=>{
   // ---- Paths for the attackers -------------------------------------------
   function field(s){
     if(s.way?.rev===s.rev)return s.way.cost;
-    const cost=flood(s,Array.from({length:s.g.cells},(_,i)=>i).filter(s.g.inCore),b=>solid(b)?2+b.max/130:0,true);
+    const cost=flood(s,Array.from({length:s.g.cells},(_,i)=>i).filter(s.g.inCore),b=>solid(b)?2+b.max/130:0);
     s.way={rev:s.rev,cost};return cost;
   }
   // The way out over one bridge, or over the nearest (-1). Its own side steps around the works where it can.
   function road(s,gate=-1){
-    if(s.road?.rev!==s.rev)s.road={rev:s.rev,ways:{}};
-    return s.road.ways[gate]||=flood(s,landings(s).filter((_,n)=>gate<0||n===gate),b=>solid(b)?5:0,false);
+    const n=shape(s);if(s.road?.n!==n)s.road={n,ways:{}};
+    return s.road.ways[gate]||=flood(s,landings(s).filter((_,n)=>gate<0||n===gate),b=>solid(b)?5:0);
   }
-  function flood(s,from,toll,home){
-    const {cells,around,inCore}=s.g,cost=new Float64Array(cells).fill(1e9),heap=[];
-    const push=(v,i)=>{let n=heap.push([v,i])-1;while(n){const p=n-1>>1;if(heap[p][0]<=heap[n][0])break;[heap[p],heap[n]]=[heap[n],heap[p]];n=p}};
-    const pop=()=>{const top=heap[0],end=heap.pop();if(heap.length){heap[0]=end;for(let n=0;;){let c=2*n+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[n][0]<=heap[c][0])break;[heap[c],heap[n]]=[heap[n],heap[c]];n=c}}return top};
+  // The line of plots still to visit: a heap in two flat lists that are kept from one call to the next, so nothing is thrown away.
+  const queued=[],plotOf=[];
+  function flood(s,from,toll){
+    const {cells,around,inCore}=s.g,cost=new Float64Array(cells).fill(1e9),map=s.map,b=s.b;let size=0;
+    const push=(v,i)=>{let n=size++;while(n){const p=n-1>>1;if(queued[p]<=v)break;queued[n]=queued[p];plotOf[n]=plotOf[p];n=p}queued[n]=v;plotOf[n]=i};
     for(const i of from){cost[i]=0;push(0,i)}
-    while(heap.length){
-      const [v,c]=pop();if(v>cost[c])continue;
-      for(const a of around[c]){
-        if(blocked(s.map[a])||inCore(a))continue;
-        const w=v+1+toll(s.b[a]);
+    while(size){
+      const v=queued[0],c=plotOf[0];
+      if(--size){
+        const w=queued[size],i=plotOf[size];let n=0;
+        for(;;){let k=2*n+1;if(k>=size)break;if(k+1<size&&queued[k+1]<queued[k])k++;if(w<=queued[k])break;queued[n]=queued[k];plotOf[n]=plotOf[k];n=k}
+        queued[n]=w;plotOf[n]=i;
+      }
+      if(v>cost[c])continue;
+      const next=around[c];for(let n=0;n<next.length;n++){
+        const a=next[n];if(blocked(map[a])||inCore(a))continue;
+        const w=v+1+(b[a]?toll(b[a]):0);
         if(w<cost[a]-1e-4){cost[a]=w;push(w,a)}
       }
     }
     return cost;
+  }
+  // Counts up when a plot becomes free or taken. A road that asks for nothing else lasts until then, whatever is studied or finished meanwhile.
+  function shape(s){
+    const was=s.shape;if(was?.rev===s.rev&&was.list===s.b)return was.n;
+    const on=new Uint8Array(s.g.cells);for(const i of sites(s))if(solid(s.b[i]))on[i]=1;
+    let same=was?.on.length===on.length;for(let i=0;same&&i<on.length;i++)same=on[i]===was.on[i];
+    Object.defineProperty(s,"shape",{value:{rev:s.rev,list:s.b,on,n:(was?.n||0)+(same?0:1)},configurable:true,enumerable:false});return s.shape.n;
   }
   const solid=b=>!!b&&b.k!=="spikes";
   function spawn(s,type,gate,vigor,sent=false){
@@ -687,7 +704,7 @@ const siege=(()=>{
     const free=(x,y)=>{const a=Math.round(x),b=Math.round(y);return s.g.inside(a,b)&&!blocked(s.map[at(a,b)])&&!s.g.inCore(at(a,b))};
     let gx=x,gy=y;const goal=at(Math.round(x),Math.round(y));
     if(far>1.2&&m.cell!==goal){
-      if(s.flows?.rev!==s.rev||s.flows.map.size>80)s.flows={rev:s.rev,map:new Map()};
+      const n=shape(s);if(s.flows?.n!==n||s.flows.map.size>80)s.flows={n,map:new Map()};
       let cost=s.flows.map.get(goal);if(!cost)s.flows.map.set(goal,cost=flood(s,[goal],b=>solid(b)?3:0));
       let to=-1;for(const a of s.g.around[m.cell])if(cost[a]<(to<0?1e9:cost[to]))to=a;
       if(to>=0){const lane=(m.id%5-2)*.1;gx=X(to)+(X(to)===X(m.cell)?lane:0);gy=Y(to)+(Y(to)===Y(m.cell)?lane:0)}
@@ -713,7 +730,7 @@ const siege=(()=>{
   }
   function hurtMan(s,m,n){if(m.hp<=0)return;m.hp-=n*soldiers[m.k].hurt;m.hit=.1;m.calm=4;if(m.hp<=0){s.fx.push({k:"puff",x:m.x,y:m.y,t:0});s.events.push(["manlost",m.k,m.role])}}
   // Whom an enemy meets on its way.
-  const inWay=(s,o)=>{let best=null,far=.75;for(const m of s.men)if(!m.away&&m.hp>0){const g=off(o,m.x,m.y);if(g<far){far=g;best=m}}return best};
+  const inWay=(s,o)=>{let best=null,far=.75;for(const m of s.men){const a=o.x-m.x,b=o.y-m.y;if(a>.75||a<-.75||b>.75||b<-.75||m.away||!(m.hp>0))continue;const g=Math.sqrt(a*a+b*b);if(g<far){far=g;best=m}}return best};
   // The plot where soldier n of all stands: the nearest one that is free.
   function stand(s,m,n,all){
     const ends=landings(s),b=s.b[m.from]?.k==="camp"?m.from:s.g.core,post=m.role==="guard"?s.post:m.role;let x,y;
@@ -813,7 +830,7 @@ const siege=(()=>{
   }
   function harm(s,b,n){
     // A shield pays for the blow with electricity.
-    if(b.k!=="shield"||s.power>0)for(const at of sites(s)){const g=s.b[at];if(g?.k==="shield"&&!g.raise&&s.power>0&&covers(g.i,b.i,reach(s,g))){
+    if(b.k!=="shield"||s.power>0)for(const at of shields(s)){const g=s.b[at];if(g?.k==="shield"&&!g.raise&&s.power>0&&covers(g.i,b.i,reach(s,g))){
       const strong=4*f(g.lv),used=Math.min(s.power,n/strong);s.power-=used;n-=used*strong;g.work=.2;if(n<=0){b.guard=.15;return}
     }}
     b.hp-=n;b.flash=.12;
@@ -825,12 +842,20 @@ const siege=(()=>{
   }
   const cap=b=>b.k==="cannon"?24+8*b.lv:90+30*b.lv;
   const bonus=(s,k)=>(maps[s.style].bonus[k]||1)*(towers.includes(k)?1+.1*rank(s,"powder"):1);
+  // Puts them in the order of their distance.
+  const lined=(list,x,y)=>{const far=new Map();for(const o of list)far.set(o,off(o,x,y));return list.sort((a,c)=>far.get(a)-far.get(c))};
+  // Only the first n of that order.
+  function nearest(list,x,y,n){
+    const some=[],far=[];
+    for(const o of list){const a=o.x-x,b=o.y-y,d=Math.sqrt(a*a+b*b);let k=some.length;if(k>=n&&d>=far[k-1])continue;while(k&&far[k-1]>d)k--;some.splice(k,0,o);far.splice(k,0,d);if(some.length>n){some.pop();far.pop()}}
+    return some;
+  }
   function shoot(s,b,dt){
     b.cd-=dt*tempo(s)*(b.lit?has(s,"lamp2")?1.4:1.25:1)*(b.sick>0?.5:1);if(b.cd>0)return;
     const d=kinds[b.k],x=X(b.i),y=Y(b.i),r=reach(s,b),e=E.of(b),strong=might(b.lv)*bonus(s,b.k)*e.power,sound=name=>s.events.push(e.cue?["sound",{cue:e.cue,i:b.i}]:[name]);
     if(d.ammo&&b.ammo<=0)return;
     // Whoever stands on a plot of the circle is in range.
-    const rr=r*r+.01,near=s.foes.filter(o=>{const a=Math.round(o.x)-x,b=Math.round(o.y)-y;return a*a+b*b<=rr&&!o.dead&&!(o.veil>0)});if(!near.length){b.cd=.1;return}
+    const rr=r*r+.01,near=[];for(const o of s.foes){const a=Math.round(o.x)-x,b=Math.round(o.y)-y;if(a*a+b*b<=rr&&!o.dead&&!(o.veil>0))near.push(o)}if(!near.length){b.cd=.1;return}
     if(b.k==="cannon"){
       // Neighbours within one plot can only stand in the nine squares around.
       const box=new Map(),key=(x,y)=>(Math.floor(y)+2)*64+Math.floor(x)+2;for(const o of near){const k=key(o.x,o.y),l=box.get(k);l?l.push(o):box.set(k,[o])}
@@ -844,19 +869,18 @@ const siege=(()=>{
       s.shells.push({x,y,tx:best.x+way[0]*lead,ty:best.y+way[1]*lead,t:0,time:.45,damage:26*strong*(has(s,"cannon2")?1.4:1),r:(e.blast||.85)*(1+.15*rank(s,"cannon4")),split:has(s,"cannon3"),...(e.rice?{rice:true,stick:e.stick}:{})});
       sound("mortar");return;
     }
-    near.sort((a,c)=>off(a,x,y)-off(c,x,y));
     if(b.k==="gun"&&e.snipe){
-      const o=near.reduce((a,c)=>c.hp>a.hp?c:a);b.cd=.22*e.cd;b.ammo=Math.max(0,b.ammo-e.feed*feed(s));b.fire=.12;b.aim=Math.atan2(o.y-y,o.x-x);
+      const o=lined(near,x,y).reduce((a,c)=>c.hp>a.hp?c:a);b.cd=.22*e.cd;b.ammo=Math.max(0,b.ammo-e.feed*feed(s));b.fire=.12;b.aim=Math.atan2(o.y-y,o.x-x);
       wound(s,o,9*strong*(has(s,"arms2")?1.35:1)*(has(s,"arms3")?1.5:1),99);if(!o.dead&&o.type!=="chief"&&!troops[o.type].boss&&o.hp<o.max*e.finish)wound(s,o,o.hp*5,99);
       s.fx.push({k:"snipe",x,y,X:o.x,Y:o.y,t:0});sound("gun");return;
     }
     if(b.k==="gun"){
-      b.cd=.22*e.cd;b.ammo=Math.max(0,b.ammo-feed(s));b.fire=.1;b.aim=Math.atan2(near[0].y-y,near[0].x-x);
-      for(const o of near.slice(0,(has(s,"arms3")?3:1)+e.targets)){wound(s,o,9*strong*(has(s,"arms2")?1.35:1),has(s,"arms2")?5:0);s.fx.push({k:"trace",x,y,X:o.x,Y:o.y,t:0})}
+      b.cd=.22*e.cd;b.ammo=Math.max(0,b.ammo-feed(s));b.fire=.1;const some=nearest(near,x,y,(has(s,"arms3")?3:1)+e.targets);b.aim=Math.atan2(some[0].y-y,some[0].x-x);
+      for(const o of some){wound(s,o,9*strong*(has(s,"arms2")?1.35:1),has(s,"arms2")?5:0);s.fx.push({k:"trace",x,y,X:o.x,Y:o.y,t:0})}
       sound("gun");return;
     }
     const need=(b.k==="laser"?1.1:2.6)*e.volt;if(s.power<need){b.dry=true;b.cd=.3;return}
-    b.dry=false;s.power-=need;
+    b.dry=false;s.power-=need;lined(near,x,y);
     if(b.k==="laser"){
       const o=near.find(o=>o.id===b.mark)||near.reduce((a,c)=>c.hp>a.hp?c:a);b.heat=b.mark===o.id?Math.min(3,(b.heat||0)+.25):0;b.mark=o.id;b.cd=.25;b.aim=Math.atan2(o.y-y,o.x-x);
       const hot=1+(e.focus-1)*b.heat/3;for(const q of [o,...near.filter(q=>q!==o).slice(0,e.beams-1+has(s,"laser3"))]){wound(s,q,17*strong*(has(s,"laser2")?1.45:1)*hot,99);s.fx.push({k:"ray",x,y,X:q.x,Y:q.y,t:0,hot})}
@@ -972,7 +996,7 @@ const siege=(()=>{
     let to=-1;for(const a of around[i])if(cost[a]<(to<0?1e9:cost[to]))to=a;
     if(to<0)return;
     if(d.cast){
-      let best,far=d.cast;for(const n of sites(s)){const b=s.b[n];if(solid(b)){const g=off(o,X(n),Y(n));if(g<far){far=g;best=b}}}
+      let best,far=d.cast;for(const n of sites(s)){const u=o.x-n%N;if(u>far||u<-far)continue;const v=o.y-Math.floor(n/N);if(v>far||v<-far)continue;const b=s.b[n];if(solid(b)){const g=Math.sqrt(u*u+v*v);if(g<far){far=g;best=b}}}
       if(best){
         o.charge=(o.charge||0)+dt;if(o.charge<1.7)return;
         o.charge=0;
@@ -1112,6 +1136,8 @@ const siege=(()=>{
     if(!p||typeof p!=="object")return s;
     const {cells,h}=s.g,top=order.length-1,side=v=>s.flip?N-1-v:v;
     s.night=whole(p.n,1,99);s.phase=p.p?"night":"day";s.lv=whole(p.l,1,maxLevel);s.max=num(p.m,1,coreMax(maxLevel)*4);s.hp=num(p.h,0,s.max);
+    // What stands in the yard, without what changes all the time. While it stays the same, nothing has to be worked out again.
+    const look=()=>JSON.stringify([s.lv,s.done,s.b.map(b=>b&&[b.k,b.lv,b.raise,b.evo])]),was=look();
     s.b=Array(cells).fill(null);
     for(const v of rows(p.b,cells)){
       const c=whole(v[0],0,cells-1),i=s.flip?mirrored(c):c,k=order[whole(v[1],0,top)],aim=num(v[4],-7,7);clear(s,i);
@@ -1131,7 +1157,7 @@ const siege=(()=>{
     // A mark that has run out since the last picture is shown as a blow.
     const old=s.omens;s.omens=rows(p.q,12).map(v=>({x:side(num(v[0],-1,N)),y:num(v[1],-1,h),r:num(v[2],0,4),t:num(v[3],0,3),T:num(v[4],.2,3),tint:tints[whole(v[5],0,tints.length-1)]}));
     for(const q of old)if(s.fx.length<60&&!s.omens.some(v=>Math.abs(v.x-q.x)+Math.abs(v.y-q.y)<.1))s.fx.push({k:"slam",x:q.x,y:q.y,r:q.r,tint:q.tint,t:0});
-    siegeHero.mirror(s,p.a);s.rev++;return s;
+    siegeHero.mirror(s,p.a);if(look()!==was)s.rev++;return s;
   }
   const cleanForce=o=>({k:names.includes(o?.k)?o.k:"yopi",v:num(o?.v,.5,400),y:whole(o?.y,0,N*2),lv:whole(o?.lv,1,maxLevel),p:o?.p?num(o.p,.3,2):0,c:cryNames.includes(o?.c)&&o.c!=="none"?o.c:"",w:whole(o?.w,0,3)});
 

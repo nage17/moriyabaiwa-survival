@@ -128,6 +128,8 @@
 .sg-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .sg-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sg-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sg-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 559px) { .sg-row.five { grid-template-columns: repeat(6, minmax(0, 1fr)); } .sg-row.five > * { grid-column: span 2; } .sg-row.five > :nth-child(n+4) { grid-column: span 3; } }
 .sg-quality { display: grid; gap: 8px; }
 .sg-hd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 12px; background: #141a26; border: 2px solid #46546c; }
 .sg-hd[hidden], .sg-hd progress[hidden] { display: none; }
@@ -438,6 +440,8 @@
 /* A building is chosen: the yard darkens at its edges, the rack steps back. */
 .sg-veil { inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: radial-gradient(ellipse at 50% 45%, #0000 35%, #060812b0 100%); }
 /* 最大 has a sun and a moon of its own: nothing may make the middle of the screen look lit. */
+/* 最小: nothing on the panels moves by itself, so the browser has nothing to paint between two pictures. */
+#siege[data-look=min] :is(.sg-chip, .sg-tools *, .sg-tabs *, .sg-mid span) { animation: none !important; transition: none !important; } #siege[data-look=min] .sg-veil { display: none; }
 #siege[data-look="3"] .sg-veil { background: none; } #siege[data-chosen=true] .sg-veil { opacity: 1; }
 #siege[data-chosen=true] .sg-tools { opacity: .22; pointer-events: none; }
 .sg-plot { inset: 0; z-index: 3; pointer-events: none; } .sg-plot > * { position: absolute; left: 50%; transform: translateX(-50%); }

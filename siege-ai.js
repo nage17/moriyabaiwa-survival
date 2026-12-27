@@ -31,6 +31,12 @@ const siegeAI=(()=>{
     s.lanes={n:s.night,list};return list;
   }
   function threat(s,i,at=3.6){
+    if(s.heed?.until>s.t)return weigh(s,i,at);
+    // Asked for every plot, many times over, and the same until the night changes.
+    const list=lanes(s),of=list.known||=new Map();let known=of.get(at);if(!known)of.set(at,known=new Float64Array(s.g.cells).fill(-1));
+    return known[i]<0?known[i]=weigh(s,i,at):known[i];
+  }
+  function weigh(s,i,at){
     let v=0;
     // The place its partner asked it to hold.
     if(s.heed?.until>s.t)v+=Math.max(0,4-Math.hypot(X(i)-s.heed.x,Y(i)-s.heed.y))*1.2;

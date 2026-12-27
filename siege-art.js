@@ -8,15 +8,24 @@ const siegeArt=(()=>{
   function sheet(key,w,h,paint){return make(key,w,h,g=>{const e=easel(w,h);paint(e);e.print(g)})}
 
   // ---- The atlas ---------------------------------------------------------
-  const file=new Image(),image=document.createElement("canvas"),half=document.createElement("canvas");let small=false;let ready=false;const queue=[];
-  // Drawn from a canvas, the sheet costs a tenth of what the file itself does.
-  file.onload=()=>{image.width=file.naturalWidth;image.height=file.naturalHeight;image.getContext("2d").drawImage(file,0,0);half.width=image.width/2;half.height=image.height/2;const q=half.getContext("2d");q.imageSmoothingQuality="high";q.drawImage(file,0,0,half.width,half.height);ready=true;for(const fn of queue.splice(0))fn()};
-  const load=()=>{if(!file.src)file.src="siege-atlas.webp?v=3"},then=fn=>{load();ready?fn():queue.push(fn)};
+  const image=document.createElement("canvas"),half=document.createElement("canvas");let small=false;let ready=false;const queue=[];
+  // Fetches a sheet and unpacks it beside the match. Unpacking it while drawing would hold up a slow machine for a third of a second.
+  // From a folder on disk a page may not fetch, so there the file is opened the old way.
+  async function unpack(url){
+    if(/^http/.test(location.protocol)&&typeof createImageBitmap==="function")try{const r=await fetch(url);if(r.ok)return await createImageBitmap(await r.blob())}catch{}
+    const file=new Image();file.src=url;await new Promise((ok,no)=>{file.onload=ok;file.onerror=no});await file.decode?.().catch(()=>{});return file;
+  }
+  // Drawn from a canvas, the sheet costs a tenth of what the file itself does. Beside it lies a copy with half the dots.
+  async function spread(file,whole,half){
+    const w=file.naturalWidth||file.width,h=file.naturalHeight||file.height;
+    for(const [c,k] of [[whole,1],[half,2]]){c.width=w/k;c.height=h/k;const q=c.getContext("2d");q.imageSmoothingQuality="high";q.drawImage(file,0,0,c.width,c.height);if(k<2)await new Promise(r=>setTimeout(r))}
+    setTimeout(()=>file.close?.(),1000);
+  }
+  let asked=false;const load=()=>{if(asked)return;asked=true;unpack("siege-atlas.webp?v=3").then(file=>spread(file,image,half)).then(()=>{ready=true;for(const fn of queue.splice(0))fn()},()=>{asked=false})},then=fn=>{load();ready?fn():queue.push(fn)};
   // The looks of level 10 and up lie on a sheet of their own, which is fetched when the first building comes near them.
-  const crown=new Image(),crowns=document.createElement("canvas"),crownsHalf=document.createElement("canvas"),waiting=[];let crowned=false;
-  crown.onload=()=>{for(const [c,k] of [[crowns,1],[crownsHalf,2]]){c.width=crown.naturalWidth/k;c.height=crown.naturalHeight/k;const q=c.getContext("2d");q.imageSmoothingQuality="high";q.drawImage(crown,0,0,c.width,c.height)}crowned=true;for(const fn of waiting.splice(0))fn()};
-  crown.onerror=()=>setTimeout(()=>{if(!crowned)crown.src="siege-ranks.webp?v=1&t="+Date.now()},4000);
-  const fetchCrowns=fn=>{rich?.more?.();if(!crown.src)crown.src="siege-ranks.webp?v=1";if(fn)crowned?fn():waiting.push(fn)};
+  const crowns=document.createElement("canvas"),crownsHalf=document.createElement("canvas"),waiting=[];let crowned=false,wanted=false;
+  const crown=(again="")=>unpack("siege-ranks.webp?v=1"+again).then(file=>spread(file,crowns,crownsHalf)).then(()=>{crowned=true;for(const fn of waiting.splice(0))fn()},()=>setTimeout(()=>crown("&t="+Date.now()),4000));
+  const fetchCrowns=fn=>{rich?.more?.();if(!wanted){wanted=true;crown()}if(fn)crowned?fn():waiting.push(fn)};
   // ---- Picture quality ---------------------------------------------------
   // U: dots of the ground per world dot. rich: the big sheets of 最大, or null. Both are set by quality().
   let U=1,rich=null,near=true,light=false;
@@ -25,7 +34,7 @@ const siegeArt=(()=>{
   function quality(n,pack=null){
     const u=n>2&&pack?2:n?1:.5;light=!n;if(u===U&&(pack||null)===rich)return;if(n<3)pack=null;
     U=u;rich=pack;strip=dots=strip2=dots2=null;blocks.clear();laying.clear();small2.clear();mids.clear();fresh();
-    if(rich&&crown.src)rich.more?.();
+    if(rich&&wanted)rich.more?.();
   }
   function fresh(){for(const k of [...cache.keys()])if(/^(tx|one|fl|gun|red|reach|calm|mini)/.test(k))cache.delete(k)}
   // ---- Shapes, for the light of 最大 (siege-lux.js) ----------------------
@@ -346,13 +355,20 @@ const siegeArt=(()=>{
     const flat=ay===by,x=Math.min(ax,bx),y=Math.min(ay,by),n=Math.max(Math.abs(bx-ax),Math.abs(by-ay)),r=(p,q,w,h,c)=>{g.fillStyle=c;flat?g.fillRect(x+p,y+q,w,h):g.fillRect(x+q,y+p,h,w)};
     r(0,-15,n,30,"#0a081440");for(let k=3;k<n;k+=11){r(k,-14,6,28,"#38201a");r(k,-14,5,26,"#7c5230");r(k+1,-13,2,24,"#a07244")}for(const q of [-9,6]){r(0,q+2,n,3,"#0c0b16");r(0,q,n,3,"#8fa9bd");r(0,q,n,1,"#f4fff4")}
   }
+  // How thick the cloud is in every dot. It never changes, so it is worked out once for a yard.
+  const mists=new WeakMap();
+  function mist(s,W,T){
+    let v=mists.get(s);if(v)return v;v=new Float64Array(W*T);const n=noise(s.seed+5);
+    for(let y=0;y<T;y++)for(let x=0;x<W;x++)v[y*W+x]=n(x/15,y/15)*.55+n(x/6+3,y/6+7)*.3+n(x/2.6,y/2.6+20)*.15;
+    mists.set(s,v);return v;
+  }
   // The clouds over everything nobody has reached yet.
   function fog(s,circles){
     const k=4,W=N*k,T=s.g.h*k,c=document.createElement("canvas"),g=c.getContext("2d");c.width=W;c.height=T;
-    const img=g.createImageData(W,T),d=img.data,n=noise(s.seed+5);
+    const img=g.createImageData(W,T),d=img.data,veil=mist(s,W,T);
     for(let y=0;y<T;y++)for(let x=0;x<W;x++){
-      let far=9;for(const [a,b,r] of circles){const v=Math.hypot(x/k-a-.5,y/k-b-.5)-r;if(v<far)far=v}
-      const cloud=n(x/15,y/15)*.55+n(x/6+3,y/6+7)*.3+n(x/2.6,y/2.6+20)*.15,a=Math.max(0,Math.min(1,(far+.9+(cloud-.5)*1.6)/1.9)),i=(y*W+x)*4,l=Math.max(0,cloud-.22);
+      let far=9;for(const [a,b,r] of circles){const u=x/k-a-.5,q=y/k-b-.5,v=Math.sqrt(u*u+q*q)-r;if(v<far)far=v}
+      const cloud=veil[y*W+x],a=Math.max(0,Math.min(1,(far+.9+(cloud-.5)*1.6)/1.9)),i=(y*W+x)*4,l=Math.max(0,cloud-.22);
       d[i]=30+l*120;d[i+1]=36+l*128;d[i+2]=54+l*150;d[i+3]=a*a*(3-2*a)*226;
     }
     g.putImageData(img,0,0);
@@ -363,7 +379,7 @@ const siegeArt=(()=>{
   function beyond(g,ox,oy,z,W,V){
     const c=make("beyond",120,120,g=>{
       const roll=S.dice(431),layer=n=>{const a=Array.from({length:n*n},()=>roll()),q=(x,y)=>a[y%n*n+x%n],m=(a,b,t)=>a+(b-a)*t*t*(3-2*t);return (x,y)=>{const u=x*n/120,v=y*n/120,X=Math.floor(u),Y=Math.floor(v);return m(m(q(X,Y),q(X+1,Y),u-X),m(q(X,Y+1),q(X+1,Y+1),u-X),v-Y)}},a=layer(8),b=layer(20),e=layer(40);
-      for(let y=0;y<120;y++)for(let x=0;x<120;x++){const l=Math.max(0,a(x,y)*.55+b(x,y)*.3+e(x,y)*.15-.22)*.8;g.fillStyle=`rgb(${22+l*100|0},${26+l*108|0},${40+l*128|0})`;g.fillRect(x,y,1,1)}
+      const img=g.createImageData(120,120),d=img.data;for(let y=0,i=0;y<120;y++)for(let x=0;x<120;x++,i+=4){const l=Math.max(0,a(x,y)*.55+b(x,y)*.3+e(x,y)*.15-.22)*.8;d[i]=22+l*100|0;d[i+1]=26+l*108|0;d[i+2]=40+l*128|0;d[i+3]=255}g.putImageData(img,0,0)
     }),k=Z/4*z;
     g.save();g.imageSmoothingEnabled=true;g.setTransform(k,0,0,k,ox,oy);g.fillStyle=g.createPattern(c,"repeat");g.fillRect(-ox/k,-oy/k,W/k,V/k);g.restore();
   }
@@ -506,6 +522,21 @@ const siegeArt=(()=>{
     });
     g.drawImage(c,x-w,y-t,w*2,t*2);
   }
+  // A copy of a walker, of about the size it is seen at.
+  function mini(type,art,tall,hit){
+    const c=art.crop||[0,0,art.image.width,art.image.height],q=Math.max(.5,fine),w=Math.ceil(tall*c[2]/c[3]*q),h=Math.ceil(tall*q);
+    return make("mini"+type+(hit?"!":"")+tall.toFixed(1)+"/"+q,w,h,g=>{g.imageSmoothingQuality="high";g.drawImage(hit||art.image,c[0],c[1],c[2],c[3],0,0,w,h)});
+  }
+  // Makes one of those copies ahead of time, so that the first enemies of a night do not all need theirs in the same picture. False when none is left.
+  function warm(){
+    if(!light)return false;
+    for(const type of S.party){
+      const art=face(type),tall=46*S.troops[type].size*1.35,key="mini"+type;if(!art)continue;const end=tall.toFixed(1)+"/"+Math.max(.5,fine);
+      if(!cache.has(key+end)){mini(type,art,tall);return true}
+      if(typeof flashSprite==="function"&&!cache.has(key+"!"+end)){if(art.hit)mini(type,art,tall,art.hit);else art.hit=flashSprite(art.image,"#fff9e480");return true}
+    }
+    return false;
+  }
   // One of s.men, as it always looks.
   function man(g,m,team,time,x=m.x,y=m.y,plain=false){
     foe(g,{...m,type:m.k,sent:true,hp:m.hp,slow:0,ice:0,dir:[m.face,0]},team,time,x+(m.swing>0?(m.face||1)*.14:0),y,plain);
@@ -534,7 +565,7 @@ const siegeArt=(()=>{
       const c=art.crop||[0,0,art.image.width,art.image.height],w=tall*c[2]/c[3];g.imageSmoothingEnabled=true;
       if(f.hit>0&&typeof flashSprite==="function")art.hit??=flashSprite(art.image,"#fff9e480");
       // At 低 a copy of about the size it is seen at takes the place of the big picture.
-      if(light){const q=Math.max(.5,fine),hit=f.hit>0&&art.hit,p=make("mini"+f.type+(hit?"!":"")+tall.toFixed(1)+"/"+q,Math.ceil(w*q),Math.ceil(tall*q),g=>{g.imageSmoothingQuality="high";g.drawImage(hit||art.image,c[0],c[1],c[2],c[3],0,0,Math.ceil(w*q),Math.ceil(tall*q))});g.drawImage(p,-w/2,-tall,w,tall)}
+      if(light)g.drawImage(mini(f.type,art,tall,f.hit>0&&art.hit),-w/2,-tall,w,tall)
       else{g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);if(deep)board(g,f.type,art.image,c,-w/2,-tall,w,tall)}
     }else{const name="foe_"+f.type+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):put(g,name,0,-4);tall=h*1.15}
     g.restore();g.imageSmoothingEnabled=!!rich;g.globalAlpha=1;
@@ -584,5 +615,5 @@ const siegeArt=(()=>{
   }
   // A copy for the page. It is filled again when the atlas arrives.
   function copy(k,team,c){const src=icon(k,team),draw=()=>{c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0)};draw();if(!ready||k.includes("@")&&!own(k)&&!src.done)(src.painted||=[]).push(draw);return c}
-  return {auras,Z,quality,fresh,traces,ground,cloud,within,without,flatten,get rich(){return !!rich},get dense(){return U},soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready}};
+  return {auras,Z,quality,fresh,traces,ground,cloud,within,without,flatten,get rich(){return !!rich},get dense(){return U},soilAt,far,BLOCK,river,track,fog,beyond,put,shine,beam,building,core,foe,man,warm,icon,copy,then,load,teams,glow,ink,ramps,tier,turrets,get ready(){return ready},get crowned(){return crowned}};
 })();
