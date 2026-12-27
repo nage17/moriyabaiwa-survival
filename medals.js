@@ -34,7 +34,7 @@ const medals=(()=>{
       ["seal","封印を破りし者","ハードの15分モードをクリアする",did("seal"),1],
       ["endless","終わらない夜勤","エンドレスで10分生き延びる",()=>Math.floor(marathon()/60),10,"分"],
       ["rush","ボスの天敵","BOSS RUSHを制覇する",did("rush"),1,"",()=>protocolOpen],
-      ["rushex","三つの門を越えし者","BOSS RUSH EXを制覇する",did("rushex"),1,"",()=>rushEx.open]]],
+      ["rushex","四つの門を越えし者","BOSS RUSH EXを制覇する",did("rushex"),1,"",()=>rushEx.open]]],
     ["工区対抗戦",[
       ["cpu1","見習い工区長","CPU戦の1対1で「新米」に勝つ",()=>whole(yard().wins?.easy),1],
       ["cpu2","熟練工区長","CPU戦の1対1で「熟練」に勝つ",()=>whole(yard().wins?.normal),1],

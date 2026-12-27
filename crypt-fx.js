@@ -153,7 +153,7 @@ const cryptFx=(()=>{
   function hitstop(power){if(run.t-jolt.t>.12||power>jolt.power)jolt={t:run.t,power}}
   function shake(){
     const t=run.t-jolt.t;
-    if(!run.op?.depth||t<0||t>.24||stillCamera.matches)return;
+    if(!underground()?.depth||t<0||t>.24||stillCamera.matches)return;
     const k=jolt.power*(1-t/.24);ctx.translate(round(k*cos(t*88)),round(k*.7*sin(t*71)))
   }
   function decor(d){

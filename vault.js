@@ -323,7 +323,7 @@ const vault=(()=>{
     else label(q,b.risk?"代償あり　この面の間":"この面の間",91,b.risk?"#ff8a7a":"#a59c89");
   }
   function floor(d){
-    const id=d.kind,i=area(run.op),c="#"+zones[i][3];
+    const id=d.kind,i=area(underground()),c="#"+zones[i][3];
     ctx.fillStyle="#0a0914";ctx.fillRect(-4000,-4000,8000,8000);
     const tile=marchArt.stamp("bunkerArea"+i,360,270,({rect:R,line:L,disk:D,edge:E,glow:G,star:S})=>{
       R(0,0,360,270,ink);

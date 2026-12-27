@@ -40,7 +40,8 @@ const eight=(()=>{
      q.last=true;d.skill=8;d.cd=3;q.heal=0;
      [2,8,9,6,15].forEach((id,j)=>{
        spawnEnemy(id,245,j*tau/5);const e=run.enemies.at(-1);
-       e.hp=e.maxHp=Math.max([18000,24000,41000,48000,68000][j],e.maxHp*1.25);
+       const least=[18000,24000,41000,48000,68000][j];
+       e.hp=e.maxHp=run.den?Math.round(least*q.maxHp/480000):Math.max(least,e.maxHp*1.25);
        e.type={...e.type,speed:e.type.speed*1.3};e.tuning.damage*=1.35;q.linked.push(e)
      });
      announce("最期の足搔き　五体を倒して不死の契約を断て",3);return

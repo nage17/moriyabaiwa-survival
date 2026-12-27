@@ -1,4 +1,6 @@
 "use strict";
+// Who hosts the underground: the expedition, or a lone chamber dug for BOSS RUSH EX.
+const underground=()=>run?.op?.depth?run.op:run?.den;
 const crypt=(()=>{
  const names=["二浪受験海洋獣 モズクイズミ","右腕に羽生えてるし右翼かもしれない共産色の巨人","暗黒魔術師「金正恩」","破壊神アドルフ・ヒトラー"];
  const skills=[["モリ投げ","深海潜行","モリ突き"],["通常突進","火炎突進","岩石突進"],tyrant.names[2],tyrant.names[3]];
@@ -57,7 +59,7 @@ const crypt=(()=>{
    3:[[0,1,2,3,4],[2,1,3,0,4],[1,0,3,2,4]]
  };
  function cast(d,q,p){
-   const id=q.idCrypt,o=run.op,n=d.next++,count=skills[id].length;
+   const id=q.idCrypt,o=underground(),n=d.next++,count=skills[id].length;
    const order=rotations[id]?.[Math.floor(n/count)%3];
    const k=d.skill=local(id)?deep.order(id,o,n):order?order[n%count]:n%count,a=aim(q,p),hot=q.hp<=q.maxHp*.5;
    d.age=0;d.cd=[2.15,hot?1.38:1.7,hot?1.64:1.98,hot?1.92:2.36][id];
@@ -148,7 +150,7 @@ const crypt=(()=>{
  }
 
  function body(q){
-   const d=run.op.depth,id=q.idCrypt,k=d.skill,t=d.age;
+   const d=underground().depth,id=q.idCrypt,k=d.skill,t=d.age;
    if(id===3)return abyss.body(q,d,frames);
    if(id===4)return eight.body(q);if(id===5)return yopippi.body(q);if(q.air)return;
    let sheet=id,row=0,col=0;
@@ -195,7 +197,7 @@ const crypt=(()=>{
      return
    }
    if(!front){
-     if(d.skill>=0)cryptFx.announceArt(d,q,skills[id][d.skill],local(id)?deep.skills(id,run.op):0);
+     if(d.skill>=0)cryptFx.announceArt(d,q,skills[id][d.skill],local(id)?deep.skills(id,underground()):0);
      cryptFx.decor(d);cryptFx.gather(d,q)
    }
    for(const f of d.fx){

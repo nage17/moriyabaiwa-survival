@@ -320,7 +320,7 @@ const bossArts=(()=>{
     state.wait=(worn(e)?6.1:7.6)*(1.14-.045*rank)*(e.over?.9:1);
     cast(state,e,p);
     // Give the hero room to read it. The older moves resume at once afterwards.
-    if(e.warden)run.op.depth.cd=max(run.op.depth.cd,.4);
+    if(e.warden){const d=underground().depth;d.cd=max(d.cd,.4)}
     else if(e.fire>=0)e.fire=max(e.fire,.5);
   }
 

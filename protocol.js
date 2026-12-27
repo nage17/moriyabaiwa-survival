@@ -42,7 +42,8 @@ function rushSpawn(){
   run.player.x=run.player.y=0;
   // From here on the EX bosses fight without the walls of the yard, as they do in EX MODE.
   if(run.rushEx&&id===23)run.finalBattle=true;
-  if(id===17){
+  if(run.rushEx&&id!==17){rushEx.summon(id);bossCue(run.enemies.at(-1),"enter")}
+  else if(id===17){
     run.finalBattle=true;
     beginFinale();
   }else{
@@ -52,7 +53,7 @@ function rushSpawn(){
   announce(run.rushEx?rushEx.title(run.round)+"　"+rushEx.boss(id):"BOSS RUSH　"+(run.round+1)+" / "+rushList.length+"　"+enemyTypes[id].name,2);
 }
 function rushReward(){
-  if(run.enemies.length||run.wyrms||run.fall||run.guard||run.morph||run.exam)return;
+  if(run.enemies.length||run.wyrms||run.fall||run.guard||run.morph||run.exam||run.den)return;
   const p=run.player;
   if(run.round<9&&!run.rushEx)p.hp=p.maxHp;
   if(run.round===rushOrder().length-1)return finish(true);
@@ -82,7 +83,7 @@ let protocolOpen=false,protocolPlaying=false,protocolMusic=false;
 try{protocolOpen=localStorage.getItem(sealKey)==="1"}catch{}
 const protocolNames=["EX MODE","BOSS RUSH"];
 const protocolInfo=["真・最終古代兵器","連戦プロトコル"];
-const protocolWarnings=["警告：生存確率 0.01%未満。後悔しても知りません","警告：連続戦闘プロトコル起動。装備を構築せよ","警告：EXボス全員が待機中。門を越えるまで、HPは全回復しない"];
+const protocolWarnings=["警告：生存確率 0.01%未満。後悔しても知りません","警告：連続戦闘プロトコル起動。装備を構築せよ","警告：EXボスと地下の主が待機中。門を越えるまで、HPは全回復しない"];
 const protocols=document.getElementById("protocols"),warningLine=document.getElementById("warning-line");
 let typing;
 function warnProtocol(i){
@@ -112,7 +113,7 @@ function refreshProtocol(){
     protocols.append(b);
   });
   const b=button(protocolOpen||rushEx.open?rushEx.name:"???","protocol ex",()=>startGame(false,resolveStarter(),null,rushEx.limit)),sub=document.createElement("small");
-  if(rushEx.open)sub.textContent="全"+rushEx.list.length+"戦・EXボス・全武器解禁";
+  if(rushEx.open)sub.textContent="全"+rushEx.list.length+"戦・EXボスと地下ボス・全武器解禁";
   else for(const text of ["開放条件",...rushEx.steps().map(([text,done])=>(done?"✓ ":"□ ")+text)]){const part=document.createElement("span");part.textContent=text+"　";sub.append(part)}
   b.append(sub);b.disabled=!rushEx.open;
   b.onmouseenter=b.onfocus=()=>{if(rushEx.open)warnProtocol(2)};
@@ -164,7 +165,7 @@ function playProtocol(real=false,ex=false){
       if(!ready||!real||coop.peer)return;
       ev.stopPropagation();close();startGame(false,resolveStarter(),null,ex?rushEx.limit:i?-1:1200);
     });
-    b.innerHTML=name+"<br>－"+(ex?"三つの門":protocolInfo[i])+"－<small>"+(ex?"EXボス"+rushEx.list.length+"連戦":i?"休む暇なき歴代ボス連戦":"不可能レベルの極限戦闘")+"</small>";
+    b.innerHTML=name+"<br>－"+(ex?"四つの門":protocolInfo[i])+"－<small>"+(ex?"EXボスと地下の主、全"+rushEx.list.length+"戦":i?"休む暇なき歴代ボス連戦":"不可能レベルの極限戦闘")+"</small>";
     b.disabled=true;drops.append(b);return b;
   });
   const begin=performance.now();

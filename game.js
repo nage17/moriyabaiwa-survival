@@ -1087,13 +1087,13 @@ function shouldPlayMusic() {
 
 function syncMusic() {
   const science=!!run?.guard||run?.enemies?.some(e=>e.type.skill==="mince"&&e.hp>0);
-  const depth=run?.op?.depth,warden=depth?.boss?.idCrypt;
+  const depth=underground()?.depth,warden=depth?.boss?.idCrypt,rice=run?.op?.final&&run.finalBattle||run?.rushEx&&run.enemies.some(e=>e.on);
   const desired=depth?.kind===4&&(warden===2||warden===3)&&cryptTrackUrl ||
     run?.polarMusic==="battle" && polarUrl ||
     run?.enemies?.[0]?.angel && angelUrl ||
     science && !(run.morph>1.35) && minceUrl ||
-    run?.op?.final && run.finalBattle && onigiri.track ||
-    (coop.watching?coop.finale:run?.finale||run?.op?.final&&run.finalBattle||science) && finaleUrl || musicUrl;
+    rice && onigiri.track ||
+    (coop.watching?coop.finale:run?.finale||rice||science) && finaleUrl || musicUrl;
   if(desired && music.src!==desired){musicBase=trackVolume(desired);applyMusicVolume();music.src=desired}
   ui.bgm.hidden = mode === "gate";
   ui.bgm.textContent = musicEnabled ? "BGM ON" : "BGM OFF";
@@ -1229,7 +1229,7 @@ function setMode(next) {
   ui.modal.hidden = ["gate", "intro", "playing"].includes(mode);
   ui.hud.hidden = mode !== "playing";
   ui.hud.classList.toggle("marching",!!run?.op);
-  ui.hud.classList.toggle("final",!!run?.op?.final&&!!run.finalBattle);
+  ui.hud.classList.toggle("final",!!run?.op?.final&&!!run.finalBattle||!!run?.rushEx&&run.enemies.some(e=>e.on));
   ui["star-task"].hidden=!run?.op;
   ui.notice.hidden = mode !== "playing" || run.noticeTime <= 0;
   ui.pause.hidden = mode !== "playing";
@@ -2015,7 +2015,7 @@ function drawDamage(camera,wView,hView) {
 // Expedition bosses cap it so poison, burn and the soup kitchen cannot skip the fight.
 const marchPercentCap=.2;
 function percentBase(enemy) {
-  if(run.op&&enemy.warden)return enemy.maxHp*.18;
+  if(enemy.warden)return enemy.maxHp*.18;
   const base=percentShare(enemy);
   return run.op&&enemy.type.boss?Math.min(base,enemy.maxHp*marchPercentCap):base;
 }
@@ -2524,6 +2524,7 @@ function update(dt) {
 
   }
   if(run.guard)resolveFusionGuard();
+  if(run.den)rushEx.tick(p,dt);
   if (run.lab) tickLab(dt);
   else {
     spawnWave(leadHero(),dt);
@@ -2916,7 +2917,7 @@ function updateHud() {
   hudValue(ui.clock, "textContent", run.op?marchGoal(run.op):run.rush?(run.round+1)+"/"+rushOrder().length:run.endless ? clock(Math.floor(run.t)) : clock(Math.max(0,run.limit-stageClock())));
   hudValue(ui["clock-label"], "textContent", run.op?.final?"第17面　"+paddy.place(run.op):run.op?"第"+(run.op.i+1)+"面　区間 "+(run.op.leg+1)+"/3　残機 "+run.op.lives:run.polarStop!=null&&!run.rush?"時間停止":run.rush?modeLabel(run.limit):run.lab ? "デバッグ" : run.finalBattle ? "最終決戦" : run.endless ? "経過時間" : "残り時間");
   renderStats(p,run.kills,Math.max(0,Math.ceil(run.magnetUntil-run.t)),p.gear.dog.attack?patrol(p):[],p.gear.dog.evolved,resonating(p,5));
-  const depth=run.op?.depth;
+  const depth=underground()?.depth;
   const warden=depth?.kind===4&&depth.boss?.hp>0?depth.boss:null;
   hudValue(ui["crypt-status"],"hidden",!warden);
   const boss = warden||run.enemies.findLast(e => e.type.boss||run.rush);
@@ -3108,6 +3109,7 @@ async function suspendRun(event, stay=false) {
     // IndexedDB preserves enemy references, hit sets and shared skill objects.
     // Exclude transient canvas labels and rebuild visible districts on resume.
     // Functions cannot be cloned. pauseGame installs a fresh inventory callback.
+    if(run.rushEx)rushEx.calm();
     const snapshot = {...run, saveId:crypto.randomUUID(), checkpoint:stay, numbers:[], chests:[], district:null, offer:[], refreshPauseInventory:undefined};
     await entryStorage("readwrite", store => store.put(snapshot, saveSlot));
     run.saveId=snapshot.saveId;
@@ -3146,7 +3148,7 @@ async function continueRun(limit) {
     }
     run = saved;
     run.player.orders=validOrders(run.player.orders);
-    if(!run.ex&&run.player.skills.length>skillPairs.length)run.player.skills.length=skillPairs.length;
+    if(!run.ex&&!run.rushEx&&run.player.skills.length>skillPairs.length)run.player.skills.length=skillPairs.length;
     if(run.player.lastPair>=run.player.skills.length)run.player.lastPair=0;
     chooseTier(saved.difficulty||"normal");
     if(!saved.difficulty)run.bossIndex=Math.floor(run.t/120);
@@ -3179,6 +3181,7 @@ async function continueRun(limit) {
       }
     }
     if(!run.rush)refreshChests();
+    if(run.rushEx)rushEx.resume();
     updateSkillBar();
     run.noticeTime = 0;
     setMode("playing");
@@ -3456,7 +3459,7 @@ function finish(cleared) {
   if(cleared&&!run.lab&&run.limit===1200)rushEx.exCleared();
   medals.timed(cleared);
   const finalBoss = run.finalBattle && enemyTypes[run.finale ? 17 : timedFinalBoss.get(run.limit)];
-  const result = run.rushEx?(cleared?"三つの門を制覇":"第"+(run.round+1)+"戦で敗北"):cleared ? (finalBoss ? finalBoss.name + "撃破" : "生存成功") : "生存失敗";
+  const result = run.rushEx?(cleared?"四つの門を制覇":"第"+(run.round+1)+"戦で敗北"):cleared ? (finalBoss ? finalBoss.name + "撃破" : "生存成功") : "生存失敗";
   modal("result", (run.endless?"エンドレス":modeLabel(run.limit))+(cleared?"　任務完了":"　任務失敗"), result,
     "生存 " + clock(elapsed) + " ／ 撃破 " + run.kills + " ／ Lv. " + run.player.level);
   ui.actions.append(button("もう一度", "primary", () => startGame(run.endless,run.player.weapon,null,run.limit)), button("タイトルへ", "tool", intro));
@@ -3732,6 +3735,7 @@ function drawGround(x, y, art, time, viewWidth=width, viewHeight=height) {
   ctx.imageSmoothingEnabled = false;
   if(run&&yardTier!==run.difficulty){yard=endlessYard=undefined;yardTier=run.difficulty}
   if(run?.op)districtFloor(left,top,width,height);
+  else if(run?.rushEx&&run.enemies.some(e=>e.on))onigiri.floor(left,top,width,height);
   else if (art) {
     skyline ??= pixelScene(Math.ceil(width / 4), Math.ceil(height / 4), true);
     ctx.drawImage(skyline, left, top, width, height);
@@ -4170,14 +4174,14 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     const t=run.t-run.kickAt;
     ctx.translate(0,Math.round(5*(1-t/.16)*Math.cos(t*93)));
   }
-  if(run?.op?.depth)cryptFx.shake();else cryptFx.hush();
+  if(underground()?.depth)cryptFx.shake();else cryptFx.hush();
   const signal=run?.enemies?.[0]?.endSignal;
   if(signal&&!stillCamera.matches)shakeSignal(signal);
   ctx.translate(viewWidth / 2 - camera.x, viewHeight / 2 - camera.y);
-  if(run?.op?.depth)vault.floor(run.op.depth);else drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
+  if(underground()?.depth)vault.floor(underground().depth);else drawGround(camera.x, camera.y, !run, time,viewWidth,viewHeight);
   if(run?.rift)releaseFloor(run.rift,camera.x,camera.y,viewWidth,viewHeight,1);
   // Quiet the floor so people and shots stand out from it.
-  if(run&&!run.op?.depth){ctx.fillStyle="#17122052";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
+  if(run&&!underground()?.depth){ctx.fillStyle="#17122052";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if(run&&!run.ex&&!run.polarMusic){ctx.fillStyle="#ffe9bd0d";ctx.fillRect(camera.x-viewWidth/2,camera.y-viewHeight/2,viewWidth,viewHeight)}
   if (run) {
     const effectsPass=(paint,alpha)=>pixelPass(camera,viewWidth,viewHeight,paint,alpha);
@@ -4194,6 +4198,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
       ctx.restore();
     }
     if(run.op)drawMarchMarks(run.op,run.player);
+    if(run.den)crypt.paint(run.den.depth);
     if(run.op&&!run.op.depth)districtPreview(run.op);
     for (const chest of run.chests) drawChest(chest);
     for (const gem of run.gems) {
@@ -4313,7 +4318,7 @@ function drawWorld(time,camera,viewWidth,viewHeight){
     if(bossArts.active())effectsPass(()=>outlined(()=>bossArts.paint(true,camera,viewWidth,viewHeight)));
     if(overlord.active())effectsPass(()=>overlord.paint(true,camera,viewWidth,viewHeight));
     // Shots from the hidden wardens stay above the hero's own auras.
-    if(run.op?.depth?.kind===4)crypt.paint(run.op.depth,true);
+    if(underground()?.depth?.kind===4)crypt.paint(underground().depth,true);
     if(signal)drawSignal(signal,camera,viewWidth,viewHeight);
     if(run.partner)drawPartner();else drawPlayer(run.player);
     if(run.op)marchCompass(run.op,run.player);

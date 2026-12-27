@@ -50,7 +50,7 @@ const yopippi=(()=>{
     k.star("red",16.5,32,3.4,{base:.7})
   });
   function body(q){
-    const d=run.op.depth,breath=d.fx.some(f=>f.kind==="mist"&&f.t<0&&f.t>-.5),t=run.t;
+    const d=underground().depth,breath=d.fx.some(f=>f.kind==="mist"&&f.t<0&&f.t>-.5),t=run.t;
     const draw=()=>{
       const im=frame(floor(t*5)%2);
       ctx.drawImage(im,-84,-88,168,168);
@@ -75,7 +75,7 @@ const yopippi=(()=>{
     q.facing=cos(a)<0?-1:1;
     const mouth={x:q.x+q.facing*22,y:q.y-24},b=atan2(p.y-mouth.y,p.x-mouth.x);
     // Every art but the last comes with a thin aimed spray, twice on floor 15.
-    if(k!==6)for(let v=0;v<(vault.level(run.op)>=13?2:1);v++)for(let i=-2;i<=2;i++)add("spore",mouth,1.25+v*.55,2.6,11,9,{a:b+i*.24+v*.12,speed:310});
+    if(k!==6)for(let v=0;v<(vault.level(underground())>=13?2:1);v++)for(let i=-2;i<=2;i++)add("spore",mouth,1.25+v*.55,2.6,11,9,{a:b+i*.24+v*.12,speed:310});
     if(k===0){
       add("cone",mouth,.85,.75,0,0,{a:b,half:.62,len:375});
       for(let v=0;v<(hot?4:3);v++)for(let i=-3;i<=3;i++)add("mist",mouth,.85+v*.17,1.5+.1*v,14,10,{a:b+i*.17+(v%2?.085:0),speed:640});

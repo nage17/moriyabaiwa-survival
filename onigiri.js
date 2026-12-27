@@ -249,7 +249,7 @@ const onigiri=(()=>{
 
   function start(e){
     // Fixed strength: the furnace does not care how the hero got here.
-    e.hp=e.maxHp=9e6;
+    e.hp=e.maxHp=run.rushEx?rushEx.onigiriHp:9e6;
     e.x=0;e.y=120;
     show={t:0,e};ui.hud.classList.add("final");
     e.on={phase:0,rest:.8,rice:[],lanes:[],presses:[],sheets:[],slams:[],zones:[],flocks:[],bowls:[],deck:[],act:null,side:null,lull:1.2,t:0,budget:0,opened:false,clap:0};
@@ -589,7 +589,7 @@ const onigiri=(()=>{
   const shape=rows.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,i)=>[(a+i)/48-.5,y/48-.5]));
   function stage(dt){
     if(!show)return false;
-    if(!run?.op?.final||!run.enemies.includes(show.e)){show=null;return false}
+    if(!(run?.op?.final||run?.rushEx)||!run.enemies.includes(show.e)){show=null;return false}
     // A rehearsal that begins in a later phase goes straight to it.
     if(show.e.hp<show.e.maxHp){land();return false}
     if(!art.drawing.complete||!art.rice.complete)return true;
@@ -739,6 +739,8 @@ const onigiri=(()=>{
     paddy.keep(run.op,at);
     updateSkillBar();updateHud();
   }
+  // Attacks in the air hold functions, which a save cannot keep. Phase and health stay.
+  const calm=e=>Object.assign(e.on,{rice:[],lanes:[],presses:[],sheets:[],slams:[],zones:[],flocks:[],bowls:[],act:null,side:null,rest:1.2});
   const left=()=>{const e=run.enemies.find(e=>e.on);return e?Math.max(0,e.hp)/e.maxHp:0};
-  return {index,reach,bale:drawBale,drawing:art.drawing,stage,front,unlock,loadTrack,hum,quietHum,attacks,get busy(){return !!show},get clock(){return show?.t??99},get track(){return track},get waiting(){return !!show&&!show.loud},start,tick,draw,damage,floor,portrait,launch,enter,left};
+  return {index,reach,bale:drawBale,drawing:art.drawing,stage,front,unlock,loadTrack,hum,quietHum,attacks,get busy(){return !!show},get clock(){return show?.t??99},get track(){return track},get waiting(){return !!show&&!show.loud},start,tick,draw,damage,floor,portrait,launch,enter,left,calm};
 })();

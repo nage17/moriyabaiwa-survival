@@ -154,7 +154,7 @@ function practiceRoster(current){
     if(labAllWeapons)labEnemy.append(exGroup);
   }else{
     const add=(id,time,label)=>{
-      const option=new Option(label+"　"+enemyTypes[id].name+((ex||gauntlet)&&exPractice.has(String(id))?" EX":""),String(id));
+      const option=new Option(label+"　"+(gauntlet?rushEx.boss(id):enemyTypes[id].name+(ex&&exPractice.has(String(id))?" EX":"")),String(id));
       option.dataset.time=time;labEnemy.add(option);
     };
     if(rush)(gauntlet?rushEx.list:rushList).forEach((id,i)=>add(id,0,"第"+(i+1)+"戦"));
@@ -310,7 +310,7 @@ function startLabTest(tree){
   if(practice){config.count=1;config.delay=1}
   if(labAllWeapons&&practiceMode.value){
     Object.assign(config,{profile:practiceMode.value,tier:practiceTier.value,slot:labEnemy.selectedIndex,time:+labEnemy.selectedOptions[0].dataset.time});
-    if(enemyTypes[type].boss||config.profile<0)config.count=config.delay=1;
+    if(config.profile<0||enemyTypes[type].boss)config.count=config.delay=1;
   }
   config.tree=tree;
   ui.lab.close();
@@ -362,7 +362,8 @@ function initLab(config){
 }
 function labSpawn(angle,radius){
   const type=run.lab.type,first=run.enemies.length;
-  spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
+  if(run.rushEx&&type!=="17"){run.finalBattle=type==="23"||+type===onigiri.index;rushEx.summon(+type);if(+type>=100)return}
+  else spawnEnemy(type==="mix"?Math.floor(Math.random()*3):+type,radius,angle);
   const e=run.enemies.at(-1);
   if(type==="17"){
     e.fire=2.5;
