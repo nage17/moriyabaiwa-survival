@@ -497,6 +497,8 @@ const siegeArt=(()=>{
       putGun(g,k+"T"+tag[team]+(shape||Math.min(2,n))+"."+face24(a),n,Math.round(x-Math.cos(a)*kick),Math.round(y+turrets[k]-lift-Math.sin(a)*kick));
       if(b.fire>0&&k!=="laser"){const r=k==="cannon"?48:40;g.save();g.translate(x+Math.cos(a)*r,y-21-lift+Math.sin(a)*r);g.rotate(a);put(g,"muzzle"+Math.min(2,Math.floor((.12-b.fire)*25)),0,0,k==="cannon"?1.2:.7);g.restore()}
     }
+    // Stopped by a boss: a cold light and small sparks.
+    if(b.numb>0){g.globalAlpha=.75;g.strokeStyle="#9fe4ff";g.lineWidth=3;g.beginPath();g.ellipse(x,y+8,24,11,0,0,7);g.stroke();g.fillStyle="#e8fbff";for(let n=0;n<4;n++){const a=time*3+n*1.57;g.fillRect(Math.round(x+Math.cos(a)*22)-2,Math.round(y-12+Math.sin(a)*14)-2,4,4)}g.globalAlpha=1}
     if(b.sick>0){g.fillStyle="#b4e070";for(let n=0;n<4;n++){const t=(time*1.4+n/4)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x-18+n*11),Math.round(y-t*34),5,5)}g.globalAlpha=1}
     if(b.guard>0){g.globalAlpha=.5;putFlash(g,name,x,y,"#8cf3d0");g.globalAlpha=1}
     if(!S.flat(k)&&k!=="relay"&&!small)rank(g,x,y,b.lv);
@@ -537,6 +539,24 @@ const siegeArt=(()=>{
     }
     return false;
   }
+  // Every third small one carries the banner of its army on its back. The feet stand at 0, 0.
+  function banner(g,h,sent,team,sway=0){
+    const top=-h*1.5,x=-h*.3;g.fillStyle="#2a1c18";g.fillRect(x,top,3,h*1.3);g.fillStyle=ink;g.fillRect(x+2,top-1,15,27);
+    g.fillStyle=sent?glow[team]:"#b3202e";g.fillRect(x+3,top,12+sway,25);g.fillStyle=sent?"#fff6e0":"#ffd873";g.fillRect(x+6,top+8,6,6);
+  }
+  // At 低 and 最小 a small one with its shadow and banner is a single picture, so that a battle of a hundred stays quick.
+  function stamp(g,f,art,h,ring,team,odd,x,foot){
+    const hit=f.hit>0,flag=f.id%3===0&&h<55,k=Math.max(.5,fine),tall=h*1.35,w=art?tall*(art.crop?art.crop[2]/art.crop[3]:art.image.width/art.image.height):h*1.5,W=Math.ceil(Math.max(w,h)*1.12+14),T=Math.ceil(h*1.62+4),B=Math.ceil(h*.2+6);
+    if(hit&&art&&typeof flashSprite==="function")art.hit??=flashSprite(art.image,"#fff9e480");
+    const paint=q=>{
+      q.scale(k,k);q.translate(W/2,T);footing(q,0,-2,h,ring);if(flag)banner(q,h,!!f.sent,team);q.rotate(odd?.05:-.05);q.imageSmoothingQuality="high";
+      if(art)q.drawImage(mini(f.type,art,tall,hit&&art.hit),-w/2,-tall,w,tall);
+      else{const name="foe_"+f.type+odd;q.imageSmoothingEnabled=false;q.scale(h/36,h/36);hit?putFlash(q,name,0,-4):put(q,name,0,-4)}
+    };
+    if(!art&&!ready)return;
+    const c=make(["stamp",f.type,art?1:0,small?1:0,hit?1:0,flag?f.sent?1+team:3:0,odd,ring,h.toFixed(1),k].join("/"),Math.ceil(W*k),Math.ceil((T+B)*k),paint);
+    g.drawImage(c,Math.round(x-W/2),Math.round(foot-T),W,T+B);
+  }
   // One of s.men, as it always looks.
   function man(g,m,team,time,x=m.x,y=m.y,plain=false){
     foe(g,{...m,type:m.k,sent:true,hp:m.hp,slow:0,ice:0,dir:[m.face,0]},team,time,x+(m.swing>0?(m.face||1)*.14:0),y,plain);
@@ -544,16 +564,17 @@ const siegeArt=(()=>{
   function foe(g,f,team,time,fx=f.x,fy=f.y,plain=false){
     const d=S.troops[f.type],air=f.air>0?Math.sin((1-f.air/.35)*Math.PI)*30:0,x=fx*Z+H,y=fy*Z+H,walk=f.step*7,hop=Math.abs(Math.sin(walk))*3.4+air,h=46*d.size,art=face(f.type),foot=y+h*.36,lv=f.lv||0;
     // Those who were summoned stand on a ring of their side's colour, and a high level burns.
-    g.imageSmoothingEnabled=true;footing(g,x,foot-2,h,f.ring||(f.sent?glow[team]:""));
+    const token=light&&!d.boss&&!air&&!(f.cry==="smoke"&&!(f.veil<=0)),ring=f.ring||(f.sent?glow[team]:"");
+    g.imageSmoothingEnabled=true;if(token)stamp(g,f,art,h,ring,team,Math.floor(walk/1.57)&1,x,foot-hop);else footing(g,x,foot-2,h,ring);
     if(d.boss){g.globalCompositeOperation="lighter";shine(g,x,foot-h*.45,h*(1.05+.07*Math.sin(time*4)),auras[f.type],.42);g.globalCompositeOperation="source-over"}
     else if(lv>=4&&!plain&&!light){const c=lv>=7?"#ff7a2a":"#b060ff";g.globalCompositeOperation="lighter";shine(g,x,foot-h*.5,h*(.8+.08*Math.sin(time*7+f.id)),c,.5);g.globalCompositeOperation="source-over";g.fillStyle=lv>=7?"#ffd060":"#dcb2ff";for(let n=0;n<(lv>=7?5:3);n++){const t=(time*1.3+n*.37+f.id*.13)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x+Math.sin(n*2.4+f.id)*h*.4),Math.round(foot-t*h*1.2),3,3)}g.globalAlpha=1}
     if(f.cry==="guard"){g.strokeStyle="#bfe6ff";g.lineWidth=3;g.globalAlpha=.75;g.beginPath();g.ellipse(x,foot-h*.5,h*.52,h*.66,0,0,7);g.stroke();g.globalAlpha=1}
     else if(f.cry==="charge")for(let n=0;n<3;n++){g.globalAlpha=.75-n*.2;g.fillStyle=n?"#ff8a50":"#ffe08a";const q=Math.round(((time*2.5+n*.37+f.id*.2)%1)*h*.5);g.fillRect(Math.round(x-h*.72+n*h*.68),Math.round(foot-h*.25-q),5,Math.round(h*.4))}
     g.globalAlpha=1;const veiled=f.cry==="smoke"&&!(f.veil<=0);if(veiled)g.globalAlpha=.5;
-    g.save();g.translate(x,foot-hop);g.rotate(Math.sin(walk)*.07);if(!air){const q=Math.sin(walk*2)*.035;g.scale(1+q,1-q)}
     let tall=h*1.35;
-    // Every third small one carries the banner of its army on its back.
-    if(f.id%3===0&&d.size<1.2){const top=-h*1.5,c=f.sent?glow[team]:"#b3202e",w=plain?0:Math.round(Math.sin(time*5+f.id)*2);g.fillStyle="#2a1c18";g.fillRect(-h*.3,top,3,h*1.3);g.fillStyle=ink;g.fillRect(-h*.3+2,top-1,15,27);g.fillStyle=c;g.fillRect(-h*.3+3,top,12+w,25);g.fillStyle=f.sent?"#fff6e0":"#ffd873";g.fillRect(-h*.3+6,top+8,6,6)}
+    if(token){if(!art)tall=h*1.15}else{
+    g.save();g.translate(x,foot-hop);g.rotate(Math.sin(walk)*.07);if(!air){const q=Math.sin(walk*2)*.035;g.scale(1+q,1-q)}
+    if(f.id%3===0&&d.size<1.2)banner(g,h,f.sent,team,Math.round(Math.sin(time*5+f.id)*2));
     if(art&&d.boss){
       // Wide figures are held to the same room as tall ones. The dragon looks left in its picture.
       const pair=f.type==="rocks"&&enemyArt.rock1?[enemyArt.rock1,art]:[art];g.imageSmoothingEnabled=true;
@@ -570,7 +591,11 @@ const siegeArt=(()=>{
       if(light)g.drawImage(mini(f.type,art,tall,f.hit>0&&art.hit),-w/2,-tall,w,tall)
       else{g.drawImage(f.hit>0&&art.hit||art.image,c[0],c[1],c[2],c[3],-w/2,-tall,w,tall);if(deep)board(g,f.type,art.image,c,-w/2,-tall,w,tall)}
     }else{const name="foe_"+f.type+(Math.floor(walk/1.57)&1),k=h/36;g.scale(k,k);f.hit>0?putFlash(g,name,0,-4):put(g,name,0,-4);tall=h*1.15}
-    g.restore();g.imageSmoothingEnabled=!!rich;g.globalAlpha=1;
+    g.restore()}g.imageSmoothingEnabled=!!rich;g.globalAlpha=1;
+    // Overheated: steam, and more damage. Broken open: red sparks. Under a banner: a small gold flag.
+    if(f.hot>0)for(let n=0;n<5;n++){const t=(time*.9+n/5)%1;g.globalAlpha=.55*(1-t);g.fillStyle=n%2?"#ffffff":"#ffc9a0";g.beginPath();g.arc(x+Math.sin(n*2.4+time)*h*.4,foot-h*(.6+t*.9),h*(.07+t*.1),0,7);g.fill();g.globalAlpha=1}
+    if(f.torn){g.fillStyle="#ff6a49";for(let n=0;n<5;n++){const t=(time*1.8+n/5)%1;g.globalAlpha=1-t;g.fillRect(Math.round(x-h*.4+n*h*.2),Math.round(foot-t*h*.7),5,5)}g.globalAlpha=1}
+    if(f.led&&!plain){g.fillStyle=ink;g.fillRect(Math.round(x+h*.3),Math.round(foot-h*1.1),4,Math.round(h*.6));g.fillStyle="#ffd36b";g.fillRect(Math.round(x+h*.3)+4,Math.round(foot-h*1.1),11,8)}
     if(veiled)for(let n=0;n<(plain?2:4);n++){const a=time*1.1+n*1.7+f.id;g.globalAlpha=.42;g.fillStyle=n%2?"#c9c4d6":"#8f8aa2";g.beginPath();g.arc(x+Math.cos(a)*h*.32,foot-h*.4+Math.sin(a*1.3)*h*.3,h*.27,0,7);g.fill();g.globalAlpha=1}
     if(f.ice>0||f.slow>0){g.globalAlpha=f.ice>0?.55:.3;g.fillStyle="#86d8fb";g.beginPath();g.ellipse(x,foot-2,h*.46,h*.2,0,0,7);g.fill();if(f.ice>0){g.fillRect(x-h*.3,foot-h,h*.6,h*.9)}g.globalAlpha=1}
     if(f.hp<f.max||lv>0){const w=Math.max(24,h*.8),t=Math.round(foot-tall-10);if(f.hp<f.max&&d.boss){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-2),t-3,w+4,11);g.fillStyle=auras[f.type];g.fillRect(Math.round(x-w/2),t-1,Math.ceil(w*f.hp/f.max),7)}else if(f.hp<f.max){g.fillStyle=ink;g.fillRect(Math.round(x-w/2-1),t,w+2,6);g.fillStyle=f.sent?glow[team]:"#ffd36b";g.fillRect(Math.round(x-w/2),t+1,Math.ceil(w*f.hp/f.max),4)}

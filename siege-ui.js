@@ -651,7 +651,7 @@ const siegeGame=(()=>{
       ...(duel?[["召喚と役割","召喚炉でキャラを押すと、その場でジェムと米を払い、ストックに入る。ストックはキャラの種類ごとに分かれ、それぞれのゲージがたまるたびに1体ずつ出てくる。違う種類は同時に進み、かかる時間は種類ごとに違う。下に並んだストックを押すと、取り消して素材が全部戻る。「くり返す」を入れると、召喚が終わるたびに同じキャラを買い足す。召喚炉ごとに、役割を1つ決める。「軍」は工区長の出陣についてくる。「攻め」はまとまると自動で攻め込む。「守り」は自分の工区で戦う。どのキャラも、どの役割にも就ける。役割はいつでも変えられ、もう召喚したキャラも、いっしょに変わる。"],
         ["指揮","左の「指揮」か{sortie}キーで開く。3つの部隊の人数、命令、召喚炉の役割を、まとめて見て変えられる。召喚炉を選んで「指示」を開くと、その炉だけに別の命令を出せる。守りなら、全体、橋、本部、地図で選んだ場所、敵を追う距離まで決められる。人数の上限は、召喚炉ごとに決まり、レベルと研究で増える。"],
 ["攻めの出撃","攻めの部隊は、はじめは"+S.squad+"体そろうたびに自動で出撃する。数は4体、8体、12体、満員から選べる。「夜に合わせて」や「自分で合図」にも変えられる。渡る橋は、指揮の画面か、地図の橋で選ぶ。橋は2つ以上選べて、均等に分かれる。橋ごとに、相手の守りの厚さも出る。"],...(match?.pair?[["味方と助け合う","左の「味方」から開く。{give}キーは物資、{say}キーは連絡。ジェム、米、砲弾、銃弾を送ると、4秒で味方の本部に届く。弾は、自分の塔が半分より多く持っている分から集める。連絡では、スタンプ、地図の場所を指す合図、文字のチャット、マイクが使える（チャットとマイクは味方が人の時）。どれも相手の組には届かない。CPUの味方もスタンプと合図に応え、熟練と鬼は頼まなくても助けてくれる。"]]:[]),
-        ["ボス","研究の「ボス」の列で、ボス召喚施設を解禁する。施設を1つ建て、ボスと橋を選んで召喚する。儀式のあと、ボスが相手の工区へ攻め込む。召喚できるのは1体ずつで、倒されるまで次は呼べない。倒されたあとも、待ち時間がある。ボスの技は、地面の円が満ちた時に当たる。施設のレベルを上げると、ボスが強くなり、待ち時間が短くなる。"],
+        ["ボス","研究の「ボス」の列で、ボス召喚施設を解禁する。施設を1つ建て、ボスと橋を選んで召喚する。儀式のあと、ボスが相手の工区へ攻め込む。召喚できるのは1体ずつで、倒されるまで次は呼べない。倒されたあとも、待ち時間がある。ボスにはそれぞれ得意な相手がある。速攻、壁と兵、塔、電気、味方の大軍、盾、三段変化、決戦から、相手の守りに合わせて選ぶ。最終古代兵器は強いが、技のあと3秒は冷却中で、受ける傷が1.6倍になる。ボスの技は、地面の円が満ちた時に当たる。施設のレベルを上げると、ボスが強くなり、待ち時間が短くなる。"],
         ["号令","米を使って、その出撃だけを強くする。突撃は速く、鉄の隊列は傷が減り、煙幕は渡ってすぐの間、塔に狙われない。出撃を「夜に合わせて」にすると、相手が夜の敵と戦う時に攻め込める。"]]:[]),
       ["操作",padOn()?"スティックで場所を選び、"+gamepad.ok+"で建てる。LBとRB（L1とR1）で施設を切りかえ、スタートボタンでメニュー。":touch()?"下の絵（採掘、工場、守り、支援）を押すと、施設の一覧が開く。施設を選び、地図をタップして建てる。一覧の「?」で説明が出る。1回のタップで置くか、2回で置くかは、施設を選んだ時に出るボタンか、メニューで変えられる。防壁はなぞって続けて置ける。1本指で地図を動かし、2本指で拡大と縮小。":"下の施設をクリックして選び、置きたい場所をクリックして建てる。{groupQ}・{groupW}・{groupE}・{groupR}で組を選び、続けて数字を押すと、その施設がマウスの位置に建つ。{groupW}の後に1なら、採掘機。同じ文字をもう一度押すと、建てずに次の施設へ持ちかえる。右クリックで取り消し。防壁はなぞって続けて置ける。地図はドラッグか矢印キー、拡大はホイール、{home}で本部へ。施設を選んで、{up}か{raise}で強化、{fold}で強化メニュー、{most}で10段階、{evolve}で進化、{all}で同じ種類をすべて1段階、{even}でレベルをそろえる、{out}で撤去。施設にカーソルを合わせるだけでも、{up}・{most}・{all}・{even}・{out}が使える。{study}で研究、{sortie}で出撃の準備、もう一度{sortie}で出撃、"+(match?.pair?"{say}で味方に連絡（開いている間は数字キーでスタンプ、Enterで文字）、{give}で物資、{mic}でマイク、":"")+"{visit}で相手を見る、{stop}で一時停止、{fast}で早送り。停止中も建てられる。キーは、メニューの「キー設定」で変えられる。"]]){
       list.append(make("dt","",a),make("dd","",K.tell(b)))}
@@ -772,10 +772,11 @@ const siegeGame=(()=>{
     const s=match.me,box=make("section","sg-call sg-lair"),row=make("div","sg-units"),ways=make("div","sg-ways"),state=make("p","sg-boss"),bar=make("progress"),why=make("span"),go=push("","primary sg-study",()=>summon());
     if(!S.canBoss(s,wanted))wanted=S.lair.filter(k=>S.canBoss(s,k)).pop()||"dragon";
     for(const k of S.lair){const v=S.bosses[k],shut=!S.canBoss(s,k),o=push("","tool",()=>{wanted=k;play("tap");menu()});
-      o.disabled=shut;o.title=v.note;o.setAttribute("aria-pressed",String(k===wanted));o.append(picture(k),make("b","",S.troops[k].name),make("small","",shut?"研究「"+S.study[v.need].name+"」で解禁":"ジェム"+v.ore+"・米"+v.rice));row.append(o)}
+      o.disabled=shut;o.title=v.note;o.setAttribute("aria-pressed",String(k===wanted));o.append(picture(k),make("b","",S.troops[k].name),make("i","sg-sort",v.sort),make("small","",shut?"研究「"+S.study[v.need].name+"」で解禁":"ジェム"+v.ore+"・米"+v.rice));row.append(o)}
     for(const n of [-1,...s.spans.keys()]){const o=push(n<0?"近い橋":bridgeName(n),"tool",()=>{exit=n;play("tap");menu()});o.setAttribute("aria-pressed",String(exit===n));ways.append(o)}
     bar.max=1;bar.setAttribute("aria-hidden","true");go.append(why);p.lair={state,bar,go,why};
-    box.append(row,make("p","sg-role",S.bosses[wanted].note),ways,state,bar,go);return box;
+    const v=S.bosses[wanted],traits=make("dl","sg-traits");for(const [a,b] of [["得意",v.good],["苦手",v.bad],["時間","儀式"+v.rite+"秒、倒された後の待ち"+Math.round(v.rest*S.calm(s,S.altar(s)?.lv||1))+"秒"]])traits.append(make("dt","",a),make("dd","",b));
+    box.append(row,ways,state,bar,make("p","sg-role",v.note),traits,go);return box;
   }
   // A way of growing as dots and lines: done, next, and what lies behind it. nodes: {x, y, state, from, name}.
   function path(nodes){
@@ -2049,7 +2050,7 @@ const siegeGame=(()=>{
   function effect(g,e,o,glow){
     if(F.effect(g,e,o,glow))return;
     const x=e.x*Z+H,y=e.y*Z+H,u=e.X*Z+H,v=e.Y*Z+H-8,add=fn=>{g.globalCompositeOperation="lighter";fn();g.globalCompositeOperation="source-over"},fly=(n,cs,q,z=4,f=300)=>{if(e.lit)return;e.lit=true;for(let i=0;i<n;i++){const a=Math.random()*6.283,w=q*(.4+Math.random());throwBit(x+o.ox*Z,y+o.oy*Z-10,Math.cos(a)*w,Math.sin(a)*w*.7-q*.5,.35+Math.random()*.4,cs[i%cs.length],z,f)}};
-    if(e.k==="clash"){if(bare)return;const a=1-e.t/.22;g.globalAlpha=a;g.fillStyle="#fff6c8";g.fillRect(x-9*a,y-21,18*a,3);g.fillRect(x-1.5,y-20-9*a,3,18*a);g.globalAlpha=1;if(look&&!e.lit&&often(20))fly(3,["#ffe08a","#ffffff"],110,3);return}
+    if(e.k==="clash"){if(bare)return;const a=1-e.t/.22;g.globalAlpha=a;g.fillStyle="#fff6c8";g.fillRect(x-9*a,y-21,18*a,3);g.fillRect(x-1.5,y-20-9*a,3,18*a);g.globalAlpha=1;if(look&&!e.lit)fly(3,["#ffe08a","#ffffff"],110,3);return}
     if(e.k==="trace"){add(()=>{streak(g,[[x,y-20],[u,v]],"#ffb050",4,.35);streak(g,[[x+(u-x)*.35,y-20+(v-y+20)*.35],[u,v]],"#fff4c0",2,.95)});A.shine(g,u,v,16,"#ffd873",.9)}
     else if(e.k==="bolt"){add(()=>{const p=zigzag(x,y-(e.x%1?8:50),u,v,18);streak(g,p,"#2b66f4",10,.35);streak(g,p,"#86d8fb",4,.8);streak(g,p,"#ffffff",1.6,1)});glow(u,v,90,"#60b8ff",1)}
     else if(e.k==="snipe"){const a=1-e.t/.28,p=[[x,y-22],[u,v]];add(()=>{streak(g,p,"#54aaec",12*a+1,.4*a);streak(g,p,"#ffffff",4*a+1,a)});if(!e.lit){e.lit=true;for(let n=0;n<10;n++)throwBit(u+o.ox*Z,v+o.oy*Z,Math.random()*200-100,-140*Math.random(),.4,n%2?"#ffffff":"#94dffa",4,300)}glow(u,v,100,"#a0d8ff",a)}
