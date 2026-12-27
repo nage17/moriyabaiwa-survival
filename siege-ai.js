@@ -166,7 +166,7 @@ const siegeAI=(()=>{
   function suits(s,rival){
     const n=k=>S.count(rival,k),flats=n("wall")+n("spikes"),guns=n("cannon")+n("gun"),volts=n("tesla")+n("laser")*1.3+n("shield"),army=s.stock.length+(rival.foes?.length||0);
     return {dragon:.9+Math.min(.5,(guns+volts)*.02),myth:.6+Math.min(.9,flats*.02)+Math.min(.7,(rival.men?.length||0)*.05),tank:.6+Math.min(.8,guns*.05),master:.7+Math.min(1.1,army*.05),
-      intelli:.6+Math.min(1.6,volts*.16),rocks:.8+Math.min(.6,army*.03),fusion:1.5,naito:rival.hp<rival.max*.6||s.night>8?1.8:1.4};
+      intelli:.6+Math.min(1.6,volts*.16),rocks:.8+Math.min(.6,army*.03),fusion:1.5,naito:rival.hp<rival.max*.6||s.age>8?1.8:1.4};
   }
   // A boss that suits the rival, over the bridge that is held the thinnest. It saves up a little for one it cannot pay yet.
   function loose(s,ai,rival){
